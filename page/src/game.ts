@@ -5,6 +5,7 @@ import { GATE_PENALTY, Run, type Course, type P } from "./run.ts";
 import { makeHud } from "./hud.ts";
 import type { Maps } from "./maps.ts";
 import { HUB, type World } from "./scene.ts";
+import type { Travel } from "./travel.ts";
 import {
     big, clock, DESIGN_NEEDS, DESIGNS, gearOpen, grabName, kindOf, MEDALS, nextUnlock, QUALITY, RACE_MEDALS, raceMedal, reachedGrab, readProgress,
     Scorer, specialFor, SPECIALS, TOP_COMBO, TRICK_MEDALS, trickMedal, unlocked, WORD, type Landed, type Medal, type Special, type Stick,
@@ -23,6 +24,7 @@ export interface Wiring {
     veil: TravelVeil;
     veilTiming: { closeMs: number; holdMs: number; openMs: number };
     maps: Maps;
+    travel: Travel; // the cable car, for whatever is not here yet
     storage: DeviceStorage;
     settings: () => Settings;
     tell(message: string, value: number): Promise<void> | void; // straight to a graph on this machine
@@ -31,10 +33,9 @@ export interface Wiring {
     setGear(slot: number, gear: number): void;
     ranked(kind: "race" | "trick"): void;
 }
-const LOOK = { tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } };
-const BLINK = { closeMs: 150, holdMs: 40, openMs: 480 }, CARRY = { closeMs: 420, holdMs: 420, openMs: 620 }; // sitting down on the spot; being taken somewhere else
+export const LOOK = { tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } };
+export const BLINK = { closeMs: 150, holdMs: 40, openMs: 480 }, CARRY = { closeMs: 420, holdMs: 420, openMs: 620 }; // sitting down on the spot; being taken somewhere else
 const GATE_X = [-6, 0, 6], HUT_GONE = 150; // where the three gates stand; how far down the crest has long hidden the hut
-const HOME: P = { x: 0, y: .05, z: 4.5 };
 const SAVE = "alpspace.progress.v1";
 const HINTS = [
     ["Stick: turn    Forward: tuck    Back: brake", "Tap A: small jump    Hold A, let go: big jump"],
@@ -105,20 +106,20 @@ export function makeGame(w: Wiring) {
         const free = freeSlot(next);
         if (free < 0) { world.sound("miss"); world.say("Welcome", "All eight boards are out.\nOne is back in a minute."); return; }
         busy = true; mode = next; slot = free; phase = "boarding"; world.sound("click");
-        if (!w.maps.slope.ready()) {
-            world.say("Welcome", "The slope is on its way.\nOne moment.");
-            if (!await w.maps.slope.load()) { phase = "hut"; slot = -1; busy = false; world.say("Welcome", "The slope did not arrive.\nPlease try the gate again."); return; }
-        }
-        await ride();
+        const here = w.maps.slope.ready();
+        if (!await w.travel.to("slope")) { phase = "hut"; slot = -1; await w.travel.home(); busy = false; world.say("Welcome", "The slope did not arrive.\nPlease try the gate again."); return; }
+        if (!here && mounts.view(slot).rider !== null) slot = Math.max(0, freeSlot(next)); // taken by a friend meanwhile
+        await ride(here ? BLINK : CARRY);
+        w.travel.out();
         busy = false;
     }
-    async function ride() {
+    async function ride(how: typeof BLINK) {
         let on = false;
         await ready(); // the board is dressed and waiting before the eyes close
-        await carry(BLINK, async () => { on = await board(); if (on) line(); });
+        await carry(how, async () => { on = await board(); if (on) line(); });
         if (on) return;
         phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false);
-        await world.teleport(HOME, 0);
+        await w.travel.home();
         world.say("Welcome", "That board was just taken.\nTry the gate again.");
     }
     // everything a fresh run starts from
@@ -178,11 +179,10 @@ export function makeGame(w: Wiring) {
     async function again() {
         if (busy) return;
         busy = true; switching = true;
-        await carry(CARRY, async () => {
-            const home = w.maps.hut.load(); mounts.dismount(); phase = "boarding";
-            for (let i = 0; i < 40 && mounts.view(slot).rider !== null; i++) await wait(100);
-            await ready(); await home; if (await board()) line(); else { phase = "hut"; hud.wipe(); world.show("Hud", false); await world.teleport(HOME, 0); }
-        });
+        const off = async () => { mounts.dismount(); phase = "boarding"; for (let i = 0; i < 40 && mounts.view(slot).rider !== null; i++) await wait(100); };
+        await w.travel.to("hut", async () => { world.show("Hud", false); await off(); }, "BACK TO THE TOP"); // the start is at the hut's door
+        let on = false; await carry(CARRY, async () => { if (phase !== "boarding") await off(); await ready(); on = await board(); if (on) line(); });
+        w.travel.out(); if (!on) { phase = "hut"; hud.wipe(); world.show("Hud", false); await w.travel.home(); }
         switching = false; busy = false;
     }
     // off the board for any reason but a restart: back to the hut's terrace, points kept
@@ -191,7 +191,7 @@ export function makeGame(w: Wiring) {
         if (phase === "ride") { const before = progress.career, gear = openNow(); scorer.settle(secs(), true); progress.career += scorer.score; save(); unlocks(before, gear); }
         phase = "hut"; busy = true; const was = slot; hud.wipe();
         void w.tell("Pace:go", 0); world.show("Next", false);
-        await carry(CARRY, async () => { world.show("Hud", false); await w.maps.hut.load(); await world.teleport(HOME, 0); void w.tell(`Ride${was}:home`, 1); });
+        await w.travel.home(undefined, async () => { world.show("Hud", false); void w.tell(`Ride${was}:home`, 1); });
         slot = -1; busy = false; hut();
     }
 

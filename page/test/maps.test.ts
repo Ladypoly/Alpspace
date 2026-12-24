@@ -9,7 +9,7 @@ function yard(...tries: string[][]) {
     const it: Yard = {
         make() { const states = [...(tries[tags.length] ?? ["loading"])]; const tag = { gone: false, at: {} as Record<string, string> }; tags.push(tag);
             return { setAttribute(k, v) { tag.at[k] = v; }, getAttribute: () => (states.length > 1 ? states.shift()! : states[0]), remove() { tag.gone = true; } }; },
-        add() {}, there: async () => here && !busy, ended: () => (busy > 0 ? !--busy : true), wait: () => new Promise(done => setImmediate(done)), warn: text => void warnings.push(text),
+        add() {}, there: async () => here && !busy, ended: () => (busy > 0 ? !--busy : true), progress: () => (busy ? 1 - busy / 1000 : 1), wait: () => new Promise(done => setImmediate(done)), warn: text => void warnings.push(text),
     };
     return { it, tags, warnings, empty: () => { here = false; }, download: (steps: number) => { busy = steps; } };
 }

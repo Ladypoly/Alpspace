@@ -3,7 +3,7 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 
 // Everything a rider needs, put into the scene: eight rides at the start, gates, bells, pace riders, HUD, sounds, veil.
 // Run after tools/RideGraph.cs (this file is joined to it by tools/ride.sh, as script run takes one file).
-public static class RideBuild {
+public static partial class RideBuild {
     const string R = "Assets/Alpspace/Ride/", Au = "Assets/Alpspace/Audio/", ScenePath = "Assets/Scenes/Alpspace.unity"; public const int Slots = 8;
     static readonly Vector3 Hub = new Vector3(0, 560, -1250);
     static Dictionary<string, Mesh> mesh; static Material gear, plank, sign, bell, fx, clump, streaks, meter, track, twin, plough, ghost, veil; static JObject course; static JObject hubj;
@@ -61,6 +61,12 @@ public static class RideBuild {
     // a flat card, centred, uv 0 to 1. Its bounds are deep, as the meter's depth is the number it shows
     // Which way the snow faces, a metre apart, for laying tracks flat on it. Returns the map's corner and one over its size.
     const string Crumbs = "Assets/Alpspace/Village/Crumbs.png", TiltMap = "Assets/Alpspace/Village/Tilt.png";
+    // the track shader reads red and green at full size only: two channels, no smaller copies, a fifth of the download
+    public static string TiltSmall() {
+        var t = (TextureImporter)AssetImporter.GetAtPath(TiltMap); t.mipmapEnabled = false; t.npotScale = TextureImporterNPOTScale.None; t.alphaSource = TextureImporterAlphaSource.None;
+        foreach (var (p, f) in new[] { ("Android", TextureImporterFormat.EAC_RG), ("Standalone", TextureImporterFormat.BC5) }) { var q = t.GetPlatformTextureSettings(p); q.overridden = true; q.maxTextureSize = 2048; q.format = f; q.crunchedCompression = false; t.SetPlatformTextureSettings(q); }
+        t.SaveAndReimport(); var x = AssetDatabase.LoadAssetAtPath<Texture2D>(TiltMap); return x.width + "x" + x.height + " " + x.format + " mips " + x.mipmapCount;
+    }
     static Vector4 Tilt() {
         Physics.SyncTransforms(); var parts = GameObject.Find("Village").transform.Find("Terrain").GetComponentsInChildren<MeshCollider>(); var b = parts[0].bounds; foreach (var p in parts) b.Encapsulate(p.bounds);
         int w = Mathf.Min(1024, Mathf.CeilToInt(b.size.x / 4) * 4), h = Mathf.Min(2048, Mathf.CeilToInt(b.size.z / 4) * 4); var px = new Color32[w * h];
@@ -68,7 +74,7 @@ public static class RideBuild {
             var n = Vector3.up; float top = float.MinValue; foreach (var q in Physics.RaycastAll(new Vector3(b.min.x + (x + .5f) / w * b.size.x, b.max.y + 5, b.min.z + (y + .5f) / h * b.size.z), Vector3.down, b.size.y + 10, 1)) if (q.point.y > top && q.collider.name.StartsWith("Terrain")) { top = q.point.y; n = q.normal; }
             px[y * w + x] = new Color(n.x * .5f + .5f, n.z * .5f + .5f, 0, 1);
         }
-        var t = new Texture2D(w, h, TextureFormat.RGBA32, false, true); t.SetPixels32(px); File.WriteAllBytes(TiltMap, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); AssetDatabase.ImportAsset(TiltMap); AlpBuild.Tex(TiltMap, 2048, false, false, TextureWrapMode.Clamp, 4);
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false, true); t.SetPixels32(px); File.WriteAllBytes(TiltMap, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); AssetDatabase.ImportAsset(TiltMap); AlpBuild.Tex(TiltMap, 2048, false, false, TextureWrapMode.Clamp, 4); TiltSmall();
         return new Vector4(b.min.x, b.min.z, 1 / b.size.x, 1 / b.size.z);
     }
     // A low bank of snow round a board: x across, y the way it rides, z up off the slope. Red says how solid it is, so the outside runs out into the snow.

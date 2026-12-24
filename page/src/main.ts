@@ -5,8 +5,9 @@ import { radialMenu } from "altspacevr-kit/ui";
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
-import { makeGame, type Mode, type Settings } from "./game.ts";
+import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { makeMaps } from "./maps.ts";
+import { ARRIVAL, makeTravel } from "./travel.ts";
 import type { Course, P } from "./run.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 
@@ -57,20 +58,16 @@ async function boot() {
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
     const maps = makeMaps();
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
-    if (location.hostname === "localhost") await world.teleport({ x: 0, y: .05, z: -12.2 }, 0);
-    // the hut first, as that is where everyone arrives; its floor and walls are in the scene, so nobody falls meanwhile
-    await veil.carry({ tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => {
-        const hut = maps.hut.load().then(ok => { if (!ok) console.warn("The hut did not load"); });
-        await Promise.race([hut, new Promise(done => setTimeout(done, 20_000))]); // on a slow line the view opens and the hut appears when it is there
-    });
-    void maps.slope.load();
-
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
+    // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
+    const travel = makeTravel({ maps, tell, say: world.say, teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    void travel.home(ARRIVAL).then(() => maps.slope.load());
+
     const gearPath = (i: number) => `alp.gear.${i}`;
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g); };
     let board: Awaited<ReturnType<typeof wireBoard>> | null = null;
     const game = makeGame({
-        world, course, pace: paceFile, slots: SLOTS, mounts, veil, veilTiming, maps, storage, settings: () => settings, tell,
+        world, course, pace: paceFile, slots: SLOTS, mounts, veil, veilTiming, maps, travel, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         others: () => room.room().size - 1,
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
@@ -86,6 +83,11 @@ async function boot() {
         world.get(`Mode${m}`).On("click", () => void game.start(m));
         world.get(`Pad${m}`).On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.start(m); });
     }
+    // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
+    if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
+        const who = (e.detail as { user?: { uid?: string } }).user; if (!who?.uid || who.uid !== me()?.uid) return;
+        setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(ARRIVAL); }, 900);
+    });
     GRAPHS.forEach((g, i) => world.get(g).On("browser-message", e => { if (i === game.slot()) game.hear(String(e.detail)); }));
     mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });
 

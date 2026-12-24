@@ -1,6 +1,9 @@
 """Serves SnippetBundles/ for Play mode, as Unity's own page server can't hand out parts of a file and .bee needs that.
-python tools/bundle_server.py   ->  http://localhost:42170/<file>.bee   (stop with Ctrl+C)"""
-import http.server, os, re
+python tools/bundle_server.py   ->  http://localhost:42170/<file>.bee   (stop with Ctrl+C)
+python tools/bundle_server.py 20  hands them out at 20 Mbit/s, to see what players on a slow line see"""
+import http.server, os, re, sys, time
+
+RATE = float(sys.argv[1]) * 125_000 if len(sys.argv) > 1 else 0  # bytes a second
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SnippetBundles")
 
@@ -26,9 +29,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             f.seek(first); left = last - first + 1
             while left:
-                data = f.read(min(left, 1 << 20))
+                data = f.read(min(left, 1 << 16 if RATE else 1 << 20))
                 if not data: break
                 self.wfile.write(data); left -= len(data)
+                if RATE: time.sleep(len(data) / RATE)
     def do_GET(self): self.answer(True)
     def do_HEAD(self): self.answer(False)
 

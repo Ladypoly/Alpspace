@@ -3187,7 +3187,6 @@ ${rows("trick", big)}`);
   var CARRY = { closeMs: 420, holdMs: 420, openMs: 620 };
   var GATE_X = [-6, 0, 6];
   var HUT_GONE = 150;
-  var HOME = { x: 0, y: 0.05, z: 4.5 };
   var SAVE = "alpspace.progress.v1";
   var HINTS = [
     ["Stick: turn    Forward: tuck    Back: brake", "Tap A: small jump    Hold A, let go: big jump"],
@@ -3283,24 +3282,25 @@ LOCKED</color>`);
       slot = free;
       phase = "boarding";
       world.sound("click");
-      if (!w.maps.slope.ready()) {
-        world.say("Welcome", "The slope is on its way.\nOne moment.");
-        if (!await w.maps.slope.load()) {
-          phase = "hut";
-          slot = -1;
-          busy = false;
-          world.say("Welcome", "The slope did not arrive.\nPlease try the gate again.");
-          return;
-        }
+      const here = w.maps.slope.ready();
+      if (!await w.travel.to("slope")) {
+        phase = "hut";
+        slot = -1;
+        await w.travel.home();
+        busy = false;
+        world.say("Welcome", "The slope did not arrive.\nPlease try the gate again.");
+        return;
       }
-      await ride();
+      if (!here && mounts.view(slot).rider !== null) slot = Math.max(0, freeSlot(next));
+      await ride(here ? BLINK : CARRY);
+      w.travel.out();
       busy = false;
     }
     __name(start, "start");
-    async function ride() {
+    async function ride(how) {
       let on = false;
       await ready();
-      await carry(BLINK, async () => {
+      await carry(how, async () => {
         on = await board();
         if (on) line();
       });
@@ -3309,7 +3309,7 @@ LOCKED</color>`);
       slot = -1;
       hud.wipe();
       world.show("Hud", false);
-      await world.teleport(HOME, 0);
+      await w.travel.home();
       world.say("Welcome", "That board was just taken.\nTry the gate again.");
     }
     __name(ride, "ride");
@@ -3434,21 +3434,29 @@ ${text.join("\n")}`);
       if (busy) return;
       busy = true;
       switching = true;
-      await carry(CARRY, async () => {
-        const home = w.maps.hut.load();
+      const off = /* @__PURE__ */ __name(async () => {
         mounts.dismount();
         phase = "boarding";
         for (let i = 0; i < 40 && mounts.view(slot).rider !== null; i++) await wait(100);
+      }, "off");
+      await w.travel.to("hut", async () => {
+        world.show("Hud", false);
+        await off();
+      }, "BACK TO THE TOP");
+      let on = false;
+      await carry(CARRY, async () => {
+        if (phase !== "boarding") await off();
         await ready();
-        await home;
-        if (await board()) line();
-        else {
-          phase = "hut";
-          hud.wipe();
-          world.show("Hud", false);
-          await world.teleport(HOME, 0);
-        }
+        on = await board();
+        if (on) line();
       });
+      w.travel.out();
+      if (!on) {
+        phase = "hut";
+        hud.wipe();
+        world.show("Hud", false);
+        await w.travel.home();
+      }
       switching = false;
       busy = false;
     }
@@ -3468,10 +3476,8 @@ ${text.join("\n")}`);
       hud.wipe();
       void w.tell("Pace:go", 0);
       world.show("Next", false);
-      await carry(CARRY, async () => {
+      await w.travel.home(void 0, async () => {
         world.show("Hud", false);
-        await w.maps.hut.load();
-        await world.teleport(HOME, 0);
         void w.tell(`Ride${was}:home`, 1);
       });
       slot = -1;
@@ -3768,21 +3774,34 @@ ${text.join("\n")}`);
   var STEP = 100;
   var PATIENCE = 24e4;
   var GRACE = 5e3;
+  var partsOf = /* @__PURE__ */ __name((tag) => {
+    const { objects } = BS.Scene.GetInstance();
+    return Object.values(Object.values(objects).find((o) => o.meta?.el === tag)?.components ?? {});
+  }, "partsOf");
+  var kinds = /* @__PURE__ */ __name(() => BS.CT, "kinds");
+  var far = /* @__PURE__ */ new WeakMap();
   var page = {
     make: /* @__PURE__ */ __name(() => document.createElement("bs-snippet"), "make"),
     add: /* @__PURE__ */ __name((tag) => void document.body.appendChild(tag), "add"),
     there: /* @__PURE__ */ __name(async (marker) => !!await BS.Scene.GetInstance().Find(marker), "there"),
-    ended: /* @__PURE__ */ __name((tag) => {
-      const { objects } = BS.Scene.GetInstance();
-      const own = Object.values(objects).find((o) => o.meta?.el === tag), kind = BS.CT.KitItem;
-      return !!own && Object.values(own.components).some((c) => c.componentType === kind && c.isLoaded);
-    }, "ended"),
+    ended: /* @__PURE__ */ __name((tag) => partsOf(tag).some((c) => c.componentType === kinds().KitItem && c.isLoaded), "ended"),
+    progress(tag) {
+      const part = far.has(tag) ? null : partsOf(tag).find((c) => c.componentType === kinds().AssetBundle);
+      if (part) {
+        const it = { part, at: 0 };
+        far.set(tag, it);
+        part.On?.("progress", (e) => {
+          it.at = Math.max(it.at, Number(e.detail?.progress) || 0);
+        });
+      }
+      return far.get(tag)?.at ?? 0;
+    },
     wait: /* @__PURE__ */ __name((ms) => new Promise((done) => setTimeout(done, ms)), "wait"),
     warn: /* @__PURE__ */ __name((text) => console.warn(text), "warn")
   };
   var addressOf = /* @__PURE__ */ __name((file, host, local) => file ? (local ?? host) + file : "", "addressOf");
   function place(name, asset, marker, yard = page) {
-    let tag = null, loading = null, up = !asset;
+    let tag = null, loading = null, up = !asset, come = 0;
     const mount = /* @__PURE__ */ __name(async () => {
       for (let i = 0; i < TRIES; i++) {
         const mine = yard.make();
@@ -3793,6 +3812,7 @@ ${text.join("\n")}`);
         for (let t = 0; t < PATIENCE; t += STEP) {
           await yard.wait(STEP);
           if (tag !== mine) return false;
+          come = Math.max(come, Math.min(1, yard.progress(mine)));
           const state = mine.getAttribute("data-bs-state");
           if (state === "mounted" && yard.ended(mine)) {
             if (await yard.there(marker)) {
@@ -3820,8 +3840,10 @@ ${text.join("\n")}`);
     }, "mount");
     return {
       ready: /* @__PURE__ */ __name(() => up, "ready"),
+      progress: /* @__PURE__ */ __name(() => up ? 1 : come, "progress"),
       load() {
         if (up) return Promise.resolve(true);
+        come = loading ? come : 0;
         return loading ?? (loading = mount().finally(() => {
           loading = null;
         }));
@@ -3841,6 +3863,111 @@ ${text.join("\n")}`);
     return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), slope: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere") };
   }
   __name(makeMaps, "makeMaps");
+
+  // src/travel.ts
+  var SEAT = { x: 0, y: 1940.05, z: 1249.65 };
+  var HOME = { x: 0, y: 0.05, z: 4.5 };
+  var ARRIVAL = { x: 0, y: 0.05, z: -12.2 };
+  var SOON = 1200;
+  var STAY = 2600;
+  var LOOK2 = 200;
+  var TIP = 5500;
+  var AGAIN = 4e3;
+  var NAMES = { hut: "SKI HUT", slope: "VILLAGE RUN" };
+  var TIPS = [
+    "Hold jump, let go: the longer, the higher",
+    "In the air the stick spins you",
+    "Hold grip and push the stick for flips and rolls",
+    "Let go of the stick and you land straight",
+    "Grip without the stick grabs the board",
+    "Tricks fill your boost. Trigger burns it",
+    "Full boost: grip and trigger in the air",
+    "Cowbells hide all over the mountain",
+    "Sitting down or one-handed, everything works"
+  ];
+  function makeTravel(w, aboard = true) {
+    let trips = 0, inside = aboard, tip = Math.floor(Math.random() * TIPS.length);
+    async function ride(place2, where, name) {
+      let over = false, shown = -1, stayed = 0, ok = false;
+      void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
+      const load = place2.load().then((done) => {
+        ok = done;
+        over = true;
+      });
+      const show = /* @__PURE__ */ __name((to2) => {
+        if (to2 === shown) return;
+        shown = to2;
+        w.say("Trip", `${name}   ${to2}%`);
+        void w.tell("Cabin:go", to2 / 100);
+      }, "show");
+      for (; ; ) {
+        if (stayed % TIP < LOOK2) w.say("Tip", TIPS[tip++ % TIPS.length]);
+        if (over && (!ok || stayed >= STAY)) break;
+        show(Math.max(shown, over ? 100 : Math.min(98, Math.floor(place2.progress() * 100))));
+        await w.wait(LOOK2);
+        stayed += LOOK2;
+      }
+      await load;
+      if (ok) {
+        show(100);
+        await w.wait(700);
+      }
+      return ok;
+    }
+    __name(ride, "ride");
+    async function to(where, leave, name = NAMES[where]) {
+      const place2 = w.maps[where];
+      if (place2.ready()) return true;
+      trips++;
+      try {
+        if (!inside) {
+          if (await Promise.race([place2.load(), w.wait(SOON).then(() => false)])) return true;
+          w.say("Trip", name);
+          void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
+          await w.carry(async () => {
+            await leave?.();
+            await w.teleport(SEAT, 0);
+          });
+          inside = true;
+        }
+        while (!await ride(place2, where, name)) {
+          w.say("Trip", "HELD UP BY THE STORM");
+          w.say("Tip", where === "hut" ? "Trying again in a moment" : "No way through. Back to the hut");
+          await w.wait(AGAIN);
+          if (where !== "hut") return false;
+        }
+        return true;
+      } finally {
+        trips--;
+      }
+    }
+    __name(to, "to");
+    async function home(at = HOME, leave) {
+      trips++;
+      try {
+        let left = false;
+        const once = /* @__PURE__ */ __name(async () => {
+          if (!left) {
+            left = true;
+            await leave?.();
+          }
+        }, "once");
+        await to("hut", once);
+        await w.carry(async () => {
+          await once();
+          await w.teleport(at, 0);
+        });
+        inside = false;
+      } finally {
+        trips--;
+      }
+    }
+    __name(home, "home");
+    return { to, home, busy: /* @__PURE__ */ __name(() => trips > 0, "busy"), out() {
+      inside = false;
+    } };
+  }
+  __name(makeTravel, "makeTravel");
 
   // src/main.ts
   var SLOTS2 = 8;
@@ -3901,15 +4028,12 @@ ${text.join("\n")}`);
     const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
     const maps = makeMaps();
-    if (location.hostname === "localhost") await world.teleport({ x: 0, y: 0.05, z: -12.2 }, 0);
-    await veil.carry({ tint: { r: 0.86, g: 0.92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => {
-      const hut = maps.hut.load().then((ok) => {
-        if (!ok) console.warn("The hut did not load");
-      });
-      await Promise.race([hut, new Promise((done) => setTimeout(done, 2e4))]);
-    });
-    void maps.slope.load();
     const tell = /* @__PURE__ */ __name((message, value) => scene.SendToVisualScripting(message, value), "tell");
+    const travel = makeTravel({ maps, tell, say: world.say, teleport: world.teleport, wait: /* @__PURE__ */ __name((ms) => new Promise((done) => setTimeout(done, ms)), "wait"), carry: /* @__PURE__ */ __name((move) => {
+      Object.assign(veilTiming, CARRY);
+      return veil.carry(LOOK, move);
+    }, "carry") });
+    void travel.home(ARRIVAL).then(() => maps.slope.load());
     const gearPath = /* @__PURE__ */ __name((i) => `alp.gear.${i}`, "gearPath");
     const wear = /* @__PURE__ */ __name((i, raw) => {
       const g = Number(raw);
@@ -3925,6 +4049,7 @@ ${text.join("\n")}`);
       veil,
       veilTiming,
       maps,
+      travel,
       storage,
       settings: /* @__PURE__ */ __name(() => settings, "settings"),
       tell,
@@ -3952,6 +4077,13 @@ ${text.join("\n")}`);
         if (who?.uid && who.uid === me()?.uid) void game.start(m);
       });
     }
+    if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", (e) => {
+      const who = e.detail.user;
+      if (!who?.uid || who.uid !== me()?.uid) return;
+      setTimeout(() => {
+        if (!travel.busy() && game.phase() === "hut") void travel.home(ARRIVAL);
+      }, 900);
+    });
     GRAPHS.forEach((g, i) => world.get(g).On("browser-message", (e) => {
       if (i === game.slot()) game.hear(String(e.detail));
     }));
