@@ -1,13 +1,15 @@
-"""Light far versions of every 100 m section, made from the finished slope. Blender: -b output/village/village.blend --python tools/village_far.py
+"""Light far versions of every 100 m section, made from the finished slope. Blender: -b output/ember/ember.blend --python tools/slope_far.py -- Ember
 Snow is decimated and gets a skirt against cracks; the bigger props become one light mesh; rocks bring their own light version."""
 import json
+import sys
 from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "Assets/Alpspace/Village"
+PRE = sys.argv[-1] if "--" in sys.argv else "Village"
+OUT = ROOT / "Assets/Alpspace" / PRE
 scene = bpy.context.scene
 SNOW_UV = (.5, 6.5 / 8)  # a plain spot on the trim sheet
 srgb_lin = lambda c: ((c + .055) / 1.055) ** 2.4
@@ -46,7 +48,9 @@ def cut(o, ratio):
 tris = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 done, report = [], []
-for i in range(25):
+for i in range(99):
+    if f"Terrain_{i:02d}" not in bpy.data.objects:
+        break
     t = copy(bpy.data.objects[f"Terrain_{i:02d}"], f"FarTerrain_{i:02d}")
     cut(t, .28)
     b = bmesh.new()
@@ -60,6 +64,11 @@ for i in range(25):
     b.free()
     done.append(t)
 
+    stone = bpy.data.objects.get(f"Basalt_{i:02d}")
+    if stone:
+        k = copy(stone, f"FarBasalt_{i:02d}")
+        cut(k, min(1, 700 / max(1, tris(k))))
+        done.append(k)
     parts = []
     prop = bpy.data.objects.get(f"Props_{i:02d}")
     if prop:
@@ -109,6 +118,6 @@ for q in bpy.context.selected_objects:
 for o in done:
     o.select_set(True)
 bpy.context.view_layer.objects.active = done[0]
-bpy.ops.export_scene.fbx(filepath=str(OUT / "VillageFar.fbx"), use_selection=True, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
+bpy.ops.export_scene.fbx(filepath=str(OUT / f"{PRE}Far.fbx"), use_selection=True, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
                          bake_space_transform=True, use_mesh_modifiers=False, mesh_smooth_type="OFF", add_leaf_bones=False, bake_anim=False, colors_type="LINEAR", path_mode="STRIP")
 print("[far]", json.dumps(report), sum(r[1] + r[2] for r in report))

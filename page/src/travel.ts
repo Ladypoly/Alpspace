@@ -6,7 +6,9 @@ import type { P } from "./run.ts";
 export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
 export const HOME: P = { x: 0, y: .05, z: 4.5 }, ARRIVAL: P = { x: 0, y: .05, z: -12.2 };
 const SOON = 1200, STAY = 2600, LOOK = 200, TIP = 5500, AGAIN = 4000;
-const NAMES = { hut: "SKI HUT", slope: "VILLAGE RUN" } as const;
+const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL" } as const;
+// one mountain in memory at a time, and the hut belongs to the first one
+const APART: Record<keyof typeof NAMES, (keyof typeof NAMES)[]> = { hut: ["ember"], village: ["ember"], ember: ["hut", "village"] };
 export interface TravelWiring {
     maps: Maps;
     say(name: string, text: string): void;
@@ -19,6 +21,7 @@ export interface TravelWiring {
 export type Where = keyof typeof NAMES;
 
 export function makeTravel(w: TravelWiring, aboard = true) {
+    const clear = (where: Where) => { for (const other of APART[where]) w.maps[other].drop(); };
     let trips = 0, inside = aboard, tip = Math.floor(Math.random() * w.tips.length);
     // the board, until the place stands or has failed
     async function ride(place: Place, where: Where, name: string) {
@@ -41,9 +44,9 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         trips++;
         try {
             if (!inside) {
-                if (await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
+                if (where !== "ember" && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
                 w.say("Trip", name); void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
-                await w.carry(async () => { await leave?.(); await w.teleport(SEAT, 0); }); inside = true;
+                await w.carry(async () => { await leave?.(); await w.teleport(SEAT, 0); await w.tell("World:slope", 0); }); inside = true; clear(where);
             }
             while (!await ride(place, where, name)) {
                 w.say("Trip", "HELD UP BY THE STORM"); w.say("Tip", where === "hut" ? "Trying again in a moment" : "No way through. Back to the hut"); await w.wait(AGAIN);
@@ -56,7 +59,8 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         trips++;
         try {
             let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, 0); }); inside = false;
+            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, 0); await w.tell("World:slope", 0); }); inside = false; clear("hut");
+            void w.maps.village.load(); // the view from the terrace, and the slope most will ride next
         } finally { trips--; }
     }
     return { to, home, busy: () => trips > 0, out() { inside = false; } };

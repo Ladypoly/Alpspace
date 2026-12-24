@@ -2,15 +2,19 @@ import { travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
 import { createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
 import { radialMenu } from "altspacevr-kit/ui";
+import emberCourse from "../../Assets/Alpspace/Ember/course.json" with { type: "json" };
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
+import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
+import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
 import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readBeacon } from "./heat.ts";
 import { makeMaps } from "./maps.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
-import type { Course, P } from "./run.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
+import { placeOf, readCourse, type Slope } from "./slopes.ts";
+import { EMBER_MEDALS, RACE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -20,14 +24,10 @@ const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ butto
 // the ride gets everything from this page, so that a start line, a finish and a slip of the thumb can be told apart
 const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
-const point = ([x, y, z]: number[]): P => ({ x, y, z });
-const course: Course = {
-    start: courseFile.start, finish: courseFile.finish,
-    gates: courseFile.gates.map(g => ({ ...g, position: point(g.position) })),
-    checkpoints: courseFile.checkpoints.map(c => ({ ...c, position: point(c.position) })),
-    bells: courseFile.bells.map(point),
-    lips: courseFile.lips.map(l => point(l.position)), line: courseFile.line, ice: courseFile.ice,
-};
+const slopes: Slope[] = [
+    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
+    { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
+];
 
 // the SDK arrives after this script, and the scene's objects after the SDK
 const sdkReady = () => new Promise<void>(done => { if (typeof BS !== "undefined" && BS.Scene) done(); else window.addEventListener("bs-loaded", () => done(), { once: true }); });
@@ -66,25 +66,29 @@ async function boot() {
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
     const travel = makeTravel({ maps, tell, say: world.say, tips: tips(words), teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
-    void travel.home(ARRIVAL).then(() => maps.slope.load());
+    void travel.home(ARRIVAL);
 
     const gearPath = (i: number) => `alp.gear.${i}`;
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g); };
-    let board: Awaited<ReturnType<typeof wireBoard>> | null = null;
+    const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
     const game = makeGame({
-        world, course, pace: paceFile, slots: SLOTS, mounts, veil, veilTiming, maps, travel, storage, settings: () => settings, tell,
+        world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         words, me: () => me()?.uid ?? "local",
         idle: () => { const out = new Set(GRAPHS.map((_, i) => mounts.view(i).rider)); return [...room.room()].filter(uid => uid !== me()?.uid && !out.has(uid)).length; },
         turn: () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? "")),
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
-        ranked: kind => board?.offer(kind),
+        ranked: (kind, slope) => boards[slope]?.offer(kind),
+        picked: slope => boards[slope]?.draw(),
     });
     for (let i = 0; i < SLOTS; i++) { store.watch(gearPath(i), v => { if (i !== game.slot()) wear(i, v); }); wear(i, await store.read(gearPath(i), "Boards")); }
-    board = await wireBoard(store, () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; }, kind => (kind === "race" ? game.progress.race : game.progress.trick), text => world.say("Leaders", text));
+    // one list of the best for each mountain; the board on the wall shows the chosen one's
+    const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
+    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "ember" ? game.progress.ember : game.progress)[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name));
 
     // --- hands on things ---
     for (let g = 0; g < 8; g++) world.get(`Gear${g}`).On("click", () => game.pickGear(g));
+    for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]] as const) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;
         world.get(`Mode${m}`).On("click", () => void game.start(m));

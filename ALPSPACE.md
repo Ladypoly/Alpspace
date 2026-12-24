@@ -12,6 +12,26 @@ The shared contract for everyone (person or agent) who builds a part of the worl
 - The Village Run goes from the gate towards +Z: about 2.4 km long, 790 m drop. Its bends stay within 50 degrees of +Z.
 - **Finish village** from hub-local z = 2378: boards, chalets and a snowman crowd round the run-out.
 
+## The mountains
+
+| | Village Run | Ember Bowl |
+| --- | --- | --- |
+| Look | golden day, village, ice arches | volcano at nightfall: lava, basalt, steam, ash |
+| Length, drop | 2.4 km, 790 m | 2.2 km, 620 m |
+| Stands at | hub origin | hub origin + (3000, 0, 0), so riders on two mountains never meet |
+| Numbers / dress | `tools/village_course.py`, `village_dress.py` | `tools/ember_course.py`, `ember_dress.py` |
+| Workshop / prefab | `Workshop.unity`, `Village/VillageRun.prefab` | `WorkshopEmber.unity`, `Ember/EmberBowl.prefab` |
+| Race medals | 1:55, 2:15, 2:45 | 1:24, 1:38, 2:05 |
+
+- **Choosing:** the red arrows on the rim of the hut's big table. The mountain on it turns into the next one, and its name rolls over on
+  the plate. Both mountains are one mesh that knows both heights (`tools/table_map.py`, shader `Alpspace/TableMap`); the board is
+  `tools/hub_table.py`, `HutBuild.Table` puts them into the hut, the `World` graph runs the change (message `Map:show`). A gate leads to
+  the chosen one, or to the one where friends are already waiting. Records, cowbells and the leaderboard are kept per mountain (`page/src/slopes.ts`).
+- **One mountain in memory at a time.** The hut belongs to the Village Run; for Ember both go, behind the cable car's snowstorm (`APART` in `page/src/travel.ts`).
+- **Sky:** one number for every shader, `_AlpMood` (0 day, 1 ember). The `World` graph sets it on the page's message `World:slope`.
+- **Buildings:** `tools/chalet_build.py` makes five kinds; `barn` roofs are ridden, so their slope must stay as it is.
+- Lava is never a punishment: riding on it gives speed and pays as a trick (`lava` in `course.json`).
+
 ## Look
 
 Clear winter morning in the high Alps: low warm sun from the front left (Unity direction the light travels:
@@ -101,10 +121,15 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
 - The snow is felt by four rays and soft legs, never by one triangle's tilt.
 - **Grip** held in the air lets the rider flip and roll freely; gravity turns with the board, so the app tilts the view (its
   Gravity Tilting comfort setting still decides). Without grip the view stays level.
-- **Snow deformation:** every ride lays its own groove, snow bank and powder cloud, worked out on each player's screen from
+- **Snow deformation:** every ride lays its own groove, snow bank, thrown snow and powder cloud, worked out on each player's screen from
   where the board is, so nothing extra is sent. The groove is a hair-thin trail that `AlpTrack.shader` lays out flat with
   `Tilt.png` (which way the snow faces; `RideBuild.All` makes it from the placed slope, so run it after every new slope).
-- While riding, the player's own body stops touching the snow (`Physics.IgnoreLayerCollision` on layer 23).
+  A trail can't be broken, so during a jump it runs 150 m under the mountain (`Line` in the ride graph): nothing shows in the air.
+- **Thrown snow** is one mesh per rider (`Ride/Wing.asset`, 320 triangles). `AlpWing.shader` flies the lumps and puffs; the graph only
+  sets how much goes left and right, through the object's scale, from the turn, the ploughing and the last landing.
+- While riding, the player's own body stops touching the snow (`Physics.IgnoreLayerCollision` on layers 23 and 24). The slope lies on layer 14,
+  which the app does not count as ground: over ground it keeps lifting the seated body while its fall goes on gathering speed, and the
+  first long jump then ended in a false crash.
 
 ## Testing
 
@@ -124,12 +149,14 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
 
 0. A fresh clone has no baked light (`Assets/Alpspace/Village/Light/` stays out of git): do step 2 first. Rock and ice: `tools/crag_sculpt.py <piece>` for each piece, then `tools/crag_bake.py` in Blender. Pictures:
    `tools/village_trim.py`, `tools/snow_crumbs.py`. Only needed when those change.
-1. `tools/village_build.py` in Blender 5.2 (4 minutes), then `tools/village_far.py` (light distant versions) and
-   `tools/hub_join.py` (fades the hut's snow into the slope's) on `output/village/village.blend`. In Unity, from `output/RideAll.cs` (`sh tools/ride.sh`): `AlpBuild.Import`, `AlpBuild.Place`.
+1. In Blender 5.2: `tools/slope_build.py -- village|ember` (4 minutes; `--quick` for a look), then `tools/slope_far.py -- Village|Ember` on
+   `output/<id>/<id>.blend` (light distant versions), and for the Village `tools/hub_join.py` (fades the hut's snow into the slope's).
+   In Unity choose the mountain first, `AlpSlope.Use ["village"|"ember"]`, then from `output/LightAll.cs`: `AlpBuild.Import`, `AlpBuild.Place`.
 2. Light, from `output/LightAll.cs` (`sh tools/light.sh`), with the workshop open: `AlpLight.Setup [false]`, `AlpLight.Bake`,
-   wait until `AlpLight.State` is no longer busy, `AlpLight.Finish`, then `AlpBundle.Make ["slope"]` (watch
+   wait until `AlpLight.State` is no longer busy, `AlpLight.Finish`, then `AlpBundle.Make ["slope"]`, or `["ember"]` (watch
    `output/bundle_state.txt`).
-3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]`, then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
+3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]` (Ember: `["mid", 240, false, "output/ride_ember.csv"]`), and `RideMany.Go ["hands,wild1,wild2"]`
+   for riders who do nothing or anything; then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
 4. The hut: see Light, then `AlpBundle.Make ["hut"]` (it calls `HutBuild.Light` itself). `npm run build` in `page/` for the page.
 
 ## Files

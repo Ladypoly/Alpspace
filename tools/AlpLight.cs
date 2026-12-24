@@ -5,8 +5,8 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // final bake, only when the creator says so. Order: AlpBuild.Place, AlpLight.Setup, AlpLight.Bake, wait for AlpLight.State, AlpLight.Finish.
 // The hut stands in the bake as a shadow caster only; it brings its own light in its own prefab.
 public static class AlpLight {
-    const string V = AlpBuild.V, L = V + "Light/";
-    static Transform Village => GameObject.Find("Village").transform;
+    static Slope S => AlpSlope.Now; static string V => S.Dir; static string L => S.Dir + "Light/"; static string Log => "output/" + S.Id + "/bake_state.txt";
+    static Transform Village => GameObject.Find(S.Name).transform;
     static BakeryLightmapGroup Group(string name, int size, BakeryLightmapGroup.ftLMGroupMode mode) {
         var p = L + "Groups/" + name + ".asset"; var g = AssetDatabase.LoadAssetAtPath<BakeryLightmapGroup>(p); if (!g) { g = ScriptableObject.CreateInstance<BakeryLightmapGroup>(); AssetDatabase.CreateAsset(g, p); }
         g.resolution = size; g.mode = mode; g.bitmask = 1; g.renderDirMode = BakeryLightmapGroup.RenderDirMode.Auto; g.renderMode = BakeryLightmapGroup.RenderMode.Auto; EditorUtility.SetDirty(g); return g;
@@ -17,24 +17,37 @@ public static class AlpLight {
         var s = r.GetComponent<BakeryLightmapGroupSelector>(); if (g) { if (!s) s = r.gameObject.AddComponent<BakeryLightmapGroupSelector>(); s.lmgroupAsset = g; } else if (s) UnityEngine.Object.DestroyImmediate(s);
     }
     public static string Setup(bool final) {
-        int size = final ? 1024 : 512; var signs = File.ReadAllText(AlpBuild.V + "signs.json"); // boards need a map of their own to be lit cleanly
+        AlpStage.Shop(); // alone: Bakery takes the light and the folder of every open scene
+        int size = final ? 1024 : 512; var signs = File.ReadAllText(V + "signs.json"); // boards need a map of their own to be lit cleanly
         Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; int n = 0;
-        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees" }) foreach (Transform t in v.Find(kind)) {
-            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
+        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt" }) if (v.Find(kind)) foreach (Transform t in v.Find(kind)) {
+            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
         }
         var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>()) if (!r.name.StartsWith("HutAll_")) Catch(r, null);
         var old = GameObject.Find("Light"); if (old) UnityEngine.Object.DestroyImmediate(old); var root = new GameObject("Light").transform;
         // strengths are what the lightmap shows on flat ground facing the light; colours are linear, Bakery takes them as picked
         var sun = new GameObject("Sun").AddComponent<BakeryDirectLight>(); sun.transform.SetParent(root); sun.transform.rotation = Quaternion.LookRotation(new Vector3(.5505f, -.4204f, -.7206f));
-        sun.color = new Color(1, .80f, .55f).gamma; sun.intensity = 1.0f; sun.indirectIntensity = 1; sun.shadowSpread = .02f; sun.samples = final ? 32 : 6;
-        var sky = new GameObject("Sky").AddComponent<BakerySkyLight>(); sky.transform.SetParent(root); sky.color = new Color(.36f, .52f, .95f).gamma; sky.intensity = .46f; sky.samples = final ? 64 : 12; sky.hemispherical = false;
+        bool dusk = S.Mood > 0; sun.color = (dusk ? new Color(1, .46f, .22f) : new Color(1, .80f, .55f)).gamma; sun.intensity = dusk ? .72f : 1.0f; sun.indirectIntensity = 1; sun.shadowSpread = .02f; sun.samples = final ? 32 : 6;
+        var sky = new GameObject("Sky").AddComponent<BakerySkyLight>(); sky.transform.SetParent(root); sky.color = (dusk ? new Color(.36f, .34f, .78f) : new Color(.36f, .52f, .95f)).gamma; sky.intensity = dusk ? .42f : .46f; sky.samples = final ? 64 : 12; sky.hemispherical = false;
+        if (v.Find("Lava")) foreach (Transform t in v.Find("Lava")) Glow(t.gameObject, root, final);
         PrefabUtility.ApplyPrefabInstance(v.gameObject, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); BakerySettingsGuard.Final = final; return (final ? "final" : "draft") + " ready to bake, renderers " + n;
     }
+    // what glows lights what stands round it: lava red, spring water green. A lighter copy of the mesh, only for the bake
+    static void Glow(GameObject lava, Transform root, bool final) {
+        var from = lava.GetComponent<MeshFilter>().sharedMesh; var v = from.vertices; var c = from.colors; var t = from.triangles;
+        foreach (var water in new[] { false, true }) {
+            var keep = new List<int>(); for (int i = 0; i < t.Length; i += 3) if (c[t[i]].b > .5f == water) { keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); } if (keep.Count == 0) continue;
+            var m = new Mesh { name = lava.name + (water ? "_water" : "_glow") }; m.vertices = v.Select(p => p + Vector3.up * .05f).ToArray(); m.uv = from.uv; m.normals = from.normals; m.triangles = keep.ToArray(); m.RecalculateBounds(); Directory.CreateDirectory(L + "Glow"); var path = L + "Glow/" + m.name + ".asset"; AssetDatabase.DeleteAsset(path); AssetDatabase.CreateAsset(m, path);
+            var g = new GameObject(m.name); g.transform.SetParent(root, false); g.transform.position = lava.transform.position; g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = lava.GetComponent<MeshRenderer>().sharedMaterial; r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = true;
+            var l = g.AddComponent<BakeryLightMesh>(); l.color = (water ? new Color(.25f, .95f, .90f) : new Color(1, .27f, .05f)).gamma; l.intensity = water ? 1.1f : 3.4f; l.cutoff = water ? 14 : 45; l.samples = final ? 256 : 48; l.samples2 = final ? 16 : 6; l.indirectIntensity = 1;
+        }
+    }
     public static string Bake() {
+        if (EditorSceneManager.GetActiveScene().path != S.Shop || UnityEngine.SceneManagement.SceneManager.sceneCount > 1) return "not baked: open this mountain's workshop alone (AlpLight.Setup does)";
         var scene = EditorSceneManager.GetActiveScene(); var go = scene.GetRootGameObjects().FirstOrDefault(q => q.name == "!ftraceLightmaps");
         if (!go) { go = new GameObject("!ftraceLightmaps") { hideFlags = HideFlags.HideInHierarchy }; EditorSceneManager.MoveGameObjectToScene(go, scene); }
         var s = go.GetComponent<ftLightmapsStorage>(); if (!s) s = go.AddComponent<ftLightmapsStorage>();
-        BakerySettingsGuard.Restore(); BakerySettingsGuard.Fill(s); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(scene); File.WriteAllText("output/village/bake_state.txt", "started " + DateTime.Now.ToString("HH:mm:ss"));
+        BakerySettingsGuard.Restore(); BakerySettingsGuard.Fill(s); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(scene); Directory.CreateDirectory("output/" + S.Id); File.WriteAllText(Log, "started " + DateTime.Now.ToString("HH:mm:ss"));
         var w = EditorWindow.GetWindow<ftRenderLightmap>(); w.LoadRenderSettings(); EditorApplication.delayCall += () => w.RenderButton(false); return "bake asked for";
     }
     public static string State() { var m = LightmapSettings.lightmaps; return "busy " + ftRenderLightmap.bakeInProgress + " lightmaps " + m.Length + " files " + (Directory.Exists(L) ? Directory.GetFiles(L, "*_final.hdr").Length : 0) + " first " + (m.Length > 0 && m[0].lightmapColor ? AssetDatabase.GetAssetPath(m[0].lightmapColor) + " " + m[0].lightmapColor.width + " " + m[0].lightmapColor.format : "none"); }
@@ -53,15 +66,17 @@ public static class AlpLight {
     }
     public static string Finish() {
         var v = Village; var maps = LightmapSettings.lightmaps; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
-        for (int i = 0; i < 25; i++) {
+        var glow = GameObject.Find("Light"); if (glow) foreach (var r in glow.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
+        for (int i = 0; i < S.N; i++) {
             var id = i.ToString("00"); var ground = v.Find("Terrain/Terrain_" + id).GetComponent<MeshRenderer>(); var sec = v.Find("Far/Section_" + id);
             var ft = sec.Find("FarTerrain_" + id).GetComponent<MeshRenderer>(); ft.lightmapIndex = ground.lightmapIndex; ft.lightmapScaleOffset = ground.lightmapScaleOffset; if (ground.lightmapIndex < 0 || ground.lightmapIndex > 60000) log += " no light on ground " + id;
+            { var bn = v.Find("Basalt/Basalt_" + id); var bf = sec.Find("FarBasalt_" + id); if (bn && bf) { var a = bn.GetComponent<MeshRenderer>(); var b = bf.GetComponent<MeshRenderer>(); b.lightmapIndex = a.lightmapIndex; b.lightmapScaleOffset = a.lightmapScaleOffset; } }
             foreach (var (far, near) in new[] { ("FarRocks_", "Rocks/Rocks_"), ("FarStuff_", "Props/Props_") }) {
                 var f = sec.Find(far + id); var q = v.Find(near + id); if (!f || !q) continue; var r = q.GetComponent<MeshRenderer>(); if (r.lightmapIndex < 0 || r.lightmapIndex > 60000) { log += " no light on " + q.name; continue; }
                 if (!read.TryGetValue(r.lightmapIndex, out var pic)) read[r.lightmapIndex] = pic = Read(AssetDatabase.GetAssetPath(maps[r.lightmapIndex].lightmapColor));
                 var m = f.GetComponent<MeshFilter>().sharedMesh; var from = q.GetComponent<MeshFilter>().sharedMesh; Vector3[] a = from.vertices, an = from.normals, b = m.vertices, bn = m.normals; var uv = from.uv2;
-                var src = AssetDatabase.LoadAllAssetsAtPath(V + (far == "FarRocks_" ? "VillageRocksFar.fbx" : "VillageFar.fbx")).OfType<Mesh>().First(z => z.name == far + id).colors; var o = new Color[b.Length]; var st = r.lightmapScaleOffset;
-                var cells = new Dictionary<Vector3Int, List<int>>(); const float S = 2f; Vector3Int Cell(Vector3 z) => Vector3Int.FloorToInt(z / S);
+                var src = AssetDatabase.LoadAllAssetsAtPath(V + S.Name + (far == "FarRocks_" ? "RocksFar.fbx" : "Far.fbx")).OfType<Mesh>().First(z => z.name == far + id).colors; var o = new Color[b.Length]; var st = r.lightmapScaleOffset;
+                var cells = new Dictionary<Vector3Int, List<int>>(); const float Side = 2f; Vector3Int Cell(Vector3 z) => Vector3Int.FloorToInt(z / Side);
                 for (int k = 0; k < a.Length; k++) { var c = Cell(a[k]); if (!cells.TryGetValue(c, out var li)) cells[c] = li = new List<int>(); li.Add(k); }
                 for (int k = 0; k < b.Length; k++) {
                     var c0 = Cell(b[k]); int R = 1; var total = Color.black; float wsum = 0;

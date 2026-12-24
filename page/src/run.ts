@@ -9,6 +9,7 @@ export interface Course {
     line: number[][]; // [x, y, z] down the race line
     lips?: P[]; // edges worth jumping off
     ice?: number[][][]; // each patch as [z, x, half width] points down the hill
+    lava?: number[][][]; // the same for lava
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
@@ -53,8 +54,10 @@ export class Run {
         return out;
     }
     // on bare ice? Judged by where the rider is, as the snow has no other way to say it
-    onIce(at: P): boolean {
-        return (this.course.ice ?? []).some(patch => patch.some(([z, x, half], i) => {
+    onIce(at: P): boolean { return this.within(this.course.ice, at); }
+    onLava(at: P): boolean { return this.within(this.course.lava, at); }
+    private within(patches: number[][][] | undefined, at: P): boolean {
+        return (patches ?? []).some(patch => patch.some(([z, x, half], i) => {
             const b = patch[i + 1]; if (!b || at.z < z || at.z >= b[0]) return false;
             const t = (at.z - z) / (b[0] - z); return Math.abs(at.x - x - (b[1] - x) * t) < half;
         }));

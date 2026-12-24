@@ -1,0 +1,161 @@
+"""The mountains on the hut's map table as one mesh that turns from one into the other: every corner knows its height on both.
+python tools/table_map.py      writes output/hub/map/TableMap.bin (HutBuild.Table makes the mesh of it), and in Assets/Alpspace/Hub/Textures
+TableMap.png (left the Village Run, right Ember Bowl, lava in alpha) and TableName.png (their names, one under the other)"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy import ndimage as ndi
+from scipy.spatial import Delaunay
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import ember_table as ET  # noqa: E402
+import hub_tex as HT  # noqa: E402
+
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Assets/Alpspace/Hub/Textures"
+WORK = ROOT / "output/hub/map"
+WORK.mkdir(parents=True, exist_ok=True)
+MR, N, S = 1.10, 560, 1024
+NAMES = ["VILLAGE RUN", "EMBER BOWL"]
+g = (np.arange(N) + .5) / N * 2 * MR - MR
+X, Y = np.meshgrid(g, g)  # x to the right, y towards the door
+RAD = np.hypot(X, Y)
+
+# heights, both level at the rim
+kept = {}
+HT.put = lambda name, c, a: kept.update({name: c})
+HT.R["mount"] = dict(HT.R["mount"], w=S, h=S)
+HT.mount()
+z = np.load(ROOT / "output/hub/corner/table_model.npz")
+village = ndi.gaussian_filter(z["h"], .7)
+ember = ET.height(X / MR * ET.R, Y / MR * ET.R) * MR / ET.R
+edge = np.clip((1.095 - RAD) / .05, 0, 1)
+edge = edge * edge * (3 - 2 * edge)
+H = [h * edge + .006 * (1 - edge) for h in (village, ember)]
+
+
+def at(h, x, y):
+    x, y = (np.atleast_1d(np.asarray(q, float)) for q in (x, y))
+    q = ndi.map_coordinates(h, [(y + MR) / (2 * MR) * N - .5, (x + MR) / (2 * MR) * N - .5], order=1, mode="nearest")
+    return q if len(q) > 1 else float(q[0])
+
+
+# corners where either mountain needs them most
+ring = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+P = np.concatenate([np.stack([np.cos(ring), np.sin(ring)], 1) * MR, [[0, 0]], np.stack([np.cos(ring[::4] + .1), np.sin(ring[::4] + .1)], 1) * .6])
+inside = RAD < MR - .02
+Q = np.stack([X[inside], Y[inside]], 1)
+truth = [h[inside] for h in H]
+for turn in range(60):
+    tri = Delaunay(P)
+    s = tri.find_simplex(Q)
+    T = tri.transform[s]
+    b = np.einsum("nij,nj->ni", T[:, :2], Q - T[:, 2])
+    b = np.concatenate([b, 1 - b.sum(1, keepdims=True)], 1)
+    err = np.max([np.abs((at(h, *P.T)[tri.simplices[s]] * b).sum(1) - t) for h, t in zip(H, truth)], 0)
+    e = np.zeros((N, N), np.float32)
+    e[inside] = err
+    peaks = (e == ndi.maximum_filter(e, 9)) & (e > 0)
+    j, i = np.nonzero(peaks)
+    o = np.argsort(-e[j, i])[: min(90, 3000 - len(P))]
+    if not len(o):
+        break
+    P = np.concatenate([P, np.stack([g[i[o]], g[j[o]]], 1)])
+tri = Delaunay(P).simplices
+a, b, c = P[tri[:, 0]], P[tri[:, 1]], P[tri[:, 2]]
+cross = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]
+tri = tri[np.abs(cross) > 1e-7]
+cross = cross[np.abs(cross) > 1e-7]
+tri[cross > 0] = tri[cross > 0][:, ::-1]  # seen from above, clockwise as Unity wants it
+print("corners", len(P), "triangles", len(tri), "worst miss mm", round(float(err.max()) * 1000, 1))
+
+
+def normals(h):
+    dy, dx = np.gradient(ndi.gaussian_filter(h, 1.5), g[1] - g[0])
+    n = np.stack([-at(dx, *P.T), np.ones(len(P)), -at(dy, *P.T)], 1)
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
+
+
+hA, hB = at(H[0], *P.T), at(H[1], *P.T)
+nA, nB = normals(H[0]), normals(H[1])
+uv = np.stack([P[:, 0] / (2 * MR) + .5, P[:, 1] / (2 * MR) + .5], 1)
+V = [np.concatenate([[p[0], ha, p[1]], na, u, [hb], [nb[0], nb[2]]]) for p, ha, hb, na, nb, u in zip(P, hA, hB, nA, nB, uv)]
+F = [list(t) for t in tri]
+# the houses and the hut on the village's mountain; they sink into the other one. Their colours stand in the picture's unused corners.
+SWATCH = {"wall": (.02, .02), "roof": (.05, .02), "flag": (.02, .05), "pole": (.05, .05)}
+COL = {"wall": (112, 74, 46), "roof": (236, 240, 248), "flag": (232, 40, 44), "pole": (190, 160, 96)}
+
+
+def solid(corners, faces, colour, lowA, lowB):
+    for f in faces:
+        q = np.array([corners[k] for k in f], float)
+        n = np.cross(q[1] - q[0], q[2] - q[0])
+        n /= np.linalg.norm(n) + 1e-9
+        k = len(V)
+        for p in q:
+            V.append(np.concatenate([[p[0], p[1] + lowA, p[2]], n, SWATCH[colour], [p[1] + lowB], [n[0], n[2]]]))
+        F.extend([[k, k + m, k + m + 1] for m in range(1, len(q) - 1)])
+
+
+def house(x, y, turn, s):
+    r = np.radians(turn)
+    spin = lambda p: (x + (p[0] * np.cos(r) + p[2] * np.sin(r)) * s, p[1] * s, y + (-p[0] * np.sin(r) + p[2] * np.cos(r)) * s)  # noqa: E731
+    lA, lB = float(at(H[0], x, y)), float(at(H[1], x, y)) - .06
+    box = [spin((i * .5, h, k * .7)) for h in (-.3, .55) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    solid(box, [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], "wall", lA, lB)
+    top = [spin(p) for p in ((-.65, .45, -.85), (0, 1.05, -.85), (.65, .45, -.85), (-.65, .45, .85), (0, 1.05, .85), (.65, .45, .85))]
+    solid(top, [[0, 3, 4, 1], [1, 4, 5, 2], [0, 1, 2], [5, 4, 3]], "roof", lA, lB)
+
+
+def flag(x, y, there):
+    low = [float(at(h, x, y)) - (0 if k == there else .07) for k, h in enumerate(H)]
+    w = .0013
+    solid([(x - w, 0, y), (x - w, .042, y), (x + w, .042, y), (x + w, 0, y)], [[0, 1, 2, 3], [3, 2, 1, 0]], "pole", *low)
+    solid([(x, .026, y), (x, .042, y), (x + .022, .034, y)], [[0, 1, 2], [2, 1, 0]], "flag", *low)
+
+
+course = json.loads((ROOT / "Assets/Alpspace/Village/course.json").read_text(encoding="utf-8"))
+sc, top = float(z["scale"]), float(z["top"])
+spot = lambda wx, wz: (-wx / sc, top - wz / sc)  # noqa: E731
+house(*spot(0, 0), 0, .036)
+for q in course["houses"][:12]:
+    c = min(course["line"], key=lambda p: abs(p[2] - q[0]))
+    house(*spot(c[0] + q[1], q[0]), q[2], .017)
+for q in course["gates"][::2]:
+    flag(*spot(q["position"][0], q["position"][2]), 0)
+for s in np.linspace(.12, 1, 5):
+    a_, r_ = ET.RUN(s)
+    flag(r_ * np.cos(a_) * MR / ET.R, r_ * np.sin(a_) * MR / ET.R, 1)
+V, F = np.array(V, np.float32), np.array(F, np.int32)
+(WORK / "TableMap.bin").write_bytes(struct.pack("<2i", len(V), len(F)) + V.tobytes() + F.tobytes())
+print("whole mesh", V.shape, F.shape, "highest", V[:, 1].max(), V[:, 8].max())
+
+# the picture: row 0 of an image is the top, which is the side towards the door
+light = lambda h: cv2.resize(np.clip(1 + sum(k * d for k, d in zip((-.25, .35), np.gradient(h, g[1] - g[0]))), .66, 1.16).astype(np.float32), (S, S), interpolation=cv2.INTER_CUBIC)  # noqa: E731
+left = np.clip(kept["mount"], 0, 1)  # linear, already with its top row up
+left = (np.clip(HT.enc(np.clip(left * light(village)[::-1, :, None] ** 1.6, 0, 1)), 0, 1) * 255 + .5).astype(np.uint8)
+pic, lava = ET.paint()
+right = cv2.resize(pic[::-1], (S, S), interpolation=cv2.INTER_AREA)
+glow = (cv2.resize(lava[::-1].astype(np.float32), (S, S), interpolation=cv2.INTER_AREA) * 255).astype(np.uint8)
+for k, (u, v) in SWATCH.items():
+    x0, x1, y0, y1 = (int(q * S) for q in (u - .014, u + .014, 1 - v - .014, 1 - v + .014))
+    left[max(y0, 0):y1, max(x0, 0):x1] = right[max(y0, 0):y1, max(x0, 0):x1] = COL[k]
+    glow[max(y0, 0):y1, max(x0, 0):x1] = 0
+sheet = np.concatenate([np.dstack([left, np.zeros((S, S), np.uint8)]), np.dstack([right, glow])], 1)
+Image.fromarray(sheet, "RGBA").save(OUT / "TableMap.png")
+
+# the names, painted on the plate; they roll like a drum
+w, h = 1024, 256
+name = Image.new("RGB", (w, h * len(NAMES)), (17, 22, 36))
+d = ImageDraw.Draw(name)
+font = lambda s: ImageFont.truetype(str(ROOT / "Assets/ThirdParty/Anton/Anton.ttf"), s)  # noqa: E731
+for i, n in enumerate(NAMES):
+    d.text((w / 2, h * i + 98), n, font=font(136), fill=(255, 236, 190), anchor="mm")
+    d.text((w / 2, h * i + 212), f"MOUNTAIN  {i + 1} / {len(NAMES)}", font=font(44), fill=(255, 176, 64), anchor="mm")
+name.save(OUT / "TableName.png")

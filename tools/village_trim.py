@@ -80,6 +80,9 @@ for k, (ground, ink) in enumerate((((232, 48, 36), (250, 246, 236)), ((250, 248,
     big = big.resize((128, 256), Image.LANCZOS).convert("RGBA")
     big.putalpha(0)
     sheet.paste(big, (x + k * 128, y))
+from chalet_trim import paste  # the buildings' walls, windows and firewood
+
+paste(sheet)
 sheet.save(OUT / "Trim.png")
 
 # trees: cut out of magenta, colour spill removed, three in one atlas

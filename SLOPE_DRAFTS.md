@@ -218,7 +218,7 @@ one hidden view per slope that opens at once, and calm after hard parts. Read fo
 
 ## Building one
 
-- `tools/village_build.py` is written for the Village Run; it needs a version that takes a course file.
+- `tools/slope_build.py` builds any mountain from a course file and a dress file; Ember Bowl was the first (see ALPSPACE.md, The mountains).
 - Caves, bridges, pipes and the trunk need ridden surfaces of their own beside the height map.
 - The world allows about 790 m of drop. Cloudbreak Ridge uses 780.
 - Nothing was downloaded. Make models and textures with our own scripts first, then CC0, then CC BY.

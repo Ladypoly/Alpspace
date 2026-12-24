@@ -1,0 +1,27 @@
+// The mountains to choose from. Each has its own place, sky, course, medal times and records.
+// They stand 3 km apart, so riders on different ones never meet; positions in a course are seen from that mountain's own start.
+import type { Course, P } from "./run.ts";
+
+export type SlopeId = "village" | "ember";
+export interface Slope {
+    id: SlopeId;
+    index: number; // what the scene's graphs and the other pages know it by
+    name: string;
+    at: P; // where it stands, seen from the first one
+    course: Course;
+    pace: { seconds: number; z: number[] };
+    times: readonly [number, number, number]; // bronze, silver, gold
+    homes: number[][]; // where each board waits
+    ghosts: string; // its pace riders' graph
+}
+interface CourseFile {
+    start: number; finish: number; at?: number[]; line: number[][]; ice?: number[][][]; lava?: number[][][]; bells: number[][];
+    gates: { position: number[]; half: number; yaw: number }[]; checkpoints: { position: number[]; yaw: number }[]; lips: { position: number[] }[];
+}
+const point = ([x, y, z]: number[]): P => ({ x, y, z });
+export const readCourse = (f: CourseFile): Course => ({
+    start: f.start, finish: f.finish, line: f.line, ice: f.ice, lava: f.lava,
+    gates: f.gates.map(g => ({ ...g, position: point(g.position) })), checkpoints: f.checkpoints.map(c => ({ ...c, position: point(c.position) })),
+    bells: f.bells.map(point), lips: f.lips.map(l => point(l.position)),
+});
+export const placeOf = (f: { at?: number[] }): P => point(f.at ?? [0, 0, 0]);

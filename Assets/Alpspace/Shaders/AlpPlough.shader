@@ -27,7 +27,7 @@ SubShader {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             half3 a = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.ws.xz * .714).rgb, b = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.ws.zx * 1.9 + .37).rgb;
             half3 n = normalize(i.n); half open = a.b * (.6 + .4 * b.b), sun = saturate(dot(n, ALP_SUN) * .55 + .19) * (a.g * 1.35 + b.g * .65) * i.k.y;
-            half3 c = half3(1.02, .80, .55) * min(sun, 1) + half3(.19, .26, .45) * (.45 + .6 * open);
+            half3 c = ALP_SUNLIGHT * 1.05 * min(sun, 1) + ALP_SHADELIGHT * 1.08 * (.45 + .6 * open);
             half solid = i.k.x * 1.25 + (a.r - .5) * .9 + (b.r - .5) * .3;
             return half4(c, smoothstep(.38, .52, solid));
         }

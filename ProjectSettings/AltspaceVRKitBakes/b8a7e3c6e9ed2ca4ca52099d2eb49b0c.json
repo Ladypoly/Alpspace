@@ -1,0 +1,514 @@
+{
+    "lightmaps": [
+        "file:0e43ae29eeb4d7824cd5362c20db9b84",
+        "file:7048a16e697188bc908a63b33ddb8ed6",
+        "file:4f8d0102f1f9bbda3ee3b1591a20d7a3",
+        "file:eb3bac04e832d0f73c36e5d393d2dff6",
+        "file:5d4c2aac13fd6837943383e2f1885ea7",
+        "file:4ea6372f26d8e8ab9ee5610bf2606f08",
+        "file:6b0aa751ad7b5be0430ea11a53d81df2",
+        "file:5022778fb6abef612f6f1b3e8c52968f",
+        "file:39eecabc886dde2f1f0eaafd03bba4f4",
+        "file:38f81c4d1e34f1fcca2879dbcbf0d8e5",
+        "file:d440511ba7e486f1b6c16d5e7378a599",
+        "file:4ea252c313decd94793df4597a242be0",
+        "file:11fa67e82b76c4e5fec6077bc4cb72e8",
+        "file:d22d389cb924cdb948ecbbc35bd3fd20",
+        "file:1eb4fb4f476a53a84809c1813e5b23eb",
+        "file:38e9d9c6744a7389929040efcce7aa5f",
+        "file:4dcfccee3eec49c343940eaf7eb1c039",
+        "file:84a61a5d88d13b6df7242585ad335b0d",
+        "file:32d5acadb6c993fcbc95787660cff69b",
+        "file:7004b27d6fe8167242d5f721ca921986",
+        "file:4c62994391980ebd7a574c09ffe0524d",
+        "file:070e51f870dfaec94953a69b74905ce8",
+        "file:549d656f9b4345edb4362ef4cef7a6d9",
+        "file:ba554f244a6a089dbebeb32d47ab9f09",
+        "file:a51570c23bd853f78f22af410cf32703",
+        "file:87a4d6113889e0930e3174b91f97fc41",
+        "file:9727ec776d12275cf99bf0a769e791e7",
+        "file:03ce7375a488f1ab6dd20f07eb05ad38",
+        "file:74c22a58e04a254f7ead99c0dd36bcb2",
+        "file:1ae665586bd06db3747f21d11f30dfd3",
+        "file:db40320646f54398fa8c2d5f38067a24",
+        "file:5573b27ae7516ed4e87bf636619c9ead",
+        "file:e072a2285aa52eaacebeeb8219236905",
+        "file:dc0bb4e2349b7b9a3ec86abaad59eef8",
+        "file:21c940ec18975a5b3c8f6bd51cbf4d48",
+        "file:99d0b3db8b9a4befbd8a7bbb551edd66",
+        "file:a8c55581fa0fe5efa881855ab2f91fc1",
+        "file:a120b2fe1a6d8168b6b5126d55d3cb95",
+        "file:3cceac690632a64b26e9b39c0d156281",
+        "file:5f1e13e162d85695af66f5f1dfa075a8",
+        "file:9db7a830b333c96276db0af1810b872a",
+        "file:683041419605ba93c249ce64b24ac511",
+        "file:55d5e4e73f04aacb1d11ea2dc17c3fac",
+        "file:15e092a5309e2f3fff8f2f0a7284f839",
+        "file:4f10e354d6800cded2061bac115b478a",
+        "file:cd78727d376ce10ff205d39da527e538",
+        "file:866e2cf2f5047571d2b6d27c04030564",
+        "file:f71fc12fdd1dca6818fb835a4365c00c",
+        "file:8e06e103a09713249fb0823b5e33a022",
+        "file:6301194f1d405bc3d74559fd4a7006f4",
+        "file:1d330f86475940f0236c1b4ca5d17254",
+        "file:c05b3e07c3016cacb5b340c53b78bf1b",
+        "file:98893234771fda3c8876aa1b23f4f9f8",
+        "file:80da4fd69199059a631b77c202b8c657",
+        "file:cd7f15c6eb5ded7b1fa28ab67c3607d9",
+        "file:fca7457d77c070b9208f70da813f225a",
+        "file:bf5f88b4a1eb022f6ca0fcf4e17d4530",
+        "file:dea21ba973e4e33b0bc2e72a2a3ce5e2",
+        "file:1ea6406745b2ee95e582aeb6a7bff545",
+        "file:db6131ec626d59873b9db7f94398c2ab",
+        "file:07bd4cd78bef5586b402529db032ebfc",
+        "file:835660497ba5e0bbb84f902ff0986c4f",
+        "file:02472154a951f69fc21f6222dc353092",
+        "file:c0d9a0049d347f8a078bdc7cf40d6da2",
+        "file:1669778473cf869314a60c433a8d121c",
+        "file:a5c362c10b99871ecf468de60cc9402e",
+        "file:07f1e5ed70cf5b92d9570034a9aee98e",
+        "file:a0c4cd8d4860172b6c77c710ca582681",
+        "file:598856b6e29af503df697150f9dd5a43",
+        "file:901b959fad5f35240a331f0165bf2d71",
+        "file:549e56afe9d8a70ee5c7106ea33cf736",
+        "file:af0bc80e68ba947316988eae0eb0a55a"
+    ],
+    "baked": [
+        {
+            "path": "Ember/Terrain/Terrain_00",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_00 2520"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_01",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_01 2212"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_02",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_02 1680"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_03",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_03 1538"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_04",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_04 3231"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_05",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_05 2945"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_06",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_06 2687"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_07",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_07 2285"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_08",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_08 2163"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_09",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_09 2865"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_10",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_10 3029"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_11",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_11 3017"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_12",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_12 3254"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_13",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_13 2535"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_14",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_14 2942"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_15",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_15 2909"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_16",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_16 2974"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_17",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_17 2292"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_18",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_18 2127"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_19",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_19 2026"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_20",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_20 2068"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_21",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_21 2146"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_22",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_22 1952"
+        },
+        {
+            "path": "Ember/Terrain/Terrain_23",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_23 1686"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_00",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_00 3676"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_01",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_01 4451"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_02",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_02 8535"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_03",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_03 11404"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_04",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_04 6559"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_05",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_05 1228"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_06",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_06 3431"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_07",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_07 6510"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_08",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_08 5919"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_09",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_09 8520"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_10",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 3544"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_11",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_11 4046"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_12",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 6294"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_13",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_13 6830"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_14",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_14 5773"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_15",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 5962"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_16",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 5383"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_17",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_17 10272"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_18",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_18 6392"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_19",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_19 5346"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_20",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_20 3998"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_21",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_21 3406"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_22",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_22 2148"
+        },
+        {
+            "path": "Ember/Rocks/Rocks_23",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_23 2536"
+        },
+        {
+            "path": "Ember/Props/Props_00",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_00 5160"
+        },
+        {
+            "path": "Ember/Props/Props_01",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_01 7647"
+        },
+        {
+            "path": "Ember/Props/Props_03",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_03 200"
+        },
+        {
+            "path": "Ember/Props/Props_04",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 11744"
+        },
+        {
+            "path": "Ember/Props/Props_06",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_06 7108"
+        },
+        {
+            "path": "Ember/Props/Props_07",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_07 9236"
+        },
+        {
+            "path": "Ember/Props/Props_08",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_08 7554"
+        },
+        {
+            "path": "Ember/Props/Props_09",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_09 13447"
+        },
+        {
+            "path": "Ember/Props/Props_10",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_10 2940"
+        },
+        {
+            "path": "Ember/Props/Props_11",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_11 2332"
+        },
+        {
+            "path": "Ember/Props/Props_12",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_12 200"
+        },
+        {
+            "path": "Ember/Props/Props_14",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_14 13749"
+        },
+        {
+            "path": "Ember/Props/Props_15",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_15 3340"
+        },
+        {
+            "path": "Ember/Props/Props_16",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_16 1176"
+        },
+        {
+            "path": "Ember/Props/Props_17",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_17 1096"
+        },
+        {
+            "path": "Ember/Props/Props_18",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_18 1792"
+        },
+        {
+            "path": "Ember/Props/Props_20",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_20 1352"
+        },
+        {
+            "path": "Ember/Props/Props_21",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_21 3568"
+        },
+        {
+            "path": "Ember/Props/Props_22",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_22 46310"
+        },
+        {
+            "path": "Ember/Props/Props_23",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_23 45811"
+        },
+        {
+            "path": "Ember/Trees/Trees_01",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_01 144"
+        },
+        {
+            "path": "Ember/Trees/Trees_02",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_02 192"
+        },
+        {
+            "path": "Ember/Trees/Trees_03",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_03 900"
+        },
+        {
+            "path": "Ember/Trees/Trees_04",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_04 264"
+        },
+        {
+            "path": "Ember/Trees/Trees_05",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_05 216"
+        },
+        {
+            "path": "Ember/Trees/Trees_06",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_06 432"
+        },
+        {
+            "path": "Ember/Trees/Trees_07",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_07 744"
+        },
+        {
+            "path": "Ember/Trees/Trees_08",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 144"
+        },
+        {
+            "path": "Ember/Trees/Trees_09",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 588"
+        },
+        {
+            "path": "Ember/Trees/Trees_10",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_10 216"
+        },
+        {
+            "path": "Ember/Trees/Trees_11",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_11 228"
+        },
+        {
+            "path": "Ember/Trees/Trees_12",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_12 192"
+        },
+        {
+            "path": "Ember/Trees/Trees_13",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 516"
+        },
+        {
+            "path": "Ember/Trees/Trees_14",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 552"
+        },
+        {
+            "path": "Ember/Trees/Trees_15",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 696"
+        },
+        {
+            "path": "Ember/Trees/Trees_16",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 696"
+        },
+        {
+            "path": "Ember/Trees/Trees_17",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 864"
+        },
+        {
+            "path": "Ember/Trees/Trees_18",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 648"
+        },
+        {
+            "path": "Ember/Trees/Trees_19",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1128"
+        },
+        {
+            "path": "Ember/Trees/Trees_20",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 600"
+        },
+        {
+            "path": "Ember/Trees/Trees_21",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 348"
+        },
+        {
+            "path": "Ember/Trees/Trees_22",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1008"
+        },
+        {
+            "path": "Ember/Trees/Trees_23",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_23 504"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_00",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_00 4694"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_02",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_02 12230"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_03",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_03 10610"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_04",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_04 11358"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_05",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_05 4248"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_06",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_06 2376"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_07",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_07 9710"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_08",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_08 13942"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_09",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_09 3286"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_12",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_12 3418"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_13",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_13 3034"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_14",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_14 3530"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_15",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_15 3418"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_16",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_16 3100"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_17",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_17 11510"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_18",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_18 10592"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_19",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_19 3398"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_20",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_20 7666"
+        }
+    ]
+}

@@ -5,21 +5,23 @@
 // One look for the whole mountain: light from the lightmap Bakery made, golden haze out. No realtime lights, no shadow maps.
 #define ALP_SUN float3(-0.5505, 0.4204, 0.7206)
 float _AlpWind; // extra wind in metres, 0 is normal
+float _AlpMood; // the air: 0 golden day, 1 the volcano at nightfall. Set for all shaders at once by the graph in Game/AL_Air
+half3 AlpMix(half3 day, half3 ember) { return lerp(day, ember, _AlpMood); }
 
 half3 AlpSky(float3 d)
 {
     half up = saturate(d.y);
     half s = saturate(dot(d, ALP_SUN));
-    half3 c = lerp(half3(.74, .72, .78), half3(.30, .50, .86), smoothstep(-.02, .24, d.y));
-    c = lerp(c, half3(.035, .125, .43), smoothstep(.10, .75, up));
+    half3 c = lerp(AlpMix(half3(.74, .72, .78), half3(.40, .115, .085)), AlpMix(half3(.30, .50, .86), half3(.135, .048, .105)), smoothstep(-.02, .24, d.y));
+    c = lerp(c, AlpMix(half3(.035, .125, .43), half3(.020, .015, .052)), smoothstep(.10, .75, up));
     half2 az = normalize(half2(d.x, d.z) + 1e-4);
     half toward = saturate(dot(az, normalize(ALP_SUN.xz)) * .5 + .5);
-    c = lerp(c * lerp(half3(.66, .74, .98), half3(1.22, 1.02, .82), toward), c, smoothstep(.05, .5, up)); // warm towards the sun, blue away from it
+    c = lerp(c * AlpMix(lerp(half3(.66, .74, .98), half3(1.22, 1.02, .82), toward), lerp(half3(.50, .52, .92), half3(1.55, 1.15, .72), toward)), c, smoothstep(.05, .5, up)); // warm towards the sun, blue away from it
     s *= s; s *= s; s *= s;
-    c += half3(1.0, .55, .24) * s * .55;
+    c += AlpMix(half3(.55, .3025, .132), half3(.42, .13, .035)) * s;
     return c;
 }
-half3 AlpHaze(float3 d) { d.y = d.y * .35 + .015; return AlpSky(normalize(d)) * half3(.94, .96, 1.0); }
+half3 AlpHaze(float3 d) { d.y = d.y * .35 + .015; return AlpSky(normalize(d)) * AlpMix(half3(.94, .96, 1.0), half3(.80, .80, .92)); }
 
 // rgb haze colour, a amount
 half4 AlpFog(float3 ws)
@@ -44,7 +46,8 @@ half3 AlpBakedLight(float2 uv)
     return half3(.62, .62, .66);
 #endif
 }
-#define ALP_SUNLIGHT half3(.96, .77, .53)
+#define ALP_SUNLIGHT AlpMix(half3(.96, .77, .53), half3(.70, .335, .165))
+#define ALP_SHADELIGHT AlpMix(half3(.17, .24, .43), half3(.105, .105, .235))
 #define ALP_FARLIGHT 1.5 // far meshes carry the lightmap's light in their vertex colours, divided by this
 float3 AlpSway(float3 ws, half w, float speed)
 {

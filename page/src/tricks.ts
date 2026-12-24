@@ -116,6 +116,7 @@ export class Scorer {
         const name = (side ? "Boardslide" : "50-50") + (seconds > 3 ? " Marathon" : "");
         return this.add(name, Math.round((150 + 420 * seconds) / 10) * 10, 2, now, false);
     }
+    lava(seconds: number, now: number): Landed | null { return seconds < .35 ? null : this.add("Lava Surf", Math.round((120 + 380 * seconds) / 10) * 10, 2, now, false); }
     crash(): "crash" { this.kept = this.pot; this.score += this.pot; this.pot = this.mult = 0; return "crash"; }
     // points banked by a combo that has just ended, else 0
     settle(now: number, end = false): number {
@@ -130,24 +131,28 @@ export class Scorer {
 export type Medal = 0 | 1 | 2 | 3;
 export const MEDALS = ["", "BRONZE", "SILVER", "GOLD"] as const;
 export const RACE_MEDALS = [165, 135, 115] as const; // seconds: the pace riders keep exactly these
+export const EMBER_MEDALS = [125, 98, 84] as const;
 export const TRICK_MEDALS = [20000, 100000, 250000] as const;
-export const raceMedal = (seconds: number): Medal => (seconds <= RACE_MEDALS[2] ? 3 : seconds <= RACE_MEDALS[1] ? 2 : seconds <= RACE_MEDALS[0] ? 1 : 0);
+export const raceMedal = (seconds: number, times: readonly [number, number, number] = RACE_MEDALS): Medal => (seconds <= times[2] ? 3 : seconds <= times[1] ? 2 : seconds <= times[0] ? 1 : 0);
 export const trickMedal = (score: number): Medal => (score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0);
 
-export interface Progress { career: number; race: number; trick: number; bells: number[]; gear: number; learned: string[] }
-export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [] };
+export interface Best { race: number; trick: number; bells: number[] }
+export interface Progress extends Best { career: number; gear: number; learned: string[]; ember: Best; slope: number } // the first mountain's bests lie at the top, where they were before there was a second
+export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ember: { race: 0, trick: 0, bells: [] }, slope: 0 };
 // gear 0-3 boards, 4-7 skis; the design is gear % 4: Free, Trick, Gold, Race
 export const DESIGNS = ["Glacier", "Yeti", "Phoenix", "Dragon"] as const;
 export const DESIGN_NEEDS = ["", "A bronze medal in Tricks", "Gold in Race and Tricks", "A bronze medal in Race"] as const;
-export const gearOpen = (p: Progress, gear: number) =>
-    [true, trickMedal(p.trick) > 0, p.race > 0 && raceMedal(p.race) === 3 && trickMedal(p.trick) === 3, p.race > 0 && raceMedal(p.race) > 0][gear % 4];
+export function gearOpen(p: Progress, gear: number) { // medals count from any mountain
+    const race = Math.max(raceMedal(p.race || 1e9), raceMedal(p.ember.race || 1e9, EMBER_MEDALS)), trick = Math.max(trickMedal(p.trick), trickMedal(p.ember.trick));
+    return [true, trick > 0, race === 3 && trick === 3, race > 0][gear % 4];
+}
 export const kindOf = (gear: number): Gear => (gear > 3 ? "skis" : "board");
 
 export function readProgress(raw: unknown): Progress {
     const r = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>;
     const n = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(hi, v) : 0);
-    const bells = Array.isArray(r.bells) ? [...new Set(r.bells.filter((b): b is number => Number.isInteger(b) && b >= 0 && b < 64))] : [];
-    const p = { career: n(r.career, 1e9), race: n(r.race, 3600), trick: n(r.trick, 1e9), bells, gear: Math.floor(n(r.gear, 7)), learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
+    const best = (o: Record<string, unknown>): Best => ({ race: n(o.race, 3600), trick: n(o.trick, 1e9), bells: Array.isArray(o.bells) ? [...new Set(o.bells.filter((b): b is number => Number.isInteger(b) && b >= 0 && b < 64))] : [] });
+    const p: Progress = { career: n(r.career, 1e9), ...best(r), ember: best((typeof r.ember === "object" && r.ember ? r.ember : {}) as Record<string, unknown>), slope: n(r.slope, 1) === 1 ? 1 : 0, gear: Math.floor(n(r.gear, 7)), learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
     if (!gearOpen(p, p.gear)) p.gear = 0;
     return p;
 }

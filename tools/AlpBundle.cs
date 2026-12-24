@@ -7,8 +7,8 @@ public static class AlpBundle {
     const string Names = "Assets/Alpspace/bundles.json", State = "output/bundle_state.txt", Out = "SnippetBundles/";
     static void Say(string s) => File.AppendAllText(State, DateTime.Now.ToString("HH:mm:ss ") + s + "\n");
     public static string Make(string which) {
-        var path = which == "slope" ? AlpBuild.V + "VillageRun.prefab" : "Assets/Alpspace/Hub/Hut.prefab"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
-        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
+        var path = which == "hut" ? "Assets/Alpspace/Hub/Hut.prefab" : AlpSlope.All.First(s => s.Key == which).Prefab; if (which != "hut" && AlpSlope.Now.Key != which) return "AlpSlope.Use that mountain first"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
+        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else AlpLight.Finish(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }
     static async void Run(string which, GameObject prefab, string path) {
         EditorApplication.LockReloadAssemblies(); // the platform change wants a script reload; this has to outlive it

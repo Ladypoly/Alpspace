@@ -29,7 +29,7 @@ SubShader {
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             half4 b = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
-            b.rgb *= AlpBakedLight(i.light);
+            half3 a = b.rgb, lit = AlpBakedLight(i.light); b.rgb *= lit;
             half3 n = normalize(i.n);
             float2 side = n.x * n.x > n.z * n.z ? i.ws.zy : i.ws.xy;
             float2 p = n.y > .6 ? i.ws.xz : side;
@@ -44,6 +44,10 @@ SubShader {
             half spark = d.a * smoothstep(.86, 1, glint) * lum;
             half back = pow(saturate(dot(-v, ALP_SUN)), 6);
             snow += half3(1, .86, .66) * spark * 2.2 + half3(1, .62, .34) * back * lum * .12;
+            // the volcano's bare ground: where the picture is dark there is stone. Its own grain breaks the edge, so snow stays lying in the cracks
+            half dark = saturate(1.35 - max(a.r, max(a.g, a.b)) * 5) * _AlpMood, bare = smoothstep(.30, .52, dark + (d.b - .5) * 1.8 + (e.b - .5) * 2.0) * step(.02, dark);
+            half3 stone = half3(.105, .092, .098) * lit * saturate(.60 + (d.b - .5) * 5) * saturate(.62 + (e.b - .5) * 5) * 1.9;
+            snow = lerp(snow, stone, bare);
             // ice: cracks, depth and the sky in it
             half f = 1 - saturate(dot(n, v)); f = f * f;
             half3 ice = b.rgb * (.30 + d.g * .62 + e.g * .42) + i.sky * (.05 + f * .55) * (.35 + lum * .5);

@@ -6,10 +6,13 @@ import { readBeacon, type Beacon } from "../src/heat.ts";
 import { makeTravel } from "../src/travel.ts";
 import { KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
+import { placeOf, readCourse } from "../src/slopes.ts";
+import { EMBER_MEDALS, RACE_MEDALS } from "../src/tricks.ts";
 
 const file = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Village/course.json", import.meta.url), "utf8")), pace = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/pace.json", import.meta.url), "utf8"));
-const P = ([x, y, z]: number[]) => ({ x, y, z });
-const course = { start: file.start, finish: file.finish, gates: file.gates.map((g: { position: number[] }) => ({ ...g, position: P(g.position) })), checkpoints: file.checkpoints.map((c: { position: number[] }) => ({ ...c, position: P(c.position) })), bells: file.bells.map(P), line: file.line, ice: file.ice };
+const ember = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ember/course.json", import.meta.url), "utf8"));
+const slopes = [{ id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(file), pace, times: RACE_MEDALS, homes: [], ghosts: "Pace" }, { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(ember), course: readCourse(ember), pace, times: EMBER_MEDALS, homes: [], ghosts: "PaceE" }];
+const courses = [file, ember];
 const still = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false };
 
 // whole games side by side on one clock: real rules, real words, real travelling; only the app underneath is made up
@@ -24,7 +27,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
     const all = Array.from({ length: n }, (_, i) => {
         const text = new Map<string, string>(), log: string[] = [], sounds: string[] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
         const place = () => ({ ready: () => true, drop() {}, progress: () => 1, load: () => Promise.resolve(true) });
-        const maps = { hut: place(), slope: place() };
+        const maps = { hut: place(), village: place(), ember: place() };
         const world = { get: () => ({}), has: () => true, say(k: string, v: string) { if (text.get(k) === v) return; text.set(k, v); if (v) log.push(`${k}: ${v}`); }, sound: (s: string) => void sounds.push(s), show() {}, place: async () => {}, teleport: async () => {}, buzz() {}, music() {}, pinHands: async () => {} };
         const drop = () => { if (mine === null) return; const was = mine; mine = null; later(120, () => { riders[was] = null; }); game.left(); };
         const mounts = { ride(slot: number) { later(60 + i * 7, () => { if (riders[slot] === null && !away) { riders[slot] = i; later(60, () => { mine = slot; }); } }); }, dismount: () => { const was = mine; mine = null; if (was !== null) { later(120, () => { riders[was] = null; }); void game.left(); } }, steer: (s: typeof still) => void steered.push(s), riding: () => mine, view: (slot: number) => ({ mount: slot, ride: 0, rider: riders[slot] === null ? null : `u${riders[slot]}`, riderName: null, mine: riders[slot] === i, asking: false }) };
@@ -33,7 +36,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
         const travel = makeTravel({ maps, tell() {}, say: world.say, tips: ["A tip"], teleport: async () => {}, wait, carry: move => veil.carry(null, move) }, false);
         const saved = new Map<string, unknown>(), told: [string, number][] = [];
         const game: ReturnType<typeof makeGame> = makeGame({
-            world, course, pace, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
+            world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
             tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, turn: () => i, setGear() {}, ranked() {},
             idle: () => all.filter((_, k) => k !== i && !all[k].gone() && !riders.includes(k)).length,
             shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(JSON.parse(m)) as Beacon); }); },
@@ -53,7 +56,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
     // down the race line, each at a pace of their own
     const at = Array(n).fill(0), down = (speed: number[], until?: (i: number) => boolean) => (i: number) => {
         const { game } = all[i]; if (game.phase() !== "ride" || until?.(i)) return; at[i] += speed[i] / 10;
-        const k = file.line.findIndex((p: number[]) => p[2] > at[i]), p = file.line[k < 0 ? file.line.length - 1 : k]; game.hear("s:200:30:0"); game.hear(`p:${Math.round((p[0] + HUB.x) * 10)}:${Math.round((p[1] + HUB.y) * 10)}:${Math.round((Math.max(at[i], 0) + HUB.z) * 10)}`);
+        const { line, at: off = [0, 0, 0] } = courses[game.slope()], k = line.findIndex((p: number[]) => p[2] > at[i]), p = line[k < 0 ? line.length - 1 : k]; game.hear("s:200:30:0"); game.hear(`p:${Math.round((p[0] + off[0] + HUB.x) * 10)}:${Math.round((p[1] + HUB.y) * 10)}:${Math.round((Math.max(at[i], 0) + HUB.z) * 10)}`);
     };
     return { all, run, press, down, at, phases: () => all.map(p => p.game.phase()), restart: () => at.fill(0), riders, time };
 }
@@ -84,4 +87,13 @@ test("alone in the room the countdown is short, and one slip on the exit button 
 }));
 test("someone in the hut is called to a waiting race, and joins it", { timeout: 60000 }, () => together(2, async r => {
     void r.all[0].game.start(0); await r.run(3000); assert.match(r.all[1].text.get("Welcome")!, /Rider 0: RACE/); void r.all[1].game.start(0); await r.run(20000); assert.deepEqual(r.phases(), ["ride", "ride"]); assert.match(r.all[0].text.get("HudTop")!, / of 2/);
+}));
+test("friends on the other mountain are joined by the same gate, and everything there counts for that mountain", () => together(2, async r => {
+    r.all[0].game.pickSlope(1); void r.all[0].game.start(0); await r.run(4000); assert.match(r.all[1].text.get("Welcome") ?? "", /EMBER BOWL/);
+    void r.all[1].game.start(0); await r.run(30_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.slope()), [1, 1]);
+    await r.run(200_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "done"));
+    const p = r.all[0].game.progress; assert.ok(p.ember.race > 60); assert.equal(p.race, 0); assert.ok(r.all[0].log.some(l => l.includes("YOU WIN"))); assert.ok(r.all[0].told.some(([m, v]) => m === "World:slope" && v === 1)); assert.ok(!r.all[0].log.some(l => l.includes("BACK ON TRACK")));
+}));
+test("a run on one mountain never meets a group on the other", () => together(2, async r => {
+    r.all[0].game.pickSlope(1); void r.all[0].game.start(1); void r.all[1].game.start(1); await r.run(25_000); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);
 }));

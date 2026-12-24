@@ -77,3 +77,8 @@ test("two riders side by side are news once, not every second", () => {
     r.run(30000, (i, t) => { const s = (t - start) / 1000; r.all[i].moved(20 * s + (i ? 12 * Math.sin(s * 2) : 0), 0); });
     const n = r.news[0].filter(e => e.kind === "ahead" || e.kind === "behind").length; assert.ok(n >= 1 && n <= 4, `${n} times`);
 });
+test("a rider whose connection comes and goes is said to be out once", () => {
+    const r = room(3); r.all.forEach(h => h.enter(0, 1)); r.run(1200); r.all.forEach(h => h.seated()); r.run(GATHER + 5000);
+    for (let k = 0; k < 3; k++) { r.here[2] = false; r.run(25000); r.here[2] = true; r.run(4000); }
+    assert.equal(r.news[0].filter(e => e.kind === "gone").length, 1);
+});

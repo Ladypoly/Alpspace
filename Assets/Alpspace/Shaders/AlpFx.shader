@@ -33,7 +33,7 @@ SubShader {
                 half a = lerp(body, smoothstep(.10, .34, body), _Hard);
                 half3 ball = half3(q + (n - .5) * .9, sqrt(max(r, .04)));
                 half lit = saturate(dot(normalize(ball), i.sun.xyz) * .5 + .5);
-                c.rgb *= lerp(half3(.52, .63, .92), half3(1.12, 1.0, .86), lit * lit) + half3(1, .66, .36) * i.sun.w * (1 - r) * 1.1;
+                c.rgb *= lerp(AlpMix(half3(.52, .63, .92), half3(.30, .25, .47)), AlpMix(half3(1.12, 1.0, .86), half3(.95, .56, .42)), lit * lit) + AlpMix(half3(1, .66, .36), half3(.85, .36, .15)) * i.sun.w * (1 - r) * 1.1;
                 c.a *= a;
             } else { c.a *= r * r; }
             return c;

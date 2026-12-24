@@ -3,9 +3,9 @@
 // countdown, and when that one leaves the next takes over with the same time. A lost message is made good by the next one.
 export type HeatMode = 0 | 1; // race, tricks
 type Phase = "gather" | "ride" | "done" | "out";
-export interface Beacon { tag: "alp:heat"; id: string; mode: HeatMode; phase: Phase; left: number; here: boolean; ready: boolean; z: number; time: number; score: number; wins: number; was?: [string, number, number] }
+export interface Beacon { tag: "alp:heat"; id: string; mode: HeatMode; course: number; phase: Phase; left: number; here: boolean; ready: boolean; z: number; time: number; score: number; wins: number; was?: [string, number, number] }
 export interface Rider { uid: string; name: string; phase: Phase; here: boolean; ready: boolean; z: number; time: number; score: number; wins: number; heard: number; left: number }
-interface Heat { id: string; mode: HeatMode; riders: Map<string, Rider>; firstDone: number; settled: boolean }
+interface Heat { id: string; mode: HeatMode; course: number; riders: Map<string, Rider>; firstDone: number; settled: boolean; told: Set<string> }
 export type News =
     | { kind: "go" } | { kind: "joined"; name: string } | { kind: "gone"; name: string } | { kind: "ahead"; name: string } | { kind: "behind"; name: string }
     | { kind: "finished"; name: string; time: number; score: number } | { kind: "final"; place: number; of: number; winner: string; mode: HeatMode };
@@ -18,7 +18,7 @@ const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "n
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
     if (typeof m.id !== "string" || !m.id || m.id.length > 40 || (m.mode !== 0 && m.mode !== 1) || !["gather", "ride", "done", "out"].includes(m.phase as string)) return null;
     const w = m.was, was = Array.isArray(w) && typeof w[0] === "string" && w[0].length <= 40 ? [w[0], num(w[1], 0, 3600, 0), num(w[2], 0, 1e9, 0)] as [string, number, number] : undefined;
-    return { tag: "alp:heat", id: m.id, mode: m.mode, phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
+    return { tag: "alp:heat", id: m.id, mode: m.mode, course: m.course === 1 ? 1 : 0, phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
 }
 // the best first: results, then who is furthest down (or has most points), and whoever left comes last
 export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {
@@ -29,27 +29,27 @@ export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {
 export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string }) {
     const heats = new Map<string, Heat>();
     let mine: Heat | null = null, goAt = 0, opened = 0, said = -1e9, wins = 0, was: Beacon["was"], passed = new Map<string, boolean>(), told = new Map<string, number>(), count = 0, alone = true, news: News[] = [];
-    const heat = (id: string, mode: HeatMode) => { let h = heats.get(id); if (!h) { h = { id, mode, riders: new Map(), firstDone: 0, settled: false }; heats.set(id, h); } return h; };
+    const heat = (id: string, mode: HeatMode, course: number) => { let h = heats.get(id); if (!h) { h = { id, mode, course, riders: new Map(), firstDone: 0, settled: false, told: new Set() }; heats.set(id, h); } return h; };
     const own = () => mine?.riders.get(w.me());
     const waiting = (h: Heat) => [...h.riders.values()].filter(r => r.phase === "gather");
     const left = () => Math.max(0, goAt - w.now());
     const fresh = (phase: Phase): Rider => ({ uid: w.me(), name: "You", phase, here: false, ready: false, z: 0, time: 0, score: 0, wins, heard: w.now(), left: 0 });
     // a waiting group with room in it, the one that starts first
     const leftOf = (h: Heat) => Math.min(...waiting(h).map(r => r.left - (w.now() - r.heard)));
-    const open = (mode: HeatMode) => [...heats.values()].filter(h => h !== mine && h.mode === mode && h.riders.size < GROUP && ![...h.riders.values()].some(r => r.phase === "ride" || r.phase === "done") && waiting(h).length && leftOf(h) > LOCK).sort((a, b) => leftOf(a) - leftOf(b) || (a.id < b.id ? -1 : 1))[0];
+    const open = (mode: HeatMode, course: number) => [...heats.values()].filter(h => h !== mine && h.mode === mode && h.course === course && h.riders.size < GROUP && ![...h.riders.values()].some(r => r.phase === "ride" || r.phase === "done") && waiting(h).length && leftOf(h) > LOCK).sort((a, b) => leftOf(a) - leftOf(b) || (a.id < b.id ? -1 : 1))[0];
 
     function speak(b?: Partial<Beacon>) {
         const r = own(); if (!mine || !r) return;
         said = w.now();
-        w.say({ tag: "alp:heat", id: mine.id, mode: mine.mode, phase: r.phase, left: Math.round(left()), here: r.here, ready: r.ready, z: Math.round(r.z), time: r.time, score: r.score, wins, ...(was ? { was } : {}), ...b });
+        w.say({ tag: "alp:heat", id: mine.id, mode: mine.mode, course: mine.course, phase: r.phase, left: Math.round(left()), here: r.here, ready: r.ready, z: Math.round(r.z), time: r.time, score: r.score, wins, ...(was ? { was } : {}), ...b });
     }
     function join(h: Heat, r: Rider, to: number) { mine?.riders.delete(w.me()); mine = h; h.riders.set(w.me(), r); goAt = to; opened = w.now(); passed = new Map(); }
     // friends: how many others in the room could still come. With none there is nothing to wait for.
-    function enter(mode: HeatMode, friends: number) {
+    function enter(mode: HeatMode, friends: number, course = 0) {
         leave(true); alone = friends <= 0;
-        const h = open(mode);
+        const h = open(mode, course);
         if (h) join(h, fresh("gather"), w.now() + leftOf(h));
-        else join(heat(`${w.me().slice(0, 24)}.${w.stamp?.() ?? Date.now().toString(36)}.${count++}`, mode), fresh("gather"), w.now() + (friends > 0 ? GATHER : 0));
+        else join(heat(`${w.me().slice(0, 24)}.${w.stamp?.() ?? Date.now().toString(36)}.${count++}`, mode, course), fresh("gather"), w.now() + (friends > 0 ? GATHER : 0));
         speak();
     }
     function seated() { const r = own(); if (!r || r.phase !== "gather") return; r.here = true; if (waiting(mine!).length === 1 && (alone || left() < QUICK)) goAt = w.now() + QUICK; speak(); }
@@ -64,6 +64,8 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         mine = null;
     }
 
+    // a rider whose messages come and go is announced once in a group, not at every gap
+    function once(kind: "gone" | "joined", uid: string, name: string) { if (mine!.told.has(kind + uid)) return; mine!.told.add(kind + uid); news.push({ kind, name }); }
     function hear(uid: string, name: string, b: Beacon) {
         if (uid === w.me()) return;
         const now = w.now();
@@ -71,18 +73,18 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         for (const h of heats.values()) { // whoever turns up in another group has left this one, unless they finished here
             if (h.id === b.id) continue; const r = h.riders.get(uid); if (!r || r.phase === "done" || r.phase === "out") continue;
             if (r.phase === "gather") h.riders.delete(uid); else r.phase = "out";
-            if (h === mine) news.push({ kind: "gone", name: r.name });
+            if (h === mine) once("gone", uid, r.name);
         }
-        const h = heat(b.id, b.mode), old = h.riders.get(uid);
+        const h = heat(b.id, b.mode, b.course), old = h.riders.get(uid);
         if (old?.phase === "done") { old.heard = now; old.wins = b.wins; return; }
         if (b.phase === "out") {
             if (!old || old.phase === "out") return;
             if (old.phase === "gather") h.riders.delete(uid); else old.phase = "out";
-            if (h === mine) news.push({ kind: "gone", name }); return;
+            if (h === mine) once("gone", uid, name); return;
         }
         const r: Rider = { uid, name, phase: b.phase === "done" ? "ride" : b.phase, here: b.here, ready: b.ready, z: b.z, time: 0, score: b.score, wins: b.wins, heard: now, left: b.left };
         h.riders.set(uid, r);
-        if (h === mine && !old) news.push({ kind: "joined", name });
+        if (h === mine && !old) once("joined", uid, name);
         if (b.phase === "done") result(h, r, b.time, b.score);
         if (h === mine) follow(r);
         else merge(h);
@@ -92,14 +94,14 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
     function follow(r: Rider) {
         const me = own(); if (!me || me.phase !== "gather") return;
         if (r.phase === "ride") { // they are off already
-            if (me.here) goAt = Math.min(goAt, w.now()); else enter(mine!.mode, 1);
+            if (me.here) goAt = Math.min(goAt, w.now()); else enter(mine!.mode, 1, mine!.course);
             return;
         }
         if (r.uid === lead() && Math.abs(w.now() + r.left - goAt) > 200) goAt = w.now() + r.left;
     }
     // two groups opened in the same moment become one: the one with the higher id moves over, if all of it fits
     function merge(h: Heat) {
-        const me = own(); if (!mine || !me || me.phase !== "gather" || h.mode !== mine.mode || h.id > mine.id || left() < LOCK) return;
+        const me = own(); if (!mine || !me || me.phase !== "gather" || h.mode !== mine.mode || h.course !== mine.course || h.id > mine.id || left() < LOCK) return;
         if (!waiting(h).length || [...h.riders.values()].some(r => r.phase !== "gather") || leftOf(h) < LOCK || h.riders.size + waiting(mine).length > GROUP) return;
         join(h, me, w.now() + leftOf(h)); speak();
     }
@@ -107,7 +109,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
     function tick(): News[] {
         const now = w.now();
         for (const h of heats.values()) {
-            for (const r of h.riders.values()) if (r.uid !== w.me() && r.phase !== "done" && r.phase !== "out" && now - r.heard > SILENT) { if (r.phase === "gather") h.riders.delete(r.uid); else r.phase = "out"; if (h === mine) news.push({ kind: "gone", name: r.name }); }
+            for (const r of h.riders.values()) if (r.uid !== w.me() && r.phase !== "done" && r.phase !== "out" && now - r.heard > SILENT) { if (r.phase === "gather") h.riders.delete(r.uid); else r.phase = "out"; if (h === mine) once("gone", r.uid, r.name); }
             settle(h, now);
             if (h !== mine && (!h.riders.size || [...h.riders.values()].every(r => now - r.heard > WAIT_FOR_LAST * 2))) heats.delete(h.id);
         }
@@ -116,7 +118,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
             me.heard = now; me.wins = wins;
             if (me.phase === "gather") {
                 const all = waiting(mine), ids = all.map(r => r.uid).sort();
-                if (ids.indexOf(w.me()) >= GROUP) { mine.riders.delete(w.me()); const h = heat(`${w.me().slice(0, 24)}.${w.stamp?.() ?? now.toString(36)}.${count++}`, mine.mode); mine = null; join(h, me, now + GATHER); speak(); } // one too many: the next group
+                if (ids.indexOf(w.me()) >= GROUP) { mine.riders.delete(w.me()); const h = heat(`${w.me().slice(0, 24)}.${w.stamp?.() ?? now.toString(36)}.${count++}`, mine.mode, mine.course); mine = null; join(h, me, now + GATHER); speak(); } // one too many: the next group
                 else if (ids[0] === w.me() && left() > LOCK || !me.here) {
                     const coming = all.some(r => !r.here);
                     if (ids[0] === w.me()) {
@@ -158,7 +160,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         // how far down the hill the first rider is in front of me
         behind() { const me = own(); if (!mine || !me || me.phase !== "ride") return 0; return Math.max(0, ...[...mine.riders.values()].filter(r => r.phase === "ride").map(r => r.z - me.z)); },
         // groups still waiting that someone in the hut could join
-        calling: () => ([0, 1] as HeatMode[]).flatMap(mode => { const h = open(mode); return h ? [{ mode, riders: waiting(h).length, left: leftOf(h), name: waiting(h)[0].name }] : []; }),
+        calling: () => ([0, 1] as HeatMode[]).flatMap(mode => [0, 1].flatMap(course => { const h = open(mode, course); return h ? [{ mode, course, riders: waiting(h).length, left: leftOf(h), name: waiting(h)[0].name }] : []; })),
     };
 }
 export type Heats = ReturnType<typeof makeHeats>;

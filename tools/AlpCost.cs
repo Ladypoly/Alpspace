@@ -1,8 +1,8 @@
 using System.Linq; using UnityEngine;
 // What a headset would draw: renderers and triangles inside a Quest 2 sized view, along the run and round the hut. No occlusion counted, avatars not included.
 public static class AlpCost {
-    public static string Run() {
-        var hub = new Vector3(0, 560, -1250); var line = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText("Assets/Alpspace/Village/course.json"))["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
+    public static string Run(string slope) {
+        var hub = new Vector3(slope == "Ember" ? 3000 : 0, 560, -1250); var line = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText($"Assets/Alpspace/{slope}/course.json"))["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
         var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).Select(r => { var m = r.GetComponent<MeshFilter>(); return (r, t: m && m.sharedMesh ? Enumerable.Range(0, m.sharedMesh.subMeshCount).Sum(i => (int)m.sharedMesh.GetIndexCount(i) / 3) : 0, root: r.transform.root.name + "/" + (r.transform.root.childCount > 0 ? r.transform.GetComponentsInParent<Transform>().Reverse().Skip(1).First().name : "")); }).ToArray();
         var lod = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).SelectMany(g => { var l = g.GetLODs(); return l.SelectMany((x, i) => x.renderers.Where(r => r).Select(r => (r, at: g.transform.TransformPoint(g.localReferencePoint), size: g.size * g.transform.lossyScale.x, hi: i == 0 ? 9e9f : l[i - 1].screenRelativeTransitionHeight, lo: x.screenRelativeTransitionHeight))); }).ToLookup(x => x.r);
         bool Shown(Renderer r, Vector3 p) { var g = lod[r].ToArray(); return g.Length == 0 || g.Any(x => { float h = x.size / (2 * Vector3.Distance(p, x.at) * Mathf.Tan(97 * .5f * Mathf.Deg2Rad)); return h >= x.lo && h < x.hi; }); }
