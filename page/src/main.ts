@@ -59,7 +59,10 @@ async function boot() {
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     if (location.hostname === "localhost") await world.teleport({ x: 0, y: .05, z: -12.2 }, 0);
     // the hut first, as that is where everyone arrives; its floor and walls are in the scene, so nobody falls meanwhile
-    await veil.carry({ tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => { if (!await maps.hut.load()) console.warn("The hut did not load"); });
+    await veil.carry({ tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => {
+        const hut = maps.hut.load().then(ok => { if (!ok) console.warn("The hut did not load"); });
+        await Promise.race([hut, new Promise(done => setTimeout(done, 20_000))]); // on a slow line the view opens and the hut appears when it is there
+    });
     void maps.slope.load();
 
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);

@@ -3761,17 +3761,22 @@ ${text.join("\n")}`);
   __name(makeGame, "makeGame");
 
   // ../Assets/Alpspace/bundles.json
-  var bundles_default = { host: "", hut: "Hut-2612241207.bee", slope: "VillageRun-2612241253.bee" };
+  var bundles_default = { host: "https://github.com/Ladypoly/Alpspace/releases/download/world-files/", hut: "Hut-2612241207.bee", slope: "VillageRun-2612241253.bee" };
 
   // src/maps.ts
   var TRIES = 3;
   var STEP = 100;
-  var PATIENCE = 9e4;
+  var PATIENCE = 24e4;
   var GRACE = 5e3;
   var page = {
     make: /* @__PURE__ */ __name(() => document.createElement("bs-snippet"), "make"),
     add: /* @__PURE__ */ __name((tag) => void document.body.appendChild(tag), "add"),
     there: /* @__PURE__ */ __name(async (marker) => !!await BS.Scene.GetInstance().Find(marker), "there"),
+    ended: /* @__PURE__ */ __name((tag) => {
+      const { objects } = BS.Scene.GetInstance();
+      const own = Object.values(objects).find((o) => o.meta?.el === tag), kind = BS.CT.KitItem;
+      return !!own && Object.values(own.components).some((c) => c.componentType === kind && c.isLoaded);
+    }, "ended"),
     wait: /* @__PURE__ */ __name((ms) => new Promise((done) => setTimeout(done, ms)), "wait"),
     warn: /* @__PURE__ */ __name((text) => console.warn(text), "warn")
   };
@@ -3784,24 +3789,31 @@ ${text.join("\n")}`);
         tag = mine;
         for (const [k, v] of [["name", name], ["title", name], ["asset", asset], ["position", "0 0 0"]]) mine.setAttribute(k, v);
         yard.add(mine);
-        let late = 0;
+        let late = 0, slow = true;
         for (let t = 0; t < PATIENCE; t += STEP) {
           await yard.wait(STEP);
           if (tag !== mine) return false;
           const state = mine.getAttribute("data-bs-state");
-          if (state === "mounted") {
+          if (state === "mounted" && yard.ended(mine)) {
             if (await yard.there(marker)) {
               if (tag !== mine) return false;
               up = true;
               return true;
             }
-            if ((late += STEP) > GRACE) break;
+            if ((late += STEP) > GRACE) {
+              slow = false;
+              break;
+            }
           }
-          if (state === "failed") break;
+          if (state === "failed") {
+            slow = false;
+            break;
+          }
         }
         mine.remove();
         tag = null;
         yard.warn(`${name} did not load, try ${i + 1} of ${TRIES}`);
+        if (slow) return false;
         await yard.wait(800 * (i + 1));
       }
       return false;
@@ -3891,7 +3903,10 @@ ${text.join("\n")}`);
     const maps = makeMaps();
     if (location.hostname === "localhost") await world.teleport({ x: 0, y: 0.05, z: -12.2 }, 0);
     await veil.carry({ tint: { r: 0.86, g: 0.92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => {
-      if (!await maps.hut.load()) console.warn("The hut did not load");
+      const hut = maps.hut.load().then((ok) => {
+        if (!ok) console.warn("The hut did not load");
+      });
+      await Promise.race([hut, new Promise((done) => setTimeout(done, 2e4))]);
     });
     void maps.slope.load();
     const tell = /* @__PURE__ */ __name((message, value) => scene.SendToVisualScripting(message, value), "tell");

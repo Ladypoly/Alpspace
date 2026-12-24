@@ -4,14 +4,14 @@ import { addressOf, place, type Yard } from "../src/maps.ts";
 
 // a yard whose tags answer with the states given, one list per try, and never wait for real
 function yard(...tries: string[][]) {
-    let here = true;
+    let here = true, busy = 0;
     const tags: { gone: boolean; at: Record<string, string> }[] = []; const warnings: string[] = [];
     const it: Yard = {
         make() { const states = [...(tries[tags.length] ?? ["loading"])]; const tag = { gone: false, at: {} as Record<string, string> }; tags.push(tag);
             return { setAttribute(k, v) { tag.at[k] = v; }, getAttribute: () => (states.length > 1 ? states.shift()! : states[0]), remove() { tag.gone = true; } }; },
-        add() {}, there: async () => here, wait: () => new Promise(done => setImmediate(done)), warn: text => void warnings.push(text),
+        add() {}, there: async () => here && !busy, ended: () => (busy > 0 ? !--busy : true), wait: () => new Promise(done => setImmediate(done)), warn: text => void warnings.push(text),
     };
-    return { it, tags, warnings, empty: () => { here = false; } };
+    return { it, tags, warnings, empty: () => { here = false; }, download: (steps: number) => { busy = steps; } };
 }
 test("a place loads once however often it is asked for, and goes when dropped", async () => {
     const y = yard(["loading", "loading", "mounted"]), p = place("hut", "https://x/hut.bee", "M", y.it);
@@ -26,6 +26,12 @@ test("a failed load is tried again, three times at most", async () => {
 });
 test("dropped while on its way, it never counts as loaded", async () => {
     const y = yard(["loading"]), p = place("s", "a.bee", "M", y.it), on = p.load(); p.drop(); assert.equal(await on, false); assert.equal(p.ready(), false);
+});
+test("a download that never ends is given up once, not started over", async () => {
+    const y = yard(["loading"]); assert.equal(await place("s", "a.bee", "M", y.it).load(), false); assert.equal(y.tags.length, 1); assert.equal(y.tags[0].gone, true);
+});
+test("mounted while the download still runs is waited for, not cancelled", async () => {
+    const y = yard(["loading", "mounted"]); y.download(900); assert.equal(await place("s", "a.bee", "M", y.it).load(), true); assert.equal(y.tags.length, 1); assert.equal(y.warnings.length, 0);
 });
 test("mounted without its marker is a failed load", async () => {
     const y = yard(["mounted"], ["mounted"], ["mounted"]); y.empty(); assert.equal(await place("s", "a.bee", "M", y.it).load(), false); assert.equal(y.warnings.length, 3);

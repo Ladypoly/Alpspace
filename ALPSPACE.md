@@ -50,6 +50,9 @@ Slope file 101 MB, hut file 39 MB for both platforms together; each player loads
 - `tools/AlpBundle.cs` makes one `.bee` file of each. The page (`page/src/maps.ts`) loads and removes them, for each player
   alone: the hut on arrival, the slope right after; the hut goes 150 m below the start, where the crest hides it, and comes
   back when the finish is reached or the rider gets off. `Assets/Alpspace/bundles.json` names the files and their host.
+- **Host:** the GitHub release [`world-files`](https://github.com/Ladypoly/Alpspace/releases/tag/world-files), public. After
+  `AlpBundle.Make`, add the new file before the page goes up: `gh release upload world-files SnippetBundles/<file>.bee`.
+  Never remove a file the uploaded page still names. Checked in Play from GitHub on 2026-12-24: hut 6 s, slope 17 s.
 - **From hut to slope:** the boards wait just outside the gates. Walking through one seats the player with a blink, and the
   board rolls up to the start line by itself during the countdown (`Hold` in `tools/RideGraph.cs`).
 
