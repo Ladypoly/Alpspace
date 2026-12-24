@@ -138,3 +138,12 @@ Assets/UserChoices.choices.meta
 /output/
 *.keystore
 *.stackdump
+
+# slope and hut files: built by tools/AlpBundle.cs, too big for git, hosted elsewhere
+/SnippetBundles/
+/Assets/WebRoot/*.bee
+/Assets/WebRoot/*.bee.meta
+
+# the slope's baked light: Bakery makes it again (tools/AlpLight.cs), and players get it inside the slope file
+/Assets/Alpspace/Village/Light/
+/Assets/Alpspace/Village/Light.meta

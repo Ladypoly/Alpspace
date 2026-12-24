@@ -30,4 +30,16 @@ SubShader {
         }
         ENDHLSL
     }
+    Pass {
+        Name "META"
+        Tags { "LightMode"="Meta" }
+        Cull Off
+        HLSLPROGRAM
+        #pragma vertex metaVert
+        #pragma fragment metaFrag
+        #define ALP_META_COLOR(t, c) t.rgb
+        #include "AlpMeta.hlsl"
+        CBUFFER_START(UnityPerMaterial) half _Cutoff; CBUFFER_END
+        ENDHLSL
+    }
 } }

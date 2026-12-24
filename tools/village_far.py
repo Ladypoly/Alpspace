@@ -1,5 +1,5 @@
 """Light far versions of every 100 m section, made from the finished slope. Blender: -b output/village/village.blend --python tools/village_far.py
-Snow is decimated and gets a skirt against cracks; rocks and the bigger props become one mesh with the light and stone colour baked in."""
+Snow is decimated and gets a skirt against cracks; the bigger props become one light mesh; rocks bring their own light version."""
 import json
 from pathlib import Path
 import bmesh
@@ -61,31 +61,6 @@ for i in range(25):
     done.append(t)
 
     parts = []
-    rock = bpy.data.objects.get(f"Rocks_{i:02d}")
-    if rock:
-        k = copy(rock, f"FarA_{i:02d}")
-        b = weld(k)
-        b.to_mesh(k.data)
-        b.free()
-        cut(k, .30)
-        me = k.data
-        n = len(me.loops)
-        a = me.color_attributes["Col"]
-        q = np.empty(n * 4, np.float32)
-        a.data.foreach_get("color", q)
-        q = q.reshape(-1, 4).astype(float)
-        c, cover = q[:, :3], smooth(.34, .58, q[:, 3:4])
-        lum = c @ np.array([.3, .5, .2])
-        mix = np.clip(.5 * .55 + lum * .75 - .1, 0, 1)[:, None]
-        stone = (c + [.035, .045, .085]) * (np.array([.24, .24, .34]) * (1 - mix) + np.array([.80, .58, .44]) * mix) * 1.2
-        snow = (c + [.02, .03, .06]) * [.95, .99, 1.04]
-        q[:, :3] = np.clip((stone * (1 - cover) + snow * cover) / SNOW, 0, 1)
-        q[:, 3] = 0
-        a.data.foreach_set("color", q.astype(np.float32).ravel())
-        for u in list(me.uv_layers):
-            me.uv_layers.remove(u)
-        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.tile(SNOW_UV, n).astype(np.float32))
-        parts.append(k)
     prop = bpy.data.objects.get(f"Props_{i:02d}")
     if prop:
         k = copy(prop, f"FarB_{i:02d}")

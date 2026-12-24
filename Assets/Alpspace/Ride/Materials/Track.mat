@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Track
-  m_Shader: {fileID: 4800000, guid: 58b897be82fb1bd459c38325b2ed61f0, type: 3}
+  m_Shader: {fileID: 4800000, guid: 52d1cd0d6a23ebc4c8f7211a202d5399, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,11 +22,25 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Crumbs:
+        m_Texture: {fileID: 2800000, guid: 15db1e2bc0af86d4f8e668b98676e3bc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Noise:
+        m_Texture: {fileID: 2800000, guid: 9722fdf736b39c54892105484dd708f4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Tilt:
+        m_Texture: {fileID: 2800000, guid: 8f534e9d0f0ad05448b31cbb4c85d8dc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Mode: 1
+    - _Twin: 0
     m_Colors:
+    - _Area: {r: -300.0065, g: -1235.4512, b: 0.0015479873, a: 0.00040233842}
     - _Tint: {r: 1, g: 0.96999997, b: 0.92, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

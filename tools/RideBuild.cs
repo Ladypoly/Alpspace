@@ -6,7 +6,7 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 public static class RideBuild {
     const string R = "Assets/Alpspace/Ride/", Au = "Assets/Alpspace/Audio/", ScenePath = "Assets/Scenes/Alpspace.unity"; public const int Slots = 8;
     static readonly Vector3 Hub = new Vector3(0, 560, -1250);
-    static Dictionary<string, Mesh> mesh; static Material gear, sign, bell, fx, track, ghost, veil; static JObject course; static JObject hubj;
+    static Dictionary<string, Mesh> mesh; static Material gear, plank, sign, bell, fx, clump, streaks, meter, track, twin, plough, ghost, veil; static JObject course; static JObject hubj;
 
     static void Set(Component c, params (string, object)[] fields) {
         var so = new SerializedObject(c); foreach (var (k, v) in fields) { var p = so.FindProperty(k); if (p == null) throw new Exception(c.GetType().Name + " has no " + k);
@@ -51,12 +51,37 @@ public static class RideBuild {
         }
     }
     static Material Mat(string n, string shader, params (string, string)[] tex) => AlpBuild.Mat(R + "Materials/", n, "Alpspace/" + shader, tex);
-    static ParticleSystem Puff(Transform p, string n, Vector3 at, float life, float speed, float size, int max, float cone, bool streak = false) {
-        var t = G(p, n, at); var s = t.gameObject.AddComponent<ParticleSystem>(); s.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = s.main; m.loop = true; m.playOnAwake = true; m.startLifetime = new ParticleSystem.MinMaxCurve(life * .5f, life); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * .4f, speed); m.startSize = new ParticleSystem.MinMaxCurve(size * .5f, size); m.maxParticles = max; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = streak ? 0 : .55f; m.startColor = new Color(1, 1, 1, streak ? .5f : .85f); m.startRotation = streak ? 0f : new ParticleSystem.MinMaxCurve(0, 6.28f);
+    static ParticleSystem Puff(Transform p, string n, Vector3 at, float life, float speed, float size, int max, float cone, bool streak = false, float fall = .55f, float carry = 0, float grow = 2.5f, float alpha = .85f, Material mat = null) {
+        var t = G(p, n, at); var s = t.gameObject.AddComponent<ParticleSystem>(); s.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = s.main; m.loop = true; m.playOnAwake = true; m.startLifetime = new ParticleSystem.MinMaxCurve(life * .5f, life); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * .4f, speed); m.startSize = new ParticleSystem.MinMaxCurve(size * .5f, size); m.maxParticles = max; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = streak ? 0 : fall; m.startColor = streak ? new Color(1, 1, 1, .5f) : new ParticleSystem.MinMaxGradient(new Color(.80f, 1, 1, alpha * .7f), new Color(1, 1, 1, alpha)); /* red is each puff's own number: the shader gives every one another shape by it */ m.startRotation = 0f; if (carry > 0) { var iv = s.inheritVelocity; iv.enabled = true; iv.mode = ParticleSystemInheritVelocityMode.Initial; iv.curve = carry; m.emitterVelocityMode = ParticleSystemEmitterVelocityMode.Transform; }
         var e = s.emission; e.rateOverTime = 0; var sh = s.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = cone; sh.radius = streak ? 3.2f : .3f; if (streak) { sh.shapeType = ParticleSystemShapeType.Donut; sh.radius = 3.4f; sh.donutRadius = 1.1f; }
         var k = s.colorOverLifetime; k.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, streak ? new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .3f), new GradientAlphaKey(0, 1) } : new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.6f, .4f), new GradientAlphaKey(0, 1) }); k.color = g;
-        if (!streak) { var z = s.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .4f, 1, 1)); }
-        var r = t.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = fx; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; if (streak) { r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 14; r.velocityScale = 0; } return s;
+        if (!streak) { var z = s.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1 / grow, 0, 2.2f), new Keyframe(1, 1, .2f, 0))); }
+        var r = t.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mat ? mat : fx; r.sortingFudge = 0; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; if (streak) { r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 14; r.velocityScale = 0; } return s;
+    }
+    // a flat card, centred, uv 0 to 1. Its bounds are deep, as the meter's depth is the number it shows
+    // Which way the snow faces, a metre apart, for laying tracks flat on it. Returns the map's corner and one over its size.
+    const string Crumbs = "Assets/Alpspace/Village/Crumbs.png", TiltMap = "Assets/Alpspace/Village/Tilt.png";
+    static Vector4 Tilt() {
+        Physics.SyncTransforms(); var parts = GameObject.Find("Village").transform.Find("Terrain").GetComponentsInChildren<MeshCollider>(); var b = parts[0].bounds; foreach (var p in parts) b.Encapsulate(p.bounds);
+        int w = Mathf.Min(1024, Mathf.CeilToInt(b.size.x / 4) * 4), h = Mathf.Min(2048, Mathf.CeilToInt(b.size.z / 4) * 4); var px = new Color32[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            var n = Vector3.up; float top = float.MinValue; foreach (var q in Physics.RaycastAll(new Vector3(b.min.x + (x + .5f) / w * b.size.x, b.max.y + 5, b.min.z + (y + .5f) / h * b.size.z), Vector3.down, b.size.y + 10, 1)) if (q.point.y > top && q.collider.name.StartsWith("Terrain")) { top = q.point.y; n = q.normal; }
+            px[y * w + x] = new Color(n.x * .5f + .5f, n.z * .5f + .5f, 0, 1);
+        }
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false, true); t.SetPixels32(px); File.WriteAllBytes(TiltMap, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); AssetDatabase.ImportAsset(TiltMap); AlpBuild.Tex(TiltMap, 2048, false, false, TextureWrapMode.Clamp, 4);
+        return new Vector4(b.min.x, b.min.z, 1 / b.size.x, 1 / b.size.z);
+    }
+    // A low bank of snow round a board: x across, y the way it rides, z up off the slope. Red says how solid it is, so the outside runs out into the snow.
+    static Mesh Bank() {
+        const int N = 30; float[] off = { -.05f, .05f, .13f, .24f, .42f }, tall = { .02f, .75f, 1f, .5f, 0f }, solid = { 1, 1, 1, .8f, 0 }; var v = new List<Vector3>(); var c = new List<Color>(); var tri = new List<int>();
+        for (int i = 0; i <= N; i++) { float a = i * Mathf.PI * 2 / N; var d = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); var foot = new Vector2(d.x * .15f, d.y * .15f + Mathf.Clamp(d.y * 3, -1, 1) * .68f); float front = d.y * .5f + .5f;
+            for (int k = 0; k < 5; k++) { var q = foot + d * off[k] * (.8f + front * .5f); v.Add(new Vector3(q.x, q.y, tall[k] * Mathf.Lerp(.06f, .17f, front))); c.Add(new Color(solid[k] * Mathf.Lerp(.55f, 1, front), 0, 0)); if (i < N && k < 4) { int e = i * 5 + k; tri.AddRange(new[] { e, e + 5, e + 1, e + 1, e + 5, e + 6 }); } } }
+        var path = R + "Bank.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (!m) { m = new Mesh(); AssetDatabase.CreateAsset(m, path); } m.Clear(); m.name = "Bank"; m.SetVertices(v); m.SetColors(c); m.SetTriangles(tri, 0); m.RecalculateNormals();
+        if (m.normals[2].z < 0) { tri.Reverse(); m.SetTriangles(tri, 0); m.RecalculateNormals(); } m.bounds = new Bounds(Vector3.zero, new Vector3(1.6f, 2.8f, 1)); EditorUtility.SetDirty(m); return m;
+    }
+    static Mesh Flat(string n, float w, float h) {
+        var path = R + n + ".asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool made = !m; if (made) m = new Mesh { name = n }; m.Clear(); w /= 2; h /= 2;
+        m.vertices = new[] { new Vector3(-w, -h, 0), new Vector3(w, -h, 0), new Vector3(-w, h, 0), new Vector3(w, h, 0) }; m.uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one }; m.normals = Enumerable.Repeat(Vector3.back, 4).ToArray(); m.triangles = new[] { 0, 2, 1, 1, 2, 3 }; m.bounds = new Bounds(Vector3.zero, new Vector3(w * 2, h * 2, .2f)); if (made) AssetDatabase.CreateAsset(m, path); EditorUtility.SetDirty(m); return m;
     }
     static AudioSource Loop(Transform p, string n) { var a = G(p, n, Vector3.zero).gameObject.AddComponent<AudioSource>(); a.clip = Clip(n + "Loop"); a.loop = true; a.playOnAwake = true; a.volume = 0; a.spatialBlend = 0; return a; }
 
@@ -72,10 +97,10 @@ public static class RideBuild {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath("fb1c6d01b9804fa9a77c30532a802802")); var g = (GameObject)PrefabUtility.InstantiatePrefab(prefab, p); PrefabUtility.UnpackPrefabInstance(g, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
         g.name = n; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; foreach (var c in g.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
         foreach (var r in g.GetComponentsInChildren<Renderer>(true)) UnityEngine.Object.DestroyImmediate(r.gameObject == g ? (UnityEngine.Object)r : r.gameObject);
-        var s = g.GetComponent<BSSeat>(); Id(g.transform); Set(s, ("unseatOnMove", false), ("unseatOnJump", false), ("useExitPosition", false), ("viewMode", (int)SeatViewMode.UprightFollowYaw), ("personalPoseMode", 2), ("viewSmoothing", .06f), ("autoPlaceFeet", false)); s.Pose = pose; EditorUtility.SetDirty(s); return s;
+        var s = g.GetComponent<BSSeat>(); Id(g.transform); Set(s, ("unseatOnMove", false), ("unseatOnJump", false), ("useExitPosition", false), ("viewMode", (int)SeatViewMode.UprightFollowYaw), ("personalPoseMode", 2), ("viewSmoothing", .2f), ("autoPlaceFeet", false)); s.Pose = pose; EditorUtility.SetDirty(s); return s;
     }
     static AnimationClip Pace(string n, float seconds, float side) {
-        var rows = File.ReadAllLines("output/ride_mid.csv").Where(l => l != "").Select(l => l.Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray()).ToArray(); float end = rows.First(r => r[3] >= 2420)[0], k = seconds / end;
+        var rows = File.ReadAllLines("output/ride_mid.csv").Where(l => l != "").Select(l => l.Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray()).ToArray(); float end = (rows.FirstOrDefault(r => r[3] >= 2420) ?? rows.Last())[0], k = seconds / end;
         var c = new AnimationClip { legacy = true, frameRate = 30, name = n, wrapMode = WrapMode.ClampForever }; var pos = new[] { new AnimationCurve(), new AnimationCurve(), new AnimationCurve() }; var rot = new[] { new AnimationCurve(), new AnimationCurve(), new AnimationCurve(), new AnimationCurve() }; var was = Quaternion.identity;
         foreach (var r in rows) { var f = new Vector3(r[6], r[7], r[8]); var up = new Vector3(r[9], r[10], r[11]); var p = new Vector3(r[1], r[2], r[3]) + Vector3.Cross(Vector3.up, f).normalized * side; float t = r[0] * k;
             if (r[5] < .5f && Physics.Raycast(Hub + p + Vector3.up * 3, Vector3.down, out var h, 9, 1, QueryTriggerInteraction.Ignore)) p.y = h.point.y - Hub.y; else p -= up * .9f;
@@ -98,29 +123,38 @@ public static class RideBuild {
         EditorSceneManager.MarkSceneDirty(s); return n + " twins, saved " + EditorSceneManager.SaveScene(s);
     }
     public static string All(bool import) {
-        if (import) Import(); var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) s = EditorSceneManager.OpenScene(ScenePath);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); if (import) Import(); var s = AlpStage.Both(); AlpBuild.Air();
         mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); course = JObject.Parse(File.ReadAllText("Assets/Alpspace/Village/course.json")); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json"));
-        gear = Mat("Gear", "Gear", ("_MainTex", R + "Gear.png")); sign = Mat("Signs", "Gear", ("_MainTex", R + "Signs.png")); bell = Mat("Bell", "Gear", ("_MainTex", R + "Gear.png")); bell.SetFloat("_Spin", 1.3f); fx = Mat("Snow puff", "Fx"); track = Mat("Track", "Fx"); track.SetFloat("_Mode", 1); ghost = Mat("Next gate", "Ghost"); ghost.SetColor("_Tint", new Color(.2f, 1.1f, 1.6f)); veil = Mat("Veil", "Veil"); var bar = Mat("Boost bar", "Gear", ("_MainTex", R + "Gear.png")); bar.SetFloat("_Glow", 1);
+        gear = Mat("Gear", "Gear", ("_MainTex", R + "Gear.png")); sign = Mat("Signs", "Gear", ("_MainTex", R + "Signs.png")); bell = Mat("Bell", "Gear", ("_MainTex", R + "Gear.png")); bell.SetFloat("_Spin", 1.3f); plank = Mat("Plate", "Gear", ("_MainTex", R + "Gear.png")); plank.SetFloat("_Flutter", 0); /* a sign, not a banner: fluttering, it waved through its own words */ fx = Mat("Snow puff", "Fx"); fx.SetFloat("_Break", 1); fx.SetTexture("_Noise", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Alpspace/Village/Clouds.png")); clump = Mat("Snow clumps", "Fx"); clump.SetFloat("_Break", 1); clump.SetFloat("_Hard", 1); clump.SetTexture("_Noise", fx.GetTexture("_Noise")); streaks = Mat("Speed streaks", "Fx"); AlpBuild.Tex(Crumbs, 512, false, false, TextureWrapMode.Repeat, 6); var area = Tilt(); track = Mat("Track", "Track", ("_Noise", "Assets/Alpspace/Village/Clouds.png"), ("_Tilt", TiltMap), ("_Crumbs", Crumbs)); track.SetVector("_Area", area); track.SetFloat("_Twin", 0); twin = Mat("Track skis", "Track", ("_Noise", "Assets/Alpspace/Village/Clouds.png"), ("_Tilt", TiltMap), ("_Crumbs", Crumbs)); twin.SetVector("_Area", area); twin.SetFloat("_Twin", 1); plough = Mat("Plough", "Plough", ("_Noise", Crumbs)); meter = Mat("Boost meter", "Meter"); ghost = Mat("Next gate", "Ghost"); ghost.SetColor("_Tint", new Color(.2f, 1.1f, 1.6f)); veil = Mat("Veil", "Veil");
         foreach (var g in s.GetRootGameObjects().Where(g => g.name == "Game")) UnityEngine.Object.DestroyImmediate(g); var root = new GameObject("Game").transform; root.position = Hub; Physics.SyncTransforms();
         var links = new Dictionary<string, object>();
 
         // one set of effects and one HUD, moved along by whichever ride this player is on
-        var f = G(root, "AL_Fx", new Vector3(0, -90, 0)); links["Fx"] = f; links["Spray"] = Puff(f, "Spray", new Vector3(0, -.82f, -.5f), .9f, 4.5f, .55f, 90, 38); ((ParticleSystem)links["Spray"]).transform.localEulerAngles = new Vector3(-50, 180, 0); links["Burst"] = Puff(f, "Burst", new Vector3(0, -.85f, 0), 1.1f, 5.5f, .9f, 90, 75); ((ParticleSystem)links["Burst"]).transform.localEulerAngles = new Vector3(-90, 0, 0);
-        links["Rush"] = Puff(f, "Rush", new Vector3(0, .5f, 16), .55f, 0, .035f, 24, 0, true);
+        var f = G(root, "AL_Fx", new Vector3(0, -90, 0)); links["Fx"] = f; // clumps thrown off the edge in a fan, a soft cloud left behind, and one big puff where a jump comes down
+        var spray = Puff(f, "Spray", new Vector3(0, -.84f, .1f), .75f, 7.5f, .22f, 80, 24, false, 1.0f, .8f, 1.5f, .95f, clump); links["Spray"] = spray; links["SprayT"] = spray.transform; spray.transform.localEulerAngles = new Vector3(-34, 180, 0);
+        var powder = Puff(f, "Powder", new Vector3(0, -.72f, -.75f), 1.5f, 1.6f, 1.5f, 44, 50, false, -.02f, .45f, 4f, .42f); links["Powder"] = powder; powder.transform.localEulerAngles = new Vector3(-60, 180, 0);
+        links["Burst"] = Puff(f, "Burst", new Vector3(0, -.80f, .2f), 1.0f, 5.5f, 1.3f, 40, 78, false, .12f, .75f, 3f, .6f); ((ParticleSystem)links["Burst"]).transform.localEulerAngles = new Vector3(-90, 0, 0);
+        links["Rush"] = Puff(f, "Rush", new Vector3(0, .5f, 16), .55f, 0, .035f, 24, 0, true, mat: streaks);
         foreach (var n in new[] { "Wind", "Carve", "Grind" }) links[n] = Loop(f, n);
-        var tr = G(f, "Trail", new Vector3(0, -.875f, -.3f)); tr.localEulerAngles = new Vector3(90, 0, 0); var tl = tr.gameObject.AddComponent<TrailRenderer>(); tl.time = 7; tl.widthMultiplier = .55f; tl.minVertexDistance = .8f; tl.alignment = LineAlignment.TransformZ; tl.sharedMaterial = track; tl.emitting = false; tl.textureMode = LineTextureMode.Stretch; tl.shadowCastingMode = ShadowCastingMode.Off; tl.receiveShadows = false; tl.generateLightingData = false; tl.colorGradient = new Gradient { colorKeys = new[] { new GradientColorKey(Color.white, 0) }, alphaKeys = new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.8f, .7f), new GradientAlphaKey(0, 1) } }; links["Trail"] = tl;
         var hud = G(root, "AL_Hud", new Vector3(0, -90, 0)); Id(hud); links["Hud"] = hud; Color ink = Color.white, warm = new Color(1, .84f, .25f);
-        Words(hud, "AL_HudTime", new Vector3(-1.7f, 1.06f, 3.4f), 3.19f, ink, new Vector2(2, .4f), "0:00.00"); Words(hud, "AL_HudPlace", new Vector3(-1.7f, .78f, 3.4f), 1.74f, warm, new Vector2(2, .3f)); Words(hud, "AL_HudScore", new Vector3(1.7f, 1.06f, 3.4f), 3.19f, ink, new Vector2(2, .4f), "0"); Words(hud, "AL_HudCombo", new Vector3(1.7f, .78f, 3.4f), 1.74f, warm, new Vector2(2, .3f));
-        Words(hud, "AL_HudTrick", new Vector3(0, 1.72f, 3.6f), 3.77f, warm, new Vector2(4.4f, .5f)); Words(hud, "AL_HudSub", new Vector3(0, 1.38f, 3.6f), 2.17f, ink, new Vector2(4.4f, .4f)); Words(hud, "AL_HudCount", new Vector3(0, .95f, 3.6f), 8.7f, ink, new Vector2(4, 1)); Words(hud, "AL_HudSpeed", new Vector3(.86f, -.02f, 2.6f), 2.17f, ink, new Vector2(.8f, .3f), "0"); Words(hud, "AL_HudWord", new Vector3(0, .13f, 2.6f), 1.74f, warm, new Vector2(2, .3f));
-        Show(hud, "BarBack", "BarBack", bar, new Vector3(-.5f, -.02f, 2.6f)); links["HudBar"] = Show(hud, "BarFill", "BarFill", bar, new Vector3(-.5f, -.02f, 2.595f));
+        // one line at the top, one message, the countdown, and the meter low in the middle where the eyes already are
+        Words(hud, "AL_HudTop", new Vector3(0, 1.30f, 3.6f), 3.0f, ink, new Vector2(4.4f, .4f)); Words(hud, "AL_HudTrick", new Vector3(0, 1.86f, 3.6f), 3.6f, warm, new Vector2(4.6f, .5f)); Words(hud, "AL_HudSub", new Vector3(0, 1.57f, 3.6f), 1.9f, ink, new Vector2(4.6f, .3f)); Words(hud, "AL_HudCount", new Vector3(0, .85f, 3.6f), 8.7f, ink, new Vector2(4, 1));
+        { var t = G(hud, "Meter", new Vector3(0, .02f, 2.6f)); t.gameObject.AddComponent<MeshFilter>().sharedMesh = Flat("Meter", 1.12f, .17f); var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = meter; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; links["HudBar"] = t; }
+        Words(hud, "AL_HudBoost", new Vector3(0, -.115f, 2.6f), 1.05f, ink, new Vector2(2, .15f), "BOOST");
         foreach (var h in new[] { "L", "R" }) { var t = G(root, "AL_Hand" + h, new Vector3(0, -90, 0)); var a = Page<BSAttachedObject>(t); Set(a, ("avatarAttachmentPoint", (int)(h == "L" ? AvatarBoneName.LEFTARM_HAND : AvatarBoneName.RIGHTARM_HAND))); links["Hand" + h] = t; }
 
         // the rides, side by side behind the start line
-        float z0 = 27; for (int i = 0; i < Slots; i++) {
+        float z0 = RideGraph.Park; for (int i = 0; i < Slots; i++) {
             var id = "Ride" + i; float x = (i - (Slots - 1) / 2f) * 2f; var at = new Vector3(x, Snow(x, z0) + RideGraph.Hip + .04f, z0);
             var home = G(root, "Home" + i, at); var go = RideGraph.Frame("AL_" + id); go.transform.SetParent(root, false); go.transform.localPosition = at; Id(go.transform); var v = go.GetComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value);
             var sync = go.AddComponent<BSSyncedObject>(); Set(sync, ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", false), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", true)); v.Set("Sync", sync); Twin(go, i.ToString()); v.Set("Home", home);
-            var b = (Transform)v.Get("RigB"); foreach (var kind in new[] { "Board_", "Skis_" }) foreach (var n in new[] { "Free", "Trick", "Gold", "Race" }) { var t = Show(b, kind + n, kind + n, gear, new Vector3(0, -.85f, 0)); t.gameObject.SetActive(kind + n == "Board_Free"); }
+            { // its groove, the bank of snow it pushes, and the cloud behind it; the ride's graph lays them on the snow
+                var tr = G(go.transform, "Track", new Vector3(0, -.875f, 0)); tr.localEulerAngles = new Vector3(-90, 0, 0); var tl = tr.gameObject.AddComponent<TrailRenderer>(); tl.time = 30; tl.widthMultiplier = .004f; tl.minVertexDistance = 1.2f; tl.alignment = LineAlignment.TransformZ; tl.sharedMaterial = track; tl.emitting = false; tl.textureMode = LineTextureMode.Stretch; tl.shadowCastingMode = ShadowCastingMode.Off; tl.receiveShadows = false; tl.lightProbeUsage = LightProbeUsage.Off; tl.reflectionProbeUsage = ReflectionProbeUsage.Off; tl.generateLightingData = true;
+                tl.colorGradient = new Gradient { colorKeys = new[] { new GradientColorKey(Color.white, 0) }, alphaKeys = new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .6f), new GradientAlphaKey(0, 1) } };
+                var pl = G(tr, "Plow", Vector3.zero); pl.localEulerAngles = new Vector3(0, 180, 0); pl.localScale = new Vector3(1, 1.1f, .2f); pl.gameObject.AddComponent<MeshFilter>().sharedMesh = Bank(); var pr = pl.gameObject.AddComponent<MeshRenderer>(); pr.sharedMaterial = plough; pr.shadowCastingMode = ShadowCastingMode.Off; pr.receiveShadows = false; pr.lightProbeUsage = LightProbeUsage.Off; pr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                v.Set("Track", tr); v.Set("TrackR", tl); v.Set("Plow", pl); v.Set("MatB", track); v.Set("MatS", twin); v.Set("Wake", Puff(tr, "Wake", new Vector3(0, -.8f, .15f), 1.6f, 1.4f, 1.5f, 24, 40, false, -.02f, .5f, 3.6f, .5f));
+            }
+            var b = (Transform)v.Get("RigB"); foreach (var kind in new[] { "Board_", "Skis_" }) foreach (var n in new[] { "Free", "Trick", "Gold", "Race" }) { var t = Show(b, kind + n, kind + n, gear, new Vector3(0, -.85f, 0)); t.gameObject.SetActive(kind + n == "Board_Free"); if (kind == "Skis_") v.Set("Sk" + Array.IndexOf(new[] { "Free", "Trick", "Gold", "Race" }, n), t.gameObject); }
             var sb = Chair(b, "AL_SeatB" + i, Board); var ss = Chair(b, "AL_SeatS" + i, Skis); v.Set("SeatB", sb); v.Set("SeatBT", sb.transform); v.Set("SeatS", ss); v.Set("SeatST", ss.transform); v.Set("Seat", sb); v.Set("SeatT", sb.transform);
             foreach (var k in v.Where(q => q.value == null || (q.value is UnityEngine.Object o && !o)).Select(q => q.name).ToArray()) throw new Exception(id + " lacks " + k);
             go.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.Save(id, R + "Graphs/" + id + ".asset"));
@@ -136,7 +170,7 @@ public static class RideBuild {
         int bi = 0; foreach (var q in course["bells"]) { var t = Show(root, "AL_Bell" + bi++, "Bell", bell, P(q)); t.localScale = Vector3.one * 2.2f; Id(t); }
 
         // pace riders
-        var pace = G(root, "Pace", Vector3.zero); var pv = pace.gameObject.AddComponent<Variables>().declarations; var look = new[] { ("Gold", 90f, 0f, new Color(1.5f, .95f, .15f)), ("Silver", 108f, -2.6f, new Color(.75f, 1.0f, 1.3f)), ("Bronze", 130f, 2.6f, new Color(1.4f, .5f, .2f)) };
+        var pace = G(root, "Pace", Vector3.zero); var pv = pace.gameObject.AddComponent<Variables>().declarations; var look = new[] { ("Gold", 112f, 0f, new Color(1.5f, .95f, .15f)), ("Silver", 128f, -2.6f, new Color(.75f, 1.0f, 1.3f)), ("Bronze", 145f, 2.6f, new Color(1.4f, .5f, .2f)) };
         for (int i = 0; i < 3; i++) { var (n, sec, side, col) = look[i]; var m = Mat("Pace " + n, "Ghost"); m.SetColor("_Tint", col); var t = Show(pace, "Pace" + n, "Rider", m, new Vector3(side, Snow(side, 24), 24)); var a = t.gameObject.AddComponent<Animation>(); var c = Pace("Pace" + n, sec, side); a.AddClip(c, c.name); a.clip = c; a.playAutomatically = false; a.cullingType = AnimationCullingType.BasedOnRenderers; pv.Set("G" + i, a); t.gameObject.SetActive(false); }
         pace.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.SaveGhosts(R + "Graphs/Pace.asset"));
 
@@ -166,6 +200,6 @@ public static class RideBuild {
         var lb = hubj["leaderboard"]; var sp = hubj["specialsBoard"]; var back = Quaternion.Euler(0, 180, 0);
         foreach (var (n, o, w) in new[] { ("AL_Leaders", P(lb["position"]), (float)lb["width"]), ("AL_Specials", P(sp["position"]), (float)sp["width"]) }) { var t = Words(h, n, o + new Vector3(0, 0, .06f), .85f, ink, new Vector2(w - .25f, 1.5f), "", 0, 1); t.localRotation = back; }
         var mt = hubj["mapTable"]; var info = Words(h, "AL_Welcome", P(mt["position"]) + new Vector3(0, 1.45f, 0), 1.6f, new Color(1, .96f, .86f), new Vector2(4, .8f));
-        { var plate = Show(h, "WelcomePlate", "BarBack", gear, P(mt["position"]) + new Vector3(1.35f, 1.45f, .03f), 180); plate.localScale = new Vector3(2.7f, 7, 1); }
+        { var plate = Show(h, "WelcomePlate", "BarBack", plank, Vector3.zero, 180); plate.SetParent(info, false); plate.localPosition = new Vector3(1.35f, 0, .07f); plate.localScale = new Vector3(2.7f, 7, 1); } // hangs on the words, so it can never cut through them
     }
 }

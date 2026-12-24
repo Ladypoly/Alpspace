@@ -6,6 +6,7 @@ import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: 
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
 import { makeGame, type Mode, type Settings } from "./game.ts";
+import { makeMaps } from "./maps.ts";
 import type { Course, P } from "./run.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 
@@ -19,7 +20,7 @@ const course: Course = {
     gates: courseFile.gates.map(g => ({ ...g, position: point(g.position) })),
     checkpoints: courseFile.checkpoints.map(c => ({ ...c, position: point(c.position) })),
     bells: courseFile.bells.map(point),
-    line: courseFile.line,
+    line: courseFile.line, ice: courseFile.ice,
 };
 
 // the SDK arrives after this script, and the scene's objects after the SDK
@@ -43,7 +44,7 @@ async function boot() {
         room() { const ids = new Set(Object.values(scene.users).flatMap(u => (u?.uid ? [u.uid] : []))); const own = room.me(); if (own) ids.add(own); return ids; },
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
-    const settings: Settings = { level: true, body: false, music: true, ...(storage.read("alpspace.settings.v2") as Partial<Settings> | null ?? {}) };
+    const settings: Settings = { steady: false, body: false, music: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) };
 
     if (store.shared) {
         const link = wireSnapshots(scene, room, { tag: "alp:room", read: () => null });
@@ -52,14 +53,21 @@ async function boot() {
         setInterval(() => { if (room.isHost()) link.beat({ id: "open", elapsedSeconds: 0 }); }, 2000);
     }
     const mounts = await wireMounts(scene, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, bodies: GRAPHS.map(g => world.get(g)), scheme: SCHEME, sendsPerSecond: 20 });
-    const veil = await travelVeil(world.get("Veil"), { timing: { closeMs: 420, holdMs: 420, openMs: 620, stepMs: 33 } });
+    const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
+    const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
+    const maps = makeMaps();
+    // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
+    if (location.hostname === "localhost") await world.teleport({ x: 0, y: .05, z: -12.2 }, 0);
+    // the hut first, as that is where everyone arrives; its floor and walls are in the scene, so nobody falls meanwhile
+    await veil.carry({ tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } }, async () => { if (!await maps.hut.load()) console.warn("The hut did not load"); });
+    void maps.slope.load();
 
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
     const gearPath = (i: number) => `alp.gear.${i}`;
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g); };
     let board: Awaited<ReturnType<typeof wireBoard>> | null = null;
     const game = makeGame({
-        world, course, pace: paceFile, slots: SLOTS, mounts, veil, storage, settings: () => settings, tell,
+        world, course, pace: paceFile, slots: SLOTS, mounts, veil, veilTiming, maps, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         others: () => room.room().size - 1,
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
@@ -99,15 +107,13 @@ async function boot() {
 
     // --- comfort and sound, on the radial menu ---
     const menu = radialMenu(Promise.resolve(true));
-    const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v2", settings); then(); } });
-    choice("Level view", "level", () => game.settings());
+    const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v3", settings); then(); } });
+    choice("Steady view", "steady", () => game.settings()); // the view stays upright through flips
     choice("Lean to steer", "body", () => game.settings());
     // the app gives a world two radial slots, so music is the hut's radio
     const music = () => { world.music(settings.music ? .32 : 0); world.say("RadioText", settings.music ? "Music on" : "Music off"); };
-    if (world.has("Radio")) world.get("Radio").On("click", () => { settings.music = !settings.music; storage.write("alpspace.settings.v2", settings); world.sound("click"); music(); });
+    if (world.has("Radio")) world.get("Radio").On("click", () => { settings.music = !settings.music; storage.write("alpspace.settings.v3", settings); world.sound("click"); music(); });
     music();
-    // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
-    if (location.hostname === "localhost") await world.teleport({ x: 0, y: .05, z: -12.2 }, 0);
 
     void world.pinHands();
     setInterval(() => game.tick(), 100);

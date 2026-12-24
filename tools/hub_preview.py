@@ -33,6 +33,7 @@ if A.get('gpu', '1') == '1': p = bpy.context.preferences.addons['cycles'].prefer
 sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = W; sc.render.resolution_y = W * 9 // 16; sc.render.resolution_percentage = 100
 E = 1.65   # views: eye (x, z, height), look-at (x, z, height), horizontal field of view
 VIEWS = {
+ 'corner_stand': ((-2.9, -6.45, 1.65), (-7.35, -10.9, 1.06), 86), 'corner_sit': ((-2.95, -8.3, 1.15), (-7.6, -10.5, 1.02), 84),
  'a_spawn': ((0, -12.2, E), (0, 5, 1.7), 92), 'b_lounge': ((-1.4, -6.6, E), (-7.4, -11.2, 1.1), 85), 'c_bar': ((2.6, -8.2, E), (8.2, -12.4, 1.2), 85), 'd_boards': ((.4, -9.6, E), (-.3, -14.6, 1.75), 90),
  'e_rack': ((4.6, -6.2, E), (9, -4.0, 1.25), 85), 'f_maptable': ((-.9, -10.2, E), (.15, -7.4, .95), 70), 'g_door_out': ((0, -.6, E), (0, 9, 2.1), 95), 'h_gates': ((-1.5, 2.6, E), (.6, 9, 2.4), 95),
  'i_hut_front': ((2.5, 14.5, E - .2), (-.4, -2, 3.6), 85), 'j_terrace_left': ((-1.0, 1.2, E), (-8.6, 4.2, 1.0), 85), 'k_cablecar': ((3.4, 3.8, E), (12, 1.6, 2.2), 85), 'l_slope_view': ((-3.2, 6.4, E), (3, 22, .2), 90),
@@ -40,6 +41,6 @@ VIEWS = {
  'p_seat': ((-7.6, -8.6, 1.15), (0, -6.6, 1.6), 90), 'q_gate_race': ((-5.4, 5.0, E), (-6, 8.6, 2.6), 80), 'r_gate_free': ((5.4, 5.0, E), (6, 8.6, 2.6), 80), 's_gate_back': ((0, 18, 1.2), (0, 6, 2.4), 85)}
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_start = .05; cam.data.clip_end = 500
 for n, (e, a, f) in VIEWS.items():
-    if A.get('views') and n not in A['views'].split(',') and n[0] not in A['views'].split(','): continue
+    if A.get('views') and n not in A['views'].split(',') and n[0] + ('' if n[1] == '_' else '!') not in A['views'].split(','): continue
     cam.location = e; cam.data.angle = math.radians(f); cam.rotation_euler = (Vector(a) - Vector(e)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = os.path.join(D, n + '.png'); sc.render.image_settings.file_format = 'PNG'; bpy.ops.render.render(write_still=True)
 print('views done', D)

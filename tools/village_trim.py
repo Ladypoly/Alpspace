@@ -81,25 +81,27 @@ for a in range(-1, 3):
 sheet.save(OUT / "Trim.png")
 
 # trees: cut out of magenta, colour spill removed, three in one atlas
-atlas = Image.new("RGBA", (1536, 1024), (0, 0, 0, 0))
+atlas = Image.new("RGBA", (2048, 1024), (0, 0, 0, 0))
 boxes = {}
-for i, n in enumerate("abc"):
-    a = np.asarray(Image.open(ART / f"tree_{n}.png").convert("RGB"), float) / 255
+for i, n in enumerate("abcd"):
+    a = np.asarray(Image.open(ART / f"fir_{n}.png").convert("RGB"), float) / 255
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     pink = np.minimum(r, b) - g
-    alpha = 1 - np.clip((pink - .06) / .16, 0, 1)
+    pink = pink / np.median(pink[:60])  # 1 is the backdrop of this very picture
+    alpha = 1 - np.clip((pink - .22) / .42, 0, 1)
     shadow = (b > r + .12) & (b > g + .12)
     alpha[shadow & (np.arange(a.shape[0])[:, None] > a.shape[0] * .8)] = 0
     lum = a.mean(-1)
-    alpha = np.where((lum > .72) & (pink < .2), 1, alpha)
+    alpha = np.where((lum > .78) & (pink < .22), 1, alpha)
     hh, ww = alpha.shape
     body = np.where(alpha[: int(hh * .8)] > .5)
-    cx = np.median(np.where(alpha[int(hh * .84):int(hh * .88), int(ww * .4):int(ww * .6)] > .5)[1]) + ww * .4
-    away = np.abs(np.arange(ww)[None, :] - cx) > ww * .062
-    low = np.arange(hh)[:, None] > hh * {"a": .865, "b": .835, "c": .84}[n]
-    alpha = np.where(away & low, 0, alpha)
-    alpha[int(hh * .895):] = 0
-    spill = np.clip(pink, 0, 1)[..., None]
+    cx = np.median(np.where(alpha[int(hh * .925):int(hh * .945), int(ww * .4):int(ww * .6)] > .5)[1]) + ww * .4
+    away = np.abs(np.arange(ww)[None, :] - cx) > ww * .05
+    alpha = np.where(away & (np.arange(hh)[:, None] > hh * .915), 0, alpha)
+    alpha[int(hh * .95):] = 0
+    white = np.clip((lum - .34) / .26, 0, 1)[..., None] * (pink < .3)[..., None]  # fresh snow, bright as the slope's
+    a = a * (1 - white * .8) + np.array([.95, .97, 1.0]) * white * .8
+    spill = np.clip(np.minimum(r, b) - g, 0, 1)[..., None]
     a = a - spill * np.array([.95, 0, .95])
     im = Image.fromarray((np.dstack([a.clip(0, 1), alpha]) * 255).astype("uint8"), "RGBA")
     m = Image.fromarray(((alpha > .5) * 255).astype("uint8")).filter(ImageFilter.MedianFilter(5))
@@ -124,20 +126,30 @@ atlas.save(OUT / "Trees.png")
 
 # far mountains: sky keyed away column by column from the top
 bands = []
-for n in ("range_b", "range_a", "range_d"):
+for n in ("far_b", "far_a", "far_d"):
     im = Image.open(ART / f"{n}.png").convert("RGB")
     a = np.asarray(im, float) / 255
+    grey = a @ [.3, .55, .15]  # morning light, not embers: cool snow and forest, only the sunlit faces stay warm
+    a = np.clip((a * .45 + grey[..., None] * .55) * (np.array([.82, .95, 1.20]) + (np.array([1.12, 1.03, .94]) - [.82, .95, 1.20]) * np.clip((grey[..., None] - .35) / .35, 0, 1)) * 1.12, 0, 1)
     h, w = a.shape[:2]
     blur = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2)), float) / 255
-    edge = np.zeros(w, int)
-    for x in range(w):
-        col = blur[:, x]
-        ref = np.array([np.median(blur[max(0, y - 40):y + 1, x], 0) for y in range(0, h, 4)])
-        for y in range(24, h - 1):
-            if np.abs(col[y] - ref[max(0, y // 4 - 2)]).sum() > .16:
-                edge[x] = y
-                break
-    med = np.array([np.median(edge[max(0, x - 3):x + 4]) for x in range(w)])
+    # the skyline is one unbroken line from left to right: smooth sky above it, a clear step at it
+    jump = np.abs(np.roll(blur, -2, 0) - np.roll(blur, 2, 0)).sum(-1)
+    jump[:24] = 0
+    jump[-4:] = 0
+    cost = np.cumsum(np.clip(jump - .02, 0, .4), 0) * .55 - np.clip(jump, 0, .5) * 4
+    best, back, R = cost[:, 0].copy(), np.zeros((h, w), np.int16), 9
+    for x in range(1, w):
+        opts = np.stack([np.where((np.arange(h) + q >= 0) & (np.arange(h) + q < h), np.roll(best, -q), 1e9) + abs(q) * .05 for q in range(-R, R + 1)])
+        k = np.argmin(opts, 0)
+        back[:, x] = k - R
+        best = opts[k, np.arange(h)] + cost[:, x]
+    edge = np.zeros(w)
+    y = int(np.argmin(best))
+    for x in range(w - 1, -1, -1):
+        edge[x] = y
+        y = min(max(y + back[y, x], 0), h - 1)
+    med = np.array([np.median(edge[max(0, x - 1):x + 2]) for x in range(w)])
     yy = np.arange(h)[:, None]
     alpha = np.clip((yy - med[None, :] - 1) / 2, 0, 1)
     fade = np.clip((h - yy) / 90, 0, 1)
@@ -163,5 +175,6 @@ ic = np.asarray(tone(src("Ice003"), (.5, .5, .5), 1.4).convert("L").resize((512,
 rk = np.asarray(tone(src("Rock058"), (.5, .5, .5), 1.5).convert("L").resize((512, 512)), float) / 255
 rng = np.random.default_rng(4)
 sp = rng.random((512, 512)) ** 60
-Image.fromarray((np.dstack([s, ic, rk, sp]) * 255).astype("uint8"), "RGBA").save(OUT / "Detail.png")
+Image.fromarray((np.dstack([s, ic, rk, sp]) * 255).astype("uint8"), "RGBA").save(OUT / "Clouds.png")
+import snow_detail  # noqa: E402,F401  makes Detail.png out of it
 print("ok")

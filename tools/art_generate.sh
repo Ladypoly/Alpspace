@@ -21,3 +21,15 @@ gen poster_a 768 1024 21 "A skier leaping over a red cable car above snowy alps,
 gen poster_b 768 1024 22 "A snowboarder upside down over a mountain village at sunset, $P"
 gen snow_detail 1024 1024 31 "Top down seamless texture of wind packed fresh powder snow with fine ripples, even soft light, uniform, pale, no objects"
 gen cloud_sea 2048 640 41 "Wide panorama of a sea of clouds seen from above at golden hour, soft fluffy cloud tops lit warm pink and orange, blue shadows, plain clear sky above, no mountains, stylized video game background painting"
+
+# the second look: painted like a modern game, forests on the far slopes, trees bent under real snow
+N="Extremely detailed realistic wide panorama of alpine mountains in winter at golden hour, modern AAA video game environment, dark pine forests covered in snow on the lower slopes, grey brown rock faces with snow filled gullies, low warm sunlight raking across the ridges, blue shadows, layers of valley mist between the ridges, plain clear pale sky above, no buildings, no people, no text"
+gen far_a 2048 640 101 "$N"
+gen far_b 2048 640 117 "$N, rows of sharp craggy peaks"
+gen far_c 2048 640 123 "$N, broad forested ridges fading into golden haze"
+gen far_d 2048 640 139 "$N, one massive snowy summit with a glacier in the middle"
+S="on a plain solid bright magenta background, whole tree visible from the foot to the tip, centered, photographic realistic, extremely detailed branches and needles, thick rounded pillows of fresh snow on every branch, dark green needles underneath, soft neutral daylight, no ground, no shadow on the ground, no text"
+gen fir_a 768 1152 201 "One tall alpine spruce tree with wide drooping lower branches, $S"
+gen fir_b 768 1152 214 "One slender tall fir tree, narrow and dense, $S"
+gen fir_c 768 1152 223 "One broad old fir tree, full and round, $S"
+gen fir_d 768 1152 236 "One medium young spruce tree with an even cone shape, $S"

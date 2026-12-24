@@ -1,7 +1,8 @@
 """The Village Run as numbers: one source for terrain, cliffs, gullies, rails, gates and checks.
 
 Hub-local Unity metres: x right, y up, z down the mountain; u is x measured from the centre line.
-A canyon, not a road: the ground itself drops away (steps), ice gullies wind through it, walls are rideable.
+Never one road: the canyon swings from side to side, splits round rock islands into a high road and a low road, and
+steep cuts run straight through the inside of the bends. Mostly snow; bare ice only where ICE says so.
 python tools/village_course.py [--plot] writes Assets/Alpspace/Village/course.json and checks every line.
 """
 import json
@@ -58,8 +59,8 @@ def noise(x, z, scale, seed):
 
 
 # ---- the big shape ---------------------------------------------------------
-centre = pchip([20, 110, 230, 360, 480, 600, 740, 880, 1010, 1150, 1290, 1420, 1580, 1720, 1860, 1960, 2085, 2500],
-               [0, 0, 34, 52, 10, -48, -66, -14, 40, 58, 14, -6, -6, 38, 24, -8, -14, -14])
+centre = pchip([20, 110, 170, 250, 330, 400, 470, 560, 640, 700, 770, 840, 930, 1020, 1110, 1190, 1270, 1350, 1410, 1590, 1650, 1720, 1790, 1860, 1930, 1990, 2085, 2500],
+               [0, 0, 20, 82, 138, 152, 124, 48, -30, -78, -98, -78, -14, 58, 112, 124, 92, 32, 6, 6, -28, -84, -106, -82, -34, -14, -14, -14])
 # metres of fall per metre forward, by section; summed into the base height
 grade = pchip([20, 34, 48, 90, 130, 260, 320, 520, 560, 760, 800, 990, 1040, 1300, 1350, 1410, 1570, 1610, 1760, 1800, 1930, 1975, 2040, 2064, 2075, LIP],
               [.0, .12, .52, .54, .27, .27, .31, .31, .24, .27, .25, .27, .22, .24, .18, .44, .44, .22, .31, .27, .33, .40, .40, .0, -.30, -.42])
@@ -76,8 +77,8 @@ def base(z):
 
 
 # half width of the canyon floor before its walls curl up, wall height reached over the next metres, wall span
-floor_w = pchip([20, 60, 140, 260, 360, 520, 600, 760, 820, 980, 1040, 1300, 1370, 1420, 1580, 1660, 1800, 1930, 2000, 2085, 2140, 2330, 2500],
-                [20, 26, 30, 32, 38, 40, 28, 26, 27, 27, 38, 40, 30, 25, 25, 36, 36, 26, 17, 17, 34, 50, 60])
+floor_w = pchip([20, 60, 140, 230, 290, 410, 470, 560, 620, 770, 820, 980, 1050, 1300, 1370, 1420, 1580, 1650, 1870, 1950, 2000, 2085, 2140, 2330, 2500],
+                [20, 26, 30, 36, 52, 52, 40, 38, 50, 50, 29, 29, 48, 48, 31, 25, 25, 48, 48, 28, 17, 17, 34, 50, 60])
 wall_h = pchip([20, 60, 140, 260, 520, 600, 760, 980, 1040, 1300, 1400, 1600, 1680, 1900, 2000, 2085, 2140, 2330, 2500],
                [-34, -20, 16, 26, 28, 40, 40, 34, 24, 22, 24, 30, 46, 50, 34, 26, 22, 14, 10])
 
@@ -90,45 +91,63 @@ def mask(u, a, b, soft=4.0):
 # z lip, u range, cliff height, approach length, kick height, kick length, skew (lip moves down the hill per metre of u)
 STEPS = [
     dict(z=196, a=-34, b=2, d=5.0, run=48, kick=.9, L=9, skew=.18),
-    dict(z=214, a=6, b=34, d=6.0, run=60, kick=1.1, L=10, skew=-.12),
-    dict(z=352, a=-40, b=-8, d=6.0, run=46, kick=1.0, L=9, skew=.12),
-    dict(z=372, a=-6, b=42, d=7.0, run=56, kick=1.2, L=10, skew=-.10),
-    dict(z=446, a=-42, b=10, d=8.0, run=52, kick=1.2, L=10, skew=.10),
-    dict(z=462, a=14, b=42, d=5.0, run=40, kick=.9, L=9, skew=0),
-    dict(z=556, a=-42, b=42, d=6.0, run=40, kick=1.6, L=12, skew=.08),
-    dict(z=664, a=-4, b=30, d=6.0, run=54, kick=1.2, L=10, skew=.10),
-    dict(z=742, a=-30, b=4, d=6.0, run=50, kick=1.2, L=10, skew=-.06),
+    dict(z=214, a=6, b=36, d=6.0, run=60, kick=1.1, L=10, skew=-.12),
+    dict(z=312, a=-46, b=-14, d=5.0, run=40, kick=1.0, L=9, skew=.10),
+    dict(z=384, a=-46, b=-14, d=6.5, run=46, kick=1.1, L=10, skew=-.08),
+    dict(z=486, a=-36, b=2, d=7.0, run=46, kick=1.2, L=10, skew=.10),
+    dict(z=508, a=6, b=36, d=5.0, run=40, kick=.9, L=9, skew=0),
+    dict(z=572, a=-40, b=40, d=6.0, run=40, kick=1.6, L=12, skew=.08),
+    dict(z=700, a=-46, b=-15, d=5.5, run=46, kick=1.2, L=10, skew=-.06),
     dict(z=996, a=-30, b=30, d=8.0, run=44, kick=2.0, L=13, skew=0),
-    dict(z=1098, a=-40, b=-6, d=4.5, run=42, kick=1.0, L=9, skew=0),
-    dict(z=1180, a=2, b=42, d=5.0, run=48, kick=1.1, L=10, skew=0),
-    dict(z=1262, a=-42, b=8, d=5.0, run=46, kick=1.1, L=10, skew=0),
-    dict(z=1352, a=-34, b=34, d=5.0, run=44, kick=1.6, L=12, skew=0),
+    dict(z=1112, a=-46, b=-12, d=4.5, run=42, kick=1.0, L=9, skew=0),
+    dict(z=1196, a=13, b=46, d=5.5, run=46, kick=1.1, L=10, skew=0),
+    dict(z=1262, a=-46, b=-12, d=5.0, run=44, kick=1.1, L=10, skew=0),
+    dict(z=1352, a=-36, b=36, d=5.0, run=40, kick=1.6, L=12, skew=0),
     dict(z=1572, a=-26, b=26, d=9.0, run=60, kick=1.8, L=12, skew=0),
-    dict(z=1706, a=-40, b=40, d=12.0, run=66, kick=1.6, L=12, skew=.06),
-    dict(z=1800, a=-6, b=40, d=7.0, run=50, kick=1.2, L=10, skew=.08),
-    dict(z=1872, a=-40, b=2, d=6.0, run=46, kick=1.2, L=10, skew=-.08),
+    dict(z=1712, a=13, b=46, d=12.0, run=60, kick=1.6, L=12, skew=.06),
+    dict(z=1756, a=-46, b=-14, d=6.0, run=46, kick=1.2, L=10, skew=0),
+    dict(z=1812, a=13, b=46, d=7.0, run=50, kick=1.2, L=10, skew=.08),
+    dict(z=1946, a=-24, b=24, d=5.0, run=36, kick=1.0, L=9, skew=0),
 ]
-# Carved lines: (z, u) path, half width, depth, floor flatness, ice
+# Rock islands: the canyon splits round them. u of the spine, half width, height, share of the width that is flat on top;
+# hi is the side with the high road (-1 left, 1 right), dy how much higher it runs before it ends in one big drop at `drop`
+ISLANDS = [
+    dict(id="fork", a=246, b=440, u=2, half=13, h=17, top=.25, hi=1, dy=9, drop=430),
+    dict(id="glade", a=596, b=812, u=0, half=13, h=16, top=.25, hi=-1, dy=8, drop=800),
+    dict(id="village", a=1034, b=1336, u=0, half=11, h=5.5, top=.62, hi=-1, dy=5, drop=1322),
+    dict(id="falls", a=1618, b=1906, u=0, half=13, h=20, top=.25, hi=-1, dy=11, drop=1892),
+]
+# Cuts: straight, steep and narrow through the inside of a bend, over the wall and back in. (z, u), half width, lift over the base
+CUTS = [
+    dict(id="wolf_cut", path=[(296, -30), (330, -50), (372, -64), (430, -70), (486, -62), (528, -42), (556, -22)], w=7.5, up=7),
+    dict(id="eagle_cut", path=[(664, 34), (700, 52), (744, 66), (790, 70), (838, 60), (880, 40), (912, 16)], w=7.5, up=7),
+    dict(id="chapel_cut", path=[(1084, -32), (1120, -52), (1168, -66), (1220, -70), (1280, -62), (1330, -42), (1362, -20)], w=7.5, up=6),
+    dict(id="raven_cut", path=[(1676, 34), (1712, 54), (1756, 68), (1806, 70), (1856, 58), (1900, 38), (1934, 14)], w=7.5, up=5),
+]
+# Rollers and moguls: humps to pump and hop. u range, height, distance between them along and across (0: whole waves)
+BUMPS = [
+    dict(a=300, b=408, ua=17, ub=46, h=1.3, along=27, across=0), dict(a=632, b=780, ua=16, ub=46, h=.95, along=17, across=11),
+    dict(a=1410, b=1500, ua=-12, ub=12, h=.7, along=24, across=0), dict(a=1650, b=1730, ua=-44, ub=-17, h=1.2, along=26, across=0),
+    dict(a=2200, b=2290, ua=-30, ub=30, h=.9, along=30, across=0),
+]
+# Carved lines: (z, u) path, half width, depth, floor flatness
 GULLIES = [
-    dict(id="blue_gully", path=[(118, 10), (160, 16), (205, 2), (250, -14), (300, -18), (345, -2)], w=9, depth=5.5, flat=2.4),
-    dict(id="step_chute", path=[(380, 20), (420, 26), (470, 14), (520, 2), (545, 0)], w=8, depth=4.5, flat=2.2),
-    dict(id="wall_run", path=[(572, 0), (610, -12), (660, -17), (705, -10), (735, 4), (770, 8), (800, 0)], w=10, depth=6, flat=2.4),
-    dict(id="ice_pipe", path=[(796, 0), (840, 7), (885, -7), (930, 7), (975, 0), (992, 0)], w=17, depth=9.5, flat=3.0),
-    dict(id="market_run", path=[(1012, 0), (1060, 9), (1110, 16), (1165, 14), (1220, 0), (1290, 12), (1340, 4)], w=8, depth=3.4, flat=2.6),
-    dict(id="falls", path=[(1610, 0), (1650, 12), (1698, 14), (1745, -8), (1800, -20), (1850, -8), (1900, 2), (1950, 0)], w=10, depth=6, flat=2.4),
+    dict(id="blue_gully", path=[(118, 10), (160, 18), (205, 2), (246, -16), (280, -26)], w=9, depth=5.0, flat=2.4),
+    dict(id="step_chute", path=[(440, -20), (480, -6), (520, 14), (556, 6), (580, 0)], w=8, depth=3.8, flat=2.2),
+    dict(id="wall_run", path=[(606, -18), (650, -34), (700, -26), (752, -36), (794, -22)], w=9, depth=4.0, flat=2.4),
+    dict(id="ice_pipe", path=[(812, 2), (845, 8), (888, -8), (932, 8), (975, 0), (992, 0)], w=17, depth=9.0, flat=3.0),
+    dict(id="river", path=[(1040, 16), (1090, 31), (1150, 23), (1210, 34), (1270, 26), (1322, 14)], w=8, depth=3.4, flat=2.8),
+    dict(id="falls", path=[(1622, 14), (1680, 29), (1740, 23), (1800, 34), (1860, 24), (1905, 8), (1940, 0)], w=9, depth=4.5, flat=2.4),
 ]
+# The only bare ice there is: along a gully or a cut, from z to z, share of its width
+ICE = [("ice_pipe", 868, 946, .62), ("river", 1100, 1190, .8), ("river", 1236, 1286, .7), ("falls", 1690, 1752, .75), ("wolf_cut", 392, 452, .7)]
+ICE_BOX = [(1446, 1536, 5.5)]  # the mill chute's worn middle: z, z, half width round the centre line
 SPINES = [  # snow ridges to jump off either side
-    dict(path=[(270, 14), (330, 20)], w=5.5, h=4.0), dict(path=[(476, -16), (536, -10)], w=6, h=4.5),
-    dict(path=[(600, 14), (650, 12)], w=5.5, h=4.0), dict(path=[(1030, -20), (1085, -16)], w=6, h=3.8),
-    dict(path=[(1640, -16), (1690, -14)], w=6, h=4.6), dict(path=[(1810, 8), (1860, 14)], w=6, h=4.6),
-    dict(path=[(2240, 0), (2300, 0)], w=8, h=2.6),
+    dict(path=[(452, 16), (500, 20)], w=5.5, h=3.6), dict(path=[(1040, -26), (1084, -20)], w=6, h=3.4), dict(path=[(2240, 0), (2300, 0)], w=8, h=2.6),
 ]
-# High shelves on the canyon walls: the second storey. z range, u centre, half width, height over the base
-SHELVES = [
-    dict(id="high_line", a=236, b=440, off=48, half=7, up=15), dict(id="treetop", a=590, b=790, off=38, half=6.5, up=17),
-    dict(id="church_way", a=1050, b=1330, off=-49, half=7, up=14), dict(id="ice_ledge", a=1640, b=1880, off=47, half=7, up=20),
-]
-FLUME = (1392.0, 1566.0)  # the old mill's timber and steel ice chute
+# High shelves on the canyon walls: a third storey over the high road
+SHELVES = [dict(id="ice_ledge", a=1664, b=1850, off=-66, half=6.5, up=30)]
+FLUME = (1392.0, 1566.0)  # the old mill's timber and steel chute
 
 
 def _path(points):
@@ -136,13 +155,42 @@ def _path(points):
     return pchip(p[:, 0], p[:, 1]), p[0, 0], p[-1, 0]
 
 
-for _f in GULLIES + SPINES:
+for _f in GULLIES + SPINES + CUTS:
     _f["u"], _f["z0"], _f["z1"] = _path(_f["path"])
 
 
 def step_lip(s, u):
     """Where the cliff edge of a step runs at this u."""
     return s["z"] + s["skew"] * (u - (s["a"] + s["b"]) / 2) + noise(u, u * 0, 13, s["z"]) * 3 + noise(u, u * 0, 5, s["z"] + 1) * .8
+
+
+def island(i, u, z):
+    """How much of an island stands here, 0 to 1. It starts as a ramp and ends in a point."""
+    grow = smooth(i["a"], i["a"] + 46, z) * (1 - smooth(i["b"] - 26, i["b"], z))
+    wide = i["half"] * (.25 + .75 * grow) * (1 + .18 * noise(z, np.asarray(z) * 0, 21, i["a"]))
+    return grow * (1 - smooth(i["top"], 1.0, np.abs(u - i["u"] - 2.5 * noise(z, np.asarray(z) * 0, 34, i["b"])) / wide))
+
+
+def road(z, u):
+    """How far a high road lies above the base slope here."""
+    y = 0.0
+    for i in ISLANDS:
+        side = smooth(-3, 5, (np.asarray(u, float) - i["u"]) * i["hi"])
+        y = y + i["dy"] * side * smooth(i["a"] + 26, i["a"] + 100, z) * (1 - smooth(i["drop"], i["drop"] + 1.8, z))
+    return y
+
+
+def level(z, u=0.0):
+    return base(z) + road(z, u)
+
+
+def cut_mask(c, u, z):
+    return (1 - smooth(c["w"], c["w"] + 5.5, np.abs(u - c["u"](z)))) * smooth(c["z0"], c["z0"] + 24, z) * (1 - smooth(c["z1"] - 22, c["z1"], z))
+
+
+def in_cut(z, u, room=4.0):
+    """Is this spot in a cut's way? Nothing may stand there."""
+    return any(c["z0"] - 12 < z < c["z1"] + 12 and abs(u - float(c["u"](z))) < c["w"] + room for c in CUTS)
 
 
 def terrain(x, z):
@@ -162,6 +210,13 @@ def terrain(x, z):
         rise = s["d"] * smooth(-s["run"], 0, d) + s["kick"] * np.clip(1 + d / s["L"], 0, 1) ** 2
         rise = np.where(near, rise, (s["d"] + s["kick"]) * (1 - smooth(0, 1.6, d)))
         y += rise * mask(u, s["a"], s["b"], 5)
+    # bends lean inwards, so a fast line round the outside holds
+    y += np.clip(-26 * (centre(z + 9) - 2 * centre(z) + centre(z - 9)) / 81, -.24, .24) * np.clip(u, -w, w) * smooth(120, 200, z) * (1 - smooth(1960, 2020, z))
+    y += road(z, u)
+    for q in BUMPS:
+        m = mask(z, q["a"], q["b"], 12) * mask(u, q["ua"], q["ub"], 4)
+        k = np.cos((z - q["a"]) * 2 * math.pi / q["along"])
+        y -= m * q["h"] * (k if not q["across"] else k * np.cos(u * 2 * math.pi / q["across"]))
     for g in GULLIES:
         d = np.abs(u - g["u"](z)) / g["w"]
         k = smooth(g["z0"], g["z0"] + 22, z) * (1 - smooth(g["z1"] - 16, g["z1"], z))
@@ -181,9 +236,17 @@ def terrain(x, z):
         side = math.copysign(1, s["off"])
         wave = noise(z, z * 0, 34, s["a"]) * 3
         k = k * smooth(s["off"] * side - s["half"] - 3, s["off"] * side - s["half"], u * side + wave) * (1 - smooth(s["off"] * side + s["half"], s["off"] * side + s["half"] + 9, u * side))
-        shelf = base(z) + s["up"] + noise(x, z, 13, 6) * .25 + .02 * (u - s["off"]) ** 2
+        shelf = level(z, u) + s["up"] + noise(x, z, 13, 6) * .25 + .02 * (u - s["off"]) ** 2
         y = y * (1 - k) + shelf * k
-    # the flume: a straight, flat ice channel
+    for i in ISLANDS:
+        k = island(i, u, z)
+        y += i["h"] * k + k * (1 - i["top"]) * noise(x, z, 9, 11) * 2.2
+    for c in CUTS:  # over the shoulder, down the back of the wall, and dropped into the canyon again
+        k = cut_mask(c, u, z)
+        t = (z - c["z0"]) / (c["z1"] - c["z0"])
+        d = (u - c["u"](z)) / c["w"]
+        y = y * (1 - k) + (base(z) + road(z, u) * (t < .3) + c["up"] * smooth(0, .22, t) * (1 - smooth(.80, .93, t)) + 1.3 * d * d + noise(x, z, 15, 5) * .4) * k
+    # the flume: a straight, flat channel
     k = mask(z, FLUME[0] + 6, FLUME[1] + 4, 8) * mask(u, -16, 16, 3)
     flat = base(z) + (9.0 * smooth(-60, 0, z - 1572) + 1.8 * np.clip(1 + (z - 1572) / 12, 0, 1) ** 2) * (z <= 1572)
     y = y * (1 - k) + flat * k
@@ -193,15 +256,25 @@ def terrain(x, z):
 
 
 def ice(x, z):
-    """How much bare ice shows, 0 to 1."""
+    """How much bare ice shows, 0 to 1. Its edge is torn, with snow blown over it."""
     u = np.asarray(x, float) - centre(z)
     k = np.zeros(np.broadcast(u, z).shape)
-    for g in GULLIES:
-        d = np.abs(u - g["u"](z)) / g["w"]
-        end = smooth(g["z0"], g["z0"] + 24, z) * (1 - smooth(g["z1"] - 20, g["z1"], z))
-        k = np.maximum(k, end * (1 - smooth(.78, 1.02, d + noise(x, z, 3.5, 9) * .1)))
-    k = np.maximum(k, mask(z, *FLUME, 6) * mask(u, -15, 15, 1))
-    return np.maximum(k, mask(z, 1960, 2080, 10) * mask(u, -8, 8, 3) * .85)
+    by = {g["id"]: g for g in GULLIES + CUTS}
+    torn = noise(x, z, 7, 9) * .30 + noise(x, z, 2.6, 10) * .16
+    for name, a, b, share in ICE:
+        d = np.abs(u - by[name]["u"](z)) / (by[name]["w"] * share)
+        k = np.maximum(k, (1 - smooth(.72, 1.02, d + torn)) * mask(z + torn * 14, a + 8, b - 8, 8))
+    for a, b, half in ICE_BOX:
+        k = np.maximum(k, (1 - smooth(.72, 1.02, np.abs(u) / half + torn)) * mask(z + torn * 14, a + 8, b - 8, 8))
+    return k * (1 - .75 * smooth(.25, .6, noise(x, z, 5, 12)))
+
+
+def ice_patches():
+    """Every patch as [z, x, half width] points, for the page: it tells the ride when the edges stop biting."""
+    by = {g["id"]: g for g in GULLIES + CUTS}
+    rows = [[[z, float(centre(z) + by[n]["u"](z)), by[n]["w"] * s * .8] for z in np.linspace(a + 6, b - 6, 8)] for n, a, b, s in ICE]
+    rows += [[[z, float(centre(z)), h * .8] for z in np.linspace(a + 6, b - 6, 8)] for a, b, h in ICE_BOX]
+    return np.round(np.array(rows), 1).tolist()
 
 
 def paint(x, z):
@@ -219,38 +292,45 @@ def paint(x, z):
 # ---- things to ride --------------------------------------------------------
 # cables: (z, u, height above the local base slope), long enough to link one jump with the next
 CABLES = [
-    dict(id="red_1", kind="cable", pts=[(150, -12, 1.6), (200, -14, 8), (250, 2, 7.5), (300, 14, 7), (338, 24, 9), (372, 30, 9.4)]),
-    dict(id="red_2", kind="cable", pts=[(388, -22, 2.2), (440, -16, 10), (490, 4, 6.5), (545, 16, 9.5), (585, 20, 4.5)]),
-    dict(id="high_wire", kind="cable", pts=[(400, 48, 16.4), (440, 47, 17), (500, 36, 17), (560, 30, 15), (612, 34, 18.2)]),
-    dict(id="red_3", kind="cable", pts=[(628, 6, 1.8), (668, 10, 8.4), (720, 0, 5.5), (765, -8, 6), (800, -14, 5)]),
-    dict(id="pipe_wire", kind="cable", pts=[(826, -20, 2.5), (880, -4, 3), (940, 10, 3), (990, 6, 10.5), (1040, -2, 5)]),
-    dict(id="market_wire", kind="cable", pts=[(1112, -24, 3), (1165, -10, 7.5), (1225, 8, 7), (1262, 14, 7), (1330, 18, 5)]),
-    dict(id="mill_wire", kind="cable", pts=[(1586, -10, 2), (1640, -20, 6.5), (1704, -10, 14.5), (1760, 6, 9), (1802, 22, 9.5), (1850, 26, 4)]),
-    dict(id="ledge_wire", kind="cable", pts=[(1846, 47, 21.4), (1895, 42, 19), (1955, 26, 11), (2005, 10, 3)]),
+    dict(id="red_1", kind="cable", pts=[(150, -12, 1.6), (200, -14, 8), (240, 6, 9), (285, 24, 9), (326, 30, 13)]),
+    dict(id="bridge_1", kind="cable", pts=[(338, 30, 11.5), (372, 18, 21), (400, 2, 21.5), (436, -14, 15), (484, -22, 7)]),
+    dict(id="red_2", kind="cable", pts=[(498, -22, 2.2), (536, -14, 9), (572, 0, 8), (612, -16, 9.5), (652, -30, 11)]),
+    dict(id="bridge_2", kind="cable", pts=[(668, -30, 10), (706, -20, 18), (744, 0, 19.5), (784, 14, 11), (830, 16, 4)]),
+    dict(id="pipe_wire", kind="cable", pts=[(840, -20, 2.5), (885, -4, 3), (940, 10, 3), (990, 6, 10.5), (1040, -2, 8)]),
+    dict(id="market_wire", kind="cable", pts=[(1052, -4, 7), (1104, 12, 11), (1165, 28, 7), (1228, 10, 12), (1290, -10, 12), (1346, -10, 4)]),
+    dict(id="mill_wire", kind="cable", pts=[(1586, -10, 2), (1640, -22, 12), (1704, -26, 19), (1748, -16, 23), (1796, 2, 23), (1842, 20, 14), (1892, 24, 6)]),
     dict(id="finish_l", kind="steel", pts=[(2312, -14, 1.2), (2345, -14, 1.3), (2385, -10, 1.2)]),
     dict(id="finish_r", kind="steel", pts=[(2312, 14, 1.2), (2345, 14, 1.3), (2385, 10, 1.2)]),
 ]
 LOGS = [  # fallen trunks: (z, u) to (z, u), lying on the snow
-    dict(id="log_a", a=(268, -26), b=(312, -30)), dict(id="log_b", a=(500, 22), b=(540, 27)),
-    dict(id="log_c", a=(676, 14), b=(716, 20)), dict(id="log_d", a=(1880, -26), b=(1925, -18)),
+    dict(id="log_a", a=(326, -24), b=(362, -28)), dict(id="log_b", a=(518, -14), b=(552, -20)),
+    dict(id="log_c", a=(690, 22), b=(732, 27)), dict(id="log_d", a=(1908, -18), b=(1938, -12)),
 ]
 FLUME_RAILS = [-14.5, -8.7, -2.9, 2.9, 8.7, 14.5]
 # houses to ride over: centre z, u, length down the hill, width, eave height; the ridge runs down the hill
 ROOFS = [
-    dict(id="roof_a", z=1128, u=-22, length=30, width=12, up=5.2), dict(id="roof_b", z=1166, u=-23, length=26, width=11, up=5.0),
-    dict(id="roof_c", z=1214, u=26, length=30, width=12, up=5.4), dict(id="roof_d", z=1290, u=-22, length=28, width=12, up=5.2),
-    dict(id="roof_e", z=1326, u=-22, length=24, width=11, up=4.6),
+    dict(id="roof_a", z=1140, u=-29, length=30, width=12, up=5.2), dict(id="roof_b", z=1180, u=-29, length=26, width=11, up=5.0),
+    dict(id="roof_c", z=1224, u=-29, length=28, width=12, up=5.2), dict(id="roof_d", z=1294, u=-30, length=26, width=12, up=5.0),
 ]
-HOUSES = [(1062, 30, 9), (1096, 33, 14), (1140, 36, -6), (1070, -33, -12), (1218, -34, 10), (1250, 36, -8), (1282, 33, 6), (1316, 34, 12)]
-TOWERS = [  # rock spires that split the line: z, u, radius, height
-    (112, -5, 6, 30), (258, 27, 5, 22), (330, -30, 6, 26), (404, 2, 5, 18), (520, -30, 7, 34), (590, 26, 5, 24), (700, 26, 7, 38), (760, -24, 6, 30),
-    (1022, 24, 5, 20), (1376, 26, 6, 26), (1376, -26, 6, 24), (1618, 24, 7, 34), (1660, -32, 7, 40), (1766, 26, 6, 26), (1850, -30, 8, 44), (1932, -22, 7, 36), (1944, 25, 7, 40)]
-ARCHES = [(832, 1), (880, 1), (926, 1), (970, 1), (1960, 0), (2000, 0)]  # ice ribs over the pipe, a rock arch pair before The Launch
-GATES = [120, 240, 330, 430, 540, 640, 725, 850, 960, 1075, 1200, 1335, 1480, 1625, 1760, 1905, 2030, 2300]
-CHECKPOINTS = [30, 140, 280, 400, 500, 575, 690, 810, 1010, 1120, 1215, 1380, 1590, 1730, 1830, 1940, 2140]
-BELLS = [(196, -14, 7), (330, 48, 3), (404, 10, 14), (470, 8, 9), (690, 38, 3), (880, 14, 5), (996, 0, 14), (1166, -23, 9.5),
-         (1200, -49, 3), (1540, 0, 6), (1760, 47, 3), (2170, -14, 46)]
-SECTIONS = [("The Drop", 20, 118), ("Blue Gully", 118, 380), ("Broken Steps", 380, 572), ("Treetops", 572, 796), ("Ice Pipe", 796, 1010),
+HOUSES = [(1094, 0, 9), (1132, -1, -8), (1172, 1, 12), (1212, 0, -6), (1252, -1, 8), (1290, 0, -10), (1066, 52, -12), (1120, 54, 14), (1170, 54, -8), (1232, 53, 10), (1284, 53, -14), (1076, -53, 12)]
+TOWERS = [  # rock spires, most of them on the islands: z, u, radius, height
+    (298, 2, 5, 17), (332, 3, 6, 26), (364, 1, 5, 18), (398, 3, 6, 24), (548, -33, 7, 34), (644, 0, 5, 18), (676, -1, 6, 28), (712, 1, 5, 17), (756, 0, 6, 25),
+    (1016, 27, 5, 20), (1376, 29, 6, 26), (1376, -29, 6, 24), (1668, 0, 6, 26), (1702, 1, 5, 18), (1752, -1, 7, 34), (1800, 1, 5, 20), (1846, 0, 6, 26), (1950, -27, 7, 36), (1950, 28, 7, 40)]
+ARCHES = [(846, 1), (890, 1), (934, 1), (974, 1), (1990, 0), (2044, 0)]  # ice ribs over the pipe, a rock arch pair before The Launch
+GATES = [120, 226, 462, 528, 584, 826, 906, 975, 1020, 1350, 1480, 1605, 1928, 2030, 2300]  # only where every road has met again
+CHECKPOINTS = [30, 140, 240, 330, 450, 520, 590, 720, 820, 1010, 1120, 1215, 1380, 1590, 1640, 1770, 1925, 2140]
+BELLS = [(196, -14, 7), (430, 30, 8), (400, 2, 23.5), (430, -70, 3), (706, 26, 3), (744, 0, 21.5), (890, 14, 5), (996, 0, 14), (1224, -29, 9.5),
+         (1220, -70, 3), (1540, 0, 6), (1758, -66, 3), (2170, -14, 46)]
+# three ways down for the checks and the pace riders: (z, u)
+WAYS = dict(
+    low=[(20, 0), (118, 8), (165, 14), (208, 2), (248, -16), (290, -29), (420, -28), (470, -12), (545, 4), (590, 10), (634, 30), (765, 30), (815, 6), (845, 7), (888, -7), (932, 7), (975, 0), (1012, 4),
+         (1050, 19), (1090, 30), (1150, 24), (1210, 33), (1270, 27), (1335, 10), (1385, 0), (1595, 0), (1640, 20), (1680, 29), (1740, 24), (1800, 32), (1865, 24), (1910, 6), (1955, 0), (2500, 0)],
+    high=[(20, 0), (118, 0), (205, 14), (250, 20), (290, 31), (435, 31), (490, 16), (560, -2), (594, -12), (640, -31), (802, -30), (850, 0), (1012, -4), (1050, -18), (1090, -19), (1310, -18), (1345, -8), (1385, -4),
+          (1595, -4), (1645, -24), (1690, -31), (1895, -30), (1945, -6), (2500, -4)],
+    cuts=[(20, 0), (205, 0), (262, -24), (296, -31), (330, -50), (372, -64), (430, -70), (486, -62), (528, -42), (556, -22), (590, 6), (640, 28), (664, 35), (700, 52), (744, 66), (790, 70), (838, 60), (880, 40), (912, 16), (950, 2), (1010, -6),
+          (1050, -20), (1084, -33), (1120, -52), (1168, -66), (1220, -70), (1280, -62), (1330, -42), (1362, -20), (1395, -4), (1595, 2), (1640, 22), (1676, 35), (1712, 54), (1756, 68), (1806, 70), (1856, 58), (1900, 38), (1934, 14), (1965, 0), (2500, 0)],
+)
+SECTIONS = [("The Drop", 20, 118), ("Blue Gully", 118, 246), ("Red Fork", 246, 440), ("Broken Steps", 440, 596), ("Treetops", 596, 812), ("The Pipe", 812, 1010),
             ("Rooftops", 1010, 1370), ("Mill Chute", 1370, 1590), ("Frozen Falls", 1590, 1950), ("The Launch", 1950, 2500)]
 
 
@@ -282,8 +362,8 @@ def rails():
     for r in ROOFS:
         zz = np.linspace(r["z"] - r["length"] / 2, r["z"] + r["length"] / 2, 9)
         x = np.full(9, float(centre(r["z"])) + r["u"])
-        fall = (base(r["z"] - 12) - base(r["z"] + 12)) / 24 * .8
-        y = float(base(r["z"])) + r["up"] + r["width"] * .22 - (zz - r["z"]) * fall
+        fall = float(level(r["z"] - 12, r["u"]) - level(r["z"] + 12, r["u"])) / 24 * .8
+        y = float(level(r["z"], r["u"])) + r["up"] + r["width"] * .22 - (zz - r["z"]) * fall
         out.append(dict(id=r["id"], kind="ridge", points=np.round(np.stack([x, y, zz], 1), 3).tolist()))
     return out
 
@@ -297,22 +377,25 @@ def yaw(z):
     return round(math.degrees(math.atan2(float(centre(z + 6) - centre(z - 6)), 12)), 2)
 
 
+def way(name):
+    p = np.array(WAYS[name], float)
+    return pchip(p[:, 0], p[:, 1])
+
+
 def best_u(z):
-    """Middle of the ice line where there is one, else the canyon middle."""
-    for g in GULLIES:
-        if g["z0"] + 10 < z < g["z1"] - 10:
-            return float(g["u"](z))
-    return 0.0
+    """The race line."""
+    return float(way("low")(z))
 
 
 def course():
     zz = np.arange(Z0, Z1 + .1, 5.0)
-    xs = centre(zz)
+    ways = {k: np.round(np.stack([centre(zz) + way(k)(zz), terrain(centre(zz) + way(k)(zz), zz), zz], 1), 3).tolist() for k in WAYS}
     return dict(
         hub=list(HUB), start=START, finish=FINISH, lip=LIP,
-        line=np.round(np.stack([xs, terrain(xs, zz), zz], 1), 3).tolist(),
+        line=ways["low"], ways=ways,
+        ice=ice_patches(),
         halfWidth=np.round(floor_w(zz), 2).tolist(),
-        gates=[dict(position=place(z, best_u(z) * .5, 0), half=11.0, yaw=yaw(z)) for z in GATES],
+        gates=[dict(position=place(z, best_u(z) * .5, 0), half=13.0, yaw=yaw(z)) for z in GATES],
         checkpoints=[dict(position=place(z, best_u(z), .6), yaw=yaw(z)) for z in CHECKPOINTS],
         bells=[place(*b) for b in BELLS], roofs=ROOFS, houses=HOUSES, towers=TOWERS, arches=ARCHES, rails=rails(),
         lips=[dict(position=place(float(step_lip(s, u)) - .4, u, 0), side=side) for s in STEPS for u, side in ((s["a"] + 2.0, -1), (s["b"] - 2.0, 1))]
@@ -322,14 +405,19 @@ def course():
 
 # ---- check ride ------------------------------------------------------------
 class Ride:
-    """A point rider on one line, with the same forces as the Unity graph."""
+    """A point rider on one line, with the same forces as the Unity graph. Its z is the way travelled, not the map's."""
 
     def __init__(self, line):
-        self.z = np.arange(Z0, Z1, .25)
-        u = line(self.z)
-        x = centre(self.z) + u
-        self.y = terrain(x, self.z)
-        self.x = x
+        z = np.arange(Z0, Z1, .2)
+        x = centre(z) + line(z)
+        way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(z)))]) + Z0
+        self.z = np.arange(Z0, way[-1], .25)
+        self.map = np.interp(self.z, way, z)
+        self.y = np.interp(self.z, way, terrain(x, z))
+        self.end = float(np.interp(FINISH, z, way))
+
+    def at(self, s):
+        return float(np.interp(s, self.z, self.map))
 
     def floor(self, z):
         return float(np.interp(z, self.z, self.y))
@@ -337,17 +425,17 @@ class Ride:
     def run(self, tuck=1.0, boost=0.0, dt=.02, log=None):
         z, v = START, np.array([6.0, 0.0])
         y, t, air, top, flights, take = self.floor(z), 0.0, 0.0, 0.0, [], 0.0
-        while z < FINISH and t < 240:
+        while z < self.end and t < 240:
             f = self.floor(z)
             sl = (self.floor(z + .5) - self.floor(z - .5))
             tan = np.array([1, sl]) / math.hypot(1, sl)
             nor = np.array([-tan[1], tan[0]])
             if y - f < .15 and v @ nor < 1.2 and abs(sl) < 2.5:
                 if air > .5:
-                    flights.append((round(take), round(z), round(air, 1), round(float(-(v @ nor)), 1)))
+                    flights.append((round(self.at(take)), round(self.at(z)), round(air, 1), round(float(-(v @ nor)), 1)))
                 air = 0
                 s = float(v @ tan)
-                s = max(4.0, s + (-9.81 * tan[1] - .35 - (.0058 - .0014 * tuck) * s * s + boost) * dt)
+                s = max(4.0, s + (-9.81 * tan[1] - .35 - (.0050 - .0014 * tuck) * s * s + boost) * dt)
                 v = tan * s + nor * min(0, float(v @ nor)) * .2
                 v[1] -= 9.81 * dt * .2
                 y = max(y, f)
@@ -361,12 +449,11 @@ class Ride:
             t += dt
             top = max(top, float(np.hypot(*v)))
             if log is not None:
-                log.append((t, z, y, float(np.hypot(*v)), air))
+                log.append((t, self.at(z), y, float(np.hypot(*v)), air))
         return dict(time=round(t, 1), top=round(top * 3.6), air=round(sum(f[2] for f in flights), 1), flights=flights)
 
 
-LINES = {"middle": lambda z: z * 0, "left": lambda z: z * 0 - 16, "right": lambda z: z * 0 + 16,
-         "ice": lambda z: np.array([best_u(q) for q in z]), "high right": lambda z: 48 * smooth(200, 236, z) * (1 - smooth(440, 470, z))}
+LINES = {k: way(k) for k in WAYS}
 
 if __name__ == "__main__":
     out = ROOT / "Assets/Alpspace/Village"
@@ -386,35 +473,39 @@ if __name__ == "__main__":
         a = np.degrees(np.arctan2(d[:, 1], np.hypot(d[:, 0], d[:, 2])))
         if a.max() > 14 or a.min() < -36:
             print("rail too steep", r["id"], a.min().round(), a.max().round())
+    print("ice covers %.1f%% of the ridden snow" % (100 * float(np.mean([ice(centre(z) + way("low")(z) + d, z) > .4 for d in (-8, -4, 0, 4, 8) for z in np.arange(100, 2400, 2.0)]))))
     if "--plot" in sys.argv:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        zz = np.arange(Z0, Z1, 1.0)
-        uu = np.arange(-95, 95.1, 1.0)
-        U, Zg = np.meshgrid(uu, zz)
-        Y = terrain(centre(Zg) + U, Zg)
+        zz, xx = np.arange(Z0, Z1, 1.0), np.arange(-260, 280, 1.0)
+        X, Zg = np.meshgrid(xx, zz)
+        Y = terrain(X, Zg)
         gy, gx = np.gradient(Y)
         n = np.stack([-gx, np.ones_like(gx), -gy], -1)
         n /= np.linalg.norm(n, axis=-1, keepdims=True)
-        shade = np.clip(n @ np.array([.52, .5, .69]), 0, 1)
+        shade = np.clip(n @ np.array([.62, .55, .56]), 0, 1)
         im = np.stack([shade * .75 + .2, shade * .7 + .25, shade * .55 + .4], -1)
-        k = ice(centre(Zg) + U, Zg)[..., None]
-        im = im * (1 - k) + im * np.array([.35, .95, .95]) * k
-        fig, ax = plt.subplots(5, 1, figsize=(20, 22))
-        for i in range(4):
-            a, b = i * 620, (i + 1) * 620
-            ax[i].imshow(np.clip(im[a:b].transpose(1, 0, 2), 0, 1), origin="lower", extent=[Z0 + a, Z0 + min(b, len(zz)), -95, 95], aspect="equal")
+        k = ice(X, Zg)[..., None]
+        im = im * (1 - k) + im * np.array([.2, .85, .95]) * k
+        im[np.abs(X - centre(Zg)) > 120] *= .6
+        fig, ax = plt.subplots(3, 1, figsize=(22, 27))
+        for i in range(2):
+            a, b = i * 1240, (i + 1) * 1240
+            ax[i].imshow(np.clip(im[a:b].transpose(1, 0, 2), 0, 1), origin="lower", extent=[Z0 + a, Z0 + min(b, len(zz)), -260, 280], aspect="equal")
             for r in data["rails"]:
                 p = np.array(r["points"])
-                ax[i].plot(p[:, 2], p[:, 0] - centre(p[:, 2]), "r" if r["kind"] == "cable" else "orange", lw=2)
+                ax[i].plot(p[:, 2], p[:, 0], "r" if r["kind"] == "cable" else "orange", lw=2)
+            for name, c in (("low", "#06f"), ("high", "#f0a"), ("cuts", "#0a0")):
+                ax[i].plot(zz, centre(zz) + way(name)(zz), color=c, lw=.9, ls="--")
             for t in TOWERS:
-                ax[i].add_patch(plt.Circle((t[0], t[1]), t[2], color="#443"))
+                ax[i].add_patch(plt.Circle((t[0], float(centre(t[0])) + t[1]), t[2], color="#443"))
+            for g in data["gates"]:
+                ax[i].plot(g["position"][2], g["position"][0], "k|", ms=14)
             ax[i].set_xlim(Z0 + a, Z0 + b)
-            ax[i].set_ylim(-95, 95)
+            ax[i].set_ylim(-230, 250)
         for name, log in logs.items():
-            ax[4].plot(log[:, 1], log[:, 2], lw=.8, label=name)
-        ax[4].plot(zz, terrain(centre(zz), zz), "k", lw=.6)
-        ax[4].legend()
+            ax[2].plot(log[:, 1], log[:, 2], lw=.8, label=name)
+        ax[2].legend()
         plt.tight_layout()
         plt.savefig(ROOT / "output/course.png", dpi=62)

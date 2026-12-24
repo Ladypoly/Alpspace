@@ -1,7 +1,9 @@
-// What floats in front of a rider. Lines that pop up take turns, the more important one first.
-import { big, clock, WORD } from "./tricks.ts";
+// What floats in front of a rider: one line at the top, one short message, the countdown and the boost meter.
+// The meter itself is filled by the ride's graph; the page only names it. Messages take turns, the more important one first.
+import { clock } from "./tricks.ts";
 import type { World } from "./scene.ts";
 
+const small = (text: string) => `  <size=65%><color=#FFD640>${text}</color></size>`;
 export function makeHud(world: World) {
     let until = 0, weight = 0;
     const clear = () => { world.say("HudTrick", ""); world.say("HudSub", ""); weight = 0; };
@@ -12,16 +14,11 @@ export function makeHud(world: World) {
             until = now + seconds * 1000; weight = importance;
         },
         tick(now = performance.now()) { if (weight && now > until) clear(); },
-        time(s: number | null) { world.say("HudTime", s === null ? "" : clock(Math.max(0, s)).slice(0, -1)); },
-        exact(s: number) { world.say("HudTime", clock(s)); },
-        place(text: string) { world.say("HudPlace", text); },
-        score(n: number | null) { world.say("HudScore", n === null ? "" : big(n)); },
-        combo(pot: number, mult: number) { world.say("HudCombo", mult ? `${big(pot)} x${mult}` : ""); },
-        line(text: string) { world.say("HudCombo", text); },
-        speed(kmh: number) { world.say("HudSpeed", `${Math.round(kmh)}`); },
+        top(text: string, extra = "") { world.say("HudTop", text + (extra ? small(extra) : "")); },
+        time(s: number, extra = "") { this.top(clock(Math.max(0, s)).slice(0, -1), extra); },
         count(text: string) { world.say("HudCount", text); },
-        word(letters: number) { world.say("HudWord", letters ? `<color=#FFD640>${WORD.slice(0, letters)}</color><color=#FFFFFF55>${WORD.slice(letters)}</color>` : ""); },
-        wipe() { clear(); until = 0; for (const n of ["HudTime", "HudPlace", "HudScore", "HudCombo", "HudSpeed", "HudCount", "HudWord"]) world.say(n, ""); },
+        boost(ready: boolean) { world.say("HudBoost", ready ? "<color=#FFD640>SPECIAL READY</color>  grip + trigger in the air" : "BOOST"); },
+        wipe() { clear(); until = 0; for (const n of ["HudTop", "HudCount"]) world.say(n, ""); this.boost(false); },
     };
 }
 export type Hud = ReturnType<typeof makeHud>;

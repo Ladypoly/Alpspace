@@ -14,16 +14,16 @@ The shared contract for everyone (person or agent) who builds a part of the worl
 
 ## Look
 
-Late golden hour in the high Alps: low warm sun from the front left (Unity direction the light travels:
-`(0.55, -0.42, -0.72)`), long blue-violet shadows, cloud sea in the valleys, first stars and a faint aurora high up.
-Shapes are chunky, bold and slightly exaggerated, like a modern SSX: real materials, strong silhouettes, saturated
-sign colours. Not low-poly flat shading, not photo scans.
+Clear winter morning in the high Alps: low warm sun from the front left (Unity direction the light travels:
+`(0.55, -0.42, -0.72)`), long blue shadows, rich blue sky, forested snowy mountains with haze in the valleys.
+Shapes are bold and slightly exaggerated, like a modern SSX, but surfaces look real: cracked warm-grey cliffs with thick
+snow on their ledges, turquoise ice arches growing out of the banks, heavy snowy firs. Mostly snow; ice only in patches.
 
 | Use | Colour |
 | --- | --- |
 | Snow in sun | `#FFF1DC` |
 | Snow in shade | `#7F9BDB` |
-| Sky top / horizon | `#1B2F6B` / `#FFB27A` |
+| Sky top / horizon | `#0A2A6E` / `#C5BEC6`, warmer towards the sun |
 | Timber dark / light | `#4A2A1B` / `#B0713D` |
 | Race | `#FF3D2E` red, icon: chequered flag |
 | Tricks | `#FFC21A` yellow, icon: star |
@@ -35,10 +35,31 @@ Colour never carries meaning alone: every mode also has its icon and its word.
 ## Quest 2 budget, whole view
 
 100 draw calls and 200k triangles including avatars, so the hub gets 60k triangles, 12 materials and 25 draw calls, and
-the mountain 120k visible triangles. Textures at most 2048. All light is baked into textures; no realtime lights.
+the mountain 120k visible triangles. Textures at most 2048, except the one atlas all rock and ice share (4096). All light is baked by Bakery; no realtime lights.
 Every 100 m of mountain switches to a light version 260 m away, loses its trees at 1.1 km, and is gone in the haze before
-the 1500 m draw limit. Measured with `tools/AlpCost.cs` on 2026-12-24: riding at most 136k triangles and 67 draw calls,
-the hut at most 198k and 110. Not yet measured on a headset.
+the 1500 m draw limit. Measured with `tools/AlpCost.cs` on 2026-12-24 (what the
+camera could see, nothing hidden counted off): riding at most 162k triangles and 71 draw calls, the hut at most 188k and 97.
+Slope file 101 MB, hut file 39 MB for both platforms together; each player loads one platform's part. Not yet measured on a headset.
+
+## Two scenes, and what loads when
+
+- `Assets/Scenes/Alpspace.unity` ships: rides, gates, signs, HUD, and the hut's unseen floor and walls (`HubGround`), so
+  nobody falls while the hut is loading or gone.
+- `Assets/Alpspace/Workshop.unity` never ships. The slope (`Village`) and the hut (`Hub`) stand there to be built and lit,
+  and leave it as prefabs: `Village/VillageRun.prefab` and `Hub/Hut.prefab`, each with **BS Baked Lighting** on its root.
+- `tools/AlpBundle.cs` makes one `.bee` file of each. The page (`page/src/maps.ts`) loads and removes them, for each player
+  alone: the hut on arrival, the slope right after; the hut goes 150 m below the start, where the crest hides it, and comes
+  back when the finish is reached or the rider gets off. `Assets/Alpspace/bundles.json` names the files and their host.
+- **From hut to slope:** the boards wait just outside the gates. Walking through one seats the player with a blink, and the
+  board rolls up to the start line by itself during the countdown (`Hold` in `tools/RideGraph.cs`).
+
+## Light
+
+- Bakery, set up by `tools/AlpLight.cs`; its settings are held by `Assets/Alpspace/Editor/BakerySettingsGuard.cs`.
+- `AlpLight.Setup [false]` is the quick draft for testing, `[true]` the high quality, for the final bake only, on the
+  creator's word.
+- Textures hold colour only. The second UV set of every mesh is its lightmap. Distant versions carry the same light in their
+  vertex colours (`AlpLight.Finish`).
 
 ## Modes
 
@@ -63,23 +84,38 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
 - **Jump:** tap A for a small jump, hold A and let go for a strong one (full after 0.6 s). A bump never fires it.
 - **Lean to steer** is off by default (menu switch). The head is read in LateUpdate; any earlier it is off by half a metre.
 - The snow is felt by four rays and soft legs, never by one triangle's tilt.
+- **Grip** held in the air lets the rider flip and roll freely; gravity turns with the board, so the app tilts the view (its
+  Gravity Tilting comfort setting still decides). Without grip the view stays level.
+- **Snow deformation:** every ride lays its own groove, snow bank and powder cloud, worked out on each player's screen from
+  where the board is, so nothing extra is sent. The groove is a hair-thin trail that `AlpTrack.shader` lays out flat with
+  `Tilt.png` (which way the snow faces; `RideBuild.All` makes it from the placed slope, so run it after every new slope).
 - While riding, the player's own body stops touching the snow (`Physics.IgnoreLayerCollision` on layer 23).
 
 ## Testing
 
 - Play mode uses its own page port, 42168, so it can run beside another open project.
+- Before Play: `AlpStage.Only` (from `output/RideAll.cs`) opens the game scene alone, and `python tools/bundle_server.py`
+  hands out the slope and hut files from `SnippetBundles/`. Without it nothing loads: the app needs a host that answers
+  byte-range requests, which Unity's own page server does not.
+- `tools/RockBacks.cs` lists every spot along the run where the open inside of a rock shows.
 - `tools/AlpPlay.cs` rides the whole course through the real page with keys only: `Click AL_Mode0..2`, then `Pilot`.
   Its log is `output/ride/pilot.log`.
 - `tools/AlpShake.cs` measures what shakes in view while a ride runs: `AlpShake.Watch [40, 72, "output/ride/shake.txt"]`.
-  Calm on 2026-12-24: arms 0.2 cm a frame, board 0.5 cm on snow.
+  On 2026-12-24, a clean run: board median 0.2 cm a frame, arms 0.4 cm on snow (they lean with the board, smoothly).
+- `tools/AlpTracks.cs` lays tracks along recorded test rides in the editor and takes pictures of them.
 - `tools/AlpCheck.cs` runs the SDK checklist, `tools/AlpCost.cs` counts what a headset would draw.
 
 ## Rebuilding
 
+0. A fresh clone has no baked light (`Assets/Alpspace/Village/Light/` stays out of git): do step 2 first. Rock and ice: `tools/crag_sculpt.py <piece>` for each piece, then `tools/crag_bake.py` in Blender. Pictures:
+   `tools/village_trim.py`, `tools/snow_crumbs.py`. Only needed when those change.
 1. `tools/village_build.py` in Blender 5.2 (4 minutes), then `tools/village_far.py` (light distant versions) and
-   `tools/hub_join.py` (fades the hut's snow into the slope's) on `output/village/village.blend`, then `AlpAll.Redo` in Unity.
-2. `sh tools/ride.sh`, then `RideBuild.All` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
-3. `HubBuild.All` from the same file for the hut. `npm run build` in `page/` for the page.
+   `tools/hub_join.py` (fades the hut's snow into the slope's) on `output/village/village.blend`. In Unity, from `output/RideAll.cs` (`sh tools/ride.sh`): `AlpBuild.Import`, `AlpBuild.Place`.
+2. Light, from `output/LightAll.cs` (`sh tools/light.sh`), with the workshop open: `AlpLight.Setup [false]`, `AlpLight.Bake`,
+   wait until `AlpLight.State` is no longer busy, `AlpLight.Finish`, then `AlpBundle.Make ["slope"]` (watch
+   `output/bundle_state.txt`).
+3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]`, then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
+4. `HubBuild.All` from the same file for the hut, then `AlpBundle.Make ["hut"]`. `npm run build` in `page/` for the page.
 
 ## Files
 

@@ -1,11 +1,13 @@
-"""Builds the Village Run in headless Blender: terrain, rock, forest, village, chute, cables, baked light, FBX.
+"""Builds the Village Run in headless Blender: terrain, rock, forest, village, chute, cables, FBX.
+No light in here: colours only, and a second UV set for the lightmap Bakery makes in Unity (tools/AlpLight.cs).
 
-blender -b --factory-startup --python tools/village_build.py -- [--quick] [--no-bake] [--render]
+blender -b --factory-startup --python tools/village_build.py -- [--quick] [--render]
 """
 import json
 import math
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import bmesh
@@ -20,7 +22,7 @@ import village_course as vc
 from meshkit import Geo, frame, rock, rot_y
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-QUICK, BAKE, RENDER = "--quick" in ARGS, "--no-bake" not in ARGS, "--render" in ARGS
+QUICK, RENDER = "--quick" in ARGS, "--render" in ARGS
 OUT, WORK = ROOT / "Assets/Alpspace/Village", ROOT / "output/village"
 WORK.mkdir(parents=True, exist_ok=True)
 CH, N = 100.0, 25
@@ -84,7 +86,7 @@ MAT = {k: material(k, flat(c)) for k, c in dict(Snow=(.86, .88, .92), Rock=(.30,
 
 # ---- terrain ---------------------------------------------------------------
 du = 2.2 if QUICK else 1.1
-side = np.concatenate([np.arange(0, 48, du), np.arange(48, 74, du * 2), np.arange(74, 110, 5), np.arange(110, 196, 12)])
+side = np.concatenate([np.arange(0, 52, du), np.arange(52, 80, du * 1.5), np.arange(80, 110, 5), np.arange(110, 196, 12)])
 us = np.concatenate([-side[:0:-1], side])
 zs = np.arange(vc.Z0, vc.Z1 + .01, 2.0 if QUICK else 1.0)
 U, Z = np.meshgrid(us, zs)
@@ -100,7 +102,7 @@ say("terrain grid", len(V))
 only(terrain)
 # weight 1 collapses freely, lower weights cost more, and 0 would freeze a vertex altogether
 vg = terrain.vertex_groups.new(name="cut")
-w = np.clip(.3 + np.maximum(np.abs(U) - 30, 0) / 60, .3, 1).ravel()
+w = np.clip(.3 + np.maximum(np.abs(U) - 52, 0) / 60, .3, 1).ravel()
 for lvl in np.unique(np.round(w, 1)):
     vg.add(np.where(np.round(w, 1) == lvl)[0].tolist(), float(lvl), "REPLACE")
 if "--sweep" in ARGS:
@@ -130,7 +132,7 @@ if "--sweep" in ARGS:
             bpy.data.objects.remove(o)
     sys.exit()
 mod = terrain.modifiers.new("d", "DECIMATE")
-mod.ratio = .28 if QUICK else .125
+mod.ratio = .28 if QUICK else .135
 mod.vertex_group = "cut"
 mod.vertex_group_factor = .02
 mod.use_collapse_triangulate = True
@@ -179,14 +181,14 @@ def split_by_chunk(o, name):
 def warp(u):
     """Terrain UV across the canyon: three quarters of the texture for the ridden middle."""
     a = np.abs(u)
-    t = np.where(a < 50, a / 50 * .39, .39 + (np.minimum(a, 196) - 50) / 146 * .108)
+    t = np.where(a < 74, a / 74 * .42, .42 + (np.minimum(a, 196) - 74) / 122 * .078)
     return .5 + np.sign(u) * t
 
 
 def unwarp(q):
     s = q - .5
     a = np.abs(s)
-    return np.sign(s) * np.where(a < .39, a / .39 * 50, 50 + (a - .39) / .108 * 146)
+    return np.sign(s) * np.where(a < .42, a / .42 * 74, 74 + (a - .42) / .078 * 122)
 
 
 bm = bmesh.new()
@@ -207,109 +209,61 @@ for i, o in tiles:
     x, z = -co[:, 0], -co[:, 1]
     q = np.stack([warp(x - vc.centre(z)), .01 + .98 * np.clip((z - 20 - i * CH + 1.5) / (CH + 3), 0, 1)], 1)
     uv.data.foreach_set("uv", q.ravel())
+    me.uv_layers.new(name="Light").data.foreach_set("uv", q.ravel())
     me.materials.append(MAT["Snow"])
 
 # ---- rocks -----------------------------------------------------------------
 rng = np.random.default_rng(12)
-shapes = {}
-
-
-def hull(points):
-    """Convex shard around some points, as triangles in Unity axes."""
-    bm = bmesh.new()
-    for q in points:
-        bm.verts.new(q)
-    r = bmesh.ops.convex_hull(bm, input=bm.verts)
-    bmesh.ops.delete(bm, geom=[e for e in r["geom_interior"] if isinstance(e, bmesh.types.BMVert)], context="VERTS")
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    loose = [v for v in bm.verts if not v.link_faces]
-    bmesh.ops.delete(bm, geom=loose, context="VERTS")
-    bm.verts.index_update()
-    v, f = np.array([tuple(q.co) for q in bm.verts]), np.array([[q.index for q in t.verts] for t in bm.faces])
-    bm.free()
-    m = v.mean(0)
-    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    bad = np.einsum("ij,ij->i", n, v[f].mean(1) - m) < 0
-    f[bad] = f[bad][:, ::-1]
-    return v, f
-
-
-def shard(r, h, rad, lean, sharp):
-    """One leaning splinter of rock with a broken top."""
-    k = 4 if sharp else 5
-    a0 = r.uniform(0, 6.28)
-    pts = []
-    brk = r.uniform(.45, .8)  # the shoulder where a face broke away
-    for y, w in ((0, 1.0), (brk, .92)):
-        for i in range(k):
-            a = a0 + i / k * 6.283 + r.uniform(-.42, .42)
-            q = rad * w * r.uniform(.72, 1.15)
-            pts.append((math.cos(a) * q + lean[0] * y * h, (y + r.uniform(-.2, .2) * (y > 0)) * h, math.sin(a) * q + lean[1] * y * h))
-    t = r.uniform(0, 6.28)
-    e = rad * (.30 if sharp else .72)
-    for sg in (-1, 1):  # a broken ridge, never a round tip
-        for sd in ((0,) if sharp else (-.5, .5)):
-            pts.append((math.cos(t) * e * sg - math.sin(t) * e * sd + lean[0] * h, h * (1 - r.uniform(0, .26 if sg > 0 else .04)), math.sin(t) * e * sg + math.cos(t) * e * sd + lean[1] * h))
-    return hull(pts)
-
-
-def rock_shape(kind, seed):
-    """Crags are bundles of splinters, not balls: spire, cliff (a broad buttress), peak (far and cheap), boulder."""
-    k = (kind, seed)
-    if k not in shapes:
-        r = np.random.default_rng(seed * 101 + len(kind))
-        parts = []
-        if kind == "boulder":
-            q = r.normal(size=(15, 3))
-            q /= np.linalg.norm(q, axis=1, keepdims=True)
-            q = q * r.uniform(.8, 1.05, (15, 1))
-            q[:, 1] = q[:, 1] * .5 + .5
-            parts.append(hull(q))
-        else:
-            n = dict(spire=7, cliff=8, peak=4)[kind]
-            for i in range(n):
-                if kind == "cliff":
-                    t = (i + .5) / n * 2 - 1
-                    at = np.array([t * 1.25, 0, r.uniform(-.28, .28)])
-                    h, rad = r.uniform(.62, 1.0) * (1 - .25 * abs(t)), r.uniform(.34, .5)
-                else:
-                    a, d = i * 2.4 + r.uniform(-.3, .3), (0 if i == 0 else r.uniform(.42, .74))
-                    at = np.array([math.cos(a) * d, 0, math.sin(a) * d])
-                    h, rad = (1.0 if i == 0 else r.uniform(.34, .82)), (r.uniform(.46, .56) if i == 0 else r.uniform(.3, .46))
-                ln = (r.uniform(-.16, .16) + at[0] * .1, r.uniform(-.16, .16))
-                v, f = shard(r, h, rad, ln, kind != "cliff" or i % 3 == 0)
-                parts.append((v + at, f))
-        o, V2, F2 = 0, [], []
-        for v, f in parts:
-            V2.append(v)
-            F2.append(f + o)
-            o += len(v)
-        v, f = np.concatenate(V2), np.concatenate(F2)
-        if kind in ("cliff", "spire"):  # break the big flat faces with ledges and clefts
-            bm = bmesh.new()
-            vs = [bm.verts.new(q) for q in v]
-            for t in f:
-                bm.faces.new([vs[j] for j in t])
-            long = [e for e in bm.edges if e.calc_length() > .36]
-            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1)
-            bmesh.ops.triangulate(bm, faces=bm.faces)
-            bm.normal_update()
-            bm.verts.index_update()
-            n0 = np.array([tuple(q.normal) for q in bm.verts])
-            v = np.array([tuple(q.co) for q in bm.verts])
-            f = np.array([[q.index for q in t.verts] for t in bm.faces])
-            bm.free()
-            amp = r.uniform(-.085, .075, len(v))
-            amp[v[:, 1] < .02] = 0
-            ledge = np.round(v[:, 1] * 5 + r.uniform(-.2, .2, len(v))) / 5
-            v = v + n0 * [1, .15, 1] * amp[:, None]
-            v[:, 1] = v[:, 1] * .55 + ledge * .45
-        shapes[k] = (v, f)
-    return shapes[k]
-
-
-rocks = {i: [[], [], 0] for i in range(N)}
+PIECE = dict(np.load(ROOT / "output/crag/pieces.npz"))  # sculpted by crag_sculpt.py, baked by crag_bake.py; faces wind as Blender wants them
+rocks, farrocks = ({i: [] for i in range(N)} for _ in range(2))
 solid = {i: [[], [], 0] for i in range(N)}
+
+
+def pack_light(name):
+    """The lightmap layout of one sculpted piece: its unwrapped parts, sized by their real area, packed into one square."""
+    me = bpy.data.meshes.new("pack")
+    v, f = PIECE[name + "_v"], PIECE[name + "_f"]
+    me.from_pydata(v.tolist(), [], f.tolist())
+    me.uv_layers.new(name="u").data.foreach_set("uv", PIECE[name + "_uv"].astype(np.float32).ravel())
+    o = bpy.data.objects.new("pack", me)
+    scene.collection.objects.link(o)
+    only(o)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(rotate=True, margin=.012, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    q = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].data.foreach_get("uv", q)
+    bpy.data.objects.remove(o)
+    area = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum() / 2
+    return np.clip(q.reshape(-1, 2), 0, 1), math.sqrt(area)
+
+
+LIGHT_UV = {k[:-2]: pack_light(k[:-2]) for k in PIECE if k.endswith("_v") and k[:-2] + "_uv" in PIECE}
+
+
+def shelves(sizes):
+    """Squares of these sizes laid out in rows inside the unit square: scale, and the corner of each."""
+    order = np.argsort(-np.asarray(sizes))
+    lo, hi = 0.0, 1 / max(sizes)
+    best = None
+    for _ in range(30):
+        k = (lo + hi) / 2
+        at, x, y, row = [None] * len(sizes), 0.0, 0.0, 0.0
+        for i in order:
+            s = sizes[i] * k
+            if x + s > 1:
+                x, y, row = 0.0, y + row, 0.0
+            row = max(row, s)
+            at[i] = (x, y)
+            x += s
+        if y + row <= 1:
+            lo, best = k, (k, at)
+        else:
+            hi = k
+    return best
 
 
 def add(store, z, v, f):
@@ -319,46 +273,105 @@ def add(store, z, v, f):
     s[2] += len(v)
 
 
-def put_rock(kind, seed, x, y, z, r, h, yaw, squash=1.0, hard=True):
-    v, f = rock_shape(kind, seed)
-    v = v * [r, h, r * squash] @ rot_y(yaw).T + [x, y, z]
-    add(rocks, z, v, f)
-    if hard:
-        add(solid, z, v, f)
+ICICLE = (.561, .841, .961)
 
 
+def last(z): return min(z, vc.Z1 - 42)  # no big rock may hang over the end of the snow behind the finish
+
+
+def open_rim(name):
+    """The points round the open foot of a piece."""
+    v, f = np.round(PIECE[name + "_v"], 3), PIECE[name + "_f"]
+    u, at = np.unique(v, axis=0, return_inverse=True)
+    e = np.sort(at.ravel()[np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])], 1)
+    q, n = np.unique(e, axis=0, return_counts=True)
+    return u[np.unique(q[n == 1])]
+
+
+RIM = {n: open_rim(n) for n in ("cliff_a", "cliff_b", "cliff_c", "tower", "spire", "boulder_a", "boulder_b", "ice_a", "ice_b", "rock_arch")}
+
+
+def put_rock(name, x, y, z, yaw, s, hard=True, plain=False):
+    """One sculpted piece, turned about the upright axis. s: size, or (along, up, out). plain: only the light version, for far away."""
+    k = np.broadcast_to(np.asarray(s, float), 3)
+    rim = RIM.get(name)
+    if rim is not None:  # on steep ground it sinks until the open foot is under the snow all round
+        w = rim * k @ rot_y(yaw).T + [x, y, z]
+        y -= float(np.clip((w[:, 1] - vc.terrain(w[:, 0], np.minimum(w[:, 2], vc.Z1 - 1))).max() + .15, 0, .45 * k[1] * np.ptp(PIECE[name + "_v"][:, 1])))
+    place = lambda v: v * k @ rot_y(yaw).T + [x, y, z]
+    c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    hue = rng.uniform(0, 1)
+    for store, tag in ((rocks, "_far" if plain else ""), (farrocks, "_dist")):
+        store[chunk(z)].append((place(PIECE[name + tag + "_v"]), PIECE[name + tag + "_f"], PIECE[name + tag + "_uv"], c, sn, hue, LIGHT_UV[name + tag][0], LIGHT_UV[name + tag][1] * float(np.prod(k)) ** (1 / 3)))
+    v = place(PIECE[name + "_touch_v"])
+    f = PIECE[name + "_touch_f"][:, ::-1]
+    add(solid if hard else shade_only, z, v, f)
+    return place
+
+
+shade_only = {i: [[], [], 0] for i in range(N)}  # out of reach, but it still throws a shadow
 busy = []  # discs nothing else may stand in: x, z, radius
+ground = lambda x, z: float(vc.terrain(x, z))
 for q, (z, u, r, h) in enumerate(vc.TOWERS):
     x = float(vc.centre(z)) + u
-    y = float(vc.terrain(x, z))
-    put_rock("spire", 1 + q % 5, x, y - 3.5, z, r * 1.12, h + 3.5, q * 71)
-    put_rock("boulder", 1 + q % 3, x + r * .9, float(vc.terrain(x + r * .9, z - r * .5)) - 1, z - r * .5, r * .42, r * .7, q * 33)
-    put_rock("boulder", 2 + q % 3, x - r * .8, float(vc.terrain(x - r * .8, z + r * .7)) - 1, z + r * .7, r * .36, r * .55, q * 91)
+    k = r / 4.9
+    put_rock(("tower", "spire")[q % 2], x, ground(x, z) - .8, z, q * 71, (k, np.clip((h + .8) / (15, 20)[q % 2], k * .8, k * 1.5), k))
+    for e, (dx, dz, big) in enumerate(((.95, -.6, .24), (-.9, .7, .2), (.3, 1.1, .15))):
+        put_rock(("boulder_a", "boulder_b")[(q + e) % 2], x + r * dx, ground(x + r * dx, z + r * dz) - .1, z + r * dz, q * 33 + e * 100, r * big)
     busy.append((x, z, r + 5))
 for sgn in (-1, 1):
     z = 60.0
     while z < 2470:
         wide = float(vc.floor_w(z))
-        k = rng.integers(1, 6)
-        u = sgn * (wide + rng.uniform(27, 40))
-        x = float(vc.centre(z)) + u
-        on_shelf = any(s["a"] - 12 < z < s["b"] + 16 and s["off"] * sgn > 0 for s in vc.SHELVES)
+        u = sgn * (wide + rng.uniform(27, 42))
+        on_shelf = any(s["a"] - 14 < z < s["b"] + 18 and s["off"] * sgn > 0 for s in vc.SHELVES)
         if on_shelf:
-            u = sgn * (62 + rng.uniform(4, 10))
-            x = float(vc.centre(z)) + u
-        if z < 2100 or rng.random() < .5:
-            r = rng.uniform(6, 11)
-            put_rock("cliff", int(k), x, float(vc.terrain(x, z)) - r * .9, z, r * 1.25, r * rng.uniform(1.9, 2.9), vc.yaw(z) + 90 + rng.uniform(-22, 22), rng.uniform(.8, 1.2), hard=not on_shelf)
-            busy.append((x, z, r))
-        z += rng.uniform(17, 30)
-    z = 40.0
-    while z < 2520:  # the skyline: jagged teeth along both rims
-        u = sgn * rng.uniform(112, 158)
+            u = sgn * (76 + rng.uniform(4, 12))
         x = float(vc.centre(z)) + u
-        r = rng.uniform(15, 27)
-        put_rock("peak", int(rng.integers(1, 6)), x, float(vc.terrain(x, z)) - 14, z, r, r * rng.uniform(2.0, 3.6), rng.uniform(0, 360), rng.uniform(.7, 1.1), hard=False)
-        z += rng.uniform(34, 62)
-say("rocks", sum(len(np.concatenate(s[1])) for s in rocks.values() if s[1]))
+        k = rng.uniform(.62, 1.12)
+        name = ("cliff_a", "cliff_b", "cliff_c", "cliff_a", "cliff_c")[rng.integers(0, 5)]
+        if (z < 2100 or rng.random() < .5) and not vc.in_cut(z, u, 14):
+            yw = float(vc.yaw(z)) - sgn * 90 + rng.uniform(-16, 16)
+            out = np.array([math.sin(math.radians(yw)), math.cos(math.radians(yw))]) * 3.4 * k
+            along = np.array([out[1], -out[0]]) / 3.4 * 9
+            y = min(ground(x + out[0] + e * along[0], z + out[1] + e * along[1]) for e in (-1, 0, 1)) - .3
+            put_rock(name, x, y, z, yw, (k * rng.uniform(.9, 1.2), k * rng.uniform(.85, 1.15), k), hard=not on_shelf)
+            busy.append((x, z, 8 * k))
+            for e in range(rng.integers(1, 4)):  # what broke off lies at the foot
+                q = rng.uniform(-13, 13) * k
+                bx, bz = x + out[0] * rng.uniform(1.5, 3.2) + along[0] / 9 * q, z + out[1] * rng.uniform(1.5, 3.2) + along[1] / 9 * q
+                put_rock(("boulder_a", "boulder_b")[e % 2], bx, ground(bx, bz) - .1, bz, rng.uniform(0, 360), rng.uniform(.35, 1.1) * k)
+        z += rng.uniform(21, 36)
+    z = 45.0
+    while z < 2500:  # a second band higher up the wall
+        u = sgn * (float(vc.floor_w(z)) + rng.uniform(62, 84))
+        x = float(vc.centre(z)) + u
+        if abs(u) < 118:
+            k = rng.uniform(1.05, 1.6)
+            put_rock(("cliff_a", "cliff_b", "cliff_c")[rng.integers(0, 3)], x, ground(x - sgn * 5, last(z)) - .8, last(z), float(vc.yaw(z)) - sgn * 90 + rng.uniform(-20, 20), (k * 1.15, k, k), hard=False, plain=True)
+        z += rng.uniform(34, 58)
+    z = 40.0
+    while z < 2520:  # the skyline: broken teeth along both rims
+        u = sgn * rng.uniform(118, 160)
+        x = float(vc.centre(z)) + u
+        k = rng.uniform(1.7, 2.7)
+        put_rock(("cliff_b", "cliff_a", "spire", "cliff_b")[rng.integers(0, 4)], x, ground(x, last(z)) - 6, last(z), float(vc.yaw(z)) - sgn * 90 + rng.uniform(-35, 35), (k, k * rng.uniform(.9, 1.35), k), hard=False, plain=True)
+        z += rng.uniform(34, 58)
+ARCH_TIPS = []
+for q, (z, icy) in enumerate(vc.ARCHES):  # they stand on the banks, square to the way down
+    x = float(vc.centre(z)) + vc.best_u(z)
+    yw = float(vc.yaw(z))
+    side = np.array([math.cos(math.radians(yw)), -math.sin(math.radians(yw))]) * (22 if icy else 19.5)
+    y0 = ground(x, z)
+    y = float(np.clip(min(ground(x + s * side[0], z + s * side[1]) for s in (-1, 1)) - .4, y0 + (.5 if icy else -1.0), y0 + 5.5))
+    name = ("ice_a", "ice_b")[q % 2] if icy else "rock_arch"
+    place = put_rock(name, x, y, z, yw + 180 * (q // 2 % 2), 1.0)
+    v, f = PIECE[name + "_v"], PIECE[name + "_f"]
+    n = -np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    c = v[f].mean(1)
+    ARCH_TIPS.append((z, place(c[(n[:, 1] < -.45) & (c[:, 1] > 6.5)])))
+say("rocks", sum(len(p[1]) for s in rocks.values() for p in s), "far", sum(len(p[1]) for s in farrocks.values() for p in s))
 
 # ---- props: everything that is built ---------------------------------------
 props = {i: Geo() for i in range(N)}
@@ -441,7 +454,7 @@ def chalet(z, u, L, W, up, pitch, yaw=0.0, fall=0.0, seed=0, balcony=True):
     """A log house: stone foot, timber walls, windows, purlins, bargeboards, chimney and a deep snow roof."""
     r = np.random.default_rng(seed)
     x = float(vc.centre(z)) + u
-    y = float(vc.base(z)) if fall else gy(x, z)
+    y = float(vc.level(z, u)) if fall else gy(x, z)
     g, sol = props[chunk(z)], walls[chunk(z)]
     R = rot_y(yaw)
     O = np.array([x, y, z])
@@ -523,7 +536,7 @@ def chalet(z, u, L, W, up, pitch, yaw=0.0, fall=0.0, seed=0, balcony=True):
             t = r.random()
             e = t0[3] + (t0[2] - t0[3]) * t - [0, .2, 0]
             ln = r.uniform(.25, 1.1) * (1 if r.random() < .6 else .4)
-            g.lathe([(.0, -ln), (.05, -.02)], e, 3, "snow", (.62, .84, .98))
+            g.lathe([(.0, -ln), (.05, -.02)], e, 3, "snow", ICICLE)
     for sx in (-1, 1):
         for sz in (-1, 1):
             pass
@@ -540,7 +553,7 @@ def chalet(z, u, L, W, up, pitch, yaw=0.0, fall=0.0, seed=0, balcony=True):
 
 
 for k, q in enumerate(vc.ROOFS):
-    fall = float(vc.base(q["z"] - 12) - vc.base(q["z"] + 12)) / 24 * .8
+    fall = float(vc.level(q["z"] - 12, q["u"]) - vc.level(q["z"] + 12, q["u"])) / 24 * .8
     chalet(q["z"], q["u"], q["length"], q["width"], q["up"], .22, 0, fall, seed=k, balcony=False)
 for k, (z, u, yw) in enumerate(vc.HOUSES):
     chalet(z, u, 13 + k % 3 * 2, 9.5 + k % 2 * 1.5, 5.4 + k % 2, .30, yw + (90 if k % 3 == 1 else 0), 0, seed=20 + k)
@@ -585,39 +598,16 @@ for r in COURSE["rails"]:
                 q = [A + M[:, 0] * s * w2 / 2, Bq + M[:, 0] * s * w2 / 2, Bq + M[:, 0] * s * .5 - [0, dn, 0], A + M[:, 0] * s * .5 - [0, dn, 0]]
                 g.poly(q if s > 0 else q[::-1], "steel", (.45, .2, .14), Bq - A)
 
-# ice ribs over the pipe and rock-and-ice arches before The Launch
-for z, icy in vc.ARCHES:
-    x = float(vc.centre(z)) + vc.best_u(z)
-    span, hgt = (21, 15) if icy else (18.5, 14)
-    t = np.linspace(-.12, 1.12, 17)
-    p = np.stack([x - np.cos(t * math.pi) * span, gy(x, z) - 2 + np.sin(np.clip(t, -.1, 1.1) * math.pi) * hgt + 4 * (icy == 1), z + np.sin(t * 9 + z) * 1.1], 1)
-    if icy:
-        rr = 1.5 + .55 * np.abs(np.cos(t * math.pi)) + .25 * np.sin(t * 23 + z)
-        props[chunk(z)].tube(p, rr, 9, "snow", (.50, .86, .96), wobble=.35, seed=int(z))
-        r = np.random.default_rng(int(z))
-        for k in range(14):
-            i = r.integers(4, 12)
-            props[chunk(z)].lathe([(0, -r.uniform(1, 3.4)), (.1, -.5), (.24, 0)], p[i] + [r.uniform(-1, 1), -rr[i] * .7, r.uniform(-.8, .8)], 5, "snow", (.62, .92, 1.0))
-    else:
-        for e in (0, 16):  # two crags leaning together, a slab wedged across the top
-            for k in range(3):
-                put_rock("cliff", 1 + k, p[e][0] * (1 - k * .06) + p[8][0] * k * .06, p[e][1] - 3, z + (k - 1) * 2.5, 4.6, 15 + k * 2.5, 60 * k + e, 1.0)
-        v, f = hull([(x + a * 19 + dx, p[8][1] - 3 + 2.4 * (1 - a * a) + dy, z + dz) for a in (-1, -.5, 0, .5, 1) for dx, dy, dz in ((0, 0, -2.6), (1, .3, 2.8), (0, 3.4 - abs(a), -1.8), (.6, 3.1 - abs(a), 2.0))])
-        add(rocks, z, v, f)
-        g = props[chunk(z)]
-        for k in range(6):  # the snow follows the slab's bow
-            top = lambda e: np.array([x + e * 19 + .3, p[8][1] - 3 + 2.4 * (1 - e * e) + 3.25 - abs(e), z + .1])
-            e0, e1 = -.6 + k * .2, -.4 + k * .2
-            d = top(e1) - top(e0)
-            g.soft_slab((top(e0) + top(e1)) / 2 - [0, .12, 0], (float(np.linalg.norm(d)) + .15, .55, 3.7), np.stack([d / np.linalg.norm(d), np.cross([0, 0, 1], d / np.linalg.norm(d)), [0, 0, 1]], 1), (3, 3), .12, seed=int(z) + k)
-        r = np.random.default_rng(int(z))
-        for k in range(22):
-            q = r.uniform(-.8, .8)
-            g.lathe([(0, -r.uniform(1.2, 4.2)), (.12, -.7), (.3, .3)], [x + q * 17, p[8][1] - 2.6 + 2.4 * (1 - q * q), z + r.uniform(-1.8, 1.8)], 5, "snow", (.62, .92, 1.0))
+# icicles under the arches
+for z, tips in ARCH_TIPS:
+    r = np.random.default_rng(int(z))
+    for q in tips[r.permutation(len(tips))[:46]]:
+        ln = r.uniform(.5, 1.6) * (2.1 if r.random() < .3 else 1)
+        props[chunk(z)].lathe([(0, -ln), (.05 + ln * .025, -ln * .45), (.09 + ln * .06, .35)], q + [r.uniform(-.3, .3), 0, r.uniform(-.3, .3)], 5, "snow", ICICLE)
 
 # start gate, finish arch, flags on every lip, race pylons
-def banner_arch(z, half, h, cell, tint, legs=True):
-    x = float(vc.centre(z))
+def banner_arch(z, half, h, cell, tint, legs=True, u=0.0):
+    x = float(vc.centre(z)) + u
     g = props[chunk(z)]
     y = gy(x, z)
     for s in (-1, 1):
@@ -643,6 +633,12 @@ def banner_arch(z, half, h, cell, tint, legs=True):
 
 banner_arch(vc.START + 6, 11, 6.2, 3, RED)
 banner_arch(vc.FINISH, 24, 8.5, 2, YEL)
+# every other way down is announced: yellow arrows over a cut, pink over a high road
+for c in vc.CUTS:
+    banner_arch(c["z0"] + 26, 8.5, 6.0, 3, YEL, u=float(c["u"](c["z0"] + 26)))
+for q in vc.ISLANDS:
+    banner_arch(q["a"] + 62, 9.0, 6.6, 3, PNK, u=q["hi"] * 31.0)
+WAYS = [vc.way(k) for k in vc.WAYS]
 
 # the finish: chalets round a snow arena, boards along the run-out, strings of lamps, and a crowd of snowmen
 FX = float(vc.centre(vc.FINISH))
@@ -716,7 +712,7 @@ say("props", sum(len(g.f) for g in props.values()))
 # ---- forest ----------------------------------------------------------------
 trees, trunks = {i: [] for i in range(N)}, {i: Geo() for i in range(N)}
 rail_xz = np.concatenate([np.array(r["points"])[:, [0, 2]] for r in COURSE["rails"]])
-want = 1150
+want = 1550
 tries = 0
 count = 0
 while count < want and tries < 60000:
@@ -726,12 +722,14 @@ while count < want and tries < 60000:
     wide = float(vc.floor_w(z))
     u = rng.choice((-1, 1)) * (wide + 2 + (a ** 1.4) * 62)
     inner = 590 < z < 790 or 380 < z < 560 or 1640 < z < 1930 or 1000 < z < 1340
-    if inner and rng.random() < .10:
+    if inner and rng.random() < .16:
         u = rng.uniform(-wide, wide)
     x = float(vc.centre(z)) + u
-    if vc.noise(x, z, 42, 21) + .45 * vc.noise(x, z, 15, 22) < (-.25 if 380 < z < 1000 else .02):
+    if vc.noise(x, z, 42, 21) + .45 * vc.noise(x, z, 15, 22) < (-.32 if 380 < z < 1000 else -.08):
         continue
     if any((x - bx) ** 2 + (z - bz) ** 2 < br * br for bx, bz, br in busy):
+        continue
+    if vc.in_cut(z, u) or any(abs(u - float(f(z))) < 5.5 for f in WAYS):
         continue
     if abs(u) < wide + 1:
         if min(abs(u - float(g["u"](z))) / g["w"] for g in vc.GULLIES if g["z0"] - 20 < z < g["z1"] + 20 or g is vc.GULLIES[0]) < 1.5 or abs(u) < 7:
@@ -745,9 +743,9 @@ while count < want and tries < 60000:
     y = gy(x, z)
     if abs(gy(x + 1, z) - y) > 1.5 or abs(gy(x, z + 1) - y) > 1.6 or z > 1950 and abs(u) < wide:
         continue
-    h = rng.uniform(8, 17) * (1 if abs(u) > wide else .75)
-    trees[chunk(z)].append((x, y - .35, z, h, int(rng.integers(0, 3)), rng.uniform(0, 180), lit((x, y + h * .6, z)), rng.uniform(.88, 1.08), abs(u) < wide + 14))
-    busy.append((x, z, 2.6))
+    h = (rng.uniform(9, 18) if rng.random() < .68 else rng.uniform(4, 8)) * (1 if abs(u) > wide else .8)
+    trees[chunk(z)].append((x, y - .35, z, h, int(rng.integers(0, 4)), rng.uniform(0, 180), lit((x, y + h * .6, z)), rng.uniform(.88, 1.08), abs(u) < wide + 14))
+    busy.append((x, z, 1.4 + h * .08))
     if abs(u) < wide + 14:
         trunks[chunk(z)].tube([[x, y - 1, z], [x, y + 5, z]], .34, 5, "beam", cap=False)
     count += 1
@@ -777,27 +775,56 @@ def geo_object(name, g, mat):
 forest_shadow = geo_object("ForestShadow", proxy, "Trees")
 P_OBJ = [(i, geo_object(f"Props_{i:02d}", props[i], "Props")) for i in range(N)]
 P_OBJ = [(i, o) for i, o in P_OBJ if o]
-R_OBJ = []
-for i in range(N):
-    if not rocks[i][1]:
-        continue
-    v, f = np.concatenate(rocks[i][0]), np.concatenate(rocks[i][1])
-    o = new_object(f"Rocks_{i:02d}", v, [tuple(q) for q in f.tolist()], flip=True)
-    only(o)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    pass
-    bpy.ops.object.mode_set(mode="OBJECT")
-    uv = o.data.uv_layers.new(name="UVMap")
-    for p in o.data.polygons:
-        n = p.normal
-        ax = max(range(3), key=lambda q: abs(n[q]))
-        for li in p.loop_indices:
-            c = o.data.vertices[o.data.loops[li].vertex_index].co
-            q = [c[j] for j in range(3) if j != ax]
-            uv.data[li].uv = (q[0] / 7, q[1] / 7)
-    o.data.materials.append(MAT["Rock"])
-    R_OBJ.append((i, o))
+WHOLE = [np.concatenate([np.array([v.co for v in o.data.vertices]) for _, o in tiles])]
+n, FACES = 0, []
+for _, o in tiles:
+    FACES.append(np.array([p.vertices for p in o.data.polygons]) + n)
+    n += len(o.data.vertices)
+for st in (solid, shade_only):
+    for i in range(N):
+        if st[i][1]:
+            WHOLE.append(B(np.concatenate(st[i][0])))
+            FACES.append(np.concatenate(st[i][1])[:, ::-1] + n)
+            n += len(WHOLE[-1])
+CAST = BVHTree.FromPolygons(np.concatenate(WHOLE).tolist(), np.concatenate(FACES).tolist())
+_r = np.random.default_rng(5)
+RAYS = _r.normal(size=(14, 3))
+RAYS /= np.linalg.norm(RAYS, axis=1, keepdims=True)
+SUNS = [(TO_SUN + Vector(_r.normal(size=3) * .022)).normalized() for _ in range(5)]
+
+
+def rock_object(name, pieces):
+    """Joins the pieces of one section. Colour: g snow drifted over the foot, b this piece's tone. Second UV: lightmap, third: how it is turned."""
+    v = np.concatenate([p[0] for p in pieces])
+    o_, F = 0, []
+    for p in pieces:
+        F.append(p[1] + o_)
+        o_ += len(p[0])
+    o = new_object(name, v, [tuple(q) for q in np.concatenate(F).tolist()], flip=False)
+    me = o.data
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    vi = np.concatenate(F).ravel()
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([p[2].reshape(-1, 2) for p in pieces]).ravel())
+    size, at = shelves([p[7] for p in pieces])
+    me.uv_layers.new(name="Light").data.foreach_set("uv", np.concatenate([p[6] * (p[7] * size) + at[q] for q, p in enumerate(pieces)]).astype(np.float32).ravel())
+    me.uv_layers.new(name="Turn").data.foreach_set("uv", np.concatenate([np.tile([p[3], p[4]], len(p[1]) * 3) for p in pieces]))
+    hue = np.concatenate([np.full(len(p[0]), p[5]) for p in pieces])
+    above = v[:, 1] - vc.terrain(v[:, 0], v[:, 2])
+    col = np.ones((len(v), 4))
+    col[:, 1] = np.clip(1 - above / .9, 0, 1)
+    col[:, 2] = hue
+    ca = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+    # stored through the byte colour's curve, read back linear like the other sections' colours
+    ca.data.foreach_set("color", col[vi].astype(np.float32).ravel())
+    me.color_attributes.active_color = ca
+    me.materials.append(MAT["Rock"])
+    return o
+
+
+R_OBJ = [(i, rock_object(f"Rocks_{i:02d}", rocks[i])) for i in range(N) if rocks[i]]
+RF_OBJ = [(i, rock_object(f"FarRocks_{i:02d}", farrocks[i])) for i in range(N) if farrocks[i]]
+for _, o in RF_OBJ:
+    o.hide_render = True
 say("objects ready")
 
 # ---- light -----------------------------------------------------------------
@@ -856,94 +883,54 @@ def write_png(path, rgba):
 
 
 ICE_TINT, PAINT = np.array([.26, .80, .86]), np.array([1.0, .16, .46])
-if BAKE:
-    nt = MAT["Snow"].node_tree
-    tex = nt.nodes.new("ShaderNodeTexImage")
-    nt.nodes.active = tex
-    for i, o in tiles:
-        img = bpy.data.images.new(f"L{i}", SIZE, SIZE, float_buffer=True)
-        img.colorspace_settings.name = "Non-Color"
-        tex.image = img
-        bake(o, "IMAGE_TEXTURES", cy.samples)
-        px = np.empty(SIZE * SIZE * 4, np.float32)
-        img.pixels.foreach_get(px)
-        light = px.reshape(SIZE, SIZE, 4)[..., :3].astype(float)
-        np.save(WORK / f"light_{i:02d}.npy", light.astype(np.float16))
-        bpy.data.images.remove(img)
-        if i % 5 == 0:
-            say("terrain light", i, light.mean().round(3), np.percentile(light, 98).round(3))
-    for group in (R_OBJ, P_OBJ):
-        for i, o in group:
-            ca = o.data.color_attributes.new("Light", "FLOAT_COLOR", "CORNER")
-            o.data.color_attributes.active_color = ca
-            bake(o, "VERTEX_COLORS", 48)
-    say("rock and prop light done")
-
-# compose terrain textures: light x colour, ice mask in alpha
-for i, o in tiles:
-    f = WORK / f"light_{i:02d}.npy"
-    if not f.exists():
-        continue
-    light = np.load(f).astype(float)
-    n = light.shape[0]
-    k = max(1, n // 512)
-    soft = box_blur(light, k)
+# terrain colour: ice and paint on white, ice mask in alpha
+def terrain_colour(i):
+    n = SIZE
     j, q = np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n)
     u, z = unwarp(j), 20 + i * CH - 1.5 + (q - .01) / .98 * (CH + 3)
     x = vc.centre(z) + u
     ic, pa = vc.ice(x, z), vc.paint(x, z)
     col = np.ones((n, n, 3))
     col = col * (1 - ic[..., None]) + ICE_TINT * ic[..., None]
-    pa = box_blur((pa * (.72 + .2 * vc.noise(x, z, 1.3, 30)))[..., None], 1)
+    pa = box_blur((pa * np.clip(.62 + .42 * vc.noise(x, z, .9, 30) + .25 * vc.noise(x, z, 3.1, 31), 0, 1))[..., None], 2)
     col = col * (1 - pa) + PAINT * pa
-    rgb = srgb(soft * col * .70)
-    write_png(OUT / f"Terrain_{i:02d}.png", np.dstack([rgb, ic]))
-say("terrain textures written")
+    return np.dstack([srgb(col), ic])
 
 
-def final_colours(o, kind):
-    """One exported colour: light times tint; alpha is snow cover on rock and flag swing on props."""
+with ThreadPoolExecutor(8) as pool:
+    for i, px in enumerate(pool.map(terrain_colour, range(N))):
+        write_png(OUT / f"Terrain_{i:02d}.png", px)
+say("terrain colours written")
+
+
+ICY = .3  # alpha of ice hanging in the air: light comes through it, so AlpProp gives it some of its own
+
+
+def final_colours(o):
+    """Exported colour of a prop: its tint; alpha is how far a flag swings. And a second UV set for the lightmap."""
     me = o.data
-    n = len(me.loops)
-    L = np.ones((n, 4))
-    if "Light" in me.color_attributes:
-        q = np.empty(n * 4, np.float32)
-        me.color_attributes["Light"].data.foreach_get("color", q)
-        L = q.reshape(-1, 4).astype(float)
-    li = np.empty(n, int)
-    me.loops.foreach_get("vertex_index", li)
-    alpha = np.zeros(n)
-    rgb = L[:, :3] * .66
-    if kind == "rock":
-        no = np.array([v.normal for v in me.vertices])[li][:, 2]
-        alpha = np.clip((no - .42) / .25, 0, 1)
-        # one light per facet keeps the edges hard; a little of the corner light keeps the shade at the foot
-        face = rgb.reshape(-1, 3, 3).mean(1, keepdims=True)
-        rgb = (face * .72 + rgb.reshape(-1, 3, 3) * .28).reshape(-1, 3)
-        fn = np.empty(len(me.polygons) * 3)
-        me.polygons.foreach_get("normal", fn)
-        alpha = np.repeat(np.clip((fn.reshape(-1, 3)[:, 2] - .22) / .34, 0, 1), 3)
-    else:
-        q = np.empty(n * 4, np.float32)
-        me.color_attributes["Tint"].data.foreach_get("color", q)
-        t = q.reshape(-1, 4)[:, :3].astype(float)
-        rgb = rgb * t
-        flag = np.all(np.abs(t - PNK) < .02, 1)
-        alpha = flag * 1.0
+    q = np.empty(len(me.loops) * 4, np.float32)
+    me.color_attributes["Tint"].data.foreach_get("color", q)
+    t = q.reshape(-1, 4)[:, :3].astype(float)
+    flag = np.all(np.abs(t - PNK) < .02, 1) * 1.0 + np.all(np.abs(t - ICICLE) < .004, 1) * ICY
     for a in list(me.color_attributes):
         me.color_attributes.remove(a)
     ca = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-    out = np.concatenate([np.clip(rgb, 0, 1), alpha[:, None]], 1).astype(np.float32)
-    ca.data.foreach_set("color", out.ravel())
+    ca.data.foreach_set("color", np.concatenate([np.clip(t, 0, 1), flag[:, None]], 1).astype(np.float32).ravel())
     me.color_attributes.active_color = ca
     me.color_attributes.render_color_index = 0
+    me.uv_layers.new(name="Light")
+    me.uv_layers.active = me.uv_layers["Light"]
+    only(o)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015, area_weight=0, correct_aspect=False, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me.uv_layers.active = me.uv_layers["UVMap"]
 
 
-for i, o in R_OBJ:
-    o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons))
-    final_colours(o, "rock")
 for i, o in P_OBJ:
-    final_colours(o, "prop")
+    final_colours(o)
 
 F_OBJ = []
 for i in range(N):
@@ -952,21 +939,21 @@ for i in range(N):
     g = Geo()
     cols = []
     for x, y, z, h, k, yw, sunlit, tone, near in trees[i]:
-        wd = h * .5
-        shade = np.array([1.0, .93, .84]) if sunlit else np.array([.42, .52, .80])
-        shade = shade * tone
+        wd = h * .57
+        warm, cool = np.array([1.20, 1.0, .78]), np.array([.40, .52, .84])
         for c in range(3 if near else 2):
             a = math.radians(yw + c * (60 if near else 90))
             dx, dz = math.cos(a) * wd / 2, math.sin(a) * wd / 2
-            u0 = k / 3
+            u0 = k / 4
             # cut to the tree's outline: foot, skirt, tip
             rows = [(0, .12), (.115, .16), (.125, 1.0), (.42, .80), (.74, .40), (1, .07)]
             for (t0, w0), (t1, w1) in zip(rows[:-1], rows[1:]):
                 q = [[x - dx * w0, y + h * t0, z - dz * w0], [x + dx * w0, y + h * t0, z + dz * w0], [x + dx * w1, y + h * t1, z + dz * w1], [x - dx * w1, y + h * t1, z - dz * w1]]
-                m = lambda w, t, s: (u0 + (.5 + s * w * .5 * .953) / 3, .012 + t * .976)
+                m = lambda w, t, s: (u0 + (.5 + s * w * .5 * .953) / 4, .012 + t * .976)
                 g.face(q, [m(w0, t0, -1), m(w0, t0, 1), m(w1, t1, 1), m(w1, t1, -1)])
-                lo, hi = shade * (.55 + .45 * t0 ** .5), shade * (.55 + .45 * t1 ** .5)
-                cols += [(*hi, t1 ** 2), (*hi, t1 ** 2), (*lo, t0 ** 2), (*lo, t0 ** 2)]
+                # the side turned to the sun is warm, the other falls into blue shade; both darken towards the foot
+                tint = lambda w, t, s: (*(tone * (.52 + .48 * t ** .6) * (cool + (warm - cool) * (np.clip(.5 + .62 * s * w ** .5 * (dx * -SUN[0] + dz * -SUN[2]) / (wd / 2), 0, 1) if sunlit else .0))), t ** 2)
+                cols += [tint(w1, t1, -1), tint(w1, t1, 1), tint(w0, t0, 1), tint(w0, t0, -1)]
     o = geo_object(f"Trees_{i:02d}", g, "Trees")
     o.data.color_attributes.remove(o.data.color_attributes["Tint"])
     ca = o.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
@@ -1016,12 +1003,15 @@ bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
 bm.to_mesh(tiles[0][1].data)
 bm.free()
 export("VillageTerrain", [o for _, o in tiles])
-export("VillageRocks", [o for _, o in R_OBJ], "FACE")
+export("VillageRocks", [o for _, o in R_OBJ])
+for _, o in RF_OBJ:
+    o.hide_render = False
+export("VillageRocksFar", [o for _, o in RF_OBJ])
 export("VillageProps", [o for _, o in P_OBJ], "FACE")
 export("VillageTrees", [o for _, o in F_OBJ])
 export("VillageSolid", [o for _, o in C_OBJ])
 count = lambda s: sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for _, o in s)
-stats = dict(terrain=count(tiles), rocks=count(R_OBJ), props=count(P_OBJ), trees=count(F_OBJ), solid=count(C_OBJ),
+stats = dict(terrain=count(tiles), rocks=count(R_OBJ), far_rocks=count(RF_OBJ), props=count(P_OBJ), trees=count(F_OBJ), solid=count(C_OBJ),
              worst_three=max(sum(count([q for q in s if q[0] in (i, i + 1, i + 2)]) for s in (tiles, R_OBJ, P_OBJ, F_OBJ)) for i in range(N)))
 (WORK / "stats.json").write_text(json.dumps(stats))
 say("exported", stats)

@@ -42,8 +42,8 @@ export function reachedGrab(gear: Gear, x: number, z: number): string {
 }
 
 const TIMES = ["", "", "Double ", "Triple ", "Quad ", "Quint "];
-export function airName(spin: number, flip: number, grabs: readonly string[], special?: string): string {
-    const turns = Math.round(Math.abs(spin) / 180) * 180, flips = Math.min(5, Math.round(Math.abs(flip) / 360));
+export function airName(spin: number, flip: number, grabs: readonly string[], special?: string, roll = 0): string {
+    const turns = Math.round(Math.abs(spin) / 180) * 180, flips = Math.min(5, Math.round(Math.abs(flip) / 360)), rolls = Math.min(5, Math.round(Math.abs(roll) / 360));
     const parts: string[] = [];
     if (special) parts.push(special);
     else if (flips && turns >= 360) parts.push(`${TIMES[flips]}${flip > 0 ? "Front " : ""}Cork ${turns}`);
@@ -51,13 +51,14 @@ export function airName(spin: number, flip: number, grabs: readonly string[], sp
         if (flips) parts.push(`${TIMES[flips]}${flip > 0 ? "Frontflip" : "Backflip"}`);
         if (turns) parts.push(`${turns}`);
     }
+    if (!special && rolls) parts.push(`${TIMES[rolls]}Barrel Roll`);
     parts.push(...grabs);
     return parts.join(" + ");
 }
-export function airPoints(spin: number, flip: number, air: number, grabbed: number, special?: Special): number {
-    const half = Math.round(Math.abs(spin) / 180), flips = Math.round(Math.abs(flip) / 360);
-    if (!half && !flips && !grabbed && !special) return air > 1.2 ? Math.round(air * 80 / 10) * 10 : 0;
-    const base = special ? special.points : 120 * half * (1 + .12 * Math.max(0, half - 1)) + 450 * flips * (1 + .35 * Math.max(0, flips - 1));
+export function airPoints(spin: number, flip: number, air: number, grabbed: number, special?: Special, roll = 0): number {
+    const half = Math.round(Math.abs(spin) / 180), flips = Math.round(Math.abs(flip) / 360), rolls = Math.round(Math.abs(roll) / 360);
+    if (!half && !flips && !rolls && !grabbed && !special) return air > 1.2 ? Math.round(air * 80 / 10) * 10 : 0;
+    const base = special ? special.points : 120 * half * (1 + .12 * Math.max(0, half - 1)) + 450 * flips * (1 + .35 * Math.max(0, flips - 1)) + 500 * rolls * (1 + .35 * Math.max(0, rolls - 1));
     return Math.round((base + (grabbed > 0 ? 200 : 0) + 350 * Math.min(3, grabbed) + 60 * Math.min(6, air) ** 1.4) / 10) * 10;
 }
 const REPEAT = [1, .7, .45, .25];
@@ -96,18 +97,18 @@ export class Scorer {
         this.pot += pay;
         this.until = now + COMBO_SECONDS;
         if (pay > this.best.points) this.best = { name, points: pay };
-        const landed: Landed = { name, points: pay, quality, mult: this.mult, boost: Math.min(.6, .05 + pay / 5500) * (quality === 3 ? 1.15 : 1) };
+        const landed: Landed = { name, points: pay, quality, mult: this.mult, boost: Math.min(.3, .03 + pay / 10000) * (quality === 3 ? 1.15 : 1) };
         if (special && this.letters < WORD.length) {
             landed.letter = WORD[this.letters++];
             landed.word = this.letters === WORD.length;
         }
         return landed;
     }
-    air(spin: number, flip: number, air: number, quality: number, grabs: readonly string[], grabbed: number, now: number, special?: Special): Landed | "crash" | null {
+    air(spin: number, flip: number, air: number, quality: number, grabs: readonly string[], grabbed: number, now: number, special?: Special, roll = 0): Landed | "crash" | null {
         if (quality === 0) return this.crash();
-        const points = airPoints(spin, flip, air, grabbed, special);
+        const points = airPoints(spin, flip, air, grabbed, special, roll);
         if (!points) return null;
-        return this.add(airName(spin, flip, grabs, special?.name) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
+        return this.add(airName(spin, flip, grabs, special?.name, roll) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
     }
     rail(seconds: number, spin: number, now: number): Landed | null {
         if (seconds < .35) return null;
@@ -128,7 +129,7 @@ export class Scorer {
 
 export type Medal = 0 | 1 | 2 | 3;
 export const MEDALS = ["", "BRONZE", "SILVER", "GOLD"] as const;
-export const RACE_MEDALS = [130, 108, 90] as const; // seconds: the pace riders keep exactly these
+export const RACE_MEDALS = [145, 128, 112] as const; // seconds: the pace riders keep exactly these
 export const TRICK_MEDALS = [40000, 120000, 250000] as const;
 export const raceMedal = (seconds: number): Medal => (seconds <= RACE_MEDALS[2] ? 3 : seconds <= RACE_MEDALS[1] ? 2 : seconds <= RACE_MEDALS[0] ? 1 : 0);
 export const trickMedal = (score: number): Medal => (score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0);

@@ -1,0 +1,512 @@
+{
+    "lightmaps": [
+        "file:513302d4d154c6d53098ba068365a321",
+        "file:170086fb098b0a0a2c8a71f474f2123a",
+        "file:dea326dc4b51ab4ddda7f4b24b7100c0",
+        "file:32a0077a194662fbaa3610987e556a08",
+        "file:29f6039f9e3907e62b330a568d7205a0",
+        "file:f442479e8f93288ca3ae088b88129bac",
+        "file:f94fdd5647485b5006b9be0cd9639914",
+        "file:03bbb58eb898ba164765f59f4607b109",
+        "file:5b3cd94062385b7e36878054fa706a35",
+        "file:0dedff41403411d92e211adc458dcbdf",
+        "file:3aacafca411aee26f1561c179ad189a5",
+        "file:7e06ec1524ba48bedd27e0d9b118e793",
+        "file:b9b347e854e8b3f2ba9d9832762e1de5",
+        "file:67a5479ff3c4e3389be529279da6bb22",
+        "file:03b27ca4d4f7f97df69a2bd0ae3f04e7",
+        "file:37a379d9733c94b1859144980d7cd431",
+        "file:8a5a48009f56f2e6749b06f529b83872",
+        "file:94ab625b6b7dc657519044eaab60bc6d",
+        "file:5464f5e4a382f74b5ec51894cea97ef3",
+        "file:54e034f566faaeaffa4dacea76aef9dc",
+        "file:1107ec57dec87af3dbfb11038129ccb5",
+        "file:573ae85716ac431bb9c858556f2fd508",
+        "file:571438a293dec0c71001963a23d621c2",
+        "file:ac12152f6169dcdc7bac1c2ee0ae5590",
+        "file:e9062aa994ecb21d4f996c69e4a21687",
+        "file:e7d8e9a0d1bcb9d8b3497bff620b44a4",
+        "file:1ced51cf648e29aba7825675310c952b",
+        "file:f8bbe36907962f4618489db681c715d1",
+        "file:88c015ddf6b175259176bb53448a97d6",
+        "file:488fb103bc2acda0d74d4b39ae544767",
+        "file:5feda7eeeef7909a5f71de1823fdcf92",
+        "file:5cc8721c53f08f48dfc4cce78a3d7a8d",
+        "file:1b24956b4838b2d2b843286fc37e50d9",
+        "file:c78a5ec05443e8dc4bdb232147507f1a",
+        "file:18323b6ecdf1236a2d09af56d7bf1718",
+        "file:d8ada4ae2f8933377a5c52c814775b66",
+        "file:c0a0f54332127b3f9e6ed5f398d79a05",
+        "file:3b32d5c2972a329a37b1f2e8a18d609a",
+        "file:bd3730ecb6cce86f7920aadac339bc77",
+        "file:507b1dd998d56cbd65bb28657162dfd2",
+        "file:d07b44bcb15b87d11b887a1bdeb1fd9a",
+        "file:1a90ee0d8f319bf2c522af3b2941d8e0",
+        "file:027082273b76fb265d65d4c2116df3f6",
+        "file:44a2478e028501a9d291d44d3b674d2f",
+        "file:8a28acee2855302ffdb8cb94f18ca359",
+        "file:5f39fa8b2dbf990b8f79400669176f87",
+        "file:775d14584f606c49bad2726e7d220379",
+        "file:dba4e16659265afcd05cad31db3100f3",
+        "file:446ae7504f390b00c53430b6d33ddf68",
+        "file:9704b53b458d36b22f8287c2c6b4383a"
+    ],
+    "baked": [
+        {
+            "path": "Village/Terrain/Terrain_00",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_00 2051"
+        },
+        {
+            "path": "Village/Terrain/Terrain_01",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_01 2612"
+        },
+        {
+            "path": "Village/Terrain/Terrain_02",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_02 2798"
+        },
+        {
+            "path": "Village/Terrain/Terrain_03",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_03 2543"
+        },
+        {
+            "path": "Village/Terrain/Terrain_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_04 2857"
+        },
+        {
+            "path": "Village/Terrain/Terrain_05",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_05 2708"
+        },
+        {
+            "path": "Village/Terrain/Terrain_06",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_06 3596"
+        },
+        {
+            "path": "Village/Terrain/Terrain_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_07 3117"
+        },
+        {
+            "path": "Village/Terrain/Terrain_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_08 2841"
+        },
+        {
+            "path": "Village/Terrain/Terrain_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_09 2599"
+        },
+        {
+            "path": "Village/Terrain/Terrain_10",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_10 2732"
+        },
+        {
+            "path": "Village/Terrain/Terrain_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_11 2626"
+        },
+        {
+            "path": "Village/Terrain/Terrain_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_12 2865"
+        },
+        {
+            "path": "Village/Terrain/Terrain_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_13 2659"
+        },
+        {
+            "path": "Village/Terrain/Terrain_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_14 1689"
+        },
+        {
+            "path": "Village/Terrain/Terrain_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_15 2098"
+        },
+        {
+            "path": "Village/Terrain/Terrain_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_16 3053"
+        },
+        {
+            "path": "Village/Terrain/Terrain_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_17 2842"
+        },
+        {
+            "path": "Village/Terrain/Terrain_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_18 3100"
+        },
+        {
+            "path": "Village/Terrain/Terrain_19",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_19 2407"
+        },
+        {
+            "path": "Village/Terrain/Terrain_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_20 2015"
+        },
+        {
+            "path": "Village/Terrain/Terrain_21",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_21 1579"
+        },
+        {
+            "path": "Village/Terrain/Terrain_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_22 1660"
+        },
+        {
+            "path": "Village/Terrain/Terrain_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_23 1478"
+        },
+        {
+            "path": "Village/Terrain/Terrain_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Terrain_24 955"
+        },
+        {
+            "path": "Village/Rocks/Rocks_00",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_00 4481"
+        },
+        {
+            "path": "Village/Rocks/Rocks_01",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_01 6270"
+        },
+        {
+            "path": "Village/Rocks/Rocks_02",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_02 6016"
+        },
+        {
+            "path": "Village/Rocks/Rocks_03",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_03 6544"
+        },
+        {
+            "path": "Village/Rocks/Rocks_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_04 4592"
+        },
+        {
+            "path": "Village/Rocks/Rocks_05",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_05 6303"
+        },
+        {
+            "path": "Village/Rocks/Rocks_06",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_06 8423"
+        },
+        {
+            "path": "Village/Rocks/Rocks_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_07 4070"
+        },
+        {
+            "path": "Village/Rocks/Rocks_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_08 6849"
+        },
+        {
+            "path": "Village/Rocks/Rocks_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_09 8797"
+        },
+        {
+            "path": "Village/Rocks/Rocks_10",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 6185"
+        },
+        {
+            "path": "Village/Rocks/Rocks_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_11 3366"
+        },
+        {
+            "path": "Village/Rocks/Rocks_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 4694"
+        },
+        {
+            "path": "Village/Rocks/Rocks_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_13 8031"
+        },
+        {
+            "path": "Village/Rocks/Rocks_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_14 5619"
+        },
+        {
+            "path": "Village/Rocks/Rocks_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 6040"
+        },
+        {
+            "path": "Village/Rocks/Rocks_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 7841"
+        },
+        {
+            "path": "Village/Rocks/Rocks_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_17 5481"
+        },
+        {
+            "path": "Village/Rocks/Rocks_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_18 6442"
+        },
+        {
+            "path": "Village/Rocks/Rocks_19",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_19 8980"
+        },
+        {
+            "path": "Village/Rocks/Rocks_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_20 5781"
+        },
+        {
+            "path": "Village/Rocks/Rocks_21",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_21 4265"
+        },
+        {
+            "path": "Village/Rocks/Rocks_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_22 2438"
+        },
+        {
+            "path": "Village/Rocks/Rocks_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_23 2398"
+        },
+        {
+            "path": "Village/Rocks/Rocks_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_24 3418"
+        },
+        {
+            "path": "Village/Props/Props_00",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_00 2040"
+        },
+        {
+            "path": "Village/Props/Props_01",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_01 1976"
+        },
+        {
+            "path": "Village/Props/Props_02",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_02 7164"
+        },
+        {
+            "path": "Village/Props/Props_03",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_03 4798"
+        },
+        {
+            "path": "Village/Props/Props_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 3716"
+        },
+        {
+            "path": "Village/Props/Props_05",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_05 5822"
+        },
+        {
+            "path": "Village/Props/Props_06",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_06 7626"
+        },
+        {
+            "path": "Village/Props/Props_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_07 3324"
+        },
+        {
+            "path": "Village/Props/Props_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_08 7948"
+        },
+        {
+            "path": "Village/Props/Props_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_09 7748"
+        },
+        {
+            "path": "Village/Props/Props_10",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_10 26870"
+        },
+        {
+            "path": "Village/Props/Props_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_11 46424"
+        },
+        {
+            "path": "Village/Props/Props_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_12 38986"
+        },
+        {
+            "path": "Village/Props/Props_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_13 7332"
+        },
+        {
+            "path": "Village/Props/Props_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_14 21904"
+        },
+        {
+            "path": "Village/Props/Props_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_15 14804"
+        },
+        {
+            "path": "Village/Props/Props_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_16 7220"
+        },
+        {
+            "path": "Village/Props/Props_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_17 3436"
+        },
+        {
+            "path": "Village/Props/Props_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_18 1480"
+        },
+        {
+            "path": "Village/Props/Props_19",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_19 4286"
+        },
+        {
+            "path": "Village/Props/Props_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_20 200"
+        },
+        {
+            "path": "Village/Props/Props_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_22 520"
+        },
+        {
+            "path": "Village/Props/Props_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_23 22264"
+        },
+        {
+            "path": "Village/Props/Props_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_24 57976"
+        },
+        {
+            "path": "Village/Trees/Trees_00",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_00 1452"
+        },
+        {
+            "path": "Village/Trees/Trees_01",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_01 2652"
+        },
+        {
+            "path": "Village/Trees/Trees_02",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_02 2436"
+        },
+        {
+            "path": "Village/Trees/Trees_03",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_03 1380"
+        },
+        {
+            "path": "Village/Trees/Trees_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_04 2316"
+        },
+        {
+            "path": "Village/Trees/Trees_05",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_05 2628"
+        },
+        {
+            "path": "Village/Trees/Trees_06",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_06 1932"
+        },
+        {
+            "path": "Village/Trees/Trees_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_07 2424"
+        },
+        {
+            "path": "Village/Trees/Trees_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 2136"
+        },
+        {
+            "path": "Village/Trees/Trees_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 2172"
+        },
+        {
+            "path": "Village/Trees/Trees_10",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_10 1188"
+        },
+        {
+            "path": "Village/Trees/Trees_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_11 1404"
+        },
+        {
+            "path": "Village/Trees/Trees_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_12 1092"
+        },
+        {
+            "path": "Village/Trees/Trees_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 2052"
+        },
+        {
+            "path": "Village/Trees/Trees_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 2844"
+        },
+        {
+            "path": "Village/Trees/Trees_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 1848"
+        },
+        {
+            "path": "Village/Trees/Trees_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 1404"
+        },
+        {
+            "path": "Village/Trees/Trees_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 1176"
+        },
+        {
+            "path": "Village/Trees/Trees_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 744"
+        },
+        {
+            "path": "Village/Trees/Trees_19",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1128"
+        },
+        {
+            "path": "Village/Trees/Trees_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 1152"
+        },
+        {
+            "path": "Village/Trees/Trees_21",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 1884"
+        },
+        {
+            "path": "Village/Trees/Trees_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1632"
+        },
+        {
+            "path": "Village/Trees/Trees_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_23 1572"
+        },
+        {
+            "path": "Village/Trees/Trees_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_24 900"
+        },
+        {
+            "path": "Hub/HubShell/HubShell_Room",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubShell_Room 1510"
+        },
+        {
+            "path": "Hub/HubShell/HubShell_Timber",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubShell_Timber 6539"
+        },
+        {
+            "path": "Hub/HubExterior/HubExterior_CableCar",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubExterior_CableCar 2613"
+        },
+        {
+            "path": "Hub/HubExterior/HubExterior_Logo",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubExterior_Logo 2316"
+        },
+        {
+            "path": "Hub/HubExterior/HubExterior_Roof",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubExterior_Roof 3313"
+        },
+        {
+            "path": "Hub/HubExterior/HubExterior_Summit",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubExterior_Summit 4957"
+        },
+        {
+            "path": "Hub/HubExterior/HubExterior_Walls",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubExterior_Walls 2693"
+        },
+        {
+            "path": "Hub/HubInterior/HubInterior_Bar",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubInterior_Bar 9075"
+        },
+        {
+            "path": "Hub/HubInterior/HubInterior_Lounge",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubInterior_Lounge 6582"
+        },
+        {
+            "path": "Hub/HubInterior/HubInterior_Map",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubInterior_Map 5252"
+        },
+        {
+            "path": "Hub/HubInterior/HubInterior_Walls",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubInterior_Walls 9432"
+        },
+        {
+            "path": "Hub/HubTerrace/HubTerrace_Deck",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubTerrace_Deck 3341"
+        },
+        {
+            "path": "Hub/HubTerrace/HubTerrace_Gates",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubTerrace_Gates 6787"
+        },
+        {
+            "path": "Hub/HubTerrace/HubTerrace_Props",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HubTerrace_Props 6925"
+        },
+        {
+            "path": "Hub/HubEffects/Cloth_Flags",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Cloth_Flags 216"
+        }
+    ]
+}

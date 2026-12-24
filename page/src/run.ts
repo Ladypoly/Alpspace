@@ -6,7 +6,8 @@ export interface Course {
     gates: { position: P; half: number; yaw: number }[];
     checkpoints: { position: P; yaw: number }[];
     bells: P[];
-    line: number[][]; // [x, y, z] down the middle
+    line: number[][]; // [x, y, z] down the race line
+    ice?: number[][][]; // each patch as [z, x, half width] points down the hill
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
@@ -49,6 +50,13 @@ export class Run {
             if (!this.bells.has(index) && near(from, at, b) < BELL_REACH) { this.bells.add(index); out.push({ kind: "bell", index }); }
         if (at.z >= this.course.finish) { this.done = true; out.push({ kind: "finish" }); }
         return out;
+    }
+    // on bare ice? Judged by where the rider is, as the snow has no other way to say it
+    onIce(at: P): boolean {
+        return (this.course.ice ?? []).some(patch => patch.some(([z, x, half], i) => {
+            const b = patch[i + 1]; if (!b || at.z < z || at.z >= b[0]) return false;
+            const t = (at.z - z) / (b[0] - z); return Math.abs(at.x - x - (b[1] - x) * t) < half;
+        }));
     }
     // through the ground or out over the ridge: nothing down there leads back
     lost(at: P): boolean {

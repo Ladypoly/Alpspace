@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addressOf, place, type Yard } from "../src/maps.ts";
+
+// a yard whose tags answer with the states given, one list per try, and never wait for real
+function yard(...tries: string[][]) {
+    let here = true;
+    const tags: { gone: boolean; at: Record<string, string> }[] = []; const warnings: string[] = [];
+    const it: Yard = {
+        make() { const states = [...(tries[tags.length] ?? ["loading"])]; const tag = { gone: false, at: {} as Record<string, string> }; tags.push(tag);
+            return { setAttribute(k, v) { tag.at[k] = v; }, getAttribute: () => (states.length > 1 ? states.shift()! : states[0]), remove() { tag.gone = true; } }; },
+        add() {}, there: async () => here, wait: () => new Promise(done => setImmediate(done)), warn: text => void warnings.push(text),
+    };
+    return { it, tags, warnings, empty: () => { here = false; } };
+}
+test("a place loads once however often it is asked for, and goes when dropped", async () => {
+    const y = yard(["loading", "loading", "mounted"]), p = place("hut", "https://x/hut.bee", "M", y.it);
+    assert.equal(p.ready(), false);
+    assert.deepEqual(await Promise.all([p.load(), p.load()]), [true, true]);
+    assert.equal(y.tags.length, 1); assert.equal(y.tags[0].at.asset, "https://x/hut.bee"); assert.equal(p.ready(), true);
+    p.drop(); assert.equal(y.tags[0].gone, true); assert.equal(p.ready(), false);
+});
+test("a failed load is tried again, three times at most", async () => {
+    const ok = yard(["failed"], ["loading", "mounted"]); assert.equal(await place("s", "a.bee", "M", ok.it).load(), true); assert.equal(ok.tags.length, 2); assert.equal(ok.tags[0].gone, true);
+    const bad = yard(["failed"], ["failed"], ["failed"]); assert.equal(await place("s", "a.bee", "M", bad.it).load(), false); assert.equal(bad.warnings.length, 3);
+});
+test("dropped while on its way, it never counts as loaded", async () => {
+    const y = yard(["loading"]), p = place("s", "a.bee", "M", y.it), on = p.load(); p.drop(); assert.equal(await on, false); assert.equal(p.ready(), false);
+});
+test("mounted without its marker is a failed load", async () => {
+    const y = yard(["mounted"], ["mounted"], ["mounted"]); y.empty(); assert.equal(await place("s", "a.bee", "M", y.it).load(), false); assert.equal(y.warnings.length, 3);
+});
+test("with no file named the place stands in the scene and never leaves", async () => {
+    const y = yard(), p = place("s", "", "M", y.it); assert.equal(p.ready(), true); assert.equal(await p.load(), true); p.drop(); assert.equal(p.ready(), true); assert.equal(y.tags.length, 0);
+});
+test("files come from beside the page in the editor and from the host for players", () => {
+    assert.equal(addressOf("a.bee", "https://h/", "http://localhost:42170/"), "http://localhost:42170/a.bee");
+    assert.equal(addressOf("a.bee", "https://h/", null), "https://h/a.bee"); assert.equal(addressOf("", "https://h/", null), "");
+});

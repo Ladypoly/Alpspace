@@ -58,7 +58,7 @@ public class G {
     public X Fn(X target, Type t, string name, Type[] sig, params X[] args) => new X(Inv(t, name, sig, target, args).result);
     public InvokeMember Call(X target, Type t, string name, Type[] sig, params X[] args) { var u = Inv(t, name, sig, target, args); Do(u.enter, u.exit); return u; }
     public X Get(X target, Type t, string name) { var u = Add(new GetMember(new Member(t, name))); if (target != null) Wire(u.target, target); return new X(u.value); }
-    public void Put(X target, Type t, string name, X v) { var u = Add(new SetMember(new Member(t, name))); Wire(u.target, target); Wire(u.input, v); Do(u.assign, u.assigned); }
+    public void Put(X target, Type t, string name, X v) { var u = Add(new SetMember(new Member(t, name))); if (target != null) Wire(u.target, target); Wire(u.input, v); Do(u.assign, u.assigned); }
     public bool test; // a test run keeps the messages in a variable instead of sending them to the page
     public void Tell(X text) { if (test) { var st = typeof(string); Set("Msg", F(st, "Concat", new[] { st, st, st }, V("Msg"), text, new X((object)"|"))); return; } var u = Add(new SendPageMessage()); Wire(u.message, text); Do(u.inputTrigger, u.outputTrigger); }
     // vectors
@@ -89,15 +89,15 @@ public class G {
 }
 
 public static class RideGraph {
-    public const string Path = "Assets/Alpspace/Ride/Ride.asset"; public const int RailLayer = 7, RideLayer = 13, Ground = 1; public const float Hip = .9f;
+    public const string Path = "Assets/Alpspace/Ride/Ride.asset"; public const int RailLayer = 7, RideLayer = 13, Ground = 1; public const float Hip = .9f, Park = 12.6f, Line = 27f; // boards wait just outside the gates and roll up to the line
     public static readonly Dictionary<string, object> Vars = new Dictionary<string, object> {
         // who and what the page wants
-        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 1f, ["Top"] = 1f,
+        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["TWas"] = Vector3.zero, ["Heap"] = 0f, ["Sunny"] = 1f, ["Dug"] = 0f, ["Down"] = 0f,
         // the ride's own state. St: 0 on snow, 1 in the air, 2 on a rail, 3 carried to a checkpoint
-        ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .35f, ["Charge"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
+        ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .15f, ["Fire"] = 0f, ["Roll"] = 0f, ["RollAt"] = 0f, ["RollV"] = 0f, ["PRoll"] = 0f, ["Dust"] = 0f, ["Tilted"] = 0f, ["Blind"] = 0f, ["UpWas"] = Vector3.up, ["UpSet"] = Vector3.up, ["Charge"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
         ["NoGround"] = 0f, ["RailCool"] = 0f, ["Spin"] = 0f, ["SpinAt"] = 0f, ["FlipAt"] = 0f, ["SpinV"] = 0f, ["Flip"] = 0f, ["FlipV"] = 0f, ["Bank"] = 0f, ["Down"] = 0f, ["Rep"] = 0f, ["RailT"] = 0f, ["Slip"] = 0f, ["SpSpin"] = 0f, ["SpFlip"] = 0f,
         ["Acc"] = 0f, ["Keep"] = 0f, ["Stuck"] = 0f, ["Body2"] = 0f, ["Cal"] = 0f, ["HeadX"] = 0f, ["HeadY"] = .7f, ["HeadWas"] = .7f, ["Rise"] = 0f, ["Nv"] = 0f, ["StickS"] = 0f, ["Pose"] = Quaternion.identity, ["PFlip"] = 0f, ["PBank"] = 0f, ["PSpin"] = 0f, ["HeadS"] = 0f, ["HeadU"] = 0f, ["BSteer"] = 0f, ["BLean"] = 0f, ["BJump"] = 0f, ["ToX"] = 0f, ["ToY"] = 0f, ["ToZ"] = 0f, ["To"] = Vector3.zero, ["Fwd"] = 1f,
-        ["Body"] = null, ["Sync"] = null, ["Seat"] = null, ["SeatT"] = null, ["Rig"] = null, ["RigA"] = null, ["RigB"] = null, ["Home"] = null, ["Spray"] = null, ["Burst"] = null, ["Wind"] = null, ["Carve"] = null, ["Grind"] = null, ["Trail"] = null, ["Hud"] = null, ["HudBar"] = null, ["Rush"] = null, ["HandL"] = null, ["HandR"] = null, ["Fx"] = null, ["SeatB"] = null, ["SeatBT"] = null, ["SeatS"] = null, ["SeatST"] = null, ["Twin"] = null, ["TwinSync"] = null,
+        ["Body"] = null, ["Sync"] = null, ["Seat"] = null, ["SeatT"] = null, ["Rig"] = null, ["RigA"] = null, ["RigB"] = null, ["Home"] = null, ["Spray"] = null, ["Powder"] = null, ["SprayT"] = null, ["Burst"] = null, ["Wind"] = null, ["Carve"] = null, ["Grind"] = null, ["Track"] = null, ["TrackR"] = null, ["Plow"] = null, ["Wake"] = null, ["Sk0"] = null, ["Sk1"] = null, ["Sk2"] = null, ["Sk3"] = null, ["MatB"] = null, ["MatS"] = null, ["Hud"] = null, ["HudBar"] = null, ["Rush"] = null, ["HandL"] = null, ["HandR"] = null, ["Fx"] = null, ["SeatB"] = null, ["SeatBT"] = null, ["SeatS"] = null, ["SeatST"] = null, ["Twin"] = null, ["TwinSync"] = null,
     };
     static readonly Type RB = typeof(Rigidbody), T3 = typeof(Transform), V3 = typeof(Vector3), F1 = typeof(float), Au = typeof(AudioSource), Ps = typeof(ParticleSystem);
 
@@ -109,7 +109,7 @@ public static class RideGraph {
         g.Hear(id + ":turn", v => g.Set("Steer", v)); g.Hear(id + ":moveY", v => g.Set("Lean", v)); 
         g.Hear(id + ":jump", v => { g.Set("JumpIn", v); g.If((v > .5f) & (V("Charge") < .02f), () => g.Set("Charge", .02f)); }); // even the shortest tap counts
         g.Hear(id + ":action", v => g.Set("BoostIn", v));
-        g.Hear(id + ":hold", v => g.Set("Hold", v)); g.Hear(id + ":comfort", v => g.Set("Comfort", v)); g.Hear(id + ":body", v => { g.Set("Body2", v); g.Set("Cal", 0f); g.Set("BSteer", 0f); g.Set("BLean", 0f); g.Set("BJump", 0f); });
+        g.Hear(id + ":hold", v => g.Set("Hold", v)); g.Hear(id + ":comfort", v => g.Set("Comfort", v)); g.Hear(id + ":grip", v => g.Set("Grip", v)); g.Hear(id + ":ice", v => g.Set("Ice", v)); g.Hear(id + ":body", v => { g.Set("Body2", v); g.Set("Cal", 0f); g.Set("BSteer", 0f); g.Set("BLean", 0f); g.Set("BJump", 0f); });
         g.Hear(id + ":hand", v => { // a grip closed: where is that hand on the board, in centimetres
             var at = g.Let(g.Fn(V("RigB"), T3, "InverseTransformPoint", new[] { V3 }, g.Get(g.Pick(v > .5f, V("HandR"), V("HandL")), T3, "position")));
             g.Tell(g.Text("hand:{0}:{1}:{2}", g.Int(g.Get(at, V3, "x") * 100f), g.Int(g.Get(at, V3, "y") * 100f), g.Int(g.Get(at, V3, "z") * 100f)));
@@ -122,7 +122,7 @@ public static class RideGraph {
         g.Hear(id + ":boost", v => g.Set("Boost", g.Clamp(V("Boost") + v, 0f, 1f)));
         g.Hear(id + ":x", v => g.Set("ToX", v)); g.Hear(id + ":y", v => g.Set("ToY", v)); g.Hear(id + ":z", v => g.Set("ToZ", v));
         g.Hear(id + ":goto", v => { // carried there, never jumped: a rider is thrown off a mount that teleports
-            g.Set("To", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("ToX"), V("ToY"), V("ToZ"))); g.Set("St", 3f); g.Set("Stuck", 0f); Zero("Charge", "Spin", "SpinV", "Flip", "FlipV", "Down", "SpSpin", "SpFlip");
+            g.Set("To", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("ToX"), V("ToY"), V("ToZ"))); g.Set("St", 3f); g.Set("Stuck", 0f); Zero("Charge", "Spin", "SpinV", "Flip", "FlipV", "Roll", "RollV", "Down", "SpSpin", "SpFlip");
             g.Put(V("Body"), RB, "detectCollisions", false);
         });
         // The body and its twin always change hands together. A rider's arms hang on springs from their own body, which is locked to this one, so
@@ -133,18 +133,21 @@ public static class RideGraph {
         // So while riding, the board alone touches the mountain. The app puts the pairs back when the world unloads.
         void Body(bool off) { foreach (var layer in new[] { 0, RideLayer }) g.Call(null, typeof(Physics), "IgnoreLayerCollision", new[] { typeof(int), typeof(int), typeof(bool) }, new X((object)23), new X((object)layer), new X((object)off)); }
         void Straight() { foreach (var part in new[] { "Rig", "RigA", "RigB", "Twin" }) g.Put(V(part), T3, "localEulerAngles", Vector3.zero); }
+        // The app stands a seated player against gravity (Comfort > Gravity Tilting, on for everyone unless switched off). So turning gravity turns the whole view:
+        // that is how a flip with the grip held goes right round. Nothing in this world falls by it while it is turned, and it is put back with the board level.
+        void Level() { g.Put(null, typeof(Physics), "gravity", new Vector3(0, -9.81f, 0)); g.Set("Tilted", 0f); g.Set("UpWas", Vector3.up); g.Set("UpSet", Vector3.up); }
         g.Hear(id + ":ride", v => {
             g.If(v > .5f, () => {
                 Mine();
                 Body(true);
-                Zero("Steer", "Lean", "JumpIn", "BoostIn", "Charge", "Spin", "SpinV", "Flip", "FlipV", "Down", "Slip", "SpSpin", "SpFlip", "Bank", "Cal", "BSteer", "BLean", "BJump", "Rise", "Nv", "StickS", "PFlip", "PBank", "PSpin"); g.Set("Pose", g.Get(V("Home"), T3, "rotation")); g.Set("Vel", Vector3.zero); g.Set("Corr", Vector3.zero); g.Set("St", 1f); g.Set("N", Vector3.up); g.Set("Jumped", 0f);
+                Zero("Steer", "Lean", "JumpIn", "BoostIn", "Charge", "Spin", "SpinV", "Flip", "FlipV", "Down", "Slip", "SpSpin", "SpFlip", "Bank", "Cal", "BSteer", "BLean", "BJump", "Rise", "Nv", "StickS", "PFlip", "PBank", "PSpin", "Roll", "RollV", "PRoll", "Grip", "Ice", "Fire", "Blind"); Level(); g.Set("Pose", g.Get(V("Home"), T3, "rotation")); g.Set("Vel", Vector3.zero); g.Set("Corr", Vector3.zero); g.Set("St", 1f); g.Set("N", Vector3.up); g.Set("Jumped", 0f);
                 g.Set("F", g.Get(V("Home"), T3, "forward")); g.Set("View", V("F"));
                 g.Put(V("Body"), RB, "isKinematic", false); g.Put(V("Body"), RB, "detectCollisions", true); g.Put(V("Body"), RB, "maxDepenetrationVelocity", 5f); g.Put(V("Body"), RB, "maxLinearVelocity", 64f); // a rock the board is pushed into must not fire the rider away
-                g.If(V("Comfort") > .5f, () => g.Put(V("Seat"), typeof(BSSeat), "ViewMode", new X((object)SeatViewMode.UprightFollowYaw)), () => g.Put(V("Seat"), typeof(BSSeat), "ViewMode", new X((object)SeatViewMode.FollowSeat)));
-                g.Put(V("Trail"), typeof(TrailRenderer), "emitting", false); g.Put(V("Fx"), T3, "position", g.Get(V("Home"), T3, "position")); g.Call(V("Trail"), typeof(TrailRenderer), "Clear", Type.EmptyTypes);
+                g.Put(V("SeatT"), T3, "localEulerAngles", Vector3.zero); // bolted to the board: the legs go wherever it goes, the view only turns with it
+                g.Put(V("Fx"), T3, "position", g.Get(V("Home"), T3, "position"));
                 g.Call(V("Seat"), typeof(BSSeat), "_Sit", Type.EmptyTypes); g.Set("Riding", 1f);
             }, () => {
-                g.Set("Riding", 0f); Body(false); Straight(); g.Call(V("Seat"), typeof(BSSeat), "_Stand", Type.EmptyTypes); Zero("Steer", "Lean", "JumpIn", "BoostIn");
+                g.Set("Riding", 0f); Level(); Body(false); Straight(); g.Call(V("Seat"), typeof(BSSeat), "_Stand", Type.EmptyTypes); Zero("Steer", "Lean", "JumpIn", "BoostIn");
                 g.Put(V("Body"), RB, "linearVelocity", Vector3.zero); g.Put(V("Wind"), Au, "volume", 0f); g.Put(V("Carve"), Au, "volume", 0f); g.Put(V("Grind"), Au, "volume", 0f);
             });
         });
@@ -156,15 +159,19 @@ public static class RideGraph {
         // The seat is jointed to the rider's own body, so a pose that snaps throws them (up to 12,000 km/h). Every turn below is a limited one,
         // and leaving the snow never resets a spin that is still unwinding.
         // a whole turn taken off the angle comes off the drawn one too, or the board would unwind it on the snow
+        Func<X> dtNow = null;
         void Wrap(string n) { var to = g.Let(g.F(typeof(Mathf), "DeltaAngle", new[] { F1, F1 }, 0f, V(n))); g.Set("P" + n, V("P" + n) + to - V(n)); g.Set(n, to); }
-        void Off() { g.Set("SpinAt", V("Spin")); g.Set("FlipAt", V("Flip")); }
+        void Off() { g.Set("SpinAt", V("Spin")); g.Set("FlipAt", V("Flip")); g.Set("RollAt", V("Roll")); }
+        void Rolled() => g.If(g.Abs(V("Roll") - V("RollAt")) > 90f, () => g.Tell(g.Text("roll:{0}", g.Int(V("Roll") - V("RollAt"))))); // said just before the landing it belongs to
+        X Whole(string n) => g.Round(V(n) / 360f + g.Clamp(V(n), -1f, 1f) * .1f) * 360f; // the straight landing ahead, a little sooner than halfway
+        X Home(string n, float top) { var to = g.Let(Whole(n)); return g.Mv(V(n), to, dtNow() * g.Clamp(g.Abs(to - V(n)) * 6f, 50f, top)); }
 
         // --- the ride itself ---
         g.Each<FixedUpdate>(() => g.If(V("Riding") > .5f, () => {
             g.Set("Acc", V("Acc") + g.Get(null, typeof(Time), "fixedDeltaTime"));
             g.If(V("Acc") > .0175f, () => { // at most 55 steps a second, whatever rate the app runs its physics at
             var body = g.Let(V("Body"));
-            var dt = g.Let(V("Acc")); g.Set("Acc", 0f);
+            var dt = g.Let(V("Acc")); g.Set("Acc", 0f); dtNow = () => dt;
             var pos = g.Let(g.Get(body, RB, "position"));
             var was = g.Let(V("Vel"));
             g.Set("Vel", g.VSub(g.Get(body, RB, "linearVelocity"), V("Corr"))); g.Set("Corr", Vector3.zero);
@@ -202,20 +209,20 @@ public static class RideGraph {
                 var take = g.Let(onRail & ((V("St") > 1.5f) | (g.Dot(g.Norm(V("Vel")), rf) > .72f)));
 
                 void Pop(X strength) { // a jump: hold to crouch, let go to fly
-                    g.Set("Vel", g.VAdd(V("Vel"), g.VMul(g.Norm(g.VAdd(hn, Vector3.up)), strength))); g.Set("St", 1f); g.Set("NoGround", .16f); g.Set("RailCool", .3f); g.Set("Jumped", 1f); Zero("Charge", "Air", "SpinV", "FlipV"); Off();
+                    g.Set("Vel", g.VAdd(V("Vel"), g.VMul(g.Norm(g.VAdd(hn, Vector3.up)), strength))); g.Set("St", 1f); g.Set("NoGround", .16f); g.Set("RailCool", .3f); g.Set("Jumped", 1f); Zero("Charge", "Air", "SpinV", "FlipV", "RollV"); Off();
                 }
                 void EndRail() => g.If(V("St") > 1.5f, () => { g.Tell(g.Text("grind:{0}", g.Int(V("RailT") * 100f))); g.Set("RailT", 0f); g.Put(V("Grind"), Au, "volume", 0f); });
                 void Leap() => Pop(g.Lerp(3.6f, 9.6f, g.Clamp((V("Charge") - .25f) / .75f, 0f, 1f))); // a tap is a small hop, a held button a big jump
                 void Charge(Action still) => g.If((V("JumpIn") > .5f) | (V("BJump") > .5f), () => { g.Set("Charge", g.Mv(V("Charge"), 1f, dt * 1.6f)); still(); }, () => g.If(V("Charge") > .01f, () => { EndRail(); g.Tell(g.Text("jump:{0}", g.Int(V("Charge") * 100f))); Leap(); }, still));
 
                 g.If(take, () => {
-                    g.If(V("St") < 1.5f, () => { g.Set("RailT", 0f); g.Set("St", 2f); g.Set("SpinV", 0f); g.Set("FlipV", 0f); g.Tell(g.Text("rail:{0}:{1}:{2}", g.Int(V("Spin") - V("SpinAt")), g.Int(V("Flip") - V("FlipAt")), g.Int(V("Air") * 100f))); Wrap("Spin"); Wrap("Flip"); });
-                    g.Set("Flip", g.Mv(V("Flip"), 0f, dt * 420f));
+                    g.If(V("St") < 1.5f, () => { g.Set("RailT", 0f); g.Set("St", 2f); g.Set("SpinV", 0f); g.Set("FlipV", 0f); g.Set("RollV", 0f); Rolled(); g.Tell(g.Text("rail:{0}:{1}:{2}", g.Int(V("Spin") - V("SpinAt")), g.Int(V("Flip") - V("FlipAt")), g.Int(V("Air") * 100f))); Wrap("Spin"); Wrap("Flip"); Wrap("Roll"); });
+                    g.Set("Flip", g.Mv(V("Flip"), 0f, dt * 300f)); g.Set("Roll", g.Mv(V("Roll"), 0f, dt * 300f)); g.Set("Fire", 0f);
                     var c = g.Get(rt, T3, "position"); var foot = g.Let(g.VAdd(c, g.F(V3, "Project", new[] { V3, V3 }, g.VSub(pos, c), rf), new Vector3(0, Hip + .12f, 0)));
                     var s = g.Let(g.Clamp(g.Dot(V("Vel"), rf) - (g.Get(rf, V3, "y") * 9.8f + .3f) * dt, 9f, 46f));
                     g.Set("RailT", V("RailT") + dt); g.Set("Vel", g.VMul(rf, s)); g.Set("Corr", g.F(V3, "ClampMagnitude", new[] { V3, F1 }, g.VMul(g.VSub(foot, pos), 11f), 9f));
                     g.Set("N", g.Norm(g.Turn(V("N"), Vector3.up, dt * 6f))); g.Set("F", g.Norm(g.Turn(V("F"), rf, dt * 8f)));
-                    g.Set("Spin", g.Mv(V("Spin"), steer * 90f, dt * 260f)); g.Set("Bank", g.Mv(V("Bank"), 0f, dt * 90f));
+                    g.Set("Spin", g.Mv(V("Spin"), steer * 40f, dt * 160f)); g.Set("Bank", g.Mv(V("Bank"), 0f, dt * 90f));
                     g.Put(V("Grind"), Au, "volume", .7f); Charge(() => { });
                 }, () => {
                     EndRail();
@@ -225,12 +232,12 @@ public static class RideGraph {
                     g.If(held, () => {
                         g.If(V("St") > .5f, () => { // landing: how far from straight
                             var es = g.Abs(g.F(typeof(Mathf), "DeltaAngle", new[] { F1, F1 }, V("Spin") * 2f, 0f)) * .5f; var ef = g.Abs(g.F(typeof(Mathf), "DeltaAngle", new[] { F1, F1 }, V("Flip"), 0f));
-                            var err = g.Let(g.F(typeof(Mathf), "Max", new[] { F1, F1 }, es, ef)); var q = g.Let(g.Pick(err < 20f, 3f, g.Pick(err < 44f, 2f, g.Pick(err < 74f, 1f, 0f))));
+                            var er = g.Abs(g.F(typeof(Mathf), "DeltaAngle", new[] { F1, F1 }, V("Roll"), 0f)); var err = g.Let(g.F(typeof(Mathf), "Max", new[] { F1, F1 }, es, g.F(typeof(Mathf), "Max", new[] { F1, F1 }, ef, er))); Rolled(); var q = g.Let(g.Pick(err < 20f, 3f, g.Pick(err < 44f, 2f, g.Pick(err < 74f, 1f, 0f))));
                             g.Tell(g.Text("land:{0}:{1}:{2}", g.Int(V("Spin") - V("SpinAt")), g.Int(V("Flip") - V("FlipAt")), g.Int(g.Round(V("Air") * 100f) * 10f + q)));
-                            g.If(V("Air") > .35f, () => g.Call(V("Burst"), Ps, "Emit", new[] { typeof(int) }, g.Int(g.Clamp(vn * -4f, 6f, 60f))));
+                            g.If(V("Air") > .35f, () => { var thump = g.Let(g.Clamp(vn * -2.6f, 5f, 34f) * (1f - V("Ice") * .7f)); g.Call(V("Burst"), Ps, "Emit", new[] { typeof(int) }, g.Int(thump)); g.Call(V("Spray"), Ps, "Emit", new[] { typeof(int) }, g.Int(thump * 1.5f)); });
                             g.If(q < .5f, () => { g.Set("Down", 1.4f); g.Set("Vel", g.VMul(V("Vel"), .45f)); });
-                            Wrap("Spin"); Wrap("Flip");
-                            g.Set("Nv", g.Clamp(vn, -6f, 0f)); Zero("St", "SpinV", "FlipV", "SpSpin", "SpFlip", "Air", "Jumped"); g.Put(V("Trail"), typeof(TrailRenderer), "emitting", true);
+                            Wrap("Spin"); Wrap("Flip"); Wrap("Roll");
+                            g.Set("Nv", g.Clamp(vn, -6f, 0f)); Zero("St", "SpinV", "FlipV", "RollV", "SpSpin", "SpFlip", "Air", "Jumped");
                         });
                         // heading: the stick turns it, otherwise it eases back to where the board is going
                         var v0 = g.Let(g.Flat(V("Vel"), hn)); var s0 = g.Let(g.Len(v0));
@@ -241,24 +248,30 @@ public static class RideGraph {
                         var f2 = g.Pick(s0 > 2.5f, g.Turn(f1, g.Norm(v0), g.Pick(V("Down") > 0f, 6f, (1f - g.Abs(steer)) * 1.8f) * dt), f1);
                         g.Set("F", g.Norm(g.Flat(f2, hn)));
                         g.Set("Slip", g.F(V3, "Angle", new[] { V3, V3 }, v0, V("F")));
-                        var v1 = g.VAdd(g.Turn(g.VMul(g.Norm(v0), V("Keep")), g.VMul(V("F"), V("Keep") + .01f), 3.2f * dt), g.VMul(g.Flat(new Vector3(0, -9.8f, 0), hn), dt)); var v2 = g.Let(v1); var s1 = g.Let(g.Len(v2));
-                        var drag = .35f + s1 * s1 * (.0050f - tuck * .0014f) + g.Clamp(V("Slip") / 90f, 0f, 1f) * 6f + brake * 9f;
+                        var v1 = g.VAdd(g.Turn(g.VMul(g.Norm(v0), V("Keep")), g.VMul(V("F"), V("Keep") + .01f), g.Lerp(3.2f, 1.25f, V("Ice")) * dt), g.VMul(g.Flat(new Vector3(0, -9.8f, 0), hn), dt)); var v2 = g.Let(v1); var s1 = g.Let(g.Len(v2));
+                        var drag = g.Lerp(.35f, .12f, V("Ice")) + s1 * s1 * (.0050f - tuck * .0014f) + g.Clamp(V("Slip") / 90f, 0f, 1f) * 6f + brake * 9f;
                         var push = g.Pick((s1 < 7f) & (brake < .1f), 3.2f, 0f);
                         var s2 = g.Let(g.Clamp(s1 - (drag - push) * dt, 0f, 99f));
                         var fire = g.Let((V("BoostIn") > .5f) & (V("Boost") > .01f) & (V("Down") < 0f));
-                        g.Set("Boost", g.Pick(fire, g.Clamp(V("Boost") - dt * .26f, 0f, 1f), V("Boost")));
-                        var s3 = g.Pick(fire & (s2 < V("Top") * 43f), s2 + dt * 13f, s2);
-                        g.If(V("Hold") > .5f, () => g.Set("Vel", Vector3.zero), () => g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), s3)));
+                        g.Set("Boost", g.Pick(fire, g.Clamp(V("Boost") - dt * .30f, 0f, 1f), V("Boost")));
+                        g.Set("Fire", g.Pick(fire, 1f, 0f)); var s3 = g.Pick(fire, s2 + dt * 6.5f * g.Clamp((V("Top") * 37f - s2) * .12f, 0f, 1f), s2); // a push that fades out towards 133 km/h
+                        g.If(V("Hold") > .5f, () => { // held: roll up to the start line and stop on it; past it (the finish) run out softly
+                            var left = g.Let(g.Clamp((Line + -1250f - g.Get(pos, V3, "z")) * 1.1f, 0f, 4.2f)); g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), g.Mv(s0, left, dt * g.Pick(s0 > left, 22f, 3f))));
+                        }, () => g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), s3)));
                         // legs: a damped spring to standing height. Pulling down is no stronger than gravity and a half, so a lip still lets go
                         g.Set("Nv", g.Clamp(V("Nv") + g.Clamp(h * -170f - V("Nv") * 25f, -14f, 160f) * dt, -7f, 9f)); g.Set("Corr", g.VMul(hn, V("Nv")));
                         g.Set("N", g.Norm(g.Turn(V("N"), hn, dt * 7f)));
-                        g.Set("Spin", g.Mv(V("Spin"), 0f, dt * 420f)); g.Set("Flip", g.Mv(V("Flip"), 0f, dt * 420f));
+                        g.Set("Spin", g.Mv(V("Spin"), 0f, dt * 300f)); g.Set("Flip", g.Mv(V("Flip"), 0f, dt * 300f)); g.Set("Roll", g.Mv(V("Roll"), 0f, dt * 300f));
                         g.Set("Bank", g.Mv(V("Bank"), steer * g.Clamp(s0 * -1.3f, -30f, 0f), dt * 110f));
-                        g.If((V("Slip") * s0 > 60f) | (brake > .3f) & (s0 > 4f), () => g.Call(V("Spray"), Ps, "Emit", new[] { typeof(int) }, g.Int(g.Clamp(s0 * .09f + V("Slip") * .05f, 1f, 5f))));
+                        // snow thrown off the edge: how hard it digs in decides how much, the turn decides which way. Always a little dust in the wake
+                        var dig = g.Let(g.Clamp(g.Abs(steer) * .75f + V("Slip") * .022f + brake * .9f, 0f, 1.4f) * g.Clamp(s0 * .06f - .15f, 0f, 1.3f));
+                        g.Set("Dust", V("Dust") + dt * (dig * 34f + s0 * .22f) * (1f - V("Ice") * .85f));
+                        g.If(V("Dust") > 1f, () => { g.Set("Dust", g.Clamp(V("Dust") - 1f, 0f, 1f)); g.Put(V("SprayT"), T3, "localEulerAngles", g.F(V3, ".ctor", new[] { F1, F1, F1 }, -34f, steer * 72f + 180f, 0f));
+                            g.Call(V("Powder"), Ps, "Emit", new[] { typeof(int) }, new X((object)1)); g.Call(V("Spray"), Ps, "Emit", new[] { typeof(int) }, g.Int(dig * 5f)); });
                         g.Put(V("Carve"), Au, "volume", g.Clamp(s0 * .008f + V("Slip") * .018f + brake * .3f, 0f, .75f)); g.Put(V("Carve"), Au, "pitch", g.Lerp(.75f, 1.25f, s0 / 45f));
                         Charge(() => { });
                     }, () => {
-                        g.If(V("St") < .5f, () => { g.Set("St", 1f); Zero("Air", "SpinV", "FlipV"); Off(); g.Put(V("Carve"), Au, "volume", 0f); g.Put(V("Trail"), typeof(TrailRenderer), "emitting", false); });
+                        g.If(V("St") < .5f, () => { g.Set("St", 1f); Zero("Air", "SpinV", "FlipV", "RollV", "Fire"); Off(); g.Put(V("Carve"), Au, "volume", 0f); });
                         g.Set("Air", V("Air") + dt); g.Set("Vel", g.VAdd(V("Vel"), g.VMul(new Vector3(0, -8.9f, 0), dt)));
                         // only letting go jumps, never a bump: the button still works for a quarter second past an edge, and a tap just before landing is kept
                         g.If((V("JumpIn") > .5f) | (V("BJump") > .5f), () => g.If(V("Air") < .3f, () => g.Set("Charge", g.Mv(V("Charge"), 1f, dt * 1.6f))), () => g.If(V("Charge") > .01f, () =>
@@ -266,12 +279,16 @@ public static class RideGraph {
                         // tricks start once it is clearly a jump, so a ripple in the snow never tips anyone over
                         var free = g.Let((V("Air") > .14f) & ((V("Jumped") > .5f) | (h > 1.6f)));
                         var sp = g.Let(g.Abs(V("SpSpin")) + g.Abs(V("SpFlip")) > 1f);
+                        // the stick alone spins; with a grip held it throws the whole body: forward and back flips, sideways rolls
+                        var held2 = g.Let(V("Grip") > .5f); var doSpin = g.Let(free & !held2 & (g.Abs(steer) > .3f)); var doFlip = g.Let(free & held2 & (g.Abs(lean) > .3f)); var doRoll = g.Let(free & held2 & (g.Abs(steer) > .3f));
                         g.If(sp, () => { g.Set("SpinV", V("SpSpin")); g.Set("FlipV", V("SpFlip")); }, () => {
-                            g.Set("SpinV", g.Mv(V("SpinV"), g.Pick(free & (g.Abs(steer) > .3f), steer * 400f, 0f), dt * 1700f)); g.Set("FlipV", g.Mv(V("FlipV"), g.Pick(free & (g.Abs(lean) > .45f), lean * 330f, 0f), dt * 1500f));
+                            g.Set("SpinV", g.Mv(V("SpinV"), g.Pick(doSpin, steer * 370f, 0f), dt * 1500f)); g.Set("FlipV", g.Mv(V("FlipV"), g.Pick(doFlip, lean * 340f, 0f), dt * 1400f));
                         });
-                        // let go and the board finds the nearest straight landing by itself
-                        g.Set("Spin", g.Pick(sp | (free & (g.Abs(steer) > .3f)), V("Spin") + V("SpinV") * dt, g.Mv(V("Spin"), g.Round(V("Spin") / 180f) * 180f, dt * 330f)));
-                        g.Set("Flip", g.Pick(sp | (free & (g.Abs(lean) > .45f)), V("Flip") + V("FlipV") * dt, g.Mv(V("Flip"), g.Round(V("Flip") / 360f) * 360f, dt * 300f)));
+                        g.Set("RollV", g.Mv(V("RollV"), g.Pick(doRoll & !sp, steer * -340f, 0f), dt * 1400f));
+                        // let go and the body finds the next straight landing by itself, slowing into it
+                        g.If(sp | doSpin, () => g.Set("Spin", V("Spin") + V("SpinV") * dt), () => g.Set("Spin", Home("Spin", 340f)));
+                        g.If(sp | doFlip, () => g.Set("Flip", V("Flip") + V("FlipV") * dt), () => g.Set("Flip", Home("Flip", 330f)));
+                        g.If(doRoll & !sp, () => g.Set("Roll", V("Roll") + V("RollV") * dt), () => g.Set("Roll", Home("Roll", 330f)));
                         g.Set("N", g.Norm(g.Turn(V("N"), g.Pick(h < 14f, hn, Vector3.up), dt * 1.5f)));
                         g.Set("F", g.Pick(g.Len(V("Vel")) > 2f, g.Turn(V("F"), g.Norm(g.Flat(V("Vel"), Vector3.up)), dt * g.Pick(V("Down") > 0f, 6f, 1.2f)), V("F"))); g.Set("Bank", g.Mv(V("Bank"), 0f, dt * 70f)); g.Set("Slip", 0f);
                     });
@@ -291,17 +308,54 @@ public static class RideGraph {
             });
         }));
 
+        // --- what the board does to the snow, on every player's screen: each copy finds the snow under its own board, whoever rides it ---
+        g.Each<UV.Update>(() => {
+            var at = g.Let(g.Get(V("RigB"), T3, "position")); var went = g.Let(g.Len(g.VSub(at, V("TWas")))); var t = g.Let(g.Get(null, typeof(Time), "deltaTime")); var Tr = typeof(TrailRenderer);
+            g.If(went > .004f, () => {
+                g.Set("TWas", at);
+                InvokeMember Ray(X from, X to, float far) => g.Call(null, typeof(Physics), "Raycast", new[] { V3, V3, typeof(RaycastHit).MakeByRefType(), F1, typeof(int), typeof(QueryTriggerInteraction) }, from, to, null, far, new X((object)Ground), new X((object)QueryTriggerInteraction.Ignore));
+                var ray = Ray(at, Vector3.down, Hip + .4f); var hit = new X(ray.outputParameters.Values.First());
+                g.If(new X(ray.result) & (went < 5f) & (V("Ice") < .5f), () => { // a longer step is a ride brought back to the start, not a track
+                    var n = g.Let(g.Get(hit, typeof(RaycastHit), "normal"));
+                    g.Put(V("Track"), T3, "position", g.VAdd(g.Get(hit, typeof(RaycastHit), "point"), g.VMul(n, .025f))); g.Put(V("Track"), T3, "rotation", g.F(typeof(Quaternion), "LookRotation", new[] { V3, V3 }, n, g.Get(V("RigB"), T3, "forward"))); 
+                    g.If(V("Down") < .5f, () => { // touching down: a board leaves one groove, skis leave two
+                        g.Set("Down", 1f); X On(string k) => g.Get(V(k), typeof(GameObject), "activeInHierarchy");
+                        g.If(On("Sk0") | On("Sk1") | On("Sk2") | On("Sk3"), () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatS")), () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatB")));
+                        g.Put(V("TrackR"), Tr, "emitting", new X((object)true));
+                    });
+                    var sun = Ray(at, new Vector3(-.5505f, .4204f, .7206f), 160f); g.Set("Sunny", g.Mv(V("Sunny"), g.Pick(new X(sun.result), 0f, 1f), t * 5f));
+                    g.Set("Heap", g.Lerp(V("Heap"), g.Clamp(went / g.F(typeof(Mathf), "Max", new[] { F1, F1 }, t, .004f) * .07f, 0f, 1f), g.Clamp(t * 7f, 0f, 1f)));
+                    // the rider's own spray is made elsewhere; this is the cloud behind everyone else
+                    g.If(V("Riding") < .5f, () => { g.Set("Dug", V("Dug") + went); g.If(V("Dug") > 1.7f, () => { g.Set("Dug", 0f); g.Call(V("Wake"), Ps, "Emit", new[] { typeof(int) }, new X((object)1)); }); });
+                }, () => { g.If(V("Down") > .5f, () => { g.Set("Down", 0f); g.Put(V("TrackR"), Tr, "emitting", new X((object)false)); }); g.Set("Heap", 0f); });
+                g.Put(V("Plow"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, 1f, 1f + V("Sunny") * .1f, V("Heap")));
+            }, () => g.If(V("Heap") > .22f, () => { g.Set("Heap", g.Mv(V("Heap"), .2f, t * 1.2f)); g.Put(V("Plow"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, 1f, 1f + V("Sunny") * .1f, V("Heap"))); })); // it slumps when the board stops
+        });
+
         // --- the view, once a frame so it stays smooth ---
         g.Each<UV.Update>(() => g.If(V("Riding") > .5f, () => {
             var up = Vector3.up; var Q = typeof(Quaternion); var t = g.Let(g.Get(null, typeof(Time), "deltaTime")); X Ease(float rate) => g.Clamp(t * rate, 0f, 1f);
             // the board's pose is written here, once for every picture
             g.Set("Pose", g.F(Q, "Slerp", new[] { Q, Q, F1 }, V("Pose"), g.F(Q, "LookRotation", new[] { V3, V3 }, g.Flat(V("F"), V("N")), V("N")), Ease(13f)));
-            g.Set("PFlip", g.Lerp(V("PFlip"), V("Flip"), Ease(20f))); g.Set("PBank", g.Lerp(V("PBank"), V("Bank"), Ease(9f))); g.Set("PSpin", g.Lerp(V("PSpin"), V("Spin"), Ease(20f)));
-            g.Put(V("Rig"), T3, "rotation", V("Pose")); g.Put(V("RigA"), T3, "localEulerAngles", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("PFlip"), 0f, V("PBank"))); g.Put(V("RigB"), T3, "localEulerAngles", g.VMul(Vector3.up, V("PSpin"))); g.Put(V("Twin"), T3, "rotation", g.Get(V("RigB"), T3, "rotation"));
-            g.Set("View", g.F(V3, "Slerp", new[] { V3, V3, F1 }, V("View"), g.Norm(g.Flat(V("F"), up)), Ease(5f)));
-            g.If(V("Comfort") > .5f, () => g.Put(V("SeatT"), T3, "rotation", g.F(Q, "LookRotation", new[] { V3, V3 }, V("View"), up)));
-            g.Put(V("Fx"), T3, "position", g.Get(V("RigB"), T3, "position")); g.Put(V("Fx"), T3, "rotation", g.Get(V("Rig"), T3, "rotation")); g.Put(V("Hud"), T3, "position", g.Get(V("SeatT"), T3, "position")); g.Put(V("Hud"), T3, "rotation", g.Get(V("SeatT"), T3, "rotation"));
-            g.Put(V("HudBar"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.F(typeof(Mathf), "Max", new[] { F1, F1 }, V("Boost"), .001f), 1f, 1f));
+            g.Set("PFlip", g.Lerp(V("PFlip"), V("Flip"), Ease(20f))); g.Set("PRoll", g.Lerp(V("PRoll"), V("Roll"), Ease(20f))); g.Set("PBank", g.Lerp(V("PBank"), V("Bank"), Ease(9f))); g.Set("PSpin", g.Lerp(V("PSpin"), V("Spin"), Ease(20f)));
+            g.Put(V("Rig"), T3, "rotation", V("Pose")); g.Put(V("RigA"), T3, "localEulerAngles", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("PFlip"), 0f, V("PBank") + V("PRoll"))); g.Put(V("RigB"), T3, "localEulerAngles", g.VMul(Vector3.up, V("PSpin"))); g.Put(V("Twin"), T3, "rotation", g.Get(V("RigB"), T3, "rotation"));
+            var dir = new[] { V3 }; var thrown = g.Let(g.Abs(V("PFlip")) + g.Abs(V("PRoll")) > .4f); X Over(X w) => g.Fn(V("RigA"), T3, "TransformDirection", dir, g.Fn(V("Rig"), T3, "InverseTransformDirection", dir, w)); // a direction carried round by the flip
+            g.If(V("Comfort") > .5f, () => { // steady view: the legs leave the board while it does its tricks, and nothing else moves
+                g.Set("View", g.F(V3, "Slerp", new[] { V3, V3, F1 }, V("View"), g.Norm(g.Flat(V("F"), up)), Ease(6f)));
+                g.Put(V("SeatT"), T3, "rotation", g.Pick(thrown, g.Get(V("Rig"), T3, "rotation"), g.Get(V("RigA"), T3, "rotation"))); g.Put(V("Hud"), T3, "rotation", g.F(Q, "LookRotation", new[] { V3, V3 }, V("View"), up));
+            }, () => {
+                var ahead = g.Fn(V("Rig"), T3, "TransformDirection", dir, g.Fn(V("RigA"), T3, "InverseTransformDirection", dir, g.Get(V("RigB"), T3, "forward")));
+                g.Set("View", g.F(V3, "Slerp", new[] { V3, V3, F1 }, V("View"), g.Norm(g.Flat(ahead, up)), Ease(8f)));
+                g.If(thrown, () => {
+                    // the app eases the view towards gravity a fifth of a second late, so gravity runs that much ahead of the board and the two stay together
+                    var now = g.Let(Over(up)); var step = g.Let(g.VSub(now, V("UpWas"))); var lead = g.Clamp(g.Len(step) / g.F(typeof(Mathf), "Max", new[] { F1, F1 }, t, .004f) * .2f, 0f, 1.5f);
+                    g.If((V("Tilted") > .5f) & (g.Dot(g.Get(null, typeof(BSSeat), "ViewUp"), V("UpSet")) < .9f), () => { g.Set("Blind", V("Blind") + t); g.If(V("Blind") > .15f, () => { g.Set("Comfort", 1f); Level(); }); }, () => g.Set("Blind", 0f)); // this player has the app's tilting off: steady view
+                    g.Set("UpWas", now); g.Set("Tilted", 1f); g.If(g.Len(step) > .0005f, () => g.Set("UpSet", g.Norm(g.Turn(now, step, lead))), () => g.Set("UpSet", now)); g.Put(null, typeof(Physics), "gravity", g.VMul(V("UpSet"), -9.81f));
+                    g.Put(V("Hud"), T3, "rotation", g.F(Q, "LookRotation", new[] { V3, V3 }, Over(V("View")), now));
+                }, () => { g.If(V("Tilted") > .5f, Level); g.Put(V("Hud"), T3, "rotation", g.F(Q, "LookRotation", new[] { V3, V3 }, V("View"), up)); });
+            });
+            g.Put(V("Fx"), T3, "position", g.Get(V("RigB"), T3, "position")); g.Put(V("Fx"), T3, "rotation", g.Get(V("Rig"), T3, "rotation")); g.Put(V("Hud"), T3, "position", g.Get(V("SeatT"), T3, "position"));
+            g.Put(V("HudBar"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, 1f, 1f, V("Boost") + V("Fire") * 2f + .01f)); // the meter is flat, so its depth is free to tell the shader how full it is
             g.Call(V("Rush"), Ps, "Emit", new[] { typeof(int) }, g.Int(g.Clamp((g.Len(V("Vel")) - 20f) * .05f, 0f, 1.6f)));
         }, () => g.Put(V("RigB"), T3, "localRotation", g.Get(V("Twin"), T3, "localRotation")))); // on everyone else's screen the board turns as its rider's does
         // In a headset the body can ride too: lean to steer, crouch to tuck and load a jump, spring up to take off.
@@ -359,11 +413,11 @@ public static class RideTest {
     public static string Run(string lane, float seconds, bool tricks, string dump) {
         var sb = new System.Text.StringBuilder(); var course = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText("Assets/Alpspace/Village/course.json")); var hub = new Vector3(0, 560, -1250);
         var line = course["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
-        float side = lane == "left" ? -14 : lane == "right" ? 14 : 0;
+        if (course["ways"][lane] != null) line = course["ways"][lane].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray(); float side = 0;
         var go = RideGraph.Frame("RideTest"); var mode = Physics.simulationMode; var trace = new List<string>();
         try {
             var au = go.AddComponent<AudioSource>(); var ps = go.AddComponent<ParticleSystem>(); var home = new GameObject("h"); home.transform.SetParent(go.transform, false);
-            var v = go.GetComponent<Variables>(); foreach (var n in new[] { "Wind", "Carve", "Grind" }) v.declarations.Set(n, au); foreach (var n in new[] { "Spray", "Burst" }) v.declarations.Set(n, ps); v.declarations.Set("SeatT", home.transform); v.declarations.Set("Trail", go.AddComponent<TrailRenderer>()); v.declarations.Set("Home", home.transform);
+            var v = go.GetComponent<Variables>(); foreach (var n in new[] { "Wind", "Carve", "Grind" }) v.declarations.Set(n, au); foreach (var n in new[] { "Spray", "Burst", "Powder" }) v.declarations.Set(n, ps); v.declarations.Set("SeatT", home.transform); v.declarations.Set("SprayT", home.transform); v.declarations.Set("TrackR", go.AddComponent<TrailRenderer>()); v.declarations.Set("Home", home.transform);
             var m = go.AddComponent<ScriptMachine>(); m.nest.SwitchToEmbed(RideGraph.Build("t", true));
             var rb = go.GetComponent<Rigidbody>(); rb.isKinematic = false; rb.interpolation = RigidbodyInterpolation.None;
             Physics.simulationMode = SimulationMode.Script; Physics.SyncTransforms();
@@ -374,11 +428,11 @@ public static class RideTest {
             var old = Time.fixedDeltaTime; Time.fixedDeltaTime = dt;
             for (int k = 0; k < steps; k++) {
                 float t = k * dt; var p = rb.position - hub; while (li + 1 < line.Length && line[li].z < p.z + 14 + rb.linearVelocity.magnitude * .6f) li++;
-                var f = (Vector3)Get(gv, "F"); float dodge = 0; foreach (var w in course["towers"]) { float dz = (float)w[0] - p.z, dx = (float)w[1] - side, r = (float)w[2] + 4; if (dz > -4 && dz < 55 && Mathf.Abs(dx) < r) dodge = dx > 0 ? dx - r : dx + r; }
+                var f = (Vector3)Get(gv, "F"); float dodge = 0;
                 var ahead = line[li] + new Vector3(side + dodge, 0, 0) - p; ahead.y = 0; var ang = Vector3.SignedAngle(new Vector3(f.x, 0, f.z), ahead, Vector3.up); float st = Convert.ToSingle(Get(gv, "St")), a = Convert.ToSingle(Get(gv, "Air"));
                 gv.Set("Steer", st > .5f ? (tricks && a < .9f && a > .1f ? 1f : 0f) : Mathf.Clamp(ang / 18f, -1, 1)); gv.Set("Lean", st < .5f ? 1f : (tricks && a > .3f && a < .9f ? -1f : 0f));
                 bool lip = course["lips"].Any(l => { var d = (float)l["position"][2] - p.z; return d > 0 && d < rb.linearVelocity.magnitude * .7f; }); bool now = course["lips"].Any(l => { var d = (float)l["position"][2] - p.z; return d > 0 && d < rb.linearVelocity.magnitude * .08f + .4f; });
-                gv.Set("JumpIn", lip && !now ? 1f : 0f); gv.Set("BoostIn", 1f);
+                gv.Set("JumpIn", lip && !now ? 1f : 0f); gv.Set("BoostIn", 1f); gv.Set("Grip", tricks && a > .3f ? 1f : 0f);
                 sw.Restart(); fixedU.Trigger(reference, default); costs.Add(sw.Elapsed.TotalMilliseconds); Physics.Simulate(dt);
                 if (st < .5f && Convert.ToSingle(Get(gv, "St")) < .5f) { var j = (rb.linearVelocity.y - vWas.y) / dt / 9.8f; jolts.Add(Mathf.Abs(j)); if (j * jWas < 0 && Mathf.Abs(j) > .5f && Mathf.Abs(jWas) > .5f) flips++; jWas = j; } vWas = rb.linearVelocity; float sp = rb.linearVelocity.magnitude; top = Mathf.Max(top, sp); if (st > .5f) air += dt; big = Mathf.Max(big, a);
                 if (sp < 1.5f) stuck++; var msg = (string)Get(gv, "Msg"); if (msg.Contains("stuck")) { var cp = course["checkpoints"].Select(c => c["position"]).FirstOrDefault(c => (float)c[2] > p.z + 5) ?? course["checkpoints"].Last["position"]; gv.Set("To", hub + new Vector3((float)cp[0], (float)cp[1] + 1.6f, (float)cp[2])); gv.Set("St", 3f); rb.detectCollisions = false; }
