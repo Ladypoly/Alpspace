@@ -39,7 +39,7 @@ the mountain 120k visible triangles. Textures at most 2048, except the one atlas
 Every 100 m of mountain switches to a light version 260 m away, loses its trees at 1.1 km, and is gone in the haze before
 the 1500 m draw limit. Measured with `tools/AlpCost.cs` on 2026-12-24 (what the
 camera could see, nothing hidden counted off): riding at most 162k triangles and 71 draw calls, the hut at most 188k and 97.
-Slope file 101 MB, hut file 39 MB for both platforms together; each player loads one platform's part. Not yet measured on a headset.
+Slope file 106 MB, hut file 65 MB for both platforms together; each player loads one platform's part (the PC one is the larger). Not yet measured on a headset.
 
 ## Two scenes, and what loads when
 
@@ -61,6 +61,11 @@ Slope file 101 MB, hut file 39 MB for both platforms together; each player loads
 - Bakery, set up by `tools/AlpLight.cs`; its settings are held by `Assets/Alpspace/Editor/BakerySettingsGuard.cs`.
 - `AlpLight.Setup [false]` is the quick draft for testing, `[true]` the high quality, for the final bake only, on the
   creator's word.
+- **Signs:** every arch and board is one swept form (`tools/arch_build.py`), never boxes put together. Its faces bring their own lightmap
+  sheets, and a section with an arch has a lightmap of its own (`Signs_xx`), or the boards get a pixel or two and turn black.
+- **Hut:** `tools/HutBuild.cs`: `Import`, `Place`, then `Bake ["in"|"out", false]`, `Render ["in"|"out"]`, `Baked`, `Light`, `Cube`. The hut is lit
+  in two scenes of its own (`BakeIn`, `BakeOut`); `Light` puts the maps on the hut in the workshop, `Cube` takes what metal and glass mirror.
+  Lamps come from `hub_lights.json`. Bake the hut first and the slope last: reopening the workshop drops lightmaps set by script.
 - Textures hold colour only. The second UV set of every mesh is its lightmap. Distant versions carry the same light in their
   vertex colours (`AlpLight.Finish`).
 
@@ -69,6 +74,13 @@ Slope file 101 MB, hut file 39 MB for both platforms together; each player loads
 - **Race:** countdown, gates, clock, three pace riders (bronze, silver, gold). Tricks fill the boost meter.
 - **Tricks:** one run for points. Combos multiply; repeating a trick pays less. Medals by score.
 - **Freeride:** no clock. Cowbells to find, lines to explore, everything still counts towards unlocks.
+
+## Six players
+
+- Whoever picks the same mode within a gathering of 15 s rides one heat of up to six (`page/src/heat.ts`): one shared start, live places while
+  riding, one result board. Tricks mode ranks the heat by points. Whoever quits or drops out never holds the others up.
+- `page/src/coach.ts` teaches one skill at a time at the moment it can be tried, and never again once it was done.
+- Tested with six simulated players (`page/test/group.test.ts`, `Evening` runs in Play); not yet with real ones.
 
 ## Tricks
 
@@ -118,7 +130,7 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
    wait until `AlpLight.State` is no longer busy, `AlpLight.Finish`, then `AlpBundle.Make ["slope"]` (watch
    `output/bundle_state.txt`).
 3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]`, then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
-4. `HubBuild.All` from the same file for the hut, then `AlpBundle.Make ["hut"]`. `npm run build` in `page/` for the page.
+4. The hut: see Light, then `AlpBundle.Make ["hut"]` (it calls `HutBuild.Light` itself). `npm run build` in `page/` for the page.
 
 ## Files
 

@@ -57,9 +57,10 @@ class Part:
             else: s.uv.append([(s.v[i].x + o, s.v[i].y if pos else -s.v[i].y) for i in f])
         return s
 
+DET = [1.0]      # how round things are: 1 for the corner, less for what is seen from farther away
 def smooth_path(pts, n):
     """Catmull-Rom through pts, n points."""
-    P = [Vector(p) for p in pts]; P = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]; out = []; m = len(P) - 3
+    n = max(4, round(n * (.35 + .65 * DET[0]))) if n >= 5 else n; P = [Vector(p) for p in pts]; P = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]; out = []; m = len(P) - 3
     for k in range(n):
         t = k / (n - 1) * m; i = min(int(t), m - 1); t -= i; a, b, c, d = P[i:i + 4]
         out.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
@@ -132,11 +133,12 @@ def log(a, b, r0, r1=None, n=8, segs=4, bow=.02, wob=.05, seed=0, up=(0, 0, 1), 
     return sweep(pts, lambda i, t: cache.setdefault(i, pf(i, t)), up, caps)
 
 def tube(pts, r, n=5, caps=(True, True), up=(0, 0, 1), closed=False):
-    return sweep(pts, circ(r, n) if not callable(r) else (lambda i, t: circ(r(t), n)), up, caps, closed)
+    n = int(n) if isinstance(n, float) else max(3, round(n * DET[0])) if n >= 4 else n; return sweep(pts, circ(r, n) if not callable(r) else (lambda i, t: circ(r(t), n)), up, caps, closed)
 
 def lathe(prof, n=12, jitter=0, seed=0, arc=None, uvr=None):
     """Revolve (r, z) points, bottom outside to top (outside faces out). Flat bands get a planar disc island,
     steep ones a strip."""
+    n = int(n) if isinstance(n, float) else max(5, round(n * DET[0])) if n >= 6 else n      # 8.0 means exactly eight sides
     R = rnd(seed); P = Part(); idx = []; full = arc is None; A0, A1 = arc or (0, 360); m = n if full else n + 1
     for k, (r, z) in enumerate(prof):
         if r < 1e-5: idx.append([len(P.v)] * m); P.v.append(Vector((0, 0, z))); continue

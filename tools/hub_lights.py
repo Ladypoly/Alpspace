@@ -13,12 +13,21 @@ def lights():
     k = 0
     for a, b, sg, n in L.STRINGS_IN:
         for p in L.catenary(a, b, sg, n + 2)[1:-1]: pt(f'Bulb{k}', (p[0], p[1] - .095, p[2]), [1, .75, .46], .15, .035); k += 1
-    for k in range(6): t = math.radians(k * 60 + 15); pt(f'Chandelier{k}', (L.TABLE[0] + .82 * math.cos(t), 2.9, L.TABLE[1] + .82 * math.sin(t)), [1, .76, .48], .5, .06)
-    for i, z in enumerate((-12.9, -11.1, -9.3)): pt(f'Bar{i}', (7.6, 2.75, z), [1, .78, .5], .5, .12)
+    for k in range(6): t = math.radians(k * 60 + 15); pt(f'Chandelier{k}', (L.TABLE[0] + .82 * math.cos(t), 2.80, L.TABLE[1] + .82 * math.sin(t)), [1, .76, .48], .5, .06)
+    for i, z in enumerate((-12.9, -11.1, -9.3)): pt(f'Bar{i}', (7.6, 2.55, z), [1, .78, .5], .95, .12)
+    for i, x in enumerate((3.75, 5.65)): pt(f'Long{i}', (x, 1.96, -6.9), [1, .77, .49], .30, .10)
+    pt('Jukebox', (-8.25, 1.15, -2.66), [1, .66, .34], .12, .16); pt('NookLantern', (-6.8, 1.06, -3.73), [1, .60, .28], .03, .03); pt('ShelfLantern', (8.80, 2.13, -9.62), [1, .60, .28], .03, .03)
     pt('Lantern', (-8.96, .99 + .16, -10.7), [1, .52, .18], .035, .03)
+    n = len(o); pt('Campfire', (L.BOWL[0], .98, L.BOWL[1]), [1, .52, .20], 1.3, .24)
+    for i, x in enumerate((-2.12, 2.12)): pt(f'DoorLantern{i}', (x, 2.37, -.94), [1, .62, .30], .16, .05)
+    k = 0
+    for a, b, sg, m in L.STRINGS_OUT:
+        for p in L.catenary(a, b, sg, m + 2)[1:-1]: pt(f'YardBulb{k}', (p[0], p[1] - .10, p[2]), [1, .75, .46], .09, .035); k += 1
+    o, out = o[:n], o[n:]
     return dict(about='Alpspace hut light list, written by tools/hub_lights.py. Unity hub-local metres, linear colours. strength: lightmap value on a white surface facing the light (sun), at 1 m (point, inverse square falloff), or radiance (sky).',
         sun=dict(direction=[.74, -.36, -.57], color=[1, .74, .44], strength=6.0, shadowSpreadDegrees=1.0, affects='hut inside only; the terrace keeps the slope sun (0.55, -0.42, -0.72). Turned 15 degrees so the patches reach the sofa. Outer eaves must not cast shadows for it'),
-        sky=dict(color=[.36, .52, .95], strength=4.0, affects='hut inside only'), lights=o)
+        sky=dict(color=[.36, .52, .95], strength=4.0, affects='hut inside only'), lights=o,
+        outside=dict(about='For the terrace, walls, roof and summit (bake two): the slope\'s own sun and sky, these lamps and the inside lamps', sun=dict(direction=[.5505, -.4204, -.7206], color=[1, .80, .55], strength=1.0, shadowSpreadDegrees=1.0), sky=dict(color=[.36, .52, .95], strength=.46), lights=out))
 if __name__ == '__main__':
     os.makedirs(os.path.dirname(OUT), exist_ok=True); d = lights(); s = json.dumps(d, indent=1)
     import re; s = re.sub(r'\[\s+([^\[\]{}]*?)\s+\]', lambda m: '[' + re.sub(r'\s+', ' ', m.group(1)) + ']', s); open(OUT, 'w', encoding='utf-8', newline='\n').write(s + '\n'); print(OUT, len(d['lights']), 'lamps')

@@ -7,11 +7,6 @@ export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, s
 export const HOME: P = { x: 0, y: .05, z: 4.5 }, ARRIVAL: P = { x: 0, y: .05, z: -12.2 };
 const SOON = 1200, STAY = 2600, LOOK = 200, TIP = 5500, AGAIN = 4000;
 const NAMES = { hut: "SKI HUT", slope: "VILLAGE RUN" } as const;
-export const TIPS = [
-    "Hold jump, let go: the longer, the higher", "In the air the stick spins you", "Hold grip and push the stick for flips and rolls",
-    "Let go of the stick and you land straight", "Grip without the stick grabs the board", "Tricks fill your boost. Trigger burns it",
-    "Full boost: grip and trigger in the air", "Cowbells hide all over the mountain", "Sitting down or one-handed, everything works",
-];
 export interface TravelWiring {
     maps: Maps;
     say(name: string, text: string): void;
@@ -19,11 +14,12 @@ export interface TravelWiring {
     teleport(at: P, yaw: number): Promise<unknown>;
     carry(move: () => Promise<void>): Promise<unknown>; // eyes shut, moved, eyes open
     wait(ms: number): Promise<void>;
+    tips: readonly string[];
 }
 export type Where = keyof typeof NAMES;
 
 export function makeTravel(w: TravelWiring, aboard = true) {
-    let trips = 0, inside = aboard, tip = Math.floor(Math.random() * TIPS.length);
+    let trips = 0, inside = aboard, tip = Math.floor(Math.random() * w.tips.length);
     // the board, until the place stands or has failed
     async function ride(place: Place, where: Where, name: string) {
         let over = false, shown = -1, stayed = 0, ok = false;
@@ -31,7 +27,7 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         const load = place.load().then(done => { ok = done; over = true; });
         const show = (to: number) => { if (to === shown) return; shown = to; w.say("Trip", `${name}   ${to}%`); void w.tell("Cabin:go", to / 100); };
         for (;;) {
-            if (stayed % TIP < LOOK) w.say("Tip", TIPS[tip++ % TIPS.length]);
+            if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]);
             if (over && (!ok || stayed >= STAY)) break;
             show(Math.max(shown, over ? 100 : Math.min(98, Math.floor(place.progress() * 100)))); // the last bit is unpacking
             await w.wait(LOOK); stayed += LOOK;

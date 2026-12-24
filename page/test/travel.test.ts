@@ -14,7 +14,7 @@ function world(needs: { hut: number; slope: number }, fails = { hut: 0, slope: 0
     const went: string[] = [], said: string[] = [], told: [string, number][] = [];
     const name = (at: unknown) => (at === SEAT ? "cabin" : at === HOME ? "home" : at === ARRIVAL ? "arrival" : "?");
     const maps = { hut: place("hut"), slope: place("slope") };
-    const wiring = { maps, wait, say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
+    const wiring = { maps, wait, tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
     return { maps, wiring, run, went, said, told, clock: () => clock };
 }
 test("arriving: the cabin waits for the hut, the board climbs to the end, and one veil later you are there", async () => {

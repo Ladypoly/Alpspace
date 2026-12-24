@@ -117,7 +117,7 @@ Bakery bake breaks it. It puts finished files in `output/hub/deliver/`, laid out
    and standing height beside today's, plus the files for a real Bakery bake. Stop: the creator says yes or what to change.
 2. **Whole hut and terrace** in that quality. Four fixed views as in `output/hub/now.jpg`, plus four close-ups at 40 cm.
 3. **Toys 1 to 4**, then **5 to 8**. For each: one picture, the page tests, the allowed-node check.
-4. **Hand-over:** `AlpCheck` 0 forbidden nodes, `AlpCost` inside the budget, collision walk with `tools/hub_check.py`, page types
+4. **Hand-over:** `AlpCheck` 0 forbidden nodes, `AlpCost` inside the budget, collision walk in Play, page types
    and tests pass, credits written.
 5. **Main session:** place, Play test, two players with `test-multiplayer-locally`, then a Quest 2 before any release.
 

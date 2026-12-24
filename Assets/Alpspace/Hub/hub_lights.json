@@ -1,0 +1,944 @@
+{
+ "about": "Alpspace hut light list, written by tools/hub_lights.py. Unity hub-local metres, linear colours. strength: lightmap value on a white surface facing the light (sun), at 1 m (point, inverse square falloff), or radiance (sky).",
+ "sun": {
+  "direction": [0.74, -0.36, -0.57],
+  "color": [1, 0.74, 0.44],
+  "strength": 6.0,
+  "shadowSpreadDegrees": 1.0,
+  "affects": "hut inside only; the terrace keeps the slope sun (0.55, -0.42, -0.72). Turned 15 degrees so the patches reach the sofa. Outer eaves must not cast shadows for it"
+ },
+ "sky": {
+  "color": [0.36, 0.52, 0.95],
+  "strength": 4.0,
+  "affects": "hut inside only"
+ },
+ "lights": [
+  {
+   "name": "Fire",
+   "type": "point",
+   "position": [-5.4, 0.98, -9.8],
+   "color": [1, 0.54, 0.22],
+   "strength": 2.2,
+   "radius": 0.24
+  },
+  {
+   "name": "FireLow",
+   "type": "point",
+   "position": [-5.4, 0.62, -9.8],
+   "color": [1, 0.38, 0.1],
+   "strength": 0.28,
+   "radius": 0.2
+  },
+  {
+   "name": "Bulb0",
+   "type": "point",
+   "position": [-8.067, 2.987, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb1",
+   "type": "point",
+   "position": [-7.333, 2.892, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb2",
+   "type": "point",
+   "position": [-6.6, 2.82, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb3",
+   "type": "point",
+   "position": [-5.867, 2.772, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb4",
+   "type": "point",
+   "position": [-5.133, 2.747, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb5",
+   "type": "point",
+   "position": [-4.4, 2.745, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb6",
+   "type": "point",
+   "position": [-3.667, 2.767, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb7",
+   "type": "point",
+   "position": [-2.933, 2.812, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb8",
+   "type": "point",
+   "position": [-2.2, 2.88, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb9",
+   "type": "point",
+   "position": [-1.467, 2.972, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb10",
+   "type": "point",
+   "position": [-0.733, 3.087, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb11",
+   "type": "point",
+   "position": [0.733, 3.087, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb12",
+   "type": "point",
+   "position": [1.467, 2.972, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb13",
+   "type": "point",
+   "position": [2.2, 2.88, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb14",
+   "type": "point",
+   "position": [2.933, 2.812, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb15",
+   "type": "point",
+   "position": [3.667, 2.767, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb16",
+   "type": "point",
+   "position": [4.4, 2.745, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb17",
+   "type": "point",
+   "position": [5.133, 2.747, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb18",
+   "type": "point",
+   "position": [5.867, 2.772, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb19",
+   "type": "point",
+   "position": [6.6, 2.82, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb20",
+   "type": "point",
+   "position": [7.333, 2.892, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb21",
+   "type": "point",
+   "position": [8.067, 2.987, -3.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb22",
+   "type": "point",
+   "position": [-8.067, 2.966, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb23",
+   "type": "point",
+   "position": [-7.333, 2.865, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb24",
+   "type": "point",
+   "position": [-6.6, 2.801, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb25",
+   "type": "point",
+   "position": [-5.867, 2.774, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb26",
+   "type": "point",
+   "position": [-5.133, 2.785, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb27",
+   "type": "point",
+   "position": [-4.4, 2.834, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb28",
+   "type": "point",
+   "position": [-3.667, 2.92, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb29",
+   "type": "point",
+   "position": [-2.933, 3.044, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb30",
+   "type": "point",
+   "position": [2.933, 3.044, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb31",
+   "type": "point",
+   "position": [3.667, 2.92, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb32",
+   "type": "point",
+   "position": [4.4, 2.834, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb33",
+   "type": "point",
+   "position": [5.133, 2.785, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb34",
+   "type": "point",
+   "position": [5.867, 2.774, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb35",
+   "type": "point",
+   "position": [6.6, 2.801, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb36",
+   "type": "point",
+   "position": [7.333, 2.865, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb37",
+   "type": "point",
+   "position": [8.067, 2.966, -6.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb38",
+   "type": "point",
+   "position": [0.733, 3.087, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb39",
+   "type": "point",
+   "position": [1.467, 2.972, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb40",
+   "type": "point",
+   "position": [2.2, 2.88, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb41",
+   "type": "point",
+   "position": [2.933, 2.812, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb42",
+   "type": "point",
+   "position": [3.667, 2.767, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb43",
+   "type": "point",
+   "position": [4.4, 2.745, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb44",
+   "type": "point",
+   "position": [5.133, 2.747, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb45",
+   "type": "point",
+   "position": [5.867, 2.772, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb46",
+   "type": "point",
+   "position": [6.6, 2.82, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb47",
+   "type": "point",
+   "position": [7.333, 2.892, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb48",
+   "type": "point",
+   "position": [8.067, 2.987, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb49",
+   "type": "point",
+   "position": [-8.067, 2.987, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb50",
+   "type": "point",
+   "position": [-7.333, 2.892, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb51",
+   "type": "point",
+   "position": [-6.6, 2.82, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb52",
+   "type": "point",
+   "position": [-5.867, 2.772, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb53",
+   "type": "point",
+   "position": [-5.133, 2.747, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb54",
+   "type": "point",
+   "position": [-4.4, 2.745, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb55",
+   "type": "point",
+   "position": [-3.667, 2.767, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb56",
+   "type": "point",
+   "position": [-2.933, 2.812, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb57",
+   "type": "point",
+   "position": [-2.2, 2.88, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb58",
+   "type": "point",
+   "position": [-1.467, 2.972, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Bulb59",
+   "type": "point",
+   "position": [-0.733, 3.087, -12.6],
+   "color": [1, 0.75, 0.46],
+   "strength": 0.15,
+   "radius": 0.035
+  },
+  {
+   "name": "Chandelier0",
+   "type": "point",
+   "position": [0.792, 2.8, -7.388],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Chandelier1",
+   "type": "point",
+   "position": [0.212, 2.8, -6.808],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Chandelier2",
+   "type": "point",
+   "position": [-0.58, 2.8, -7.02],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Chandelier3",
+   "type": "point",
+   "position": [-0.792, 2.8, -7.812],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Chandelier4",
+   "type": "point",
+   "position": [-0.212, 2.8, -8.392],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Chandelier5",
+   "type": "point",
+   "position": [0.58, 2.8, -8.18],
+   "color": [1, 0.76, 0.48],
+   "strength": 0.5,
+   "radius": 0.06
+  },
+  {
+   "name": "Bar0",
+   "type": "point",
+   "position": [7.6, 2.55, -12.9],
+   "color": [1, 0.78, 0.5],
+   "strength": 0.95,
+   "radius": 0.12
+  },
+  {
+   "name": "Bar1",
+   "type": "point",
+   "position": [7.6, 2.55, -11.1],
+   "color": [1, 0.78, 0.5],
+   "strength": 0.95,
+   "radius": 0.12
+  },
+  {
+   "name": "Bar2",
+   "type": "point",
+   "position": [7.6, 2.55, -9.3],
+   "color": [1, 0.78, 0.5],
+   "strength": 0.95,
+   "radius": 0.12
+  },
+  {
+   "name": "Long0",
+   "type": "point",
+   "position": [3.75, 1.96, -6.9],
+   "color": [1, 0.77, 0.49],
+   "strength": 0.3,
+   "radius": 0.1
+  },
+  {
+   "name": "Long1",
+   "type": "point",
+   "position": [5.65, 1.96, -6.9],
+   "color": [1, 0.77, 0.49],
+   "strength": 0.3,
+   "radius": 0.1
+  },
+  {
+   "name": "Jukebox",
+   "type": "point",
+   "position": [-8.25, 1.15, -2.66],
+   "color": [1, 0.66, 0.34],
+   "strength": 0.12,
+   "radius": 0.16
+  },
+  {
+   "name": "NookLantern",
+   "type": "point",
+   "position": [-6.8, 1.06, -3.73],
+   "color": [1, 0.6, 0.28],
+   "strength": 0.03,
+   "radius": 0.03
+  },
+  {
+   "name": "ShelfLantern",
+   "type": "point",
+   "position": [8.8, 2.13, -9.62],
+   "color": [1, 0.6, 0.28],
+   "strength": 0.03,
+   "radius": 0.03
+  },
+  {
+   "name": "Lantern",
+   "type": "point",
+   "position": [-8.96, 1.15, -10.7],
+   "color": [1, 0.52, 0.18],
+   "strength": 0.035,
+   "radius": 0.03
+  }
+ ],
+ "outside": {
+  "about": "For the terrace, walls, roof and summit (bake two): the slope's own sun and sky, these lamps and the inside lamps",
+  "sun": {
+   "direction": [0.5505, -0.4204, -0.7206],
+   "color": [1, 0.8, 0.55],
+   "strength": 1.0,
+   "shadowSpreadDegrees": 1.0
+  },
+  "sky": {
+   "color": [0.36, 0.52, 0.95],
+   "strength": 0.46
+  },
+  "lights": [
+   {
+    "name": "Campfire",
+    "type": "point",
+    "position": [-6.9, 0.98, 3.0],
+    "color": [1, 0.52, 0.2],
+    "strength": 1.3,
+    "radius": 0.24
+   },
+   {
+    "name": "DoorLantern0",
+    "type": "point",
+    "position": [-2.12, 2.37, -0.94],
+    "color": [1, 0.62, 0.3],
+    "strength": 0.16,
+    "radius": 0.05
+   },
+   {
+    "name": "DoorLantern1",
+    "type": "point",
+    "position": [2.12, 2.37, -0.94],
+    "color": [1, 0.62, 0.3],
+    "strength": 0.16,
+    "radius": 0.05
+   },
+   {
+    "name": "YardBulb0",
+    "type": "point",
+    "position": [-9.705, 3.04, -0.38],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb1",
+    "type": "point",
+    "position": [-9.71, 2.87, 0.24],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb2",
+    "type": "point",
+    "position": [-9.715, 2.74, 0.86],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb3",
+    "type": "point",
+    "position": [-9.72, 2.65, 1.48],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb4",
+    "type": "point",
+    "position": [-9.725, 2.6, 2.1],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb5",
+    "type": "point",
+    "position": [-9.73, 2.59, 2.72],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb6",
+    "type": "point",
+    "position": [-9.735, 2.62, 3.34],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb7",
+    "type": "point",
+    "position": [-9.74, 2.69, 3.96],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb8",
+    "type": "point",
+    "position": [-9.745, 2.8, 4.58],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb9",
+    "type": "point",
+    "position": [-9.75, 2.772, 5.811],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb10",
+    "type": "point",
+    "position": [-9.75, 2.639, 6.422],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb11",
+    "type": "point",
+    "position": [-9.75, 2.55, 7.033],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb12",
+    "type": "point",
+    "position": [-9.75, 2.506, 7.644],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb13",
+    "type": "point",
+    "position": [-9.75, 2.506, 8.256],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb14",
+    "type": "point",
+    "position": [-9.75, 2.55, 8.867],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb15",
+    "type": "point",
+    "position": [-9.75, 2.639, 9.478],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb16",
+    "type": "point",
+    "position": [-9.75, 2.772, 10.089],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb17",
+    "type": "point",
+    "position": [9.705, 3.04, -0.38],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb18",
+    "type": "point",
+    "position": [9.71, 2.87, 0.24],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb19",
+    "type": "point",
+    "position": [9.715, 2.74, 0.86],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb20",
+    "type": "point",
+    "position": [9.72, 2.65, 1.48],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb21",
+    "type": "point",
+    "position": [9.725, 2.6, 2.1],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb22",
+    "type": "point",
+    "position": [9.73, 2.59, 2.72],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb23",
+    "type": "point",
+    "position": [9.735, 2.62, 3.34],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb24",
+    "type": "point",
+    "position": [9.74, 2.69, 3.96],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb25",
+    "type": "point",
+    "position": [9.745, 2.8, 4.58],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb26",
+    "type": "point",
+    "position": [9.75, 2.772, 5.811],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb27",
+    "type": "point",
+    "position": [9.75, 2.639, 6.422],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb28",
+    "type": "point",
+    "position": [9.75, 2.55, 7.033],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb29",
+    "type": "point",
+    "position": [9.75, 2.506, 7.644],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb30",
+    "type": "point",
+    "position": [9.75, 2.506, 8.256],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb31",
+    "type": "point",
+    "position": [9.75, 2.55, 8.867],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb32",
+    "type": "point",
+    "position": [9.75, 2.639, 9.478],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   },
+   {
+    "name": "YardBulb33",
+    "type": "point",
+    "position": [9.75, 2.772, 10.089],
+    "color": [1, 0.75, 0.46],
+    "strength": 0.09,
+    "radius": 0.035
+   }
+  ]
+ }
+}

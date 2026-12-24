@@ -19,6 +19,7 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import village_course as vc
+from arch_build import arch, banner
 from meshkit import Geo, frame, rock, rot_y
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -606,38 +607,19 @@ for z, tips in ARCH_TIPS:
         props[chunk(z)].lathe([(0, -ln), (.05 + ln * .025, -ln * .45), (.09 + ln * .06, .35)], q + [r.uniform(-.3, .3), 0, r.uniform(-.3, .3)], 5, "snow", ICICLE)
 
 # start gate, finish arch, flags on every lip, race pylons
-def banner_arch(z, half, h, cell, tint, legs=True, u=0.0):
+def banner_arch(z, half, h, cell, tint, u=0.0, **more):
     x = float(vc.centre(z)) + u
-    g = props[chunk(z)]
-    y = gy(x, z)
-    for s in (-1, 1):
-        f = np.array([x + s * half, gy(x + s * half, z), z])
-        for dz in (-.7, .7):
-            g.beam(f + [0, -1.5, dz], [f[0] - s * .3, y + h, z + dz * .5], .3, .3, "steel", tint, (0, 0, 1), .05)
-        for k in range(int(h // 1.6)):
-            g.beam(f + [-s * .05 * k, k * 1.6, -.7 + k * .03], f + [-s * .05 * k, k * 1.6 + 1.5, .7 - k * .03], .1, .1, "steel", DRK, (0, 1, .1), .01)
-        g.box(f + [0, .15, 0], (1.3, .8, 2.4), "stone", bevel=.12)
-        g.soft_slab(f + [0, .55, 0], (1.3, .25, 2.4), None, (3, 4), .15)
-        busy.append((f[0], z, 4))
-    n = int(half // 1.4)
-    for k in range(n):
-        a0, a1 = -half + .3 + (2 * half - .6) * k / n, -half + .3 + (2 * half - .6) * (k + 1) / n
-        lift = lambda a: h - 1.0 + 1.1 * (1 - (a / half) ** 2)
-        for dz in (-.45, .45):
-            q = [[x + a0, y + lift(a0), z + dz], [x + a1, y + lift(a1), z + dz], [x + a1, y + lift(a1) + 1.7, z + dz], [x + a0, y + lift(a0) + 1.7, z + dz]]
-            g.picture(q if dz > 0 else [q[1], q[0], q[3], q[2]], cell)
-        for yy in (0, 1.7):
-            g.beam([x + a0, y + lift(a0) + yy, z], [x + a1, y + lift(a1) + yy, z], 1.0, .16, "steel", tint)
-        g.soft_slab([x + (a0 + a1) / 2, y + (lift(a0) + lift(a1)) / 2 + 1.78, z], (a1 - a0 + .1, .3, 1.0), None, (2, 2), .1, seed=k)
+    arch(props[chunk(z)], x, z, half, h, gy, cell, tint, bpy=bpy, seed=int(z), **more)
+    busy.extend((x + s * half, z, 4) for s in (-1, 1))
 
 
-banner_arch(vc.START + 6, 11, 6.2, 3, RED)
-banner_arch(vc.FINISH, 24, 8.5, 2, YEL)
+banner_arch(vc.START + 6, 11, 6.2, 3, RED, title="VILLAGE RUN", back="ALPSPACE")
+banner_arch(vc.FINISH, 24, 8.5, 2, YEL, title="FINISH", ink=(1, .72, .10), plate=(.035, .035, .05))
 # every other way down is announced: yellow arrows over a cut, pink over a high road
 for c in vc.CUTS:
-    banner_arch(c["z0"] + 26, 8.5, 6.0, 3, YEL, u=float(c["u"](c["z0"] + 26)))
+    banner_arch(c["z0"] + 26, 8.5, 6.0, 4, YEL, title="SHORTCUT", u=float(c["u"](c["z0"] + 26)))
 for q in vc.ISLANDS:
-    banner_arch(q["a"] + 62, 9.0, 6.6, 3, PNK, u=q["hi"] * 31.0)
+    banner_arch(q["a"] + 62, 9.0, 6.6, 4, (1.0, .27, .60), title="HIGH LINE", u=q["hi"] * 31.0)
 WAYS = [vc.way(k) for k in vc.WAYS]
 
 # the finish: chalets round a snow arena, boards along the run-out, strings of lamps, and a crowd of snowmen
@@ -650,19 +632,12 @@ for s in (-1, 1):
         xa, xb = FX + s * (27 + .02 * (za - 2378)), FX + s * (27 + .02 * (zb - 2378))
         ya, yb = gy(xa, za), gy(xb, zb)
         g = props[chunk(za)]
-        face = [[xa, ya + .12, za], [xb, yb + .12, zb], [xb, yb + 1.15, zb], [xa, ya + 1.15, za]]
-        wall = [face[0], face[1], [xb, yb + 2.6, zb], [xa, ya + 2.6, za]]
+        wall = [[xa, ya + .12, za], [xb, yb + .12, zb], [xb, yb + 2.6, zb], [xa, ya + 2.6, za]]
         walls[chunk(za)].poly(wall if s > 0 else [wall[1], wall[0], wall[3], wall[2]], "stone")  # solid, taller than it looks
-        n = 4
-        for j in range(n):
-            f0, f1 = j / n, (j + 1) / n
-            lerp = lambda a, b, t: [a[i] + (b[i] - a[i]) * t for i in range(3)]
-            q = [lerp(face[0], face[1], f0), lerp(face[0], face[1], f1), lerp(face[3], face[2], f1), lerp(face[3], face[2], f0)]
-            inward = q if s > 0 else [q[1], q[0], q[3], q[2]]
-            g.picture(inward, 3 if k % 2 else 2)
-            g.poly([[p[0] + s * .06, p[1], p[2]] for p in inward[::-1]], "steel", (.12, .14, .22))
-        g.beam([xa + s * .03, ya + 1.18, za], [xb + s * .03, yb + 1.18, zb], .12, .09, "steel", RED if k % 2 else YEL)
-        g.soft_slab([(xa + xb) / 2 + s * .03, (ya + yb) / 2 + 1.2, (za + zb) / 2], (.22, .12, 6.8), frame([xb - xa, yb - ya, zb - za]), (2, 5), .05, seed=k)
+        foot = np.array([[xa + (xb - xa) * t, 0, za + (zb - za) * t] for t in np.linspace(0, 1, 9)])
+        foot[:, 1] = [gy(q[0], q[2]) + .16 for q in foot]
+        facing = np.tile(np.array([-s, 0, .02]) / math.hypot(1, .02), (9, 1))
+        banner(g, foot, np.tile([0, 1.0, 0], (9, 1)), facing, .92, 3 if k % 2 else 2, RED if k % 2 else YEL, depth=.16, lip=.07, snow=.13, seed=k + 40)
         for j in range(2):  # snowmen behind them, no two alike
             r = np.random.default_rng(900 + k * 2 + j + (50 if s > 0 else 0))
             z = za + 1.7 + j * 3.5 + r.uniform(-.7, .7)
@@ -757,10 +732,71 @@ for i in range(N):
         proxy.lathe([(.18 * h, h * .14), (.13 * h, h * .36), (.10 * h, h * .37), (.055 * h, h * .68), (0, h * .98)], (x, y, z), 7, "beam")
 
 
+LIGHT = {}
+
+
+def own_sheets(o, light):
+    """Puts the sheets that came with the arches on top of the unwrapped rest of the lightmap."""
+    me = o.data
+    me.calc_loop_triangles()
+    q = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers["Light"].data.foreach_get("uv", q)
+    q = q.reshape(-1, 2)
+    rest = [t for t in me.loop_triangles if t.polygon_index not in light]
+    flat = sum(abs(np.cross(q[t.loops[1]] - q[t.loops[0]], q[t.loops[2]] - q[t.loops[0]])) / 2 for t in rest)
+    fine = 1.4 * math.sqrt(flat / max(sum(t.area for t in rest), 1e-6))  # share of the map per metre: a little sharper than the rest
+    sheets = {}
+    for k, (s, c) in light.items():
+        sheets.setdefault(s, []).append((me.polygons[k].loop_indices, c[::-1]))
+    gap, box = .006, {}
+    for s, fs in sheets.items():
+        a = np.array([p for _, c in fs for p in c])
+        lo, size = a.min(0), np.maximum(np.ptp(a, axis=0), .02)
+        turn = size[1] > size[0]
+        box[s] = (lo, size[::-1] if turn else size, turn)
+
+    def pack(k):
+        x, y, row, put = 0.0, 0.0, 0.0, {}
+        for s in sorted(box, key=lambda s: -box[s][1][1]):
+            w, h = box[s][1] * k
+            if w + 2 * gap > 1:
+                return 9, put
+            if x + w + 2 * gap > 1:
+                x, y, row = 0.0, y + row, 0.0
+            put[s] = (x + gap, y + gap)
+            x, row = x + w + 2 * gap, max(row, h + 2 * gap)
+        return y + row, put
+    # a board is read from afar and only 1.7 m high: the sheets always get a good part of the map, however much else stands in this section
+    top = min(max(pack(fine)[0] / (1 + pack(fine)[0]), .42), .68)
+    a, b = 0.0, 4.0
+    for _ in range(40):
+        a, b = ((a + b) / 2, b) if pack((a + b) / 2)[0] <= top else (a, (a + b) / 2)
+    k, put = a, pack(a)[1]
+    q[:, 1] *= 1 - top
+    for s, fs in sheets.items():
+        (lo, size, turn), (px, py) = box[s], put[s]
+        for loops, c in fs:
+            for li, p in zip(loops, c):
+                d = np.array(p) - lo
+                d = d[::-1] if turn else d
+                q[li] = px + d[0] * k, 1 - top + py + d[1] * k
+    me.uv_layers["Light"].data.foreach_set("uv", q.astype(np.float32).ravel())
+    say(f"{o.name}: {len(sheets)} own sheets take {top:.0%} of the lightmap, a board is {1.7 * k * 512:.1f} pixels high at 512")
+
+
 def geo_object(name, g, mat):
     if not g.f:
         return None
-    o = new_object(name, np.array(g.v), g.f)
+    F = g.f
+    if g.light:  # faces of one sheet share their corners, so that they are shaded as one surface
+        at, F = {}, list(g.f)
+        for k, (sheet, _) in g.light.items():
+            F[k] = tuple(at.setdefault((sheet, *np.round(g.v[i], 4)), i) for i in g.f[k])
+    o = new_object(name, np.array(g.v), F)
+    if g.light:
+        o.data.polygons.foreach_set("use_smooth", [k in g.light for k in range(len(F))])
+        o.data.set_sharp_from_angle(angle=math.radians(38))
+        LIGHT[name] = g.light
     uv = o.data.uv_layers.new(name="UVMap")
     col = o.data.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER")
     k = 0
@@ -923,14 +959,21 @@ def final_colours(o):
     me.uv_layers.active = me.uv_layers["Light"]
     only(o)
     bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.select_all(action="DESELECT" if o.name in LIGHT else "SELECT")
+    if o.name in LIGHT:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        me.polygons.foreach_set("select", [k not in LIGHT[o.name] for k in range(len(me.polygons))])
+        bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015, area_weight=0, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if o.name in LIGHT:
+        own_sheets(o, LIGHT[o.name])
     me.uv_layers.active = me.uv_layers["UVMap"]
 
 
 for i, o in P_OBJ:
     final_colours(o)
+(OUT / "signs.json").write_text(json.dumps(sorted(k[-2:] for k in LIGHT)), encoding="utf-8")  # these sections' props get a lightmap of their own
 
 F_OBJ = []
 for i in range(N):

@@ -73,11 +73,13 @@ for a in range(8):
     for b in range(8):
         d.rectangle((x + a * 32, y + b * 32, x + a * 32 + 31, y + b * 32 + 31), fill=(240, 240, 240, 0) if (a + b) % 2 else (22, 22, 26, 0))
 x, y = cell(6)  # chevrons on red
-d.rectangle((x, y, x + 255, y + 255), fill=(232, 48, 36, 0))
-for a in range(-1, 3):
-    for k in range(26):
-        d.line((x + a * 100 + 40 + k, y, x + a * 100 + 110 + k, y + 128), fill=(250, 246, 236, 0), width=2)
-        d.line((x + a * 100 + 110 + k, y + 128, x + a * 100 + 40 + k, y + 255), fill=(250, 246, 236, 0), width=2)
+for k, (ground, ink) in enumerate((((232, 48, 36), (250, 246, 236)), ((250, 248, 242), (20, 20, 25)))):  # white on red, and black on white for boards tinted yellow or pink
+    big = Image.new("RGB", (512, 1024), ground)  # 128 px across is one arrow, so that a board of any length can repeat it
+    for a in (-1, 0, 1):
+        ImageDraw.Draw(big).polygon([(4 * (a * 128 + p), 4 * q) for p, q in ((20, 0), (54, 0), (128, 128), (54, 256), (20, 256), (94, 128))], fill=ink)
+    big = big.resize((128, 256), Image.LANCZOS).convert("RGBA")
+    big.putalpha(0)
+    sheet.paste(big, (x + k * 128, y))
 sheet.save(OUT / "Trim.png")
 
 # trees: cut out of magenta, colour spill removed, three in one atlas

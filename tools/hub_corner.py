@@ -34,12 +34,13 @@ def floor():
         if x < CX < x + w: w = CX - x if CX - x > .1 else w
         y = -14.7 + R.uniform(-2.5, 0); x1 = x + w
         while y < -1.55:
-            ln = R.uniform(1.9, 4.4); a, b = max(y, -14.7), min(y + ln, -1.55); y += ln
+            ln = R.uniform(1.9, 4.4) if x < CX else R.uniform(3.0, 5.6); a, b = max(y, -14.7), min(y + ln, -1.55); y += ln
             if b - a < .02: continue
             reg = R.choices(FL, (5, 2, 4, 4, 1.4, 4))[0]; T = R.uniform(.80, 1.12); hu = R.uniform(-.03, .03); u0 = R.random(); fl = R.random() < .5; z = [R.uniform(-.0011, .0011) for _ in range(4)]; cuts = [a]
-            while cuts[-1] < b - 1.4: cuts.append(cuts[-1] + 1.05)
-            cuts.append(b); ends = [a] if a <= -14.7 else [a, a + .007]; cuts = ends + [c for c in cuts[1:] if c > ends[-1] + .02]
-            if a < CY < b: cuts = sorted(set(cuts + [CY]))
+            near_ = x < CX + .3 and b > CY - .3; stp = 1.05 if near_ or b < CY and x < CX + .3 else 4.6
+            while cuts[-1] < b - stp * 1.33: cuts.append(cuts[-1] + stp)
+            cuts.append(b); ends = [a] if a <= -14.7 or x > CX + 1.5 else [a, a + .007]; cuts = ends + [c for c in cuts[1:] if c > ends[-1] + .02]
+            if a < CY < b and x < CX + .3: cuts = sorted(set(cuts + [CY]))
             for c0, c1 in zip(cuts, cuts[1:]):
                 if all(math.hypot(px - FC[0], py - FC[1]) < 1.36 for px in (x, x1) for py in (c0, c1)): continue
                 zz = lambda i, yy: lerp(z[i], z[i + 1], (yy - a) / (b - a)); P = Part([V(x, c0, zz(0, c0)), V(x1, c0, zz(2, c0)), V(x1, c1, zz(2, c1)), V(x, c1, zz(0, c1))], [[0, 1, 2, 3]], [[(x, c0), (x1, c0), (x1, c1), (x, c1)]]); q = P3(P.v, P.f, P.uv, sheet='HutBoards', ang=.02); v0, v1 = (1, 0) if fl else (0, 1); mu = SH.TILE
@@ -52,7 +53,7 @@ def wall_logs():
     def course(p, q, z, seed, fine, cell, ld=.9):
         """One visible log between two plan points; the room is to the right of p -> q."""
         a, b = V(*p, z), V(*q, z); side = (b - a).normalized().cross(V(0, 0, 1)); L_ = (b - a).length; ch = .040 if fine else .062
-        add(cell, roundlog(a, b, LR, rnd(seed).choice(('log_a', 'log_b', 'log_b')), seed, 6 if fine else 5, 1.0 if fine else 1.8, -74, 74, ld=ld, wob=.035, taper=rnd(seed + 't').choice((.97, 1.03)), bow=.006))
+        add(cell, roundlog(a, b, LR, rnd(seed).choice(('log_a', 'log_b', 'log_b')), seed, 5 if cell == 'Corner' else 4, 2.2 if fine else 3.0 if cell == 'Corner' else 6.0, -74, 74, ld=ld, wob=.035, taper=rnd(seed + 't').choice((.97, 1.03)), bow=.006))
         c = quad([a + side * (.118 if fine else .100) + V(0, 0, CR / 2 - ch), b + side * (.118 if fine else .100) + V(0, 0, CR / 2 - ch), b + side * (.118 if fine else .100) + V(0, 0, CR / 2 + ch), a + side * (.118 if fine else .100) + V(0, 0, CR / 2 + ch)]); c.f = [c.f[0]]; add(cell, to(c, 'chink', 'strip', seed, ld=ld * .6, ang=5).tint(.92))
     for sg in (-1, 1):
         for c in range(10):
@@ -90,12 +91,12 @@ def curtains():
     cy, w = WC; x = -8.755; z1 = WZ1 + .26; q = to(tube([(x, cy - w / 2 - .42, z1), (x, cy + w / 2 + .42, z1)], .013, 8), 'iron', 'window', 5).tint(1.1, a=1); add('Corner', q)
     for s in (-1, 1):
         add('Corner', to(lathe([(.0, 0), (.022, .008), (.028, .03), (.018, .05), (0, .056)], 8).rot('X', -90 * s).mv(x, cy + s * (w / 2 + .42), z1), 'iron', 'window', 6).tint(1.2, a=1)); add('Corner', to(tube([(x, cy + s * (w / 2 + .32), z1), (-9.02, cy + s * (w / 2 + .32), z1 + .03)], .009, 5), 'iron', 'window', 7).tint(1.1, a=1))
-        o = 7.3 * s; Y0, Y1 = (cy - w / 2 - .36, cy - w / 2 + .16) if s < 0 else (cy + w / 2 - .16, cy + w / 2 + .36); n = 30; zb = WZ0 - .22; R = rnd(('cur', s).__repr__()); ph = [0]
+        o = 7.3 * s; Y0, Y1 = (cy - w / 2 - .36, cy - w / 2 + .16) if s < 0 else (cy + w / 2 - .16, cy + w / 2 + .36); n = 30 if cy == WC[0] else 18; zb = WZ0 - .22; R = rnd(('cur', s).__repr__()); ph = [0]
         for _ in range(n): ph.append(ph[-1] + R.uniform(.7, 1.3))
         def f(u, v):
             i = u * n; k = min(int(i), n - 1); p = lerp(ph[k], ph[k + 1], i - k) / ph[-1]; a = 2 * math.pi * 5.5 * p; amp = lerp(.018, .046, v ** .7) * (1 + .5 * nz((p * 6, v * 1.2, o), 1)); pinch = 1 - .10 * math.sin(math.pi * min(1, v * 1.2)); yy = (Y0 + Y1) / 2 + (p - .5) * (Y1 - Y0) * pinch + .012 * math.sin(2 * a + 1); return (x + .012 + amp * math.sin(a) + .010 * nz((p * 3, v * 3, o + 9), 1), yy, lerp(z1 - .03, zb + .012 * math.sin(a * .5 + o), v))
         P = sheet(f, n, 5, flip=False); q = to(P, 'curtain', 'window', s, flipv=False, ang=80, k=1.0, ld=1.0); C = cavity(P.v, P.f); q.c = [[(clamp(.5 * (1 + 2.2 * C[i])),) * 3 + (.5,) for i in fc] for fc in q.f]; add('Corner', q)
-        for k in range(6): y = lerp(Y0, Y1, (k + .5) / 6); add('Corner', to(tube([(x + .02 * math.cos(t), y, z1 - .008 + .022 * math.sin(t)) for t in [2 * math.pi * j / 6 for j in range(6)]], .0032, 3, closed=True, up=(0, 1, 0)), 'brass', 'window', k).tint(.9, a=1))
+        for k in range(6): y = lerp(Y0, Y1, (k + .5) / 6); add('Corner', to(tube([(x + .02 * math.cos(t), y, z1 - .008 + .022 * math.sin(t)) for t in [2 * math.pi * j / 5 for j in range(5)]], .0036, 3, closed=True, up=(0, 1, 0)), 'brass', 'window', k).tint(.9, a=1))
 # ---------------------------------------------------------------------------------------------------------------- roof
 def roof():
     y0, y1, e = L.ROOF_Z0, L.ROOF_Z1, 9.35; sl = math.cos(L.PITCH); R = rnd('roof')
@@ -104,8 +105,8 @@ def roof():
         while s < e / sl:
             w = min(R.uniform(.17, .25), e / sl - s); xa, xb = s * sl, (s + w) * sl; y = y0 + R.uniform(-3, 0)
             while y < y1:
-                ln = R.uniform(3.2, 5.4); a, b = max(y, y0), min(y + ln, y1); y += ln
-                for a, b in ([(a, b)] if not a < CY < b else [(a, CY), (CY, b)]):
+                ln = R.uniform(3.2, 5.4) if sg < 0 else R.uniform(4.6, 7.6); a, b = max(y, y0), min(y + ln, y1); y += ln
+                for a, b in ([(a, b)] if sg > 0 or not a < CY < b else [(a, CY), (CY, b)]):
                     P = Part([V(sg * xa, a, ry(xa)), V(sg * xa, b, ry(xa)), V(sg * xb, b, ry(xb)), V(sg * xb, a, ry(xb))], [[0, 1, 2, 3]], [[(a, s), (b, s), (b, s + w), (a, s + w)]]); n = (P.v[1] - P.v[0]).cross(P.v[3] - P.v[0])
                     if n.z > 0: P.f = [P.f[0][::-1]]; P.uv = [P.uv[0][::-1]]
                     add(cellof(sg * max(xa, 1.9), (a + b) / 2) if sg < 0 else 'Shell', to(P, R.choice(('ce_a', 'ce_b', 'ce_b')), 'strip', (s, sg, a), ld=.42, ang=5).tint(R.uniform(.66, .98)))
@@ -113,24 +114,24 @@ def roof():
     for x in (0, 3.1, 6.2, 9.05):
         for sg in ((1,) if x == 0 else (-1, 1)):
             z = ry(x) - (.2 if x == 0 else .17); s = .3 if x == 0 else .24
-            for a, b in ((y0 + .15, CY), (CY, y1 - .18)): add(cellof(sg * x if x else -2, (a + b) / 2), hewn([(sg * x, a, z), (sg * x, b, z)], s, s * 1.1, 'beam_b', f'pu{x}{sg}{a}', ld=.5, seg=1.5, caps=(True, True)))
+            for a, b in ((y0 + .15, CY), (CY, y1 - .18)): add(cellof(sg * x if x else -2, (a + b) / 2), hewn([(sg * x, a, z), (sg * x, b, z)], s, s * 1.1, 'beam_b', f'pu{x}{sg}{a}', ld=.5, seg=1.5 if sg < 0 and b <= CY else 3.2, caps=(True, True)))
     for k in range(9):
         y = -14.0 + k * 1.55
         if min(abs(y - t) for t in TRUSS) < .35: y += .45
-        for sg in (-1, 1): add(cellof(sg * 5, y), hewn([(sg * .1, y, ry(.1) - .055), (sg * 9.3, y, ry(9.3) - .055)], .12, .13, 'beam_c', f'ra{k}{sg}', ld=.4, seg=3.2, caps=(False, False), tint=.85, wane=(.01, .03)))
+        for sg in (-1, 1): c_ = cellof(sg * 5, y); DET[0] = 1.0 if c_ == 'Corner' else .9; add(c_, hewn([(sg * .1, y, ry(.1) - .055), (sg * 9.3, y, ry(9.3) - .055)], .12, .13 if c_ == 'Corner' else .045, 'beam_c', f'ra{k}{sg}', ld=.4, seg=4.8, caps=(False, False), tint=.85, wane=(.01, .03)))
     for i, y in enumerate(TRUSS):
         zt = 3.44; top = ry(0) - .4
         for sg in (-1, 1):
             c = cellof(sg * 5, y if i != 1 else -7); hd = lambda *a, **k: add(c, hewn(*a, **k)); f = c == 'Corner'
-            hd([(sg * .02, y, zt + .05), (sg * 9.05, y, zt)], .28, .32, 'beam_a', f't{i}{sg}', bow=.02, wane=(.02, .075), wob=.012, seg=1.0 if f else 2.2, caps=(False, False)); hd([(sg * .1, y, ry(.1) - .22), (sg * 9.05, y, ry(9.05) - .22)], .24, .26, 'beam_b', f'r{i}{sg}', ld=.6, seg=1.6 if f else 3, wane=(.015, .06), caps=(False, False))
-            hd([(sg * .1, y, 4.45), (sg * 4.15, y, ry(4.15) - .3)], .17, .2, 'beam_c', f's{i}{sg}', ld=.7, seg=1.4 if f else 3, caps=(False, False)); hd([(sg * 5.9, y, zt + .1), (sg * 5.9, y, ry(5.9) - .3)], .16, .18, 'beam_c', f'q{i}{sg}', ld=.7, up=(0, 1, 0), caps=(False, False))
+            hd([(sg * .02, y, zt + .05), (sg * 9.05, y, zt)], .28, .32, 'beam_a', f't{i}{sg}', bow=.02, wane=(.02, .075), wob=.012, seg=1.3 if f else 4.5, caps=(False, False)); hd([(sg * .1, y, ry(.1) - .22), (sg * 9.05, y, ry(9.05) - .22)], .24, .26, 'beam_b', f'r{i}{sg}', ld=.6, seg=2.4 if f else 5, wane=(.015, .06), caps=(False, False))
+            hd([(sg * .1, y, 4.45), (sg * 4.15, y, ry(4.15) - .3)], .17, .2, 'beam_c', f's{i}{sg}', ld=.7, seg=2.2 if f else 9, caps=(False, False)); hd([(sg * 5.9, y, zt + .1), (sg * 5.9, y, ry(5.9) - .3)], .16, .18, 'beam_c', f'q{i}{sg}', ld=.7, up=(0, 1, 0), caps=(False, False))
             for s2 in (-1, 1):
                 p = to(rbox(.46, .014, .10, .003).rot('Y', sg * 28).mv(sg * 8.5, y + s2 * .150, 3.5), 'iron', 'window', i).tint(1.1, a=1); add(c, p)
                 if f: [add(c, to(lathe([(.017, 0), (.013, .010), (0, .013)], 6).rot('X', -90 * s2).mv(sg * 8.5 + q, y + s2 * .157, 3.55 - q * sg * .53), 'iron', 'window', 9).tint(1.6, a=1)) for q in (-.17, .17)]
         c = 'Corner' if y < CY and i != 1 else 'Shell'; add(c, hewn([(0, y, 3.3), (0, y, top)], .24, .24, 'beam_a', f'k{i}', up=(0, 1, 0), ld=.8, end='end_beam'))
         for s2 in (-1, 1): add(c, to(rbox(.13, .014, .62, .003).mv(0, y + s2 * .143, 3.24), 'iron', 'window', i).tint(1.1, a=1)); add(c, to(rbox(.6, .014, .12, .003).mv(0, y + s2 * .143, 4.42), 'iron', 'window', i + 5).tint(1.1, a=1))
 def front():
-    yf = -1.4; A = lambda *a, **k: add('Shell', hewn(*a, **k))
+    yf = -1.4; A = lambda *a, **k: (add('Outer', hewn(a[0], a[1], a[2], 'beam_c', *a[4:], **{'seg': 2.2, 'tint': 1.25, **k})) if a[3] == 'plank' else add('Shell', hewn(*a, **{'seg': 2.2, **k})))
     for sg in (-1, 1):
         for x in (1.77, 4.35, 6.95, 9.12): A([(sg * x, yf, -.04), (sg * x, yf, ry(x) - .08)], .34, .34, 'beam_a', f'p{x}{sg}', up=(0, 1, 0), wane=(.02, .07), caps=(False, False))
         A([(sg * 9.3, yf, 2.84), (0, yf, 2.84)], .36, .38, 'beam_a', f'hd{sg}', seg=1.5, wane=(.02, .08), caps=(False, False)); A([(sg * 6.35, yf, 4.72), (0, yf, 4.72)], .24, .24, 'beam_b', f'h2{sg}', seg=2, caps=(False, False))
@@ -193,6 +194,7 @@ def hood():
     P = lathe([(.30, 3.0), (.60, 2.56), (.96, 2.10), (.985, 1.985)][::-1], 18).mv(*FC); P.f = [f[::-1] for f in P.f]; P.uv = [u[::-1] for u in P.uv]; add(C, to(P, 'black', 'window', 3, ld=.5, k=400, ang=60).tint(2.6, 2.3, 2.1, a=.25).shade(lambda p: 1 + .22 * nz(p, 2.2) + .10 * nz(p, 6)))
     add(C, to(lathe([(.978, 1.968), (1.012, 1.960), (1.030, 1.972), (1.031, 2.030), (1.016, 2.042), (.99, 2.040)], 32).mv(*FC), 'iron', 'window', 4, k=6, ang=35).tint(1.15, a=1)); zt = ry(FC[0]) + .06
     add(C, to(lathe([(.306, 3.2), (.306, zt)], 20).mv(*FC), 'iron', 'window', 5, ld=.6, k=3).tint(.95, a=.8))
+    d = lathe([(0, 3.05), (.33, 3.05)][::-1], 14).mv(*FC); d.f = [f if (d.v[f[1]] - d.v[f[0]]).cross(d.v[f[2]] - d.v[f[0]]).z < 0 else f[::-1] for f in d.f]; add(C, to(d, 'black', 'window', 3, ld=.2, k=400).tint(.5, a=0))      # sooty dark up in the flue
     for z in (3.20, 3.98, zt - .16): add(C, to(lathe([(.308, z), (.330, z + .004), (.334, z + .045), (.308, z + .05)], 20).mv(*FC), 'iron', 'window', z, k=3, ld=.6, ang=30).tint(1.25, a=1))
     for a in (75, 195, 315):
         b = pol(.80, a, 2.325); t = pol(.80, a); t.z = ry(t.x) - .03; add(C, to(tube([b + V(0, 0, .10), b.lerp(t, .5), t], .010, 6, (False, False)), 'iron', 'window', a, k=4).tint(1.2, a=1)); ring = [b + V(math.cos(math.radians(a)) * .035 * math.cos(q), math.sin(math.radians(a)) * .035 * math.cos(q), .055 + .045 * math.sin(q)) for q in [2 * math.pi * j / 9 for j in range(9)]]; add(C, to(tube(ring, .008, 4, closed=True, up=(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0)), 'iron', 'window', a + 1).tint(1.2, a=1)); add(C, to(lathe([(.045, 0), (.045, .010), (.016, .016), (.012, .03), (0, .032)], 8).rot('Y', 51).rot('Z', a).mv(*pol(.80, a, 2.318)), 'brass', 'window', a).tint(.7, a=1))
@@ -264,14 +266,14 @@ SOFT = Part()      # everything cushions and blankets lie against
 def sofa():
     global SOFT
     C = 'Corner'; arc = lambda r, z, k=22, e=0: [pol(r, A0 - e + (A1 - A0 + 2 * e) * i / k, z) for i in range(k + 1)]; H = lambda p, w, h, reg, s, **k: add(C, hewn(p, w, h, reg, s, **k))
-    H(arc(R0 + .13, .13, 20), .07, .15, 'plank', 'apron', wane=(.006, .02), wob=.003, tint=.62); H(arc(R0 + .06, .255, 22, .5), .10, .095, 'plank', 'rail', wane=(.012, .030), wob=.004, worn=1.35, tint=.82)
-    H(arc(R1 - .05, .16, 18), .06, .30, 'plank', 'backlow', tint=.55, wob=.003, ld=.4); H(arc(R1 - .05, .62, 20, .3), .055, .46, 'plank', 'backb', wane=(.004, .010), wob=.003, tint=.70, ld=.7); H(arc(R1 - .035, .905, 24, 1.0), .19, .062, 'plank', 'top', wane=(.010, .026), wob=.004, worn=1.4, tint=.88)
+    H(arc(R0 + .13, .13, 14), .07, .15, 'plank', 'apron', wane=(.006, .02), wob=.003, tint=.62); H(arc(R0 + .06, .255, 18, .5), .10, .095, 'plank', 'rail', wane=(.012, .030), wob=.004, worn=1.35, tint=.82)
+    H(arc(R1 - .05, .16, 14), .06, .30, 'plank', 'backlow', tint=.55, wob=.003, ld=.4); H(arc(R1 - .05, .62, 14, .3), .055, .46, 'plank', 'backb', wane=(.004, .010), wob=.003, tint=.70, ld=.7); H(arc(R1 - .035, .905, 18, 1.0), .19, .062, 'plank', 'top', wane=(.010, .026), wob=.004, worn=1.4, tint=.88)
     H(arc((R0 + R1) / 2, .235, 14), .78, .03, 'plank', 'deck', tint=.3, ld=.3, wane=(.002, .004), wob=0)
     for i in range(8): a = A0 + DA * i; H([pol(R0 + .10, a, -.01), pol(R0 + .10, a, .22)], .11, .11, 'beam_a', f'leg{i}', up=pol(1, a) - pol(0, a), wane=(.012, .03), seg=.15, caps=(False, False)); H([pol(R1 + .02, a, -.01), pol(R1 + .02, a, .885)], .085, .10, 'beam_a', f'post{i}', up=pol(1, a) - pol(0, a), wane=(.010, .025), seg=.4, caps=(False, False))
     for e, a in ((-1, A0 - 1.0), (1, A1 + 1.0)):
         H([pol(R0 - .02, a, .30), pol(R1 + .03, a, .30)], .09, .50, 'plank', f'arm{e}', wane=(.008, .02), seg=.3, tint=.75); H([pol(R0 - .10, a, .585), pol(R1 + .06, a, .600)], .20, .065, 'plank', f'armt{e}', wane=(.012, .030), seg=.25, worn=1.4, tint=.95); H([pol(R0 + .0, a, -.01), pol(R0 + .0, a, .56)], .12, .12, 'beam_a', f'armp{e}', up=pol(1, a) - pol(0, a), wane=(.015, .035), seg=.2, caps=(False, False))
     R = rnd('sofa'); rm = 2.86; wm = 2 * rm * math.sin(math.radians(DA / 2))
-    seats = [pillow(f'seat{i}', wm, .86, .215, 280, 1.5, .13, 28, 14, .5, 26, 1.04) for i in range(2)]; backs = [pillow(f'back{i}', wm * .98, .54, .25, 280, 1.5, 0, 26, 8, .12, 34) for i in range(3)]
+    seats = [pillow(f'seat{i}', wm, .86, .215, 240, 1.5, .13, 28, 14, .5, 26, 1.04) for i in range(2)]; backs = [pillow(f'back{i}', wm * .98, .54, .25, 240, 1.5, 0, 26, 8, .12, 34) for i in range(3)]
     for i in range(NC):
         am = A0 + DA * (i + .5); sg = R.uniform(.96, 1.0)
         def seat(p, am=am): r = rm - .02 - p.y; return pol(r, am + math.degrees(p.x / rm) * (1 - .0 * p.y), .335 + p.z)
@@ -283,7 +285,7 @@ def sofa():
         q = soft_piece(backs[i % 3], 'tweed', back, i + 20, i % 2 == 1, 1.12, R.uniform(.88, 1.08)); add(C, q); SOFT = SOFT + Part([p.copy() for p in q.v], q.f, q.uv)
     # loose cushions lean where someone left them
     for i, (a, reg, s, tilt) in enumerate(((126, 'nordic', .46, 10), (148, 'knit', .44, -14), (199, 'felt_red', .42, 8), (209, 'nordic', .44, -20), (251, 'plaid', .46, 16))):
-        d = pillow(f'tp{i % 3}', s, s, .20, 250, 1.6, 0, 22, 7, .08, 36, 1.14); tree = BVHTree.FromPolygons([tuple(p) for p in SOFT.v], SOFT.f); M = Matrix.Rotation(math.radians(a - 90), 4, 'Z') @ Matrix.Rotation(math.radians(R.uniform(-9, 9)), 4, 'Z') @ Matrix.Rotation(math.radians(66), 4, 'X') @ Matrix.Rotation(math.radians(180 + tilt), 4, 'Z')
+        d = pillow(f'tp{i % 3}', s, s, .20, 212, 1.6, 0, 22, 7, .08, 36, 1.14); tree = BVHTree.FromPolygons([tuple(p) for p in SOFT.v], SOFT.f); M = Matrix.Rotation(math.radians(a - 90), 4, 'Z') @ Matrix.Rotation(math.radians(R.uniform(-9, 9)), 4, 'Z') @ Matrix.Rotation(math.radians(66), 4, 'X') @ Matrix.Rotation(math.radians(180 + tilt), 4, 'Z')
         pts = [M @ p for p in d[0]]; hit = lambda r, z: bool(tree.overlap(BVHTree.FromPolygons([tuple(p + pol(r, a, z)) for p in pts], d[1]))); r, z = 2.40, .80
         while r < 3.1 and not hit(r + .01, z): r += .01
         while z > .5 and not hit(r - .02, z - .01): z -= .01
@@ -323,9 +325,9 @@ def shells(d, reg='tuft', layers=((.010, .92), (.021, 1.08)), k=.55):
 def hide_shape(t): return .70 + .30 * abs(math.cos(t * math.pi)) ** 1.5 - .25 * (t > .93) - .15 * (t < .05)
 def throws():
     C = 'Corner'; top = [(2.36, .40), (2.46, .475), (2.66, .50), (2.88, .53), (2.98, .66), (3.06, .86), (3.18, 1.02), (3.30, 1.03), (3.42, .97), (3.47, .72)]
-    d, rim = draped('knit', 176, .66, top, 'knit', 500, 'k1', T=1.0); add(C, plain(d, 'knit', 1.0, 1.10, rep=1.75))
+    d, rim = draped('knit', 176, .66, top, 'knit', 440, 'k1', T=1.0); add(C, plain(d, 'knit', 1.0, 1.10, rep=1.75))
     for side, r in ((1, rim[0]), (-1, rim[1])): add(C, fringe(r[::2], lambda i, r=r: V(0, 0, -.075), .075, None, side, .52, seed=side), 'Fur')
-    d, rim = draped('plaid', 234, .92, [(2.28, .20), (2.40, .40), (2.52, .485), (2.80, .50), (2.95, .60), (3.02, .72)], 'plaid', 520, 'p1', (46, 46), grow=-.12, bend=.2); add(C, plain(d, 'plaid', .95, 1.36))
+    d, rim = draped('plaid', 234, .92, [(2.28, .20), (2.40, .40), (2.52, .485), (2.80, .50), (2.95, .60), (3.02, .72)], 'plaid', 460, 'p1', (46, 46), grow=-.12, bend=.2); add(C, plain(d, 'plaid', .95, 1.36))
     add(C, fringe(rim[0][::2], lambda i: V(0, 0, -.07), .07, None, 1, .34, seed=5), 'Fur')
     def pelt(d, T=1.0, lift=0.0, spin=0.0, grow=1.0):
         v, f, uv, N, C_ = d; q = P3([p + n * lift for p, n in zip(v, N)], [list(x) for x in f], [list(x) for x in uv], sheet='HutSoft', ld=.9, ang=180, n=[n.copy() for n in N]); U = [p for u in uv for p in u]; lo = [min(p[i] for p in U) for i in (0, 1)]; hi = [max(p[i] for p in U) for i in (0, 1)]; ca, sa = math.cos(spin), math.sin(spin); q.t = []
@@ -336,7 +338,7 @@ def throws():
     ob = mesh_ob('fh', v, f, [[(1.5 * ((i % (n + 1)) / n - .5), 1.15 * ((i // (n + 1)) / n - .5)) for i in q] for q in f]); d = thin(ob, 170); kill(ob); fur(d)
 # --------------------------------------------------------------------------------------------------------- lived-in things
 def cup(p, a, tint, coc=True):
-    q = to(lathe([(.034, 0), (.040, .006), (.044, .05), (.0445, .088), (.0455, .092), (.0405, .092), (.039, .060)], 14), 'enamel', 'window', a, ang=50, k=200).tint(*tint); h = to(tube(smooth_path([(.043, 0, .076), (.070, 0, .078), (.076, 0, .046), (.043, 0, .022)], 7), .0052, 5, (False, False), up=(0, 1, 0)), 'enamel', 'window', a + 1, k=200).tint(*tint); c = to(lathe([(.0395, .066), (0, .066)], 14), 'black', 'window', 0).tint(5.5, 2.6, 1.3, a=.8)
+    q = to(lathe([(.034, 0), (.040, .006), (.044, .05), (.0445, .088), (.0455, .092), (.0405, .092), (.039, .060)], 12), 'enamel', 'window', a, ang=50, k=200).tint(*tint); h = to(tube(smooth_path([(.043, 0, .076), (.070, 0, .078), (.076, 0, .046), (.043, 0, .022)], 7), .0052, 5, (False, False), up=(0, 1, 0)), 'enamel', 'window', a + 1, k=200).tint(*tint); c = to(lathe([(.0395, .066), (0, .066)], 14), 'black', 'window', 0).tint(5.5, 2.6, 1.3, a=.8)
     for k in (q, h, c): add('Corner', k.rot('Z', a).mv(*p))
 def lived():
     C = 'Corner'; I = lambda P, s, T=1.2, k=1.0, reg='iron', a=1.0, **kw: add(C, to(P, reg, 'window', s, k=k, **kw).tint(T, a=a)); R = rnd('lived')
@@ -394,9 +396,9 @@ def lived():
 def strings():
     for a, b, sg, n in L.STRINGS_IN:
         P = [V(p[0], p[2], p[1]) for p in L.catenary(a, b, sg, 2 * n + 3)]; c = cellof(min(a[0], b[0]) + 1, a[2] if a[2] != -6.6 else -7); f = c == 'Corner'
-        add(c, to(tube(P, .0055, 3, (False, False)), 'black', 'window', 1, k=40, ld=.25).tint(1.2, a=.3))
+        add(c, to(tube(P[::2], .0055, 3, (False, False)), 'black', 'window', 1, k=40, ld=.25).tint(1.2, a=.3))
         for p in P[2:-1:2]:
-            add(c, to(lathe([(.017, -.045), (.018, -.005), (.010, .008)], 6).mv(*p), 'brass', 'window', 2, ld=.5).tint(.5, a=1)); add(c, to(lathe([(0, -.136), (.027, -.118), (.029, -.086), (.016, -.045)], 7 if f else 5).mv(*p), 'bulb', 'window', 3, ld=.4, ang=80), 'Bulbs')
+            add(c, to(lathe([(.017, -.045), (.018, -.005), (.010, .008)] if f else [(.018, -.045), (.012, .008)], 6 if f else 4).mv(*p), 'brass', 'window', 2, ld=.5).tint(.5, a=1)); add(c, to(lathe([(0, -.136), (.027, -.118), (.029, -.086), (.016, -.045)] if f else [(0, -.136), (.031, -.100), (.016, -.045)], 6 if f else 4).mv(*p), 'bulb', 'window', 3, ld=.4, ang=80), 'Bulbs')
 def fx():
     """Quads in the x, z plane; uv 'lm' holds each corner's offset from the quad's centre, so the shader can turn it to the eye.
     tint r: 0 flame, .25 spark, .5 halo, .75 dust; g phase, b strength."""
@@ -424,6 +426,14 @@ def proxies():
     s = Part([V(-60, -60, -.35), V(60, -60, -.35), V(60, 60, -.35), V(-60, 60, -.35)], [[0, 1, 2, 3]], [[(0, 0), (1, 0), (1, 1), (0, 1)]]); add('Snow', to(s, 'enamel', 'window', 1).tint(1.2, 1.28, 1.45), 'Snow')
     for cx, w in ((-2.75, 3.2), (2.45, 2.7)):
         for s_ in (-1, 1): add('Proxy', hewn([(cx - w / 2 - .06, -14.46, 1.86 + s_ * .98), (cx + w / 2 + .06, -14.46, 1.86 + s_ * .98)], .09, .10, 'beam_a', ('bf', cx, s_), wob=.003, ld=.1)); add('Proxy', hewn([(cx + s_ * w / 2, -14.46, .93), (cx + s_ * w / 2, -14.46, 2.80)], .10, .08, 'beam_a', ('bv', cx, s_), up=(0, 1, 0), wob=.003, ld=.1))
+def skin():
+    """Plain shell round the inside, only for the inside bake: keeps sun and sky off the backs of the inner logs and boards."""
+    # what the outside of the hut will be: keeps the sun off the backs of the inner logs and boards
+    k = lambda pts: add('Skin', to(quad(pts), 'black', 'window', 1, ld=.02, k=99))
+    for sg in (-1, 1):
+        k([(0, -15.02, -.4), (sg * 9.42, -15.02, -.4), (sg * 9.42, -15.02, ry(9.42) + .1), (0, -15.02, ry(0) + .1)]); k([(sg * .0, -16, ry(0) + .14), (sg * 9.5, -16, ry(9.5) + .14), (sg * 9.5, .9, ry(9.5) + .14), (0, .9, ry(0) + .14)])
+        for a, b in ((-15.02, -12.62), (-10.18, -6.32), (-4.08, -1.2)) if sg < 0 else ((-15.02, -1.2),): k([(sg * 9.42, a, -.4), (sg * 9.42, b, -.4), (sg * 9.42, b, 3.2), (sg * 9.42, a, 3.2)])
+        if sg < 0: [k([(-9.42, a, z0), (-9.42, b, z0), (-9.42, b, z1), (-9.42, a, z1)]) for a, b in ((-12.62, -10.18), (-6.32, -4.08)) for z0, z1 in ((-.4, .93), (2.44, 3.2))]
 # ---------------------------------------------------------------------------------------------------------------- build
 if __name__ == '__main__':
     for fn in (floor, wall_logs, roof, front, hearth, hood, sofa, throws, curtains, lived, strings, fx, proxies): t = time.time(); fn(); print('built', fn.__name__, '%.1fs' % (time.time() - t), flush=True)

@@ -4,7 +4,7 @@ import bpy, bmesh, math, random
 import numpy as np
 from mathutils import Vector, Matrix, noise
 import hub_sheets as SH
-from hub_lib import Part, V, rnd, nz, smooth_path, circ, chamf
+from hub_lib import DET, Part, V, rnd, nz, smooth_path, circ, chamf
 S = SH.S
 def lerp(a, b, t): return a + (b - a) * t
 def clamp(x, a=0.0, b=1.0): return min(b, max(a, x))
@@ -73,9 +73,10 @@ def frame(pts, i, up, closed=False):
 def hewn(pts, w, h, reg='beam_a', seed=0, up=(0, 0, 1), wane=(.010, .040), wob=.006, caps=(True, True), end='end_beam', ld=1.0, worn=1.22, seg=.9, bow=0.0, tint=None):
     """A timber squared with an axe: four faces, each with its own piece of the picture, and corners that are cut wide here and
     narrow there. pts: two points or a path."""
+    if DET[0] < 1 and len(pts) == 2 and min(w, h) < .046: return slim(pts, w, h, reg, seed, up, caps, end, ld, worn, tint)
     pts = [Vector(p) for p in pts]; R = rnd(('hewn', seed).__repr__()); o = R.uniform(0, 99)
     if len(pts) == 2:
-        L = (pts[1] - pts[0]).length; n = max(1, round(L / seg)); a, b = pts; _, u, r = frame(pts, 0, up); pts = [a.lerp(b, k / n) + u * bow * math.sin(math.pi * k / n) + (u * nz((k * .7, o, 1), 1) + r * nz((k * .7, o, 5), 1)) * wob * 1.5 * (0 < k < n) for k in range(n + 1)]
+        L = (pts[1] - pts[0]).length; n = max(1, round(L / seg * DET[0] ** 1.6)); a, b = pts; _, u, r = frame(pts, 0, up); pts = [a.lerp(b, k / n) + u * bow * math.sin(math.pi * k / n) + (u * nz((k * .7, o, 1), 1) + r * nz((k * .7, o, 5), 1)) * wob * 1.5 * (0 < k < n) for k in range(n + 1)]
     m = min(w, h); wane = (min(wane[0], m * .12), min(wane[1], m * .28)); N = len(pts); Q = P3(sheet=SH.R[reg]['sheet'], ld=ld, ang=28); Ls = [0]
     for a, b in zip(pts, pts[1:]): Ls.append(Ls[-1] + (b - a).length)
     # corners in order: right-bottom, right-top, left-top, left-bottom; each gives two ring points
@@ -100,6 +101,19 @@ def hewn(pts, w, h, reg='beam_a', seed=0, up=(0, 0, 1), wane=(.010, .040), wob=.
         Q.c.append([(.5, .5, .5, .3)] * 8)
     return Q
 
+def slim(pts, w, h, reg, seed, up, caps, end, ld, worn, tint):
+    """The same timber for thin boards away from the corner: four faces, the two broad ones each with its own piece of the picture."""
+    pts = [Vector(p) for p in pts]; R = rnd(('hewn', seed).__repr__()); L = (pts[1] - pts[0]).length; Q = P3(sheet=SH.R[reg]['sheet'], ld=ld, ang=28); mu = SH.R[reg]['mu']; T = tint or R.uniform(.88, 1.1); hue = R.uniform(-.025, .025); a, b = w / 2, h / 2
+    for i, p in enumerate(pts): d, u, r = frame(pts, i, up); Q.v += [p + r * x + u * y for x, y in ((a, -b), (a, b), (-a, b), (-a, -b))]
+    per = [0, h, h + w, 2 * h + w, 2 * h + 2 * w]
+    for k in range(4):
+        u0 = R.random(); n = min(h, w) / max(h, w); broad = (h if k % 2 == 0 else w) >= max(h, w) - 1e-6; v0 = 0 if broad else R.uniform(0, 1 - n); v1 = 1 if broad else v0 + n; v0, v1 = (v1, v0) if R.random() < .5 else (v0, v1); g = .5 * T * (1.0 if broad else 1 + (worn - 1) * .8)
+        Q.f.append([k, 4 + k, 4 + (k + 1) % 4, (k + 1) % 4]); Q.uv.append([(0, per[k]), (L, per[k]), (L, per[k + 1]), (0, per[k + 1])]); Q.t.append([win(reg, u0, v0), win(reg, u0 + L / mu, v0), win(reg, u0 + L / mu, v1), win(reg, u0, v1)]); Q.c.append([(clamp(g * (1 + hue)), g, clamp(g * (1 - hue)), .5)] * 4)
+    for e, on in ((0, caps[0]), (1, caps[1])):
+        if not on: continue
+        q = [(a, -b), (a, b), (-a, b), (-a, -b)]; k = max(w, h) * 1.04; uv = [(500 + e + x, y) for x, y in q]; t = [win(end, .5 + x / k, .5 + y / k) for x, y in q]; f = [e * 4 + i for i in range(4)]
+        Q.f.append(f if e == 0 else f[::-1]); Q.uv.append(uv if e == 0 else [(-x + 1100, y) for x, y in uv][::-1]); Q.t.append(t if e == 0 else t[::-1]); Q.c.append([(.5, .5, .5, .3)] * 4)
+    return Q
 def roundlog(a, b, r, reg='log_a', seed=0, n=10, seg=.8, a0=0, a1=360, up=(0, 0, 1), caps=(False, False), ld=1.0, taper=.96, wob=.03, end='end_log', bow=.012, side=None, tint=None):
     """A peeled trunk, whole or only the arc a0..a1 (degrees, 0 = right of the path, 90 = up)."""
     a, b = Vector(a), Vector(b); R = rnd(('log', seed).__repr__()); o = R.uniform(0, 99); L = (b - a).length; N = max(1, round(L / seg)) + 1; _, u, s = frame([a, b], 0, up); full = a1 - a0 >= 359; M = n if full else n + 1; Q = P3(sheet=SH.R[reg]['sheet'], ld=ld, ang=60); Rg = SH.R[reg]

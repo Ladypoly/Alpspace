@@ -7,9 +7,10 @@ export interface Course {
     checkpoints: { position: P; yaw: number }[];
     bells: P[];
     line: number[][]; // [x, y, z] down the race line
+    lips?: P[]; // edges worth jumping off
     ice?: number[][][]; // each patch as [z, x, half width] points down the hill
 }
-export type Pass = { kind: "gate"; index: number; hit: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
+export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
 export const BELL_REACH = 4;
 
@@ -43,8 +44,8 @@ export class Run {
             const t = a < 0 ? a / (a - b) : 0;
             const x = from.x + (at.x - from.x) * t - g.x, z = from.z + (at.z - from.z) * t - g.z;
             const hit = !carried && Math.abs(x * c - z * s) <= half + .6;
-            if (!hit) this.missed++;
-            out.push({ kind: "gate", index: this.gate++, hit });
+            if (!hit && !carried) this.missed++; // being carried back costs time enough
+            out.push({ kind: "gate", index: this.gate++, hit, carried });
         }
         if (!carried) for (const [index, b] of this.course.bells.entries())
             if (!this.bells.has(index) && near(from, at, b) < BELL_REACH) { this.bells.add(index); out.push({ kind: "bell", index }); }
@@ -64,9 +65,13 @@ export class Run {
         const [x, y] = line.reduce((best, p) => (Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best), line[0]);
         return at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
     }
-    // the next checkpoint below, never one already passed
+    // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill
     rescue(): { position: P; yaw: number } {
-        const z = this.last?.z ?? 0;
+        const z = this.last?.z ?? 0, { line } = this.course;
+        for (let i = line.findIndex(p => p[2] > z + 15); i >= 0 && i + 6 < line.length; i++) {
+            const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
+            if (y - y2 > 0 && y - y2 < (to - at) * 1.1) return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
+        }
         return this.course.checkpoints.find(c => c.position.z > z + 5) ?? this.course.checkpoints.at(-1)!;
     }
 }

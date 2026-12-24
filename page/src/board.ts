@@ -23,7 +23,9 @@ export async function wireBoard(store: Store, me: () => Entry | null, best: (kin
     const lists: Record<Kind, Entry[]> = { race: [], trick: [] };
     const draw = () => {
         const rows = (kind: Kind, form: (n: number) => string) => lists[kind].length ? lists[kind].map((e, i) => `${i + 1}  ${e.name}  <color=#FFD640>${form(e.best)}</color>`).join("\n") : "Nobody yet. Be the first!";
-        show(`<color=#FF5A4A>RACE</color>\n${rows("race", clock)}\n<color=#FFC21A>TRICKS</color>\n${rows("trick", big)}`);
+        // as large as the board can hold: twelve lines at 100 %
+        const lines = 2 + Math.max(1, lists.race.length) + Math.max(1, lists.trick.length);
+        show(`<size=${Math.min(170, Math.floor(1200 / lines))}%><color=#FF5A4A>RACE</color>\n${rows("race", clock)}\n<color=#FFC21A>TRICKS</color>\n${rows("trick", big)}</size>`);
     };
     const offer = (kind: Kind) => {
         const who = me(), score = best(kind);

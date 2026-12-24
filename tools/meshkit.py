@@ -25,6 +25,7 @@ class Geo:
 
     def __init__(self):
         self.v, self.f, self.uv, self.tint = [], [], [], []
+        self.light, self.charts = {}, 0  # faces that bring their own place on the lightmap: face -> (chart, corners in metres)
 
     def face(self, pts, uv, tint=(1, 1, 1)):
         n = len(self.v)
@@ -32,6 +33,11 @@ class Geo:
         self.f.append(tuple(range(n, n + len(pts))))
         self.uv.append([tuple(map(float, q)) for q in uv])
         self.tint.append(tuple(tint))
+
+    def chart(self):
+        """A new sheet of the lightmap: faces on one sheet share their light and are shaded as one surface."""
+        self.charts += 1
+        return self.charts
 
     def poly(self, pts, strip, tint=(1, 1, 1), along=None, off=(0, 0), scale=1.0):
         """A flat face mapped in metres onto a strip."""
@@ -55,7 +61,7 @@ class Geo:
         self.face(p, np.stack([u * scale / TILE_U + off[0], vv], 1), tint)
 
     def picture(self, pts, cell, tint=(1, 1, 1), flip=False):
-        """A quad showing one 256 px picture of band 7: 0 lit window, 1 dark window, 2 chequer, 3 chevrons."""
+        """A quad showing one 256 px picture of band 7: 0 lit window, 1 dark window, 2 chequer (3, the arrows, are for arch_build)."""
         u0, u1 = (cell * 256 + 3) / 1024, (cell * 256 + 253) / 1024
         if flip:
             u0, u1 = u1, u0

@@ -8,7 +8,7 @@ public static class AlpBundle {
     static void Say(string s) => File.AppendAllText(State, DateTime.Now.ToString("HH:mm:ss ") + s + "\n");
     public static string Make(string which) {
         var path = which == "slope" ? AlpBuild.V + "VillageRun.prefab" : "Assets/Alpspace/Hub/Hut.prefab"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
-        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
+        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }
     static async void Run(string which, GameObject prefab, string path) {
         EditorApplication.LockReloadAssemblies(); // the platform change wants a script reload; this has to outlive it

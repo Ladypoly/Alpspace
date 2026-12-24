@@ -17,7 +17,7 @@ SubShader {
             float3 ws = TransformObjectToWorld(i.vertex.xyz);
             if (i.color.a > .5) ws.z += sin(_Time.y * 7 + i.vertex.y * 2.2 + i.vertex.x) * .16;
             o.pos = TransformWorldToHClip(ws);
-            o.uv = i.uv; o.light = AlpLightUV(i.light); o.col = half4(i.color.rgb * _Bright, step(.2, i.color.a) * step(i.color.a, .4) * .62); /* icicles: light comes through them */ o.fog = AlpFog(ws);
+            o.uv = i.uv; o.light = AlpLightUV(i.light); float ice = i.color.a; o.col = half4(i.color.rgb * _Bright, saturate(1 - abs(ice - .3) * 10) > 0 ? .62 : 0); /* icicles: light comes through them */ o.fog = AlpFog(ws);
             return o;
         }
         half4 frag(V i) : SV_Target {

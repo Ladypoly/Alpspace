@@ -1,13 +1,13 @@
 """Check the hut's lightmap UVs: inside 0..1, no overlaps, at least 4 texels between pieces.
-1) blender -b --factory-startup output/hub/corner/corner.blend --python tools/hub_uvcheck.py -- dump     2) python tools/hub_uvcheck.py [size=2048]"""
+1) blender -b --factory-startup output/hub/corner/hut.blend --python tools/hub_uvcheck.py -- dump     2) python tools/hub_uvcheck.py [size=2048]"""
 import sys, os
 import numpy as np
 D = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'output', 'hub', 'corner', 'lm'))
 if 'dump' in sys.argv:
     import bpy
-    for cell in ('Corner', 'Shell'):
+    for cell in ('Corner', 'Room', 'Yard'):
         T, G, base = [], [], 0; names = []
-        for o in sorted((o for o in bpy.data.objects if o.type == 'MESH' and o.get('cell') == cell), key=lambda o: o.name):
+        for o in sorted((o for o in bpy.data.objects if o.type == 'MESH' and o.get('space') == cell), key=lambda o: o.name):
             me = o.data; me.calc_loop_triangles(); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['lm'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2).astype(np.float64); vi = np.empty(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', vi); tri = np.empty(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get('loops', tri); tri = tri.reshape(-1, 3)
             key = np.column_stack([vi, np.round(uv * 1e6)]); _, node = np.unique(key, axis=0, return_inverse=True); T.append(uv[tri]); G.append(node.ravel()[tri] + base); base += node.max() + 1; names.append((o.name, len(tri)))
             uv0 = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['tex'].data.foreach_get('uv', uv0); print('UV0', o.name, 'finite', bool(np.isfinite(uv0).all()), 'v range %.3f..%.3f' % (uv0[1::2].min(), uv0[1::2].max()))
@@ -15,7 +15,7 @@ if 'dump' in sys.argv:
 else:
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from scipy import ndimage as ndi
     A = dict(a.split('=') for a in sys.argv[1:] if '=' in a); S = int(A.get('size', 2048)); bad = 0
-    for cell in ('Corner', 'Shell'):
+    for cell in ('Corner', 'Room', 'Yard'):
         z = np.load(os.path.join(D, cell + '_uv.npz')); t, g = z['t'], z['g']; n = g.max() + 1; _, lab = connected_components(coo_matrix((np.ones(len(g) * 2), (np.r_[g[:, 0], g[:, 1]], np.r_[g[:, 1], g[:, 2]])), shape=(n, n)), directed=False); isl = lab[g[:, 0]] + 1
         out = int(((t < 0) | (t > 1)).any((1, 2)).sum()); own = np.zeros((S, S), np.int64); who = np.full((S, S), -1, np.int64); over = 0; self_ = 0; fold = {}; p = t * S; area = np.abs((p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1]) - (p[:, 2, 0] - p[:, 0, 0]) * (p[:, 1, 1] - p[:, 0, 1])) / 2
         for k, q in enumerate(p):

@@ -42,3 +42,11 @@ K="tall lively log fire flames, separate licking tongues with sharp wispy tips, 
 gen flame_a 768 1024 81 "$K"
 gen flame_b 768 1024 82 "$K, one tall narrow tongue"
 gen flame_c 768 1024 83 "$K, wide and low"
+# the whole hut: photos on the wall (helmets and goggles, no faces), trodden snow, a groomed run
+P="authentic amateur snapshot photograph, slightly faded print, no text, no letters, no logo"
+gen photo_a 768 512 301 "Group of six snowboarders and skiers standing arm in arm on a snowy alpine summit, every one wears a helmet and large mirrored ski goggles and a neck warmer up over the nose so that no face is visible, bright blue sky, $P"
+gen photo_b 768 512 302 "Old black and white photograph from 1965 of four skiers on a wooden chairlift seen from behind, long wooden skis, snowy fir trees, $P"
+gen photo_c 768 512 303 "Snowboarder in a red jacket with helmet and mirrored goggles high in the air over a snow kicker, deep blue sky, seen from below, $P"
+gen photo_d 768 512 304 "Snow covered log cabin on a mountain top at night with warm glowing windows and torches in the snow, seen from outside, nobody there, $P"
+gen tracks 1024 1024 311 "Straight top down photograph of a packed snow terrace trampled by many people, many overlapping boot prints with sole pattern pointing in different directions, two narrow ski tracks crossing, soft even overcast light, white snow only, uniform over the whole picture, no objects, no text"
+gen groom 1024 1024 312 "Straight top down photograph of a freshly groomed ski slope, fine parallel corduroy ridges running from top to bottom, a few curved snowboard tracks cutting across, soft even light, white snow only, uniform over the whole picture, no objects, no text"

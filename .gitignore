@@ -147,3 +147,5 @@ Assets/UserChoices.choices.meta
 # the slope's baked light: Bakery makes it again (tools/AlpLight.cs), and players get it inside the slope file
 /Assets/Alpspace/Village/Light/
 /Assets/Alpspace/Village/Light.meta
+/Assets/Alpspace/Hub/Light/
+/Assets/Alpspace/Hub/Light.meta

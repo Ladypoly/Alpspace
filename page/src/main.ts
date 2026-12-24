@@ -6,22 +6,27 @@ import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: 
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
 import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
+import { readBeacon } from "./heat.ts";
 import { makeMaps } from "./maps.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import type { Course, P } from "./run.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
+import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
 // one stick, any jump button: the right stick is added below, so either hand alone can ride
 const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ button: "PRIMARY" }] } });
+// the ride gets everything from this page, so that a start line, a finish and a slip of the thumb can be told apart
+const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
+const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const point = ([x, y, z]: number[]): P => ({ x, y, z });
 const course: Course = {
     start: courseFile.start, finish: courseFile.finish,
     gates: courseFile.gates.map(g => ({ ...g, position: point(g.position) })),
     checkpoints: courseFile.checkpoints.map(c => ({ ...c, position: point(c.position) })),
     bells: courseFile.bells.map(point),
-    line: courseFile.line, ice: courseFile.ice,
+    lips: courseFile.lips.map(l => point(l.position)), line: courseFile.line, ice: courseFile.ice,
 };
 
 // the SDK arrives after this script, and the scene's objects after the SDK
@@ -53,14 +58,14 @@ async function boot() {
         await wireRoom(scene, store, room, link, { hostPath: "alp.host", alivePath: "alp.alive", builds, resetGame: async () => {} });
         setInterval(() => { if (room.isHost()) link.beat({ id: "open", elapsedSeconds: 0 }); }, 2000);
     }
-    const mounts = await wireMounts(scene, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, bodies: GRAPHS.map(g => world.get(g)), scheme: SCHEME, sendsPerSecond: 20 });
+    const mounts = await wireMounts(scene, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, bodies: GRAPHS.map(g => world.get(g)), scheme: SILENT, sendsPerSecond: 20 });
     const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
-    const maps = makeMaps();
+    const maps = makeMaps(), words = await scene.IsVR?.().catch(() => true) === false ? KEYS : CONTROLLER;
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
-    const travel = makeTravel({ maps, tell, say: world.say, teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    const travel = makeTravel({ maps, tell, say: world.say, tips: tips(words), teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
     void travel.home(ARRIVAL).then(() => maps.slope.load());
 
     const gearPath = (i: number) => `alp.gear.${i}`;
@@ -69,7 +74,9 @@ async function boot() {
     const game = makeGame({
         world, course, pace: paceFile, slots: SLOTS, mounts, veil, veilTiming, maps, travel, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
-        others: () => room.room().size - 1,
+        words, me: () => me()?.uid ?? "local",
+        idle: () => { const out = new Set(GRAPHS.map((_, i) => mounts.view(i).rider)); return [...room.room()].filter(uid => uid !== me()?.uid && !out.has(uid)).length; },
+        turn: () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? "")),
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
         ranked: kind => board?.offer(kind),
     });
@@ -105,9 +112,8 @@ async function boot() {
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
-        const go = readTagged(detail.data, "alp:go"), done = readTagged(detail.data, "alp:done");
-        if (go && typeof go.in === "number" && go.in > 0 && go.in < 15000) game.friendGo(go.in);
-        if (done && typeof done.seconds === "number" && done.seconds > 0) game.friendDone(from.name.replace(/[<>]/g, ""), done.seconds);
+        const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
+        if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
     });
 
     // --- comfort and sound, on the radial menu ---

@@ -1,7 +1,7 @@
 # Hub credits
 
 Every texture below comes from Poly Haven under **CC0 1.0** (licence page checked 2026-12-24: https://polyhaven.com/license).
-They are baked into the Hub*.png atlases; no source file ships.
+They are baked into the hut textures (Hut*.png); no source file ships.
 
 | Texture | Author | URL | Licence | Used for |
 | --- | --- | --- | --- | --- |

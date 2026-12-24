@@ -17,12 +17,12 @@ public static class AlpLight {
         var s = r.GetComponent<BakeryLightmapGroupSelector>(); if (g) { if (!s) s = r.gameObject.AddComponent<BakeryLightmapGroupSelector>(); s.lmgroupAsset = g; } else if (s) UnityEngine.Object.DestroyImmediate(s);
     }
     public static string Setup(bool final) {
-        int size = final ? 1024 : 512;
+        int size = final ? 1024 : 512; var signs = File.ReadAllText(AlpBuild.V + "signs.json"); // boards need a map of their own to be lit cleanly
         Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; int n = 0;
         foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees" }) foreach (Transform t in v.Find(kind)) {
-            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
+            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
         }
-        var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>()) if (!r.name.StartsWith("Glow") && !r.name.StartsWith("Fire") && !r.name.StartsWith("HubSummit")) Catch(r, null);
+        var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>()) if (!r.name.StartsWith("HutAll_")) Catch(r, null);
         var old = GameObject.Find("Light"); if (old) UnityEngine.Object.DestroyImmediate(old); var root = new GameObject("Light").transform;
         // strengths are what the lightmap shows on flat ground facing the light; colours are linear, Bakery takes them as picked
         var sun = new GameObject("Sun").AddComponent<BakeryDirectLight>(); sun.transform.SetParent(root); sun.transform.rotation = Quaternion.LookRotation(new Vector3(.5505f, -.4204f, -.7206f));

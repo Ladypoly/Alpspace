@@ -89,6 +89,9 @@ def solids():
     # cable car: station platform rails, mast, docked gondola
     s += [box(12.35, 2.6, 2.1, 2.0, 0, 2.4, 0, 'gondola'), box(11.4, -.1, 1.4, 1.2, -.4, 5.0, 0, 'mast')]
     s += [box(-13.0, 7.2, 1.1, 1.1, -.3, 1.6, 0, 'snowman')]
+    # what the second hut brought: long table and its benches, jukebox, drying rack, benches, trough, bell and gong
+    for x, z, sx, sz, y1, n in ((4.7, -6.9, 3.4, .7, .8, 'long_table'), (4.7, -7.6, 3.1, .32, .45, 'long_bench'), (4.7, -6.2, 3.1, .32, .45, 'long_bench'), (-8.72, -2.66, .5, .9, 1.56, 'jukebox'), (-3.15, -1.98, 1.75, .5, 1.52, 'drying_rack'),
+                                (5.67, -1.98, 2.1, .46, .45, 'window_bench'), (8.76, -7.76, .38, 1.46, .45, 'coat_bench'), (3.05, 5.5, .6, 1.7, .64, 'snow_trough'), (-3.05, 10.05, 1.1, .3, 2.1, 'bell_frame'), (3.05, 10.05, 1.2, .3, 2.0, 'gong_frame')): s.append(box(x, z, sx, sz, 0, y1, 0, n))
     f = fence_path()
     for a, b in zip(f, f[1:]):
         L = math.dist(a, b); m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); y = snow_y(*m)
