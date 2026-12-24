@@ -1,0 +1,133 @@
+"""Alpspace hub: the one place for positions and sizes. Unity hub-local metres (x right, y up, z forward).
+Pure Python. Run as a script it writes Assets/Alpspace/Hub/hub_layout.json."""
+import json, math, os
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+OUT = os.path.join(ROOT, 'Assets', 'Alpspace', 'Hub'); WORK = os.path.join(ROOT, 'output', 'hub')
+
+# --- building -------------------------------------------------------------------------------------------------------
+IX, IZ0, IZ1 = 9.0, -14.6, -1.6          # interior half width, back, front
+OX, OZ0, OZ1 = 9.4, -15.0, -1.2          # outer wall faces
+DOOR_W, DOOR_H = 3.2, 2.65
+WALL_H, PITCH = 3.3, math.radians(28)    # wall top at the inner face of the side walls, roof pitch
+def roof_y(x): return WALL_H + (IX - abs(x)) * math.tan(PITCH)      # underside of the roof boards
+EAVE_X, ROOF_Z0, ROOF_Z1 = 10.9, -16.0, 0.9
+DX, DZ0, DZ1 = 10.0, -1.2, 11.0          # terrace deck half width, back, front
+FIRE = (-5.4, -9.8)
+TABLE = (0.0, -7.6); TABLE_R, TABLE_H = 1.25, 0.82
+GATES = {'gateRace': -6.0, 'gateTricks': 0.0, 'gateFreeride': 6.0}; GATE_Z = 8.6
+BOWL = (-6.9, 3.0); CABLE = (12.1, 2.6)
+CAP = (0.0, -2.0, 24.0)
+
+def sstep(a, b, v):
+    t = min(1.0, max(0.0, (v - a) / (b - a))); return t * t * (3 - 2 * t)
+def r_eff(x, z):
+    """Distance measure of the summit cap: a circle behind, a rounded rectangle with a straight front edge."""
+    if z < -2: 
+        return math.hypot(x, z + 2)
+    k = sstep(-2, 10, z); w = 10.0 * k
+    return 24 * math.hypot(max(abs(x) - w, 0) / (24 - w), (z + 2) / 24)
+def snow_y(x, z, detail=True):
+    if z >= 11: h = -0.02 - 0.58 * (z - 11) / 11
+    else: h = -0.25 + 0.23 * sstep(8.5, 11, z)
+    side = sstep(8.5, 13.5, abs(x)); back = 1 - sstep(3, 13, z)
+    m = max(side, back)
+    if detail:
+        n = 0.5 * math.sin(0.55 * x + 1.3 + 0.8 * math.sin(0.31 * z)) + 0.5 * math.sin(0.47 * z - 0.6 + 0.9 * math.sin(0.27 * x + 2))
+        h += 0.13 * n * m * (1 - sstep(20, 22, z) * (1 - side))
+    d = r_eff(x, z) - 21.5
+    if d > 0: h -= (0.09 * d * d) * m
+    return h
+
+def catenary(a, b, sag, n):
+    return [tuple(a[i] + (b[i] - a[i]) * t - (sag * 4 * t * (1 - t) if i == 1 else 0) for i in range(3)) for t in [k / (n - 1) for k in range(n)]]
+# string lights: (start, end, sag, bulbs)
+_t = 3.2
+STRINGS_IN = [((-8.8, _t, -3.6), (0, _t + .12, -3.6), .42, 11), ((0, _t + .12, -3.6), (8.8, _t, -3.6), .42, 11),
+              ((-8.8, _t, -6.6), (-2.2, _t + .1, -6.6), .38, 8), ((2.2, _t + .1, -6.6), (8.8, _t, -6.6), .38, 8),
+              ((0, _t + .12, -12.6), (8.8, _t, -12.6), .42, 11), ((-8.8, _t, -12.6), (0, _t + .12, -12.6), .42, 11)]
+STRINGS_OUT = [((-9.7, 3.35, -1.0), (-9.75, 3.05, 5.2), .5, 9), ((-9.75, 3.05, 5.2), (-9.75, 3.05, 10.7), .45, 8),
+               ((9.7, 3.35, -1.0), (9.75, 3.05, 5.2), .5, 9), ((9.75, 3.05, 5.2), (9.75, 3.05, 10.7), .45, 8)]
+
+def box(cx, cz, w, d, y0, y1, rot=0, name=''): return dict(c=[round(cx, 3), round((y0 + y1) / 2, 3), round(cz, 3)], s=[round(w, 3), round(y1 - y0, 3), round(d, 3)], rotY=round(rot, 2), name=name)
+def arc_boxes(c, r0, r1, a0, a1, n, y0, y1, name):
+    out = []
+    for i in range(n):
+        a = math.radians(a0 + (a1 - a0) * (i + .5) / n); rm = (r0 + r1) / 2; w = 2 * r1 * math.sin(math.radians((a1 - a0) / n / 2))
+        out.append(box(c[0] + rm * math.cos(a), c[1] + rm * math.sin(a), r1 - r0, w * .96, y0, y1, -math.degrees(a), name))
+    return out
+SOFA = dict(r0=2.45, r1=3.35, a0=118, a1=262)      # degrees, counter-clockwise from +x in the x,z plane
+def fence_path():
+    """Rope fence round the rim: from the lane's left front corner round the back to the right front corner."""
+    left = [(-10.6, 21.7), (-10.8, 19.2)]
+    pts = []
+    for i in range(0, 27):
+        a = math.radians(122 + (418 - 122) * i / 26); dx, dz = math.cos(a), math.sin(a); r = 5.0
+        while r_eff(r * dx, -2 + r * dz) < 20.6: r += .05
+        pts.append((r * dx, -2 + r * dz))
+    return left + pts + [(10.8, 19.2), (10.6, 21.7)]
+
+def solids():
+    s = []; H = 3.3
+    s += [box(-9.2, -8.1, .44, 13.8, 0, H, 0, 'wall_left'), box(9.2, -8.1, .44, 13.8, 0, H, 0, 'wall_right'), box(0, -14.8, 18.8, .44, 0, 5.5, 0, 'wall_back')]
+    w = 9.4 - DOOR_W / 2
+    s += [box(sg * (DOOR_W / 2 + w / 2), -1.4, w, .4, 0, 4.5, 0, 'wall_front') for sg in (-1, 1)] + [box(0, -1.4, DOOR_W, .4, DOOR_H, 4.5, 0, 'door_head')]
+    s += [box(*FIRE, 2.2, 1.9, 0, .62, 0, 'fireplace'), box(*FIRE, 1.9, 2.2, 0, .62, 0, 'fireplace'), box(*FIRE, 1.6, 1.6, 1.95, 3.4, 0, 'hood')]
+    s += arc_boxes(FIRE, SOFA['r0'], SOFA['r1'], SOFA['a0'], SOFA['a1'], 7, 0, .46, 'sofa_seat') + arc_boxes(FIRE, SOFA['r1'] - .28, SOFA['r1'], SOFA['a0'], SOFA['a1'], 7, .46, .92, 'sofa_back')
+    s += [box(*TABLE, 2.4, 1.0, 0, TABLE_H, a, 'map_table') for a in (0, 90)] + [box(*TABLE, 2.3, 1.0, 0, TABLE_H, a, 'map_table') for a in (45, 135)]
+    s += [box(6.0, -11.1, .7, 5.0, 0, .95, 0, 'bar'), box(7.35, -13.35, 2.0, .5, 0, .95, 0, 'bar_return') , box(8.72, -11.1, .5, 5.0, 0, 2.3, 0, 'back_bar')]
+    s += [box(8.9, -4.45, .2, 5.0, 0, 2.3, 0, 'rack'), box(0, -14.35, 2.0, .35, .95, 2.3, 0, 'trophies')]
+    s += [box(-6.9, -3.9, .8, .8, 0, .95, 0, 'barrel_table')]
+    for k, x in GATES.items():
+        o = {'gateRace': 1.85, 'gateTricks': 1.85, 'gateFreeride': 2.0}[k]
+        s += [box(x + sg * o, GATE_Z, .6, .7, 0, 3.0, 0, k + '_leg') for sg in (-1, 1)]
+    # terrace rails, open at the gondola and along the whole front
+    s += [box(-9.9, 4.9, .16, 12.0, 0, 1.05, 0, 'rail'), box(9.9, .2, .16, 2.6, 0, 1.05, 0, 'rail'), box(9.9, 7.3, .16, 7.2, 0, 1.05, 0, 'rail')]
+    s += [box(sg * 9.9, 11.0, .34, .34, 0, 2.0, 0, 'rail_post') for sg in (-1, 1)]
+    s += [box(*BOWL, 1.05, 1.05, 0, .62, a, 'fire_bowl') for a in (0, 45)]
+    s += arc_boxes(BOWL, 1.75, 2.2, 125, 235, 3, 0, .46, 'bowl_bench')
+    s += [box(5.6, .05, 2.2, .5, 0, .46, 0, 'bench'), box(-3.4, -.55, 1.0, .7, 0, .95, 8, 'crates'), box(8.7, -.4, 1.1, .8, 0, 1.0, -6, 'crates')]
+    # cable car: station platform rails, mast, docked gondola
+    s += [box(12.35, 2.6, 2.1, 2.0, 0, 2.4, 0, 'gondola'), box(11.4, -.1, 1.4, 1.2, -.4, 5.0, 0, 'mast')]
+    s += [box(-13.0, 7.2, 1.1, 1.1, -.3, 1.6, 0, 'snowman')]
+    f = fence_path()
+    for a, b in zip(f, f[1:]):
+        L = math.dist(a, b); m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); y = snow_y(*m)
+        s.append(box(*m, .12, L, y - .8, y + 1.15, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])), 'rim_fence'))
+    return s
+
+# riding gear on the rack: (name, height of centre, z, width, length, spacing); four boards, then four ski pairs
+GEAR = [(f'board{i}', 1.15, round(-6.515 + .56 * i, 3), .30, 1.62, .56) for i in range(4)] + [(f'skis{i}', 1.17, round(-4.005 + .54 * i, 3), .32, 1.75, .54) for i in range(4)]
+
+def layout():
+    V = lambda *a: [round(float(v), 3) for v in a]
+    FW, BK, LT, RT = V(0, 0, 1), V(0, 0, -1), V(-1, 0, 0), V(1, 0, 0)
+    bulbs = lambda S: [dict(start=V(*a), end=V(*b), sag=s, bulbs=[V(*p) for p in catenary(a, b, s, n + 2)[1:-1]]) for a, b, s, n in S]
+    L = {
+        'about': 'Alpspace hub sockets. Unity hub-local metres, Y up, +Z out of the door towards the slope. Written by tools/hub_layout.py.',
+        'version': 1,
+        'spawn': dict(position=V(0, 0, -12.2), forward=FW, clearRadius=1.5),
+        'door': dict(position=V(0, 0, -1.4), forward=FW, width=DOOR_W, height=DOOR_H),
+        'mapTable': dict(position=V(TABLE[0], TABLE_H, TABLE[1]), forward=BK, topHeight=TABLE_H, radius=TABLE_R),
+        'specialsBoard': dict(position=V(-2.75, 1.85, -14.42), forward=FW, width=3.0, height=1.7),
+        'leaderboard': dict(position=V(2.45, 1.85, -14.42), forward=FW, width=2.4, height=1.7),
+        'trophyShelf': dict(position=V(0, 1.12, -14.36), forward=FW, width=1.9, height=1.3, depth=.32),
+        'rackSnowboard': dict(position=V(8.62, 1.15, -5.6), forward=LT, width=2.4, height=2.0),
+        'rackSkis': dict(position=V(8.62, 1.15, -3.1), forward=LT, width=2.0, height=2.0),
+        'gearMounts': [dict(name=n, position=V(8.74, y, z), forward=LT, spacing=s, label=dict(position=V(8.655, .2, z), forward=LT, width=.42, height=.13)) for n, y, z, w, l, s in GEAR],
+        'fire': dict(position=V(FIRE[0], .55, FIRE[1]), radius=.55),
+        'fireBowl': dict(position=V(BOWL[0], .62, BOWL[1]), radius=.38),
+        'chimneyTop': dict(position=V(FIRE[0], 9.6, FIRE[1])),
+        'cableCar': dict(position=V(10.3, 0, CABLE[1]), forward=RT, gondola=V(12.35, 0, CABLE[1]), doorWidth=1.2),
+        'slopeStart': dict(position=V(0, -.6, 22), forward=FW, width=17.0),
+        'stringLights': bulbs(STRINGS_IN) + bulbs(STRINGS_OUT),
+        'summitFrontEdge': [V(x, snow_y(x, 22), 22) for x in range(-22, 23, 2)],
+        'solids': solids()}
+    for k, x in GATES.items(): L[k] = dict(position=V(x, 0, GATE_Z), forward=BK, padSize=V(2.6, 2.4), clearWidth=2.7, clearHeight=2.6, mode=k[4:].lower())
+    return L
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    t = json.dumps(layout(), indent=1)
+    import re
+    t = re.sub(r'\[\s+([^\[\]{}]*?)\s+\]', lambda m: '[' + re.sub(r'\s+', ' ', m.group(1)) + ']', t)
+    open(os.path.join(OUT, 'hub_layout.json'), 'w', encoding='utf-8').write(t + '\n'); print('layout written', len(t))

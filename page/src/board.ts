@@ -1,0 +1,43 @@
+// The hut's leaderboard: five best per mode, in the space's state. Every page puts its own best back if a write was lost.
+import type { Store } from "altspacevr-kit/sdk";
+import { big, clock } from "./tricks.ts";
+
+export interface Entry { uid: string; name: string; best: number }
+export type Kind = "race" | "trick";
+export const ROWS = 5;
+const better = (kind: Kind) => (a: Entry, b: Entry) => (kind === "race" ? a.best - b.best : b.best - a.best);
+
+export function readEntries(raw: unknown): Entry[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((e): e is Entry => Boolean(e) && typeof e.uid === "string" && typeof e.name === "string" && Number.isFinite(e.best) && e.best > 0)
+        .slice(0, ROWS).map(e => ({ uid: e.uid, name: e.name.replace(/[<>]/g, "").slice(0, 18), best: e.best }));
+}
+// the list with this result in it, or null when it changes nothing
+export function merged(kind: Kind, list: readonly Entry[], mine: Entry): Entry[] | null {
+    const own = list.find(e => e.uid === mine.uid);
+    if (own && better(kind)(own, mine) <= 0) return null;
+    const next = [...list.filter(e => e.uid !== mine.uid), mine].sort(better(kind)).slice(0, ROWS);
+    return next.some(e => e.uid === mine.uid) ? next : null;
+}
+export async function wireBoard(store: Store, me: () => Entry | null, best: (kind: Kind) => number, show: (text: string) => void) {
+    const lists: Record<Kind, Entry[]> = { race: [], trick: [] };
+    const draw = () => {
+        const rows = (kind: Kind, form: (n: number) => string) => lists[kind].length ? lists[kind].map((e, i) => `${i + 1}  ${e.name}  <color=#FFD640>${form(e.best)}</color>`).join("\n") : "Nobody yet. Be the first!";
+        show(`<color=#FF5A4A>RACE</color>\n${rows("race", clock)}\n<color=#FFC21A>TRICKS</color>\n${rows("trick", big)}`);
+    };
+    const offer = (kind: Kind) => {
+        const who = me(), score = best(kind);
+        if (!who || !score) return;
+        const next = merged(kind, lists[kind], { ...who, best: score });
+        if (!next) return;
+        lists[kind] = next; draw();
+        void store.share(`alp.best.${kind}`, next, "Leaderboard");
+    };
+    for (const kind of ["race", "trick"] as const) {
+        lists[kind] = readEntries(await store.read(`alp.best.${kind}`, "Leaderboard"));
+        store.watch(`alp.best.${kind}`, raw => { lists[kind] = readEntries(raw); draw(); setTimeout(() => offer(kind), 1500 + Math.random() * 2500); });
+        offer(kind);
+    }
+    draw();
+    return { offer };
+}

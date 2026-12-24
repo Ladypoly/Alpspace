@@ -1,0 +1,16 @@
+using System.Linq; using UnityEngine;
+// What a headset would draw: renderers and triangles inside a Quest 2 sized view, along the run and round the hut. No occlusion counted, avatars not included.
+public static class AlpCost {
+    public static string Run() {
+        var hub = new Vector3(0, 560, -1250); var line = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText("Assets/Alpspace/Village/course.json"))["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
+        var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).Select(r => { var m = r.GetComponent<MeshFilter>(); return (r, t: m && m.sharedMesh ? Enumerable.Range(0, m.sharedMesh.subMeshCount).Sum(i => (int)m.sharedMesh.GetIndexCount(i) / 3) : 0, root: r.transform.root.name + "/" + (r.transform.root.childCount > 0 ? r.transform.GetComponentsInParent<Transform>().Reverse().Skip(1).First().name : "")); }).ToArray();
+        var lod = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).SelectMany(g => { var l = g.GetLODs(); return l.SelectMany((x, i) => x.renderers.Where(r => r).Select(r => (r, at: g.transform.TransformPoint(g.localReferencePoint), size: g.size * g.transform.lossyScale.x, hi: i == 0 ? 9e9f : l[i - 1].screenRelativeTransitionHeight, lo: x.screenRelativeTransitionHeight))); }).ToLookup(x => x.r);
+        bool Shown(Renderer r, Vector3 p) { var g = lod[r].ToArray(); return g.Length == 0 || g.Any(x => { float h = x.size / (2 * Vector3.Distance(p, x.at) * Mathf.Tan(97 * .5f * Mathf.Deg2Rad)); return h >= x.lo && h < x.hi; }); }
+        var go = new GameObject("tmpcam") { hideFlags = HideFlags.HideAndDontSave }; var cam = go.AddComponent<Camera>(); cam.enabled = false; cam.fieldOfView = 97; cam.aspect = 1; cam.nearClipPlane = .05f; cam.farClipPlane = 1500;
+        var o = new System.Text.StringBuilder($"renderers {all.Length}\n"); var rows = new System.Collections.Generic.List<(int t, int d, string n, string w)>();
+        void See(string n, Vector3 p, Quaternion q) { cam.transform.SetPositionAndRotation(p, q); var f = GeometryUtility.CalculateFrustumPlanes(cam); var on = all.Where(a => GeometryUtility.TestPlanesAABB(f, a.r.bounds) && Shown(a.r, p)).ToArray(); rows.Add((on.Sum(a => a.t), on.Sum(a => a.r.sharedMaterials.Length), n, string.Join(" ", on.GroupBy(a => a.root).OrderByDescending(g => g.Sum(a => a.t)).Take(7).Select(g => $"{g.Key} {g.Count()}/{g.Sum(a => a.t) / 1000}k")))); }
+        for (int i = 0; i + 6 < line.Length; i += Mathf.Max(1, line.Length / 24)) See($"run z {line[i].z:0}", hub + line[i] + Vector3.up * 1.6f, Quaternion.LookRotation(line[Mathf.Min(line.Length - 1, i + 6)] - line[i]));
+        for (int y = 0; y < 360; y += 45) See($"hut yaw {y}", hub + new Vector3(0, 1.7f, -9), Quaternion.Euler(0, y, 0)); for (int y = 0; y < 360; y += 90) See($"terrace yaw {y}", hub + new Vector3(0, 1.7f, 5), Quaternion.Euler(0, y, 0));
+        Object.DestroyImmediate(go); foreach (var r in rows) o.AppendLine($"{r.n}: {r.t / 1000}k tris, {r.d} draws"); foreach (var r in rows.OrderByDescending(r => r.t).Take(3)) o.AppendLine($"heavy {r.n}: {r.w}"); foreach (var r in rows.OrderByDescending(r => r.d).Take(2)) o.AppendLine($"most draws {r.n}: {r.w}"); return o.ToString();
+    }
+}

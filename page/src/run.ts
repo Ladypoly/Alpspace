@@ -1,0 +1,64 @@
+// Where a rider is on the course: gates, checkpoints, cowbells and the finish. No app calls in here.
+export interface P { x: number; y: number; z: number }
+export interface Course {
+    start: number;
+    finish: number;
+    gates: { position: P; half: number; yaw: number }[];
+    checkpoints: { position: P; yaw: number }[];
+    bells: P[];
+    line: number[][]; // [x, y, z] down the middle
+}
+export type Pass = { kind: "gate"; index: number; hit: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
+export const GATE_PENALTY = 2;
+export const BELL_REACH = 4;
+
+const near = (a: P, b: P, q: P) => {
+    const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+    const l = d.x * d.x + d.y * d.y + d.z * d.z;
+    const t = l ? Math.max(0, Math.min(1, ((q.x - a.x) * d.x + (q.y - a.y) * d.y + (q.z - a.z) * d.z) / l)) : 0;
+    return Math.hypot(a.x + d.x * t - q.x, a.y + d.y * t - q.y, a.z + d.z * t - q.z);
+};
+
+export class Run {
+    gate = 0;
+    missed = 0;
+    done = false;
+    last: P | null = null;
+    private bells: Set<number>;
+    readonly course: Course;
+    constructor(course: Course, found: readonly number[] = []) { this.course = course; this.bells = new Set(found); }
+
+    // Positions come ten times a second, metres apart, so everything is judged along the line between two of them.
+    move(at: P, carried = false): Pass[] {
+        const from = this.last, out: Pass[] = [];
+        this.last = at;
+        if (!from || this.done) return out;
+        while (this.gate < this.course.gates.length) {
+            const { position: g, half, yaw } = this.course.gates[this.gate];
+            const s = Math.sin(yaw * Math.PI / 180), c = Math.cos(yaw * Math.PI / 180);
+            const ahead = (p: P) => (p.x - g.x) * s + (p.z - g.z) * c;
+            const a = ahead(from), b = ahead(at);
+            if (b < 0) break;
+            const t = a < 0 ? a / (a - b) : 0;
+            const x = from.x + (at.x - from.x) * t - g.x, z = from.z + (at.z - from.z) * t - g.z;
+            const hit = !carried && Math.abs(x * c - z * s) <= half + .6;
+            if (!hit) this.missed++;
+            out.push({ kind: "gate", index: this.gate++, hit });
+        }
+        if (!carried) for (const [index, b] of this.course.bells.entries())
+            if (!this.bells.has(index) && near(from, at, b) < BELL_REACH) { this.bells.add(index); out.push({ kind: "bell", index }); }
+        if (at.z >= this.course.finish) { this.done = true; out.push({ kind: "finish" }); }
+        return out;
+    }
+    // through the ground or out over the ridge: nothing down there leads back
+    lost(at: P): boolean {
+        const { line } = this.course;
+        const [x, y] = line.reduce((best, p) => (Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best), line[0]);
+        return at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
+    }
+    // the next checkpoint below, never one already passed
+    rescue(): { position: P; yaw: number } {
+        const z = this.last?.z ?? 0;
+        return this.course.checkpoints.find(c => c.position.z > z + 5) ?? this.course.checkpoints.at(-1)!;
+    }
+}

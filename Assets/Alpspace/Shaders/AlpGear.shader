@@ -1,0 +1,41 @@
+// Boards, skis, flags and bells: moving things, so lit per vertex by the same sun and sky the slope was baked with.
+Shader "Alpspace/Gear" {
+Properties { [NoScaleOffset] _MainTex ("Sheet", 2D) = "white" {} _Spin ("Turns on the spot (bells)", Float) = 0 _Glow ("Own light", Range(0,2)) = 0 }
+SubShader {
+    Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+    Pass {
+        HLSLPROGRAM
+        #pragma vertex vert
+        #pragma fragment frag
+        #pragma multi_compile_instancing
+        #include "Alp.hlsl"
+        TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+        CBUFFER_START(UnityPerMaterial) half _Spin, _Glow; CBUFFER_END
+        struct A { float4 vertex : POSITION; float3 normal : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half3 lit : TEXCOORD1; half3 shine : TEXCOORD2; half4 fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
+        V vert(A i) {
+            V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+            float3 p = i.vertex.xyz, n = i.normal;
+            if (_Spin > 0) { float a = _Time.y * _Spin, s = sin(a), c = cos(a); p.xz = float2(c * p.x + s * p.z, c * p.z - s * p.x); n.xz = float2(c * n.x + s * n.z, c * n.z - s * n.x); p.y += sin(_Time.y * 2) * .12; }
+            float3 ws = TransformObjectToWorld(p);
+            half cloth = saturate(1 - i.color.a * 12) * saturate(p.x * 1.2) * step(_Spin, .01); // the loose edge of a banner
+            float w = _Time.y * 6 + p.y * 2.3 - p.x * 3 + ws.x;
+            ws += TransformObjectToWorldDir(float3(0, 0, 1)) * cloth * sin(w) * .13;
+            half3 N = TransformObjectToWorldNormal(n); N = normalize(N + TransformObjectToWorldDir(float3(1, 0, 0)) * cloth * cos(w) * .45);
+            half3 view = normalize(GetCameraPositionWS() - ws), h = normalize(view + ALP_SUN);
+            o.pos = TransformWorldToHClip(ws); o.uv = i.uv;
+            half3 light = half3(1.05, .86, .62) * saturate(dot(N, ALP_SUN) * .9 + .1) + lerp(half3(.42, .46, .58), half3(.36, .48, .72), N.y * .5 + .5);
+            o.lit = i.color.rgb * light * .92 + i.color.rgb * _Glow;
+            half shiny = i.color.a, rim = pow(1 - saturate(dot(N, view)), 4);
+            o.shine = shiny * (half3(1, .9, .72) * pow(saturate(dot(N, h)), 40) * 1.3 + rim * half3(.35, .45, .6));
+            o.fog = AlpFog(ws); return o;
+        }
+        half4 frag(V i) : SV_Target {
+            UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+            half3 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * i.lit + i.shine;
+            return half4(lerp(c, i.fog.rgb, i.fog.a), 1);
+        }
+        ENDHLSL
+    }
+    UsePass "Universal Render Pipeline/Unlit/DepthOnly"
+} }

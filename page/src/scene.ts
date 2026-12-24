@@ -1,0 +1,47 @@
+// The scene's own objects, by the names the builder gave them, and the few things the page does to them.
+import type { P } from "./run.ts";
+
+export const HUB: P = { x: 0, y: 560, z: -1250 };
+export const HAND = { LEFT: 0, RIGHT: 1 } as const;
+export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 5, trick3: 6, special: 7, unlock: 8, medal: 9, beep: 10, go: 11, gate: 12, miss: 13, click: 14, cowbell: 15 } as const;
+
+type Extra = { SendHapticImpulse?(amp: number, seconds: number, side: unknown): Promise<void>; IsVR?(): Promise<boolean> };
+export type Scene = BS.Scene & Extra;
+type Words = { text: string };
+type Pinned = { Attach(uid: string): Promise<void> };
+type Loop = BS.AudioSource & { volume: number };
+
+export async function readScene(scene: Scene) {
+    await scene.WaitForUnityLoaded();
+    const all = new Map<string, BS.GameObject>();
+    for (const o of Object.values(scene.objects ?? {})) if (o?.name?.startsWith("AL_")) all.set(o.name.slice(3), o);
+    const get = (name: string) => { const o = all.get(name); if (!o) throw new Error(`the scene has no AL_${name}`); return o; };
+    const types = BS.CT as unknown as Record<string, never>;
+    const part = <T>(name: string, type: string) => get(name).GetComponent(types[type]) as unknown as T | null;
+    const said = new Map<string, string>();
+    const sounds = part<BS.AudioSource>("Sounds", "AudioSource");
+    const vec = (p: P) => new BS.Vector3(p.x, p.y, p.z);
+    return {
+        get, has: (name: string) => all.has(name),
+        say(name: string, text: string) {
+            if (said.get(name) === text) return;
+            said.set(name, text);
+            const words = all.has(name) ? part<Words>(name, "Text") : null;
+            if (words) words.text = text;
+        },
+        sound(which: keyof typeof SOUND) { sounds?.PlayOneShot(SOUND[which]); },
+        show(name: string, on: boolean) { void all.get(name)?.SetActive(on); },
+        async place(name: string, at: P, yaw: number) {
+            const o = get(name), h = yaw * Math.PI / 360;
+            await o.SetPosition(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }));
+            await o.SetRotation(new BS.Quaternion(0, Math.sin(h), 0, Math.cos(h)));
+        },
+        teleport: (at: P, yaw: number) => scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true),
+        async pinHands() { for (const h of ["HandL", "HandR"]) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
+        music(volume: number) { const m = part<Loop>("Music", "AudioSource"); if (m) m.volume = volume; },
+        buzz(amp: number, seconds: number, hand?: number) {
+            for (const h of hand === undefined ? [HAND.LEFT, HAND.RIGHT] : [hand]) void scene.SendHapticImpulse?.(amp, seconds, h);
+        },
+    };
+}
+export type World = Awaited<ReturnType<typeof readScene>>;

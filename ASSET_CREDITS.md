@@ -1,0 +1,12 @@
+# Asset credits
+
+Every third-party source used in Alpspace. Licences checked on 2026-12-24.
+
+| Asset | Author | URL | Licence | Used for |
+| --- | --- | --- | --- | --- |
+| Anton (font) | The Anton Project Authors | https://github.com/googlefonts/AntonFont | SIL OFL 1.1 | All game text. The font file stays out of git in `Assets/ThirdParty/Anton/`; the SDF atlas made from it ships |
+| Bark014, Bricks113A, Fabric087, Ice003, PaintedMetal004, Planks037A, Planks040, Rock058, Rock063, Rock064, RoofingTiles013A, Snow006, Snow010A, TreeEnd004, WoodSiding013 | ambientCG | https://ambientcg.com | CC0 1.0 | Baked into the mountain's trim sheet, detail map, terrain and gear textures |
+| 14 material sets | Poly Haven | [Hub credits](Assets/Alpspace/Hub/CREDITS.md) | CC0 1.0 | Baked into the hut's textures |
+| Z-Image Turbo (image model, run on this PC) | Tongyi-MAI | https://huggingface.co/Tongyi-MAI/Z-Image-Turbo | Apache-2.0 | Generated pictures for the distant mountains, trees and gear prints |
+
+Models, sounds, music, shaders and the course are made for this project by the scripts in `tools/`.
