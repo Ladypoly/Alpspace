@@ -57,8 +57,12 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
 
 - First person, seated on the board (SDK seat on a physics body), driven by one Script Machine per ride
   (`tools/RideGraph.cs`). The page only sends intents and keeps score.
-- **The pose never snaps.** The seat is jointed to the rider's body, so a pose that jumps throws the rider. Every turn in
-  the graph is a limited one, and the ride is flown back on track, never teleported.
+- **The physics body never turns.** The rider's own body is locked to it and their arms hang on springs, so every turn of it
+  shakes the arms. Only the picture turns (`Rig`, `A`, `B`), written once a drawn frame in Update. `AL_Twin0..7` carries no
+  player and sends that turn to everyone else. The ride is flown back on track, never teleported.
+- **Jump:** tap A for a small jump, hold A and let go for a strong one (full after 0.6 s). A bump never fires it.
+- **Lean to steer** is off by default (menu switch). The head is read in LateUpdate; any earlier it is off by half a metre.
+- The snow is felt by four rays and soft legs, never by one triangle's tilt.
 - While riding, the player's own body stops touching the snow (`Physics.IgnoreLayerCollision` on layer 23).
 
 ## Testing
@@ -66,13 +70,15 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
 - Play mode uses its own page port, 42168, so it can run beside another open project.
 - `tools/AlpPlay.cs` rides the whole course through the real page with keys only: `Click AL_Mode0..2`, then `Pilot`.
   Its log is `output/ride/pilot.log`.
+- `tools/AlpShake.cs` measures what shakes in view while a ride runs: `AlpShake.Watch [40, 72, "output/ride/shake.txt"]`.
+  Calm on 2026-12-24: arms 0.2 cm a frame, board 0.5 cm on snow.
 - `tools/AlpCheck.cs` runs the SDK checklist, `tools/AlpCost.cs` counts what a headset would draw.
 
 ## Rebuilding
 
 1. `tools/village_build.py` in Blender 5.2 (4 minutes), then `tools/village_far.py` (light distant versions) and
    `tools/hub_join.py` (fades the hut's snow into the slope's) on `output/village/village.blend`, then `AlpAll.Redo` in Unity.
-2. `sh tools/ride.sh`, then `RideBuild.All` from `output/RideAll.cs`.
+2. `sh tools/ride.sh`, then `RideBuild.All` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
 3. `HubBuild.All` from the same file for the hut. `npm run build` in `page/` for the page.
 
 ## Files

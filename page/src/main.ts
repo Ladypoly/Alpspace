@@ -43,7 +43,7 @@ async function boot() {
         room() { const ids = new Set(Object.values(scene.users).flatMap(u => (u?.uid ? [u.uid] : []))); const own = room.me(); if (own) ids.add(own); return ids; },
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
-    const settings: Settings = { level: true, body: true, music: true, ...(storage.read("alpspace.settings.v1") as Partial<Settings> | null ?? {}) };
+    const settings: Settings = { level: true, body: false, music: true, ...(storage.read("alpspace.settings.v2") as Partial<Settings> | null ?? {}) };
 
     if (store.shared) {
         const link = wireSnapshots(scene, room, { tag: "alp:room", read: () => null });
@@ -99,12 +99,12 @@ async function boot() {
 
     // --- comfort and sound, on the radial menu ---
     const menu = radialMenu(Promise.resolve(true));
-    const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v1", settings); then(); } });
+    const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v2", settings); then(); } });
     choice("Level view", "level", () => game.settings());
     choice("Lean to steer", "body", () => game.settings());
     // the app gives a world two radial slots, so music is the hut's radio
     const music = () => { world.music(settings.music ? .32 : 0); world.say("RadioText", settings.music ? "Music on" : "Music off"); };
-    if (world.has("Radio")) world.get("Radio").On("click", () => { settings.music = !settings.music; storage.write("alpspace.settings.v1", settings); world.sound("click"); music(); });
+    if (world.has("Radio")) world.get("Radio").On("click", () => { settings.music = !settings.music; storage.write("alpspace.settings.v2", settings); world.sound("click"); music(); });
     music();
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     if (location.hostname === "localhost") await world.teleport({ x: 0, y: .05, z: -12.2 }, 0);

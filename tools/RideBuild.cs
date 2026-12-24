@@ -86,6 +86,17 @@ public static class RideBuild {
         var path = R + n + ".anim"; var old = AssetDatabase.LoadAssetAtPath<AnimationClip>(path); if (old) { EditorUtility.CopySerialized(c, old); EditorUtility.SetDirty(old); return old; } AssetDatabase.CreateAsset(c, path); return c;
     }
 
+    // riding changes only: rewrites the eight graphs and leaves the scene as it is
+    public static string Graphs() { for (int i = 0; i < Slots; i++) RideGraph.Save("Ride" + i, R + "Graphs/Ride" + i + ".asset"); AssetDatabase.SaveAssets(); return "graphs written"; }
+    static void Twin(GameObject go, string id) { // sends the board's turn to the others; see RideGraph
+        var v = go.GetComponent<Variables>().declarations; var t = go.transform.Find("Twin") ?? go.transform.Find("AL_Twin" + id); if (!t) t = G(go.transform, "Twin", Vector3.zero); t.name = "AL_Twin" + id; t.gameObject.layer = RideGraph.RideLayer; Id(t);
+        var y = t.GetComponent<BSSyncedObject>(); if (!y) y = t.gameObject.AddComponent<BSSyncedObject>(); Set(y, ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", false), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", false)); v.Set("Twin", t); v.Set("TwinSync", y); EditorUtility.SetDirty(go.GetComponent<Variables>());
+    }
+    // adds the twins to a scene built before they existed, and leaves everything else alone
+    public static string Twins() {
+        int n = 0; var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) return "open " + ScenePath + " first"; foreach (var m in s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<ScriptMachine>(true)).Where(m => m.name.StartsWith("AL_Ride"))) { Twin(m.gameObject, m.name.Substring(7)); n++; }
+        EditorSceneManager.MarkSceneDirty(s); return n + " twins, saved " + EditorSceneManager.SaveScene(s);
+    }
     public static string All(bool import) {
         if (import) Import(); var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) s = EditorSceneManager.OpenScene(ScenePath);
         mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); course = JObject.Parse(File.ReadAllText("Assets/Alpspace/Village/course.json")); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json"));
@@ -108,7 +119,7 @@ public static class RideBuild {
         float z0 = 27; for (int i = 0; i < Slots; i++) {
             var id = "Ride" + i; float x = (i - (Slots - 1) / 2f) * 2f; var at = new Vector3(x, Snow(x, z0) + RideGraph.Hip + .04f, z0);
             var home = G(root, "Home" + i, at); var go = RideGraph.Frame("AL_" + id); go.transform.SetParent(root, false); go.transform.localPosition = at; Id(go.transform); var v = go.GetComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value);
-            var sync = go.AddComponent<BSSyncedObject>(); Set(sync, ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", false), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", true)); v.Set("Sync", sync); v.Set("Home", home);
+            var sync = go.AddComponent<BSSyncedObject>(); Set(sync, ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", false), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", true)); v.Set("Sync", sync); Twin(go, i.ToString()); v.Set("Home", home);
             var b = (Transform)v.Get("RigB"); foreach (var kind in new[] { "Board_", "Skis_" }) foreach (var n in new[] { "Free", "Trick", "Gold", "Race" }) { var t = Show(b, kind + n, kind + n, gear, new Vector3(0, -.85f, 0)); t.gameObject.SetActive(kind + n == "Board_Free"); }
             var sb = Chair(b, "AL_SeatB" + i, Board); var ss = Chair(b, "AL_SeatS" + i, Skis); v.Set("SeatB", sb); v.Set("SeatBT", sb.transform); v.Set("SeatS", ss); v.Set("SeatST", ss.transform); v.Set("Seat", sb); v.Set("SeatT", sb.transform);
             foreach (var k in v.Where(q => q.value == null || (q.value is UnityEngine.Object o && !o)).Select(q => q.name).ToArray()) throw new Exception(id + " lacks " + k);

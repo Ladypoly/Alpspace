@@ -3189,7 +3189,7 @@ ${rows("trick", big)}`);
   var HOME = { x: 0, y: 0.05, z: 4.5 };
   var SAVE = "alpspace.progress.v1";
   var HINTS = [
-    ["Stick: turn    Forward: tuck    Back: brake", "Hold A to crouch, let go to jump"],
+    ["Stick: turn    Forward: tuck    Back: brake", "Tap A: small jump    Hold A, let go: big jump"],
     ["In the air: stick spins and flips", "Let go of the stick and you land straight"],
     ["Grip in the air grabs the board. Trigger burns boost", "Full boost: grip + trigger in the air = special"]
   ];
@@ -3605,8 +3605,11 @@ ${text.join("\n")}`);
       trySpecial();
     }
     __name(grip, "grip");
+    let crouchAt = 0;
     function intents(i) {
-      const jumped = i.jump && !held?.jump, acted = i.action && !held?.action;
+      const jumped = i.jump && !held?.jump;
+      if (jumped) crouchAt = now();
+      const acted = i.action && !held?.action;
       held = i;
       stick = { x: i.turn, y: i.moveY };
       if (phase === "done" && jumped && now() - doneAt > 1500) {
@@ -3642,6 +3645,10 @@ ${text.join("\n")}`);
       }
       if (phase !== "ride") return;
       const s = (t - startAt) / 1e3;
+      if (held?.jump && st === 0) {
+        const load = Math.min(1, (t - crouchAt) / 620);
+        if (load > 0.25) world.buzz(0.08 + load * 0.42, 0.05);
+      }
       if (special && t >= special.until && !special.whole) {
         special.whole = true;
         void toRide("spspin", 0);
@@ -3747,7 +3754,7 @@ ${text.join("\n")}`);
       }
     };
     const storage = deviceStorage((reason) => console.warn(`Progress stays for this visit only: ${reason}`), (key) => console.warn(`Saved ${key} could not be read`));
-    const settings = { level: true, body: true, music: true, ...storage.read("alpspace.settings.v1") ?? {} };
+    const settings = { level: true, body: false, music: true, ...storage.read("alpspace.settings.v2") ?? {} };
     if (store.shared) {
       const link = wireSnapshots(scene, room, { tag: "alp:room", read: /* @__PURE__ */ __name(() => null, "read") });
       const builds = await wireBuilds(store, room, { buildsPath: "alp.builds", build: { id: "alpspace-1", version: "1", compatibility: 1, builtAt: 1 } });
@@ -3840,7 +3847,7 @@ ${text.join("\n")}`);
     const menu = radialMenu(Promise.resolve(true));
     const choice = /* @__PURE__ */ __name((label, key, then) => menu.add({ label, toggle: { on: settings[key] }, press(on) {
       settings[key] = on;
-      storage.write("alpspace.settings.v1", settings);
+      storage.write("alpspace.settings.v2", settings);
       then();
     } }), "choice");
     choice("Level view", "level", () => game.settings());
@@ -3851,7 +3858,7 @@ ${text.join("\n")}`);
     }, "music");
     if (world.has("Radio")) world.get("Radio").On("click", () => {
       settings.music = !settings.music;
-      storage.write("alpspace.settings.v1", settings);
+      storage.write("alpspace.settings.v2", settings);
       world.sound("click");
       music();
     });

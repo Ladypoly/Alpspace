@@ -32,7 +32,7 @@ const LOOK = { tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } };
 const HOME: P = { x: 0, y: .05, z: 4.5 };
 const SAVE = "alpspace.progress.v1";
 const HINTS = [
-    ["Stick: turn    Forward: tuck    Back: brake", "Hold A to crouch, let go to jump"],
+    ["Stick: turn    Forward: tuck    Back: brake", "Tap A: small jump    Hold A, let go: big jump"],
     ["In the air: stick spins and flips", "Let go of the stick and you land straight"],
     ["Grip in the air grabs the board. Trigger burns boost", "Full boost: grip + trigger in the air = special"],
 ];
@@ -254,9 +254,10 @@ export function makeGame(w: Wiring) {
         if (!inAir() || grabHand >= 0) return;
         asked = { hand, at: now() }; void toRide("hand", hand); trySpecial();
     }
+    let crouchAt = 0;
     // the kit's intents with either stick, so one hand is enough whichever it is
     function intents(i: ControlIntents) {
-        const jumped = i.jump && !held?.jump, acted = i.action && !held?.action; held = i; stick = { x: i.turn, y: i.moveY };
+        const jumped = i.jump && !held?.jump; if (jumped) crouchAt = now(); const acted = i.action && !held?.action; held = i; stick = { x: i.turn, y: i.moveY };
         if (phase === "done" && jumped && now() - doneAt > 1500) { void again(); return; }
         if (st === 2 && Math.abs(i.turn) > .5) railTurn = 90;
         mounts.steer(i);
@@ -274,6 +275,7 @@ export function makeGame(w: Wiring) {
         }
         if (phase !== "ride") return;
         const s = (t - startAt) / 1000;
+        if (held?.jump && st === 0) { const load = Math.min(1, (t - crouchAt) / 620); if (load > .25) world.buzz(.08 + load * .42, .05); } // the jump building up, felt in both hands
         if (special && t >= special.until && !special.whole) { special.whole = true; void toRide("spspin", 0); void toRide("spflip", 0); }
         if (endless && boost < .8) void toRide("boost", 1);
         if (st !== 0) scorer.hold(secs());
