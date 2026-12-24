@@ -1,0 +1,22 @@
+# Keep Unity YAML and code on LF even on Windows. Some .asset files are binary.
+* text=auto eol=lf
+
+*.fbx binary
+*.glb binary
+*.blend binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.psd binary
+*.exr binary
+*.hdr binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary
+*.dll binary
+*.zip binary
+LightingData.asset binary
+*_probes.asset binary
