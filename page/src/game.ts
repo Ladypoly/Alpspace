@@ -261,8 +261,10 @@ export function makeGame(w: Wiring) {
         grabs = []; grabbed = 0; launched = 0; rolled = 0; leaned = "none";
         if (phase === "ride" && !(quality === 0 && air < .3)) landed(result, quality);
     }
+    let rescued = -99, rescues = 0;
     function carryBack() {
-        const c = run.rescue(); carried = true; far = { z: c.position.z, at: secs() + 2 }; hud.pop("BACK ON TRACK", "", 1.5, 3);
+        rescues = secs() - rescued < 15 ? rescues + 1 : 0; rescued = secs();
+        const c = run.rescue(rescues); carried = true; far = { z: c.position.z, at: secs() + 2 }; hud.pop("BACK ON TRACK", "", 1.5, 3);
         for (const [k, v] of [["yaw", c.yaw], ["x", c.position.x + HUB.x], ["y", c.position.y + HUB.y + 1.6], ["z", c.position.z + HUB.z], ["goto", 1]] as const) void toRide(k, v);
     }
     function hear(text: string) {

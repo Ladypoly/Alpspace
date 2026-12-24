@@ -93,6 +93,7 @@ test("far off the line misses gates, being carried misses too, and rescue goes o
     c.line.slice(0, 200).forEach(([x, y, z]) => run.move({ x: x + 60, y, z }));
     assert.ok(run.missed > 0);
     assert.ok(run.rescue().position.z > run.last!.z);
+    assert.ok(run.rescue(1).position.z > run.rescue().position.z + 25, "the second rescue in a row goes past the spot");
 });
 test("a rider who fell through the world is carried back, one in a big jump is not", () => {
     const point = ([x, y, z]: number[]) => ({ x, y, z });

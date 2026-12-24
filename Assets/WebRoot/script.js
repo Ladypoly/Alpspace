@@ -3077,10 +3077,11 @@ ${rows("trick", big)}</size>`);
       const [x, y] = line.reduce((best, p) => Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best, line[0]);
       return at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
     }
-    // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill
-    rescue() {
+    // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
+    // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
+    rescue(again = 0) {
       const z = this.last?.z ?? 0, { line } = this.course;
-      for (let i = line.findIndex((p) => p[2] > z + 15); i >= 0 && i + 6 < line.length; i++) {
+      for (let i = line.findIndex((p) => p[2] > z + 15 + 35 * Math.min(again, 3)); i >= 0 && i + 6 < line.length; i++) {
         const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
         if (y - y2 > 0 && y - y2 < (to - at) * 1.1) return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
       }
@@ -4044,8 +4045,11 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
       if (phase === "ride" && !(quality === 0 && air < 0.3)) landed(result, quality);
     }
     __name(touchdown, "touchdown");
+    let rescued = -99, rescues = 0;
     function carryBack() {
-      const c = run.rescue();
+      rescues = secs() - rescued < 15 ? rescues + 1 : 0;
+      rescued = secs();
+      const c = run.rescue(rescues);
       carried = true;
       far2 = { z: c.position.z, at: secs() + 2 };
       hud.pop("BACK ON TRACK", "", 1.5, 3);
