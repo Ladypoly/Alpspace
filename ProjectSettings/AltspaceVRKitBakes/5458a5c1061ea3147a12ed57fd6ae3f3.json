@@ -1,73 +1,9 @@
 {
     "lightmaps": [
-        "file:6d692d518308a3ae1056697b66b704a4",
-        "file:0bf1c684b97a50187dc317ce508dcad8",
-        "file:daf62aaf5e39ec8ba75aea4f112d0392",
-        "file:d00221fcc160ea199b75fbf125d0419e",
-        "file:2194eee6a80707a6791705c51c8952c3",
-        "file:f9b367e43794e427899276228e952163",
-        "file:8214e4e6627bcc589ef3f297f255895f",
-        "file:3c87277c5ed64a182cffc2173940be1a",
-        "file:b5dbbc4db03367eca40e4a3ee276c452",
-        "file:da88b7ae5669d61a358dd60d21c69248",
-        "file:b5258efcb025e21fef3822d94d5099d9",
-        "file:c7b7f06b56a2ecfdfc2ed6eee569c099",
-        "file:24408b6d64cc5c3462d190421e224b9c",
-        "file:439794b0130406c65158666c12ab2c58",
-        "file:7a28aa3147ef13540fc37f31593dd543",
-        "file:e1d1a11f025a64eac9490e551b47549a",
-        "file:f72ff942df03fa2ed7187cfdc6f326d4",
-        "file:568507da442e8bd59c3aff68b9ca071f",
-        "file:ee8fe80d4562e137d0b5a6f382d97356",
-        "file:ca5c7b7a05c31e9577ee062ee7b02118",
-        "file:07474201686543a363ee7af347f82349",
-        "file:92a2a108bd3e9d493dc7ebcba7aa6bab",
-        "file:c1fd40c40bb8e985228cae939159d8de",
-        "file:7a5d67932d33a6848c1ca3b222959554",
-        "file:4d6c67a044cfad9ae6737135f6e73d16",
-        "file:b5c672f1b9d8ff51e290375c4045fd6f",
-        "file:daa928cc9670ceb6d24c7c209bd3d5e9",
-        "file:4349507bcfac9dbcf45c0f0b76750535",
-        "file:4f0b6e44c35e9a1a482735d07c43dbe3",
-        "file:a38fc18a734809ae67fdf2ad82a2fece",
-        "file:8367ba3cb631e5bd6013354134ca3cef",
-        "file:2e389ac21746ad2ce19686d7b7a4a28f",
-        "file:2e3cc2bd07751be9e748f172e70c0c42",
-        "file:81d6a520624fd66ce46d153141ab32b3",
-        "file:97c366be0f8a16b38d51dab017246ff4",
-        "file:ca2080e5e37f541b976428796695514c",
-        "file:4ea5e669e3c73c3ef37ce85903288e97",
-        "file:9f7744ea5aeab11dcc43fd19cf1d1b9d",
-        "file:e59c33e707e1d4d71135aabfd5314476",
-        "file:1d5d1ae20e4e7567b727c372fcb2506e",
-        "file:f34a6c18cce7a389d5ac2a9eb7cc3ba1",
-        "file:0ed49de5cd69168498d1c814cce4d1db",
-        "file:842e774f8795adb622ee8e46e4d1be6f",
-        "file:5d58ae09abde46730c24284e5c55eb6b",
-        "file:eeafdfb396a7af09dc17b2d3641fe664",
-        "file:f9cc09732263d7e1c7508a41d0163dab",
-        "file:bb859d89b518ad0aa121b24a8da4dc59",
-        "file:51b21318bba4043dea944edcdd2f67ca",
-        "file:07d1b26f94e88d1278a7bc04a7edfb7d",
-        "file:fc244059556e966bd1fcdcf561000fb4",
-        "file:92e1be7edfc0e35d1ced3b87d13ed04e",
-        "file:5e2aec80e73b812be73509ab0c9e40c5",
-        "file:322da366efe8a82ae8eb7c8dae47523d",
-        "file:b2639c4e34a12877c8ced86e68660efa",
-        "file:807f062f7119ecb5ba2eda53169d2748",
-        "file:fb54f56a150c387fc5858ddcade04b73",
-        "file:6d4a390fa4e77b7c57d2359a3c606c20",
-        "file:a9c0d802c71a6aac7e34075014223b36",
-        "file:1181d3da261f06858bb4adfcbb59a542",
-        "file:318411c37e9024fdd4351102af6048ab",
-        "file:89578baf2cc00dca9e247224b1cdecb5",
-        "file:eb2856600d39bada12628550191d2e6a",
-        "file:085d4ddc2f87a1a5a5a272aca41cb9b4",
-        "file:2a9cbf8371d7c70661c5871fd671470c",
-        "file:73b601ef208914fd749414d0220a0293",
-        "file:ac6ccb747811d0a9a30d1904c193916c",
-        "file:b065a8c1a313ea079854ef2ba36d8193",
-        "file:768b748619563c24b104df92d38aa6a1"
+        "file:5db85240332756e74021dcb40e3436f9",
+        "file:dcb6c8569a85cc8afda4546203ab67e0",
+        "file:39015a6dda650209ec2fe41eeac3a307",
+        "file:ae44f71466c83b6c8bcf87b80fc8b3fa"
     ],
     "baked": [
         {
@@ -195,116 +131,28 @@
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_05 6508"
         },
         {
-            "path": "Village/Rocks/Rocks_06",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_06 8569"
-        },
-        {
-            "path": "Village/Rocks/Rocks_07",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_07 4125"
-        },
-        {
             "path": "Village/Rocks/Rocks_08",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_08 6991"
-        },
-        {
-            "path": "Village/Rocks/Rocks_09",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_09 9026"
-        },
-        {
-            "path": "Village/Rocks/Rocks_10",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 6473"
-        },
-        {
-            "path": "Village/Rocks/Rocks_11",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_11 3477"
-        },
-        {
-            "path": "Village/Rocks/Rocks_12",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 4734"
         },
         {
             "path": "Village/Rocks/Rocks_13",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_13 8226"
         },
         {
-            "path": "Village/Rocks/Rocks_14",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_14 5731"
-        },
-        {
-            "path": "Village/Rocks/Rocks_15",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 6226"
-        },
-        {
-            "path": "Village/Rocks/Rocks_16",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 7989"
-        },
-        {
-            "path": "Village/Rocks/Rocks_17",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_17 5580"
-        },
-        {
-            "path": "Village/Rocks/Rocks_18",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_18 6643"
-        },
-        {
             "path": "Village/Rocks/Rocks_19",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_19 7273"
-        },
-        {
-            "path": "Village/Rocks/Rocks_20",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_20 5910"
-        },
-        {
-            "path": "Village/Rocks/Rocks_21",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_21 4368"
-        },
-        {
-            "path": "Village/Rocks/Rocks_22",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_22 2461"
-        },
-        {
-            "path": "Village/Rocks/Rocks_23",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_23 2421"
-        },
-        {
-            "path": "Village/Rocks/Rocks_24",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_24 3508"
         },
         {
             "path": "Village/Props/Props_00",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_00 6851"
         },
         {
-            "path": "Village/Props/Props_01",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_01 1976"
-        },
-        {
-            "path": "Village/Props/Props_02",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_02 8989"
-        },
-        {
             "path": "Village/Props/Props_03",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_03 13871"
         },
         {
-            "path": "Village/Props/Props_04",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 13564"
-        },
-        {
-            "path": "Village/Props/Props_05",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_05 5966"
-        },
-        {
             "path": "Village/Props/Props_06",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_06 12809"
-        },
-        {
-            "path": "Village/Props/Props_07",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_07 3324"
-        },
-        {
-            "path": "Village/Props/Props_08",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_08 7324"
         },
         {
             "path": "Village/Props/Props_09",
@@ -315,56 +163,16 @@
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_10 32112"
         },
         {
-            "path": "Village/Props/Props_11",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_11 45951"
-        },
-        {
             "path": "Village/Props/Props_12",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_12 43633"
-        },
-        {
-            "path": "Village/Props/Props_13",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_13 8048"
         },
         {
             "path": "Village/Props/Props_14",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_14 21904"
         },
         {
-            "path": "Village/Props/Props_15",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_15 14804"
-        },
-        {
-            "path": "Village/Props/Props_16",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_16 13441"
-        },
-        {
-            "path": "Village/Props/Props_17",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_17 3436"
-        },
-        {
-            "path": "Village/Props/Props_18",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_18 1480"
-        },
-        {
             "path": "Village/Props/Props_19",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_19 1066"
-        },
-        {
-            "path": "Village/Props/Props_20",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_20 200"
-        },
-        {
-            "path": "Village/Props/Props_22",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_22 520"
-        },
-        {
-            "path": "Village/Props/Props_23",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_23 26204"
-        },
-        {
-            "path": "Village/Props/Props_24",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_24 64539"
         },
         {
             "path": "Village/Trees/Trees_00",
@@ -399,80 +207,12 @@
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_07 2388"
         },
         {
-            "path": "Village/Trees/Trees_08",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 2052"
-        },
-        {
-            "path": "Village/Trees/Trees_09",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 2340"
-        },
-        {
             "path": "Village/Trees/Trees_10",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_10 1272"
         },
         {
-            "path": "Village/Trees/Trees_11",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_11 1224"
-        },
-        {
-            "path": "Village/Trees/Trees_12",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_12 1080"
-        },
-        {
-            "path": "Village/Trees/Trees_13",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 2100"
-        },
-        {
-            "path": "Village/Trees/Trees_14",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 2700"
-        },
-        {
-            "path": "Village/Trees/Trees_15",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 1872"
-        },
-        {
-            "path": "Village/Trees/Trees_16",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 1548"
-        },
-        {
-            "path": "Village/Trees/Trees_17",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 1200"
-        },
-        {
-            "path": "Village/Trees/Trees_18",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 780"
-        },
-        {
-            "path": "Village/Trees/Trees_19",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1056"
-        },
-        {
-            "path": "Village/Trees/Trees_20",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 1104"
-        },
-        {
-            "path": "Village/Trees/Trees_21",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 1932"
-        },
-        {
-            "path": "Village/Trees/Trees_22",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1512"
-        },
-        {
             "path": "Village/Trees/Trees_23",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_23 1524"
-        },
-        {
-            "path": "Village/Trees/Trees_24",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_24 960"
-        },
-        {
-            "path": "Village/Basalt/Basalt_03",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_03 1192"
-        },
-        {
-            "path": "Village/Basalt/Basalt_04",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_04 5896"
         },
         {
             "path": "Village/Basalt/Basalt_08",
@@ -483,14 +223,6 @@
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_13 1688"
         },
         {
-            "path": "Village/Basalt/Basalt_14",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_14 228"
-        },
-        {
-            "path": "Village/Basalt/Basalt_16",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_16 4608"
-        },
-        {
             "path": "Village/Basalt/Basalt_17",
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_17 11892"
         },
@@ -499,220 +231,208 @@
             "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_18 2948"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Boards",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Boards 4940"
+            "path": "Village/AL_OutOfSight/Basalt_03",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_03 1192"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Embers",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Embers 818"
+            "path": "Village/AL_OutOfSight/Basalt_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_04 5896"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Fur",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Fur 819"
+            "path": "Village/AL_OutOfSight/Basalt_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_14 228"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Props",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Props 318"
+            "path": "Village/AL_OutOfSight/Basalt_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_16 4608"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Soft",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Soft 4632"
+            "path": "Village/AL_OutOfSight/Props_01",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_01 1976"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Stone",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Stone 10022"
+            "path": "Village/AL_OutOfSight/Props_02",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_02 8989"
         },
         {
-            "path": "Hub/HutCorner/HutCorner_Timber",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutCorner_Timber 4613"
+            "path": "Village/AL_OutOfSight/Props_04",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 13564"
         },
         {
-            "path": "Hub/HutRoom/HutRoom_Boards",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutRoom_Boards_Rest 10670"
+            "path": "Village/AL_OutOfSight/Props_05",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_05 5966"
         },
         {
-            "path": "Hub/HutRoom/HutRoom_Props",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutRoom_Props_Rest 541"
+            "path": "Village/AL_OutOfSight/Props_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_07 3324"
         },
         {
-            "path": "Hub/HutRoom/HutRoom_Soft",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutRoom_Soft 3616"
+            "path": "Village/AL_OutOfSight/Props_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_08 7324"
         },
         {
-            "path": "Hub/HutRoom/HutRoom_Stone",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutRoom_Stone_Rest 17592"
+            "path": "Village/AL_OutOfSight/Props_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_11 45951"
         },
         {
-            "path": "Hub/HutRoom/HutRoom_Timber",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutRoom_Timber 6773"
+            "path": "Village/AL_OutOfSight/Props_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_13 8048"
         },
         {
-            "path": "Hub/HutYard/HutYard_Boards",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Boards 3552"
+            "path": "Village/AL_OutOfSight/Props_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_15 14804"
         },
         {
-            "path": "Hub/HutYard/HutYard_Props",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Props 4650"
+            "path": "Village/AL_OutOfSight/Props_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_16 13441"
         },
         {
-            "path": "Hub/HutYard/HutYard_Snow",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Snow 2211"
+            "path": "Village/AL_OutOfSight/Props_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_17 3436"
         },
         {
-            "path": "Hub/HutYard/HutYard_Stone",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Stone 5391"
+            "path": "Village/AL_OutOfSight/Props_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_18 1480"
         },
         {
-            "path": "Hub/HutYard/HutYard_Sway",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Sway 738"
+            "path": "Village/AL_OutOfSight/Props_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_20 200"
         },
         {
-            "path": "Hub/HutYard/HutYard_Timber",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutYard_Timber 3434"
+            "path": "Village/AL_OutOfSight/Props_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_22 520"
         },
         {
-            "path": "Hub/HutOuter/HutOuter_Snow",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutOuter_Snow 2226"
+            "path": "Village/AL_OutOfSight/Props_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_23 26204"
         },
         {
-            "path": "Hub/HutOuter/HutOuter_Stone",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutOuter_Stone 3267"
+            "path": "Village/AL_OutOfSight/Props_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_24 64539"
         },
         {
-            "path": "Hub/HutOuter/HutOuter_Timber",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutOuter_Timber 5103"
+            "path": "Village/AL_OutOfSight/Rocks_06",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_06 8569"
         },
         {
-            "path": "Hub/HutToys/HutToyMug/Body",
-            "state": "5.85 560.97 -1262.72 0.000 -0.966 0.000 0.259 1.00 1.00 1.00 mesh HutToyMug 145"
+            "path": "Village/AL_OutOfSight/Rocks_07",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_07 4125"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneRed/Body",
-            "state": "3.22 560.80 -1257.10 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutToyStoneRed 162"
+            "path": "Village/AL_OutOfSight/Rocks_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_09 9026"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneRed_2/Body",
-            "state": "3.22 560.80 -1256.97 0.000 -0.174 0.000 0.985 1.00 1.00 1.00 mesh HutToyStoneRed 162"
+            "path": "Village/AL_OutOfSight/Rocks_10",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 6473"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneRed_3/Body",
-            "state": "3.38 560.80 -1257.10 0.000 -0.342 0.000 0.940 1.00 1.00 1.00 mesh HutToyStoneRed 162"
+            "path": "Village/AL_OutOfSight/Rocks_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_11 3477"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneRed_4/Body",
-            "state": "3.38 560.80 -1256.97 0.000 -0.500 0.000 0.866 1.00 1.00 1.00 mesh HutToyStoneRed 162"
+            "path": "Village/AL_OutOfSight/Rocks_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 4734"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneBlue/Body",
-            "state": "3.22 560.80 -1256.82 0.000 0.985 0.000 0.174 1.00 1.00 1.00 mesh HutToyStoneBlue 162"
+            "path": "Village/AL_OutOfSight/Rocks_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_14 5731"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneBlue_2/Body",
-            "state": "3.22 560.80 -1256.69 0.000 -0.994 0.000 0.113 1.00 1.00 1.00 mesh HutToyStoneBlue 162"
+            "path": "Village/AL_OutOfSight/Rocks_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 6226"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneBlue_3/Body",
-            "state": "3.38 560.80 -1256.82 0.000 -0.921 0.000 0.391 1.00 1.00 1.00 mesh HutToyStoneBlue 162"
+            "path": "Village/AL_OutOfSight/Rocks_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 7989"
         },
         {
-            "path": "Hub/HutToys/HutToyStoneBlue_4/Body",
-            "state": "3.38 560.80 -1256.69 0.000 -0.772 0.000 0.636 1.00 1.00 1.00 mesh HutToyStoneBlue 162"
+            "path": "Village/AL_OutOfSight/Rocks_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_17 5580"
         },
         {
-            "path": "Hub/HutToys/HutToyButtonNext/Body",
-            "state": "-8.46 560.89 -1252.75 0.000 -0.707 0.000 0.707 1.00 1.00 1.00 mesh HutToyButtonNext 102"
+            "path": "Village/AL_OutOfSight/Rocks_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_18 6643"
         },
         {
-            "path": "Hub/HutToys/HutToyButtonLouder/Body",
-            "state": "-8.46 560.89 -1252.66 0.000 -0.707 0.000 0.707 1.00 1.00 1.00 mesh HutToyButtonLouder 102"
+            "path": "Village/AL_OutOfSight/Rocks_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_20 5910"
         },
         {
-            "path": "Hub/HutToys/HutToyButtonQuieter/Body",
-            "state": "-8.46 560.89 -1252.57 0.000 -0.707 0.000 0.707 1.00 1.00 1.00 mesh HutToyButtonQuieter 102"
+            "path": "Village/AL_OutOfSight/Rocks_21",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_21 4368"
         },
         {
-            "path": "Hub/HutToys/HutToyMedalGold/Body",
-            "state": "-0.32 561.46 -1264.39 0.000 1.000 0.000 0.000 1.00 1.00 1.00 mesh HutToyMedalGold 167"
+            "path": "Village/AL_OutOfSight/Rocks_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_22 2461"
         },
         {
-            "path": "Hub/HutToys/HutToyMedalSilver/Body",
-            "state": "0.00 561.46 -1264.39 0.000 1.000 0.000 0.000 1.00 1.00 1.00 mesh HutToyMedalSilver 167"
+            "path": "Village/AL_OutOfSight/Rocks_23",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_23 2421"
         },
         {
-            "path": "Hub/HutToys/HutToyMedalBronze/Body",
-            "state": "0.32 561.46 -1264.39 0.000 1.000 0.000 0.000 1.00 1.00 1.00 mesh HutToyMedalBronze 167"
+            "path": "Village/AL_OutOfSight/Rocks_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_24 3508"
         },
         {
-            "path": "Hub/HutToys/HutToySnowball/Body",
-            "state": "3.00 560.59 -1245.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutToySnowball 78"
+            "path": "Village/AL_OutOfSight/Trees_08",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 2052"
         },
         {
-            "path": "Hub/HutToys/HutToySnowball_2/Body",
-            "state": "3.11 560.59 -1244.80 0.000 -0.574 0.000 0.819 1.00 1.00 1.00 mesh HutToySnowball 78"
+            "path": "Village/AL_OutOfSight/Trees_09",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 2340"
         },
         {
-            "path": "Hub/HutToys/HutToySnowball_3/Body",
-            "state": "3.02 560.60 -1244.40 0.000 -0.940 0.000 0.342 1.00 1.00 1.00 mesh HutToySnowball 78"
+            "path": "Village/AL_OutOfSight/Trees_11",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_11 1224"
         },
         {
-            "path": "Hub/HutToys/HutToySnowball_4/Body",
-            "state": "3.12 560.59 -1244.08 0.000 0.966 0.000 0.259 1.00 1.00 1.00 mesh HutToySnowball 78"
+            "path": "Village/AL_OutOfSight/Trees_12",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_12 1080"
         },
         {
-            "path": "Hub/HutToys/HutToyBell/Body",
-            "state": "-3.05 562.01 -1239.95 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutToyBell 450"
+            "path": "Village/AL_OutOfSight/Trees_13",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 2100"
         },
         {
-            "path": "Hub/HutToys/HutToyBellRope/Body",
-            "state": "-3.05 561.70 -1239.95 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutToyBellRope 108"
+            "path": "Village/AL_OutOfSight/Trees_14",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 2700"
         },
         {
-            "path": "Hub/HutToys/HutToyGong/Body",
-            "state": "3.05 561.91 -1239.95 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutToyGong 362"
+            "path": "Village/AL_OutOfSight/Trees_15",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 1872"
         },
         {
-            "path": "Hub/HutToys/HutToyStick_Boards/Body",
-            "state": "-6.16 560.69 -1245.97 0.000 0.976 0.000 0.216 1.00 1.00 1.00 mesh HutToyStick_Boards 50"
+            "path": "Village/AL_OutOfSight/Trees_16",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 1548"
         },
         {
-            "path": "Hub/HutToys/HutToyStick_Boards_2/Body",
-            "state": "-6.25 560.71 -1245.87 0.000 0.883 0.000 0.469 1.00 1.00 1.00 mesh HutToyStick_Boards 50"
+            "path": "Village/AL_OutOfSight/Trees_17",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 1200"
         },
         {
-            "path": "Hub/HutToys/HutToyStick_Stone/Body",
-            "state": "-6.16 560.69 -1245.97 0.000 0.976 0.000 0.216 1.00 1.00 1.00 mesh HutToyStick_Stone 50"
+            "path": "Village/AL_OutOfSight/Trees_18",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 780"
         },
         {
-            "path": "Hub/HutToys/HutToyStick_Stone_2/Body",
-            "state": "-6.25 560.71 -1245.87 0.000 0.883 0.000 0.469 1.00 1.00 1.00 mesh HutToyStick_Stone 50"
+            "path": "Village/AL_OutOfSight/Trees_19",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1056"
         },
         {
-            "path": "Hub/HutToys/HutToyLog/Body",
-            "state": "-6.84 560.06 -1245.46 0.000 0.026 0.000 1.000 1.00 1.00 1.00 mesh HutToyLog 45"
+            "path": "Village/AL_OutOfSight/Trees_20",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 1104"
         },
         {
-            "path": "Hub/HutToys/HutToyLog_2/Body",
-            "state": "-6.84 560.06 -1245.32 0.000 1.000 0.000 0.009 1.00 1.00 1.00 mesh HutToyLog 45"
+            "path": "Village/AL_OutOfSight/Trees_21",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 1932"
         },
         {
-            "path": "Hub/HutToys/HutToyLog_3/Body",
-            "state": "-6.84 560.17 -1245.39 0.000 -0.044 0.000 0.999 1.00 1.00 1.00 mesh HutToyLog 45"
+            "path": "Village/AL_OutOfSight/Trees_22",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1512"
         },
         {
-            "path": "Hub/HutMap/TableMap",
-            "state": "0.00 560.81 -1257.60 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh TableMap 3558"
-        },
-        {
-            "path": "Hub/HutTable/HutTableKeys_Stone",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutTableKeys_Stone 2129"
-        },
-        {
-            "path": "Hub/HutTable/HutTableKeys_Timber",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutTableKeys_Timber 670"
-        },
-        {
-            "path": "Hub/HutTable/HutTableName",
-            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh HutTableName 30"
+            "path": "Village/AL_OutOfSight/Trees_24",
+            "state": "0.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_24 960"
         }
     ]
 }

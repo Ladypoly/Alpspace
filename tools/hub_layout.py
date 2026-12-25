@@ -99,7 +99,16 @@ def solids():
     return s
 
 # riding gear on the rack: (name, height of centre, z, width, length, spacing); four boards, then four ski pairs
-GEAR = [(f'board{i}', 1.15, round(-6.515 + .56 * i, 3), .30, 1.62, .56) for i in range(4)] + [(f'skis{i}', 1.17, round(-4.005 + .54 * i, 3), .32, 1.75, .54) for i in range(4)]
+GEAR_X = 8.877      # their backs touch the padded rails, their tails stand on the ledge
+GEAR = [(f'board{i}', 1.08, round(-6.515 + .56 * i, 3), .30, 1.62, .56) for i in range(4)] + [(f'skis{i}', 1.16, round(-4.005 + .54 * i, 3), .32, 1.75, .54) for i in range(4)]
+
+# the winners' podium on the terrace, its front to the hut's door side (-x). Steps: (place, sideways, width, height), sideways along -z
+PODIUM = (8.05, 5.0); POD_D = .94
+POD_STEPS = ((1, 0.0, .98, .62), (2, -.97, .94, .42), (3, .97, .94, .28))
+POD_LOGS = ((4, -2.02, .02, .15), (5, 2.02, .02, .13), (6, -2.72, -.42, .11))      # (place, sideways, forward, height) of the three stumps beside it
+def podium_spots():
+    x, z = PODIUM; out = [(p, x, h, z - s) for p, s, w, h in POD_STEPS] + [(p, x - f, h + .015, z - s) for p, s, f, h in POD_LOGS]
+    return sorted(out)
 
 def layout():
     V = lambda *a: [round(float(v), 3) for v in a]
@@ -116,7 +125,7 @@ def layout():
         'trophyShelf': dict(position=V(0, 1.12, -14.36), forward=FW, width=1.9, height=1.3, depth=.32),
         'rackSnowboard': dict(position=V(8.62, 1.15, -5.6), forward=LT, width=2.4, height=2.0),
         'rackSkis': dict(position=V(8.62, 1.15, -3.1), forward=LT, width=2.0, height=2.0),
-        'gearMounts': [dict(name=n, position=V(8.74, y, z), forward=LT, spacing=s, label=dict(position=V(8.655, .2, z), forward=LT, width=.42, height=.13)) for n, y, z, w, l, s in GEAR],
+        'gearMounts': [dict(name=n, position=V(GEAR_X, y, z), forward=LT, spacing=s, label=dict(position=V(8.655, .2, z), forward=LT, width=.42, height=.13)) for n, y, z, w, l, s in GEAR],
         'fire': dict(position=V(FIRE[0], .55, FIRE[1]), radius=.55),
         'fireBowl': dict(position=V(BOWL[0], .62, BOWL[1]), radius=.38),
         'chimneyTop': dict(position=V(FIRE[0], 9.6, FIRE[1])),
@@ -124,6 +133,7 @@ def layout():
         'slopeStart': dict(position=V(0, -.6, 22), forward=FW, width=17.0),
         'stringLights': bulbs(STRINGS_IN) + bulbs(STRINGS_OUT),
         'summitFrontEdge': [V(x, snow_y(x, 22), 22) for x in range(-22, 23, 2)],
+        'podium': [dict(place=p, position=V(x, y, z), forward=LT) for p, x, y, z in podium_spots()],
         'solids': solids()}
     for k, x in GATES.items(): L[k] = dict(position=V(x, 0, GATE_Z), forward=BK, padSize=V(2.6, 2.4), clearWidth=2.7, clearHeight=2.6, mode=k[4:].lower())
     return L

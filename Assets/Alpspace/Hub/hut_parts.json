@@ -26,114 +26,13 @@
   "HutYard_Stone": "HutStoneOut",
   "HutYard_Timber": "HutTimberOut",
   "HutYard_Sway": "HutCloth",
-  "HutToyMug": "HutStoneToy",
-  "HutToyStoneRed": "HutStoneToy",
-  "HutToyStoneBlue": "HutStoneToy",
-  "HutToyButtonNext": "HutStoneToy",
-  "HutToyButtonLouder": "HutStoneToy",
-  "HutToyButtonQuieter": "HutStoneToy",
   "HutToyMedalGold": "HutStoneToy",
   "HutToyMedalSilver": "HutStoneToy",
   "HutToyMedalBronze": "HutStoneToy",
   "HutToySnowball": "HutPropsToyOut",
-  "HutToyBell": "HutStoneToyOut",
-  "HutToyBellRope": "HutSoftToyOut",
-  "HutToyGong": "HutStoneToyOut",
-  "HutToyStick_Boards": "HutBoardsToyOut",
-  "HutToyStick_Stone": "HutStoneToyOut",
   "HutToyLog": "HutTimberToyOut"
  },
  "toys": [
-  {
-   "name": "HutToyMug",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [5.845, 0.969, -12.72],
-     "rotY": -150
-    }
-   ]
-  },
-  {
-   "name": "HutToyStoneRed",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [3.22, 0.802, -7.1],
-     "rotY": 0
-    },
-    {
-     "position": [3.22, 0.802, -6.97],
-     "rotY": -20
-    },
-    {
-     "position": [3.38, 0.802, -7.1],
-     "rotY": -40
-    },
-    {
-     "position": [3.38, 0.802, -6.97],
-     "rotY": -60
-    }
-   ]
-  },
-  {
-   "name": "HutToyStoneBlue",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [3.22, 0.802, -6.82],
-     "rotY": -200
-    },
-    {
-     "position": [3.22, 0.802, -6.69],
-     "rotY": -167
-    },
-    {
-     "position": [3.38, 0.802, -6.82],
-     "rotY": -134
-    },
-    {
-     "position": [3.38, 0.802, -6.69],
-     "rotY": -101
-    }
-   ]
-  },
-  {
-   "name": "HutToyButtonNext",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [-8.459, 0.885, -2.75],
-     "rotY": -90
-    }
-   ]
-  },
-  {
-   "name": "HutToyButtonLouder",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [-8.459, 0.885, -2.66],
-     "rotY": -90
-    }
-   ]
-  },
-  {
-   "name": "HutToyButtonQuieter",
-   "material": "HutStoneToy",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [-8.459, 0.885, -2.57],
-     "rotY": -90
-    }
-   ]
-  },
   {
    "name": "HutToyMedalGold",
    "material": "HutStoneToy",
@@ -191,69 +90,6 @@
    ]
   },
   {
-   "name": "HutToyBell",
-   "material": "HutStoneToyOut",
-   "cullDistance": 15,
-   "places": [
-    {
-     "position": [-3.05, 2.005, 10.05],
-     "rotY": 0
-    }
-   ]
-  },
-  {
-   "name": "HutToyBellRope",
-   "material": "HutSoftToyOut",
-   "cullDistance": 15,
-   "places": [
-    {
-     "position": [-3.05, 1.7, 10.05],
-     "rotY": 0
-    }
-   ]
-  },
-  {
-   "name": "HutToyGong",
-   "material": "HutStoneToyOut",
-   "cullDistance": 15,
-   "places": [
-    {
-     "position": [3.05, 1.905, 10.05],
-     "rotY": 0
-    }
-   ]
-  },
-  {
-   "name": "HutToyStick_Boards",
-   "material": "HutBoardsToyOut",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [-6.1605, 0.693, 4.0327],
-     "rotY": -205
-    },
-    {
-     "position": [-6.2473, 0.713, 4.1344],
-     "rotY": -236
-    }
-   ]
-  },
-  {
-   "name": "HutToyStick_Stone",
-   "material": "HutStoneToyOut",
-   "cullDistance": 8,
-   "places": [
-    {
-     "position": [-6.1605, 0.693, 4.0327],
-     "rotY": -205
-    },
-    {
-     "position": [-6.2473, 0.713, 4.1344],
-     "rotY": -236
-    }
-   ]
-  },
-  {
    "name": "HutToyLog",
    "material": "HutTimberToyOut",
    "cullDistance": 8,
@@ -293,6 +129,11 @@
    "jukebox",
    [-8.72, 0.78, -2.66],
    [0.5, 1.56, 0.9]
+  ],
+  [
+   "jukebox_desk",
+   [-8.36, 0.8, -2.66],
+   [0.24, 0.2, 0.68]
   ],
   [
    "drying_rack",

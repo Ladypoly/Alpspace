@@ -1,4 +1,4 @@
-"""The hut's moving pieces, each a mesh of its own round its pivot: what turns, hangs or is picked up in step 3. Used by hub_hut.py.
+"""The hut's moving pieces, each a mesh of its own round its pivot: decoration that hangs or lies about, and the shapes of the stones, bell, rope and gong that tools/hub_play.py makes playable. Used by hub_hut.py.
 build() gives name -> (parts, place, turn in degrees, outdoors). Not static, no lightmap: their light is a pair of colours in the material."""
 import math
 import hub_corner as K, hub_layout as L, hub_room as RM, hub_yard as Y
@@ -22,25 +22,15 @@ def rope():
 def gong():
     """Bronze disc with a beaten boss, pivot on the line its two cords hang from."""
     z = -.42; d = lambda s: lathe([(.335, 0), (.332, .020), (.318, .026), (.13, .020), (.112, .046), (0, .058)] if s > 0 else [(.335, 0), (.320, .016), (0, .012)], 30.0).rot('X', 90 * s).mv(0, 0, z); q = [M_(d(1), 1, (1.0, .86, .72), ang=35, k=1.6), M_(d(-1), 2, (.8, .70, .60), ang=35, k=1.6)]; return q + [M_(tube([(s * .17, 0, 0), (s * .165, 0, z + .285)], .006, 4, (False, False), up=(0, 1, 0)), 1, .8, 'black', .2) for s in (-1, 1)]
-def stick():
-    """Peeled hazel stick with a toasted marshmallow, pivot in the hand; it points along +x."""
-    return [to(tube([(-.10, 0, 0), (.25, .008, .004), (.62, -.004, 0), (.86, 0, .004)], lambda t: .0085 - .0045 * t, 6), 'plank', 'window', 3, ang=60).tint(1.25), to(lathe([(.017, 0), (.0195, .006), (.0195, .030), (.016, .036), (0, .037)], 10).rot('Y', 90).mv(.825, 0, .004), 'enamel', 'window', 1, k=80, ang=60).tint(1.15, 1.02, .82, a=.15), to(lathe([(0, 0), (.017, 0)], 10).rot('Y', 90).mv(.825, 0, .004), 'enamel', 'window', 1, k=80).tint(.75, .46, .22, a=.15)]
 def log(s): r = (.062, .055, .068)[s]; return [roundlog((-.21, 0, 0), (.21, 0, 0), r, 'bark', f'tl{s}', 9, .25, caps=(True, True), wob=.06, end='end_log')]
-def button(T): return [E_(lathe([(.026, 0), (.026, .010), (.022, .016), (0, .018)], 14).rot('X', 90), T, 1, .9), M_(lathe([(.031, 0), (.031, .005), (.026, .006)], 14).rot('X', 90), 1)]
 def medal(T, rib):
     """Medal on its ribbon, pivot at the hook."""
     q = to(sheet(lambda u, v: ((u - .5) * .034, -.004 - .003 * v, -.15 * v), 1, 1, .0015), 'enamel', 'window', 1, k=60).tint(*rib, a=.1); return [q] + [M_(lathe([(.032, 0), (.0285, .0036), (0, .0032)], 22.0).rot('X', 90 * s).mv(0, -.0065, -.178), s + 2, tuple(1.25 * c for c in T), k=.8, a=.80, reg='metal') for s in (1, -1)] + [M_(Part([V(x, -.0104, z - .178) for x, z in ((-.021, -.011), (-.005, .012), (.003, .001), (.009, .007), (.021, -.011))], [[0, 4, 2, 1], [2, 4, 3]]).boxuv(), 5, tuple(.36 * c for c in T), k=.8, a=.6, reg='metal')]
 def build():
     """name -> (parts, places [(x, y, z, turn in degrees)], outdoors). Pieces that look alike share one mesh and stand in several places."""
-    T = {}; x0, x1, ly, h = RM.LT['x0'], RM.LT['x1'], RM.LT['y'], RM.LT['h'] + .002
-    T['HutToyMug'] = ([q for q in RM.mug(Matrix.Identity(4), RED, True, 12.0)], [(5.845, -12.72, .969, 150)], False)
-    row = lambda y0, t0, dt: [(x0 + .22 + .16 * (i // 2), y0 + .13 * (i % 2), h, t0 + dt * i) for i in range(4)]
-    T['HutToyStoneRed'] = (stone(RED), row(ly - .20, 0, 20), False); T['HutToyStoneBlue'] = (stone((.10, .22, .62)), row(ly + .08, 200, -33), False)
-    for i, (n, c) in enumerate((('Next', RED), ('Louder', YEL), ('Quieter', (.16, .42, .70)))): p = Matrix.Translation((RM.JB['x'], RM.JB['y'], 0)) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ V(-.09 + .09 * i, -.471, .885); T[f'HutToyButton{n}'] = (button(c), [(*p, 90)], False)
+    T = {}
     for i, (n, c, r) in enumerate((('Gold', (1.32, .92, .30), RED), ('Silver', (1.20, 1.24, 1.30), NAVY), ('Bronze', (1.05, .56, .30), (.14, .34, .24)))): T[f'HutToyMedal{n}'] = (medal(c, r), [(-.32 + .32 * i, -14.385, 1.455, 180)], False)
     tx, ty = Y.TROUGH; T['HutToySnowball'] = (snowball(), [(tx + a, ty + b, .58 + c, 70 * i) for i, (a, b, c) in enumerate(((-.05, -.50, .012), (.06, -.30, .012), (-.03, .10, .018), (.07, .42, .010)))], True)
-    T['HutToyBell'] = (bell(), [(*Y.BELL, 2.005, 0)], True); T['HutToyBellRope'] = (rope(), [(*Y.BELL, 1.700, 0)], True); T['HutToyGong'] = (gong(), [(*Y.GONG, 1.905, 0)], True)
-    bx_, by = L.BOWL; p = K.pol(1.05, 62, .705, (bx_, by))
-    T['HutToyStick'] = (stick(), [(p.x + .02 - .25 * math.cos(math.radians(a)), p.y - .25 * math.sin(math.radians(a)), p.z - .012 + .02 * i, a) for i, a in enumerate((205, 236))], True)
+    bx_, by = L.BOWL
     q = K.pol(1.62, 88, 0, (bx_, by)); T['HutToyLog'] = (log(0), [(q.x, q.y + d, z, 4 * i - 3 + 180 * (i == 1)) for i, (d, z) in enumerate(((-.075, .062), (.065, .056), (-.005, .165)))], True)
     return T

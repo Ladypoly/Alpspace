@@ -49,14 +49,14 @@ def place(x, y, z, a=0): return Matrix.Translation((x, y, z)) @ Matrix.Rotation(
 def plate(x, y, z, r=.10, T=WHITE): E(lathe([(r * .55, 0), (r, .014), (r * .97, .018), (r * .58, .006), (0, .006)], 14.0).mv(x, y, z), T, 2)
 def stool(x, y, s, h=.66, pad=None):
     R = rnd(('st', s).__repr__()); a0 = R.uniform(0, 90)
-    top = lathe([(.150, h - .045), (.175, h - .036), (.178, h - .010), (.165, h), (0, h - .006)], 12, .015, s).mv(x, y); q = P3(top.v, top.f, top.uv, sheet='HutTimber', ang=40, ld=1); q.t = [[win('end_log', .5 + (top.v[i].x - x) / .39, .5 + (top.v[i].y - y) / .39) for i in f] for f in top.f]; T = R.uniform(.42, .56); q.c = [[(T, T * .95, T * .88, .7)] * len(f) for f in top.f]; put(q)
+    top = lathe([(0, h - .044), (.150, h - .045), (.175, h - .036), (.178, h - .010), (.165, h), (0, h - .006)], 12, .015, s).mv(x, y); q = P3(top.v, top.f, top.uv, sheet='HutTimber', ang=40, ld=1); q.t = [[win('end_log', .5 + (top.v[i].x - x) / .39, .5 + (top.v[i].y - y) / .39) for i in f] for f in top.f]; T = R.uniform(.42, .56); q.c = [[(T, T * .95, T * .88, .7)] * len(f) for f in top.f]; put(q)
     for k in range(3): a = math.radians(a0 + 120 * k); d = V(math.cos(a), math.sin(a), 0); put(roundlog(V(x, y, -.004) + d * .205, V(x, y, h - .03) + d * .095, .021, 'log_b', (s, k), 5, 9, ld=.8, wob=.05, tint=.72))
     ring = [V(x, y, .20) + V(math.cos(math.radians(a0 + 120 * k)), math.sin(math.radians(a0 + 120 * k)), 0) * .172 for k in range(3)]; [I(tube([ring[k], ring[(k + 1) % 3]], .009, 4, (False, False)), k, 1.2) for k in range(3)]
     if pad: P = lathe([(.140, h - .004), (.168, h + .018), (.150, h + .042), (.080, h + .048), (0, h + .040)], 14, .03, s).mv(x, y); put(to(P, pad, 'window', s, ang=80, ld=1.1).tint(.95))
 def lamp(x, y, z, top, T, s, r=.17):
     """Enamelled pendant on a cloth cable."""
     E(lathe([(r, 0), (r * 1.02, .008), (r * .80, .075), (r * .34, .135), (r * .22, .150)], 16).mv(x, y, z), T, s, ang=60); q = lathe([(r * .30, .135), (r * .985, .004)], 16).mv(x, y, z); E(q, (1.0, .95, .84), s, ang=60); I(lathe([(.040, .146), (.036, .20), (.012, .215)], 8).mv(x, y, z), s, 1.0, reg='brass'); I(tube([(x, y, z + .21), (x, y, top)], .005, 3, (False, False), up=(0, 1, 0)), s, .4, a=.3)
-    put(to(lathe([(0, -.012), (.030, .010), (.034, .042), (.018, .10)], 8).mv(x, y, z + .01), 'bulb', 'window', 3, ld=.4, ang=80), 'Bulbs', 'All')
+    put(to(lathe([(0, -.012), (.030, .010), (.034, .042), (.018, .10)], 8).mv(x, y, z + .01), 'bulb', 'window', 3, ld=.4, ang=80), 'Bulbs', 'All'); I(lathe([(.019, .100), (.021, .106), (.021, .138), (.039, .150)], 7).mv(x, y, z), s, 1.0, reg='brass')      # the bulb's holder, up to the shade
 # ------------------------------------------------------------------------------------------------------------------ bar
 def bar():
     CELL[0] = 'Bar'; x0, x1, y0, y1 = 5.66, 6.34, -13.6, -8.6; R = rnd('bar')
@@ -83,11 +83,13 @@ def bar():
     I(rbox(.14, .22, .018, .005).mv(x - .245, y, z + .0), 8, .8); pic([(x - .169, y - .062, z + .20), (x - .169, y - .062, z + .20), (x - .169, y - .062, z + .27), (x - .169, y - .062, z + .27)], 'labels') if 0 else wrap(x, y, z + .195, .172, .080, 0, 45)
     # small stuff on the top, each once
     plate(5.95, -10.42, .951, .125); pretzel(5.95, -10.42, .965, 20, 1.0); plate(6.12, -9.28, .951, .11, (.55, .66, .80)); strudel(6.12, -9.28, .965)
-    E(lathe([(.05, 0), (.095, .05), (.10, .085), (.093, .085), (.085, .05), (0, .03)], 12).mv(6.02, -12.18, .95), NAVY, 5); jar(6.22, -11.62, .95, .20, .062, (.55, .30, .14), 6, 2); [E(tube([(6.16 + .015 * i, -12.98 + .05 * i, .95), (6.16 + .015 * i, -12.98 + .05 * i, 1.0)], .004, 3), (.7, .7, .7), 1) for i in ()]
+    E(lathe([(.05, 0), (.095, .05), (.10, .085), (.093, .085), (.085, .05), (0, .03)], 12).mv(6.02, -12.18, .95), NAVY, 5);
+    for i, (a, r_, z_) in enumerate(((0, 0, .052), (10, .052, .060), (75, .050, .064), (140, .054, .060), (205, .050, .066), (270, .053, .060), (330, .050, .064), (40, .020, .092), (200, .024, .090))): put(to(lathe([(.016, -.018), (.0195, -.012), (.0195, .012), (.016, .018), (0, .0185)], 9).rot('X', 25 + 50 * (i % 3)).rot('Z', a), 'enamel', 'window', i, k=80, ang=70, ld=.5).tint(1.22, 1.17, 1.10, a=.15).mv(6.02 + r_ * math.cos(math.radians(a)), -12.18 + r_ * math.sin(math.radians(a)), .95 + z_))      # marshmallows for the cocoa
+    jar(6.22, -11.62, .95, .20, .062, (.55, .30, .14), 6, 2); [E(tube([(6.16 + .015 * i, -12.98 + .05 * i, .95), (6.16 + .015 * i, -12.98 + .05 * i, 1.0)], .004, 3), (.7, .7, .7), 1) for i in ()]
     M = place(5.86, -11.32, .951, 160); [put(q) for q in mug(M, GREEN, True)]
     folded(6.17, -10.92, .951, 12, 'plaid')
     backbar(); CELL[0] = 'Bar'
-    for i, y in enumerate((-12.9, -11.1, -9.3)): lamp(7.6, y, 2.62, 3.95, (RED, (.20, .30, .36), RED)[i] if 0 else (.16, .24, .22), f'pl{i}')
+    for i, y in enumerate((-12.9, -11.1, -9.3)): lamp(7.6, y, 2.62, K.ry(7.6) + .02, (RED, (.20, .30, .36), RED)[i] if 0 else (.16, .24, .22), f'pl{i}')
 def pretzel(x, y, z, a, k=1.0):
     p = [(-.02, -.045), (.045, -.02), (.065, .03), (.035, .055), (0, .02), (-.03, -.02), (-.045, -.06)]; q = [(.02, -.045), (-.045, -.02), (-.062, .022)]      # one arm is bitten off
     for pts, h, sd in ((p, .012, 1), (q, .026, 2)): put(to(tube([(u * 1.25, v * 1.25, h + .012 * math.sin(3 * i / 4)) for i, (u, v) in enumerate([(w.x, w.y) for w in smooth_path([(*c, 0) for c in pts], 11 if sd == 1 else 6)])], lambda t: .013 * (.62 + .5 * math.sin(math.pi * min(1, t + .15))), 7), 'bark', 'window', sd, k=2.5, ld=1.4, ang=70).tint(1.9, 1.05, .55, a=.7).rot('Z', a).mv(x, y, z))
@@ -166,12 +168,13 @@ def lantern(x, y, z, s=1.0, glow=True, lite=False):
     k = lambda P: P.sc(s).mv(x, y, z); I(k(bx(.13, .13, .02)), 1, 1.0); I(k(lathe([(.080, .212), (.034, .262), (0, .27)], 4).rot('Z', 45)), 3, 1.0, ang=20); I(k(bx(.12, .12, .012).mv(0, 0, .20)), 2, 1.0)
     for a in (-1, 1):
         for b in (-1, 1): I(k(tube([(a * .055, b * .055, .015), (a * .055, b * .055, .205)], .007, 3, (False, False), up=(0, 1, 0))), 4, 1.0)
-    if not lite: I(k(tube([(0, .032 * math.cos(t), .295 + .032 * math.sin(t)) for t in [2 * math.pi * j / 6 for j in range(6)]], .0035, 3, closed=True, up=(1, 0, 0))), 5); E(k(lathe([(.024, .02), (.024, .105), (0, .108)], 6)), (1.15, 1.08, .92), 5)
+    if not lite: I(k(tube([(0, .032 * math.cos(t), .295 + .032 * math.sin(t)) for t in [2 * math.pi * j / 6 for j in range(6)]], .0035, 3, closed=True, up=(1, 0, 0))), 5)
+    E(k(lathe([(.024, .02), (.024, .105), (0, .108)], 6)), (1.15, 1.08, .92), 5)
     if glow: put(to(k(lathe([(0, .108), (.007, .118), (.006, .132), (0, .152)], 5)), 'bulb', 'window', 1), 'Bulbs', 'All')
 def planter(x, y, z, s):
     """Fir twigs and cones in a wooden trough."""
     crate(x, y, z, .18, .62, .11, 0, s, tint=.6); R = rnd(s)
-    for i in range(9): twig(V(x + R.uniform(-.04, .04), y - .25 + i * .062, z + .07), V(R.uniform(-.9, .1), R.uniform(-.5, .5), .75), R.uniform(.16, .27), (s, i))
+    for i in range(9): twig(V(x + R.uniform(-.04, .04), y - .25 + i * .062, z + .018), V(R.uniform(-.9, .1), R.uniform(-.5, .5), .75), R.uniform(.16, .27), (s, i))
 def twig(p, d, l, s, w=.55, T=(.20, .36, .22), sheetname='Fur', cell=None, n=1):
     """Two crossed cards of cut-out needles."""
     d = Vector(d).normalized(); a = d.cross(V(0, 0, 1)); a = a.normalized() if a.length > .1 else V(1, 0, 0); b = d.cross(a)
@@ -200,6 +203,12 @@ def longtable():
     for i, (a, b, T) in enumerate(Rn): E(lathe([(a, 0), (b, 0)], 36.0).mv(cx, y, h + .0012), T, i, k=30, ang=5)
     for x, d in ((cx, .006), (cx - .62, .010), (x0 + .55, .010)): 
         for a, b in (((-w / 2 + .01, -.272), (.272, w / 2 - .01)) if x == cx else ((-w / 2 + .01, w / 2 - .01),)): E(quad([(x - d, y + a, h + .0012), (x + d, y + a, h + .0012), (x + d, y + b, h + .0012), (x - d, y + b, h + .0012)]), (.16, .22, .42) if x != cx else BLK, 1, ang=5)
+    # slate at the far end: the score, written by the page. It leans back a little and stands on two iron arms screwed to the end rail
+    S = Matrix.Translation((x1 + .055, y, 1.235)) @ Matrix.Rotation(math.radians(-90), 4, 'Z') @ Matrix.Rotation(math.radians(-8), 4, 'X')      # local x to the reader's right, y away from the reader
+    put(to(rbox(.72, .024, .40, .006).mv(0, 0, -.20).x(S), 'plank', 'window', 6, k=1).tint(.5, a=.4)); E(quad([S @ V(a, -.0135, b) for a, b in ((-.33, -.17), (.33, -.17), (.33, .17), (-.33, .17))]), (.050, .058, .062), 1, .25)
+    for s in (-1, 1): H([S @ V(-.375, -.014, s * .185), S @ V(.375, -.014, s * .185)], .034, .032, ('sl', s), tint=1.15, wane=(.004, .008)); H([S @ V(s * .347, -.014, -.168), S @ V(s * .347, -.014, .168)], .032, .034, ('sm', s), tint=1.15, up=(0, 1, 0), wane=(.004, .008))
+    for s in (-1, 1): I(tube([(x1 + .047, y + s * .22, h - .04), (x1 + .052, y + s * .22, h + .06), S @ V(-s * .22, .016, -.10), S @ V(-s * .22, .016, .02)], .008, 5, up=(0, 1, 0)), 1, .8); I(rbox(.008, .05, .07, .002).mv(x1 + .047, y + s * .22, h - .02), 2, .8)
+    I(rbox(.64, .035, .010, .003).mv(0, -.034, -.196).x(S), 1, .9); put(to(rbox(.055, .012, .012, .003).mv(.20, -.036, -.185).x(S), 'white', 'window', 3, k=40).tint(1.1))
     # score rail with pegs on the far side
     for i in range(8): I(lathe([(.009, 0), (.009, .022), (0, .026)], 6).mv(x0 + 1.05 + i * .05, y + w / 2 + .022, h + .040), i, 1.0, reg='brass')
     for s in (-1, 1):
@@ -207,7 +216,7 @@ def longtable():
         for x in (x0 + .5, x1 - .5): planks((x, by, 0), (x, by, .41), .26, 1, .05, ('bg', s, x), (0, 1, 0), up=(0, 1, 0), tint=.62, caps=(False, False)) if 0 else H([(x, by, -.004), (x, by, .41)], .05, .25, ('bg', s, x), up=(0, 1, 0), tint=.62, caps=(False, False))
         H([(x0 + .5, by, .24), (x1 - .5, by, .24)], .04, .08, ('bs', s), tint=.55, caps=(False, False))
     folded(x1 - .75, y - .70, .455, 5, 'plaid', .34, .24)
-    for i, x in enumerate((x0 + .75, x1 - .75)): lamp(x, y, 2.05, 3.36, (.62, .10, .09), f'lt{i}', .19)
+    for i, x in enumerate((x0 + .75, x1 - .75)): lamp(x, y, 2.05, K.ry(x) + .02, (.62, .10, .09), f'lt{i}', .19)
 def G_last(n): return K.G[(CELL[0], 'HutBoards')][-n:]
 # ------------------------------------------------------------------------------------------------------------ mountain table
 def mountain():
@@ -242,7 +251,7 @@ def chandelier():
     ring(.82, z, .014, .075, 1); ring(.30, z + .42, .012, .05, 2, 10); top = K.ry(0) - .4
     for k in range(6):
         a = math.radians(60 * k + 15); d = V(math.cos(a), math.sin(a), 0); c = V(tx, ty, 0); I(tube([c + d * .82 + V(0, 0, z + .03), c + d * .30 + V(0, 0, z + .42)], .008, 4, (False, False)), k, 1.1); I(tube([c + d * .30 + V(0, 0, z + .44), c + V(0, 0, z + .95)], .007, 4, (False, False)), k, 1.1); p = c + d * .82
-        I(tube([p + V(0, 0, z - .03), p + V(0, 0, z - .065)], .005, 3, (False, False), up=(0, 1, 0)), k, 1.0); lantern(p.x, p.y, z - .36, 1.0, lite=True)
+        I(tube([p + V(0, 0, z - .03), p + V(0, 0, z - .065)], .005, 3, (False, False), up=(0, 1, 0)), k, 1.0); lantern(p.x, p.y, z - .337, 1.0, lite=True)
     I(tube([(tx, ty, z + .93), (tx, ty, top)], .016, 5, (False, False), up=(0, 1, 0)), 3, 1.0); I(lathe([(.0, z + .90), (.045, z + .93), (.045, z + .97), (.0, z + 1.0)], 8).mv(tx, ty), 4, 1.0); H([(tx, ty - .9, top + .02), (tx, ty + 1.1, top + .02)], .16, .16, 'chb', 'beam_b', tint=.8)
 def rugs():
     CELL[0] = 'Room'
@@ -278,6 +287,7 @@ def boards():
         for s in (-1, 1): H([(cx - w / 2 - .10, y - .02, z + s * (h / 2 + .045)), (cx + w / 2 + .10, y - .02, z + s * (h / 2 + .045))], .10, .10, ('bf', cx, s), 'beam_a', wane=(.008, .02), wob=.003, tint=.95); H([(cx + s * (w / 2 + .045), y - .025, z - h / 2), (cx + s * (w / 2 + .045), y - .025, z + h / 2)], .09, .085, ('bv', cx, s), 'beam_a', up=(0, 1, 0), wane=(.008, .02), wob=.003, caps=(False, False))
         for s in (-1, 1):
             for t in (-1, 1): I(bx(.13, .012, .10).mv(cx + s * (w / 2 + .03), y + .032, z + t * (h / 2 + .045) - .05), 1, 1.0)
+        for s in (-1, 1): Z(cx + s * w * .36, -14.572, z - h / 2 - .06, z + h / 2 + .06, .09, .10, ('bs', cx, s), tint=.6, caps=(True, True)); I(tube([(cx + s * .62, -14.53, z + h / 2 + .24), (cx + s * .62, -14.655, z + h / 2 + .24)], .008, 4, (False, False)), 3, .9)      # battens and pins that hold it off the round logs
         H([(cx - w / 2, y + .055, z - h / 2 - .005), (cx + w / 2, y + .055, z - h / 2 - .005)], .07, .022, ('ch', cx), tint=.8); E(bx(.012, .05, .010).rot('Z', 70).mv(cx + .7, y + .06, z - h / 2 + .006), WHITE, 1); E(bx(.012, .06, .010).rot('Z', 95).mv(cx + .82, y + .06, z - h / 2 + .006), (.98, .80, .35), 1); E(bx(.12, .045, .035).mv(cx - .8, y + .062, z - h / 2 + .006), (.20, .16, .14), 1)
         f, b = word(wd, .20, .035, 0, .14, .08); 
         for q, T in ((f, (.96, .88, .70)), (b, (.60, .10, .09))): E(q.x(S180).mv(cx, -14.52, z + h / 2 + .16), T, 1, .4, ang=20)
@@ -289,7 +299,7 @@ def boards():
     H([(-.92, yb + .02, z0 + .485), (.92, yb + .02, z0 + .485)], .05, .055, 'tm', tint=.7, caps=(False, False))
     cupT(-.62, yb + .02, z0 + 1.004, 1.15); cupT(-.10, yb, z0 + 1.004, .8, 'iron', 2.2); cupT(.30, yb + .03, z0 + 1.004, .95, 'metal', COP); snowman_fig(.70, yb + .02, z0 + 1.004); 
     # middle: photograph, goggles from the first race, model ski
-    wallpic((-.52, -14.55, z0 + .77), (0, 1, 0), .30, .195, 'photo2', 'ph2', b=.022); goggles(.05, yb + .03, z0 + .60, 180); E(lathe([(.10, 0), (.105, .008), (.10, .016), (0, .016)], 14).rot('X', -78).mv(.52, yb - .03, z0 + .70), (.70, .16, .12), 1); star(.52, yb - .006, z0 + .705, .062)
+    wallpic((-.52, -14.574, z0 + .77), (0, 1, 0), .30, .195, 'photo2', 'ph2', b=.022); goggles(.05, yb + .03, z0 + .60, 180); E(lathe([(.10, 0), (.105, .008), (.10, .016), (0, .016)], 14).rot('X', -78).mv(.52, yb - .03, z0 + .682), (.70, .16, .12), 1); star(.52, yb - .006, z0 + .687, .062)
 def star(x, y, z, r):
     f, b = solid2d([[(r * (1 if i % 2 == 0 else .45) * math.cos(math.radians(90 + 36 * i)), r * (1 if i % 2 == 0 else .45) * math.sin(math.radians(90 + 36 * i))) for i in range(10)]], 0, .012, .003); I((f + b).x(S180).mv(x, y, z), 1, 1.0, reg='brass', ang=20)
 def snowman_fig(x, y, z): [E(lathe([(r * .7, 0), (r, r * .7), (r * .75, r * 1.5), (0, r * 1.85)], 9).mv(x, y, z + q), (1.1, 1.12, 1.16), 1, .4, ang=80) for r, q in ((.048, 0), (.034, .078), (.024, .134))]; E(lathe([(.030, .168), (.030, .172), (.018, .173), (.018, .20), (0, .20)], 8).mv(x, y, z), BLK, 1)
@@ -299,8 +309,8 @@ def helmet(x, y, z, a, T, gT=(.95, .50, .12), s=1):
     k = lambda P: P.sc(1.0, 1.18, 1).rot('Z', a).mv(x, y, z); E(k(lathe([(.122, 0), (.130, .10), (.110, .165), (.066, .205), (0, .218)], 12)), T, s, ang=65, k=80); E(k(lathe([(.112, .004), (.118, 0)], 12)), BLK, 1); q = lathe([(.133, .074), (.133, .108)], 12, arc=(-20, 200)); put(to(k(q), 'felt_red', 'window', 1, ang=80).tint(.5)); E(k(lathe([(.128, .050), (.140, .052), (.140, .132), (.128, .134)], 8, arc=(215, 325))), BLK, 1); E(k(lathe([(.1405, .058), (.146, .070), (.146, .114), (.1405, .126)], 8, arc=(220, 320))), gT, 1, k=200)
     [I(k(bx(.10, .012, .008).mv(0, -.02 + i * .05, .213 - .012 * i * i)), i, .5, a=.3) for i in ()]
 def walls():
-    CELL[0] = 'Bar'; wallpic((4.62, -14.585, 1.80), (0, 1, 0), .68, .915, 'poster4', 'lift'); wallpic((7.42, -14.585, 1.78), (0, 1, 0), 1.24, .795, 'menu', 'menu', b=.05, tint=.78)
-    for i, (x, z, w) in enumerate(((5.38, 2.02, .36), (5.84, 1.96, .33), (5.42, 1.62, .33), (5.88, 1.55, .38))): wallpic((x, -14.585, z), (0, 1, 0), w, w * .652, f'photo{i}', f'ph{i}', b=.024, tint=(.4, .9, .7, .5)[i])
+    CELL[0] = 'Bar'; wallpic((4.62, -14.637, 1.80), (0, 1, 0), .68, .915, 'poster4', 'lift'); wallpic((7.42, -14.605, 1.78), (0, 1, 0), 1.24, .795, 'menu', 'menu', b=.05, tint=.78)
+    for i, (x, z, w) in enumerate(((5.38, 2.02, .36), (5.84, 1.96, .33), (5.42, 1.62, .33), (5.88, 1.55, .38))): wallpic((x, -14.585 - (.014, .014, .020, .034)[i], z), (0, 1, 0), w, w * .652, f'photo{i}', f'ph{i}', b=.024, tint=(.4, .9, .7, .5)[i])
     CELL[0] = 'Room'; pic([(-8.955 + .012, -2.12, 1.32), (-8.955 + .012, -2.12, 1.32), (0, 0, 0), (0, 0, 0)], 'map') if 0 else None
     wallpic((-8.99, -7.62, 2.72), (1, 0, 0), .98, .14, 'white', 'sg', b=.03, frame=False, d=.0) if 0 else None
 # -------------------------------------------------------------------------------------------------------------- right wall
@@ -314,17 +324,17 @@ def coat(y, reg, s, z=1.72, w=.44, h=.78, sleeves=True, T=1.0):
     C = cavity(P.v, P.f); q = to(P, reg, 'window', s, ang=80, ld=1.0); q.c = [[(clamp(.5 * T * (1 + 2.4 * C[i])),) * 3 + (.5,) for i in fc] for fc in q.f]; q.keep = True; put(q)
     if sleeves:
         for sg in (-1, 1): p = smooth_path([(x - .05, y + sg * w * .42, z - .13), (x - .09, y + sg * w * .56, z - .30), (x - .075, y + sg * w * .60, z - .52), (x - .085, y + sg * w * .56, z - .66)], 6); put(to(tube(p, lambda t: .062 - .016 * t, 8), reg, 'window', (s, sg), ang=70).tint(T * .92))
-    k = to(sheet(lambda u, v: (x - .035 - .085 * math.sin(math.pi * u) * (1 + .5 * v), y + lerp(-.10, .10, u) * (1 + .7 * v), z + .055 - .13 * v), 5, 2), reg, 'window', (s, 'h'), ang=80); m = k.v[k.f[9][1]] - k.v[k.f[9][0]]; (m.cross(k.v[k.f[9][2]] - k.v[k.f[9][0]]).x > 0) and flip(k); put(k.tint(T * .8))
+    k = to(sheet(lambda u, v: (x - .020 - .095 * math.sin(math.pi * u) * (1 + .5 * v), y + lerp(-.10, .10, u) * (1 + .5 * v), z + .050 - .15 * v), 5, 2), reg, 'window', (s, 'h'), ang=80); m = k.v[k.f[9][1]] - k.v[k.f[9][0]]; (m.cross(k.v[k.f[9][2]] - k.v[k.f[9][0]]).x > 0) and flip(k); put(k.tint(T * .8))
     I(tube(smooth_path([(8.98, y, z + .07), (8.90, y, z + .05), (8.88, y, z + .09)], 5), .008, 5), 1, 1.0)
 def boot(x, y, z, a, T, s, h=.27):
     M = place(x, y, z, a); L_ = [V(0, 0, h), V(0, -.005, h * .7), V(0, .0, h * .42), V(0, .045, .085), V(0, .12, .062), V(0, .185, .050), V(0, .215, .045)]; r = (.062, .058, .056, .058, .050, .044, .026)
     q = sweep(L_, lambda i, t: circ(r[i], 7, .92, 1.0), up=(0, 1, 0) if 0 else (0, .6, 1)); E(q.x(M), T, s, ang=70, k=20); E(bx(.104, .30, .035).mv(0, .075, 0).x(M), BLK, s, .3); [E(bx(.128, .05, .022).mv(0, .012 + .03 * i, h * (.72 - .26 * i)).x(M), (.75, .75, .72), s) for i in range(2)]; E(lathe([(.055, h + .001), (0, h - .03)], 9).x(M), BLK, s)
 def rightwall():
     CELL[0] = 'Bar'
-    H([(8.965, -8.45, 1.80), (8.965, -7.08, 1.80)], .035, .15, 'hk', tint=.85, worn=1.3); [coat(*a) for a in ((-8.22, 'felt_red', 'c1', 1.76, .42, .74), (-7.78, 'tweed', 'c2', 1.74, .46, .86), (-7.34, 'felt', 'c3', 1.76, .44, .80))]
+    H([(8.985, -8.45, 1.80), (8.985, -7.08, 1.80)], .045, .15, 'hk', tint=.85, worn=1.3); [coat(*a) for a in ((-8.22, 'felt_red', 'c1', 1.76, .42, .74), (-7.78, 'tweed', 'c2', 1.74, .46, .86), (-7.34, 'felt', 'c3', 1.76, .44, .80))]
     # scarf over the last hook, map above
     for k, dx in enumerate((0, .03)): P = sheet(lambda u, v: (8.90 - dx - .012 * math.sin(v * 7 + k), -7.05 + (u - .5) * .15 + .02 * math.sin(v * 5) + k * .03, 1.80 - v * (.72 + .12 * k)), 2, 6); q = to(P, 'nordic', 'window', k, ang=80); n = (q.v[q.f[0][1]] - q.v[q.f[0][0]]).cross(q.v[q.f[0][2]] - q.v[q.f[0][0]]); (n.x > 0) and flip(q); put(q)
-    wallpic((8.99, -7.76, 2.42), (-1, 0, 0), 1.02, .717, 'map', 'tm', b=.04, tint=.72)
+    wallpic((9.006, -7.76, 2.42), (-1, 0, 0), 1.02, .717, 'map', 'tm', b=.04, tint=.72)
     planks((8.76, -8.48, .43), (8.76, -7.04, .43), .36, 2, .045, 'cb', (1, 0, 0), tint=.86, worn=1.4); [H([(8.78, y, 0), (8.78, y, .41)], .32, .05, ('cl', y), up=(0, 1, 0), tint=.6, caps=(False, False)) for y in (-8.40, -7.12)]; H([(8.76, -8.40, .13), (8.76, -7.12, .13)], .30, .03, 'cr', tint=.6, caps=(False, False))
     for i, (y, a, T, z) in enumerate(((-8.24, 92, (.20, .22, .26), .146), (-8.08, 86, (.20, .22, .26), .146), (-7.74, 90, (.62, .12, .10), .146), (-7.58, 84, (.62, .12, .10), .146), (-7.34, 97, (.80, .74, .60), .146))): boot(8.79, y, z, a, T, i, .245)
     helmet(8.74, -8.24, .456, 250, (.86, .84, .78)); gloves(8.72, -7.86, .456, 30, 'felt'); 
@@ -336,7 +346,7 @@ def gearwall():
     for y in (y0 + .05, -4.245, y1 - .05): Z(8.90, y, 0, 2.32, .16, .10, f'gp{y}', 'beam_a', caps=(False, True), wane=(.010, .028))
     for a, b in ((y0 + .10, -4.295), (-4.195, y1 - .10)): H([(8.83, a, .252), (8.83, b, .252)], .33, .035, ('gl', a), tint=.85, worn=1.45, caps=(False, False)); H([(8.685, a, .20), (8.685, b, .20)], .045, .165, ('gf', a), tint=.72, caps=(False, False)); H([(8.92, a, 1.52), (8.92, b, 1.52)], .045, .09, ('gr', a), tint=.75, caps=(False, False)); H([(8.92, a, .80), (8.92, b, .80)], .045, .09, ('gq', a), tint=.75, caps=(False, False))
     for n, z_, y, s_ in [(g[0], g[1], g[2], g[5]) for g in L.GEAR]:
-        for zz in (1.52, .80): I(bx(.012, .20, .06).mv(8.893, y, zz - .03), 1, 1.0)
+        for zz in (1.52, .80): I(bx(.012, .20, .06).mv(8.9025, y, zz - .03), 1, 1.0)
         for s in (-1, 1): put(to(tube([(8.90, y + s * .205, 1.545), (8.70, y + s * .205, 1.575)], .013, 6), 'plank', 'window', y, ld=.9).tint(1.1)); I(rbox(.0, .0, .0, .0), 1) if 0 else None
     planks((8.82, y0 - .02, 2.13), (8.82, y1 + .02, 2.13), .34, 2, .04, 'gs', (1, 0, 0), tint=.86, worn=1.4)
     for i, (y, a, T, g) in enumerate(((-6.62, 262, (.86, .84, .78), (.95, .50, .12)), (-6.18, 280, (.62, .10, .09), (.18, .34, .62)), (-5.02, 270, (.13, .19, .34), (.95, .60, .16)), (-3.10, 255, (.12, .13, .14), (.80, .20, .14)))): helmet(8.80, y, 2.152, a, T, g, i)
@@ -350,9 +360,9 @@ def frontside():
     for x in (x0, x1): Z(x, y, -.005, 1.52, .07, .07, f'dr{x}', wane=(.006, .014), tint=.78); H([(x, y - .25, .035), (x, y + .22, .035)], .08, .07, ('df', x), tint=.7); H([(x, y - .20, .06), (x, y - .02, .52)], .045, .05, ('ds', x), up=(1, 0, 0), tint=.7, caps=(False, False))
     H([(x0 - .10, y, 1.42), (x1 + .10, y, 1.42)], .05, .06, 'd1', tint=.9, worn=1.5); H([(x0, y, .34), (x1, y, .34)], .04, .05, 'd2', tint=.75, caps=(False, False)); H([(x0, y - .13, .055), (x1, y - .13, .055)], .16, .025, 'd3', tint=.6, caps=(False, False))
     from hub_props import board
-    def lean(x, reg, ln, w, ski, s, tilt=7.0, r=0, up=False):
-        b = board(ln, w, .016, ski); q = to(b, 'enamel', 'window', s, k=60, ang=50, ld=1.0).tint(.16, .16, .18); lo = P3(b.v, b.f, b.uv, sheet='HutProps', ang=50); z = [min(p.z for p in b.v), 0]; sg = -1 if up else 1; lo.t = [[win(reg, clamp(.5 + sg * b.v[i].y / ln * .985), clamp(.5 + b.v[i].x / w * .9)) for i in f] for f in b.f]; lo.c = [[(.47, .47, .47, .5)] * len(f) for f in b.f]; put(lo.rot('X', 90).rot('Y', r).rot('X', -tilt).mv(x, y - .150 - .0, .066 + ln / 2 * math.cos(math.radians(tilt))))
-    lean(-3.62, 'ski', 1.76, .085, True, 1, 5, 1); lean(-3.50, 'ski', 1.76, .085, True, 2, 5, -1.5); lean(-3.10, 'board_a', 1.56, .29, False, 3, 6, 2, up=True)
+    def lean(x, reg, ln, w, ski, s, tilt=7.0, r=0, up=False, dy=0):
+        b = board(ln, w, .016, ski); q = to(b, 'enamel', 'window', s, k=60, ang=50, ld=1.0).tint(.16, .16, .18); lo = P3(b.v, b.f, b.uv, sheet='HutProps', ang=50); z = [min(p.z for p in b.v), 0]; sg = -1 if up else 1; lo.t = [[win(reg, clamp(.5 + sg * b.v[i].y / ln * .985), clamp(.5 + b.v[i].x / w * .9)) for i in f] for f in b.f]; lo.c = [[(.47, .47, .47, .5)] * len(f) for f in b.f]; put(lo.rot('X', 90).rot('Y', r).rot('X', -tilt).mv(x, y - .150 + dy, .066 + ln / 2 * math.cos(math.radians(tilt))))
+    lean(-3.62, 'ski', 1.76, .085, True, 1, 5, 1); lean(-3.50, 'ski', 1.76, .085, True, 2, 5, -1.5); lean(-3.10, 'board_a', 1.56, .29, False, 3, 7, 2, up=True, dy=.052)
     for i, xx in enumerate((-2.78, -2.60)): M = Matrix.Translation((xx, y - .034, 1.40)) @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(180 + 8 * i), 4, 'Z'); P = ell(lathe([(.0, .0), (.55, .004), (1.0, .022), (.8, .042), (0, .052)], 9), .055, .10); put(to(P.mv(0, .14, 0), 'felt_red', 'window', i, ang=80, k=.7).x(M)); put(to(tube([(0, -.02, .024), (0, .07, .026)], lambda t: .042 - .008 * t, 8).sc(1.25, 1, .62).mv(0, 0, .009), 'knit', 'window', i, ang=60, k=.6).x(M))
     P = sheet(lambda u, v: (-3.92 + .0 + .22 * u + .01 * math.sin(v * 9), y + (.034 if v < .5 else -.034) * (1 if abs(v - .5) > .04 else 0) + .006 * math.sin(u * 9), 1.456 - abs(v - .5) * 1.1), 3, 12); q = to(P, 'nordic', 'window', 9, ang=80); put(q); put(flip(to(P.copy(), 'nordic', 'window', 9, ang=80)))
     # snow blown in
@@ -371,13 +381,17 @@ def nook():
     DET[0] = q_
     for z, r in ((.05, .306), (.24, .345), (.60, .350), (.80, .318)): I(lathe([(r + .001, z - .021), (r + .005, z), (r + .001, z + .021)], n).mv(x, y), z, 1.1)
     tp = lathe([(.0, .86)][::-1] + [], 3) if 0 else None; top = lathe([(.36, .872), (.385, .885), (.385, .91), (.37, .925), (0, .925)], 20, .008, 7).mv(x, y); q = P3(top.v, top.f, top.uv, sheet='HutTimber', ang=40); q.t = [[win('end_log', .5 + (top.v[i].x - x) / .80, .5 + (top.v[i].y - y) / .80) for i in f] for f in top.f]; q.c = [[(.50, .46, .42, .62)] * len(f) for f in top.f]; put(q); put(to(lathe([(.30, .862), (.36, .872)], 20).mv(x, y), 'plank', 'window', 1, ld=.3).tint(.4))
-    stool(-6.18, -4.42, 'n1', .60, 'felt_red'); stool(-7.42, -3.22, 'n2', .60); plate(x - .10, y + .10, .926, .115, (.62, .72, .84)); pretzel(x - .10, y + .10, .940, 200); [put(q) for q in mug(place(x + .15, y - .10, .926, 300), WHITE, True)]; [put(q) for q in mug(place(x - .17, y - .15, .926, 100), NAVY, True)]; lantern(x + .10, y + .17, .926, .8)
+    stool(-6.18, -4.42, 'n1', .60, 'felt_red'); stool(-7.55, -4.35, 'n2', .60); plate(x - .10, y + .10, .926, .115, (.62, .72, .84)); pretzel(x - .10, y + .10, .940, 200); [put(q) for q in mug(place(x + .15, y - .10, .926, 300), WHITE, True)]; [put(q) for q in mug(place(x - .17, y - .15, .926, 100), NAVY, True)]; lantern(x + .10, y + .17, .926, .8)
     # playing cards left in the middle of a round
     R = rnd('cards'); [pic([Vector(p) for p in card(x + .02 + R.uniform(-.05, .05), y - .22 + R.uniform(-.03, .03), .9265 + i * .0012, R.uniform(-60, 60))], 'white', ld=2) for i in range(4)]
     # window two: same curtains and latch as in the corner
     old = K.WC, K.add; K.WC = WIN[1]; K.add = lambda c, p, name=None: old[1]('Room', p, name); K.curtains(); K.WC, K.add = old; jukebox()
 def card(x, y, z, a): c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); return [(x + u * c - v * s, y + u * s + v * c, z) for u, v in ((-.029, -.044), (.029, -.044), (.029, .044), (-.029, .044))]
 JB = dict(x=-8.93, y=-2.66, z=.93)
+JBX = (-.20, 0, .20)       # next, quieter, louder, from left to right
+def jb_desk(x, s):
+    """On the jukebox's desk: x to the right, s up the slope from its front edge; z of the result stands out of the desk."""
+    return Matrix.Translation((x, -.70 + .808 * s, .80 + .589 * s)) @ Matrix.Rotation(math.radians(36.1), 4, 'X')
 def jukebox():
     """Cream and red lacquer, chrome bands, warm light tubes; the three buttons are toys of their own."""
     CELL[0] = 'Room'; x, y = JB['x'], JB['y']; M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(90), 4, 'Z')      # built facing -y
@@ -398,11 +412,19 @@ def jukebox():
         P = lathe(prof, sides); q = P3(P.v, P.f, P.uv, sheet=SH.R[reg]['sheet'], ang=ang, ld=1.2); q.t = [[win(reg, *fn(P.v[i], i)) for i in f] for f in P.f]; q.c = [[(T, T, T, a)] * len(f) for f in P.f]; put(q.x(M @ Matrix.Translation((0, y, cz)) @ Matrix.Rotation(math.radians(90), 4, 'X')))
     disc([(.17, 0), (.17, .006), (.058, .007)], 36.0, 'groove', -.430, lambda p, i: (.5 + .4 * math.sin(i), clamp((math.hypot(p.x, p.y) - .058) / .112)), .75, .8); disc([(.060, .0076), (0, .0076)], 24.0, 'vlabel', -.430, lambda p, i: (.5 + p.x / .122, .5 + p.y / .122), .5, .5)
     I(tube([(.225, -.436, 1.315), (.205, -.448, 1.22), (.150, -.449, 1.125), (.118, -.446, 1.098)], .0055, 5.0).x(M), 1, 1.2, reg='metal'); I(lathe([(.026, 0), (.024, .018), (0, .020)], 12.0).rot('X', 90).mv(.225, -.424, 1.315).x(M), 1, 1.1, reg='metal'); I(rbox(.022, .012, .036, .003).mv(.112, -.446, 1.072).x(M), 2, .9)
-    # brass panel with the three buttons (toys) and a printed card for each, speaker cloth behind bars, name plate
-    I(rbox(.60, .05, .20, .012).mv(0, -.445, .78).x(M), 1, 1.0, reg='brass'); f, _ = solid2d([[(.28, 0), (.28, .52), (-.28, .52), (-.28, 0)]], -.425, -.42, 0); put(to(f.mv(0, 0, .20).x(M), 'tweed', 'window', 5, ang=5).tint(.75, .62, .42))
+    # a desk that leans towards whoever stands or sits in front, with room for a whole hand; the three buttons on it are pressed, so they are in the game (tools/hub_play.py)
+    desk = [(-.42, .70), (-.655, .735), (-.70, .765), (-.70, .800), (-.46, .975), (-.42, .975)]; f, sd = solid2d([[(a, b) for a, b in desk[::-1]]], -.33, .33, .010, back=True)
+    for q in (f, sd): put(to(q.rot('Z', 90).x(M), 'enamel', 'window', 2, k=80, ang=25, ld=1.1).tint(1.05, .96, .80, a=.8))
+    for s in (-1, 1): I(tube([(s * .333, a, b) for a, b in ((-.655, .735), (-.70, .765), (-.70, .800), (-.46, .975))], .007, 4).x(M), 3, 1.15, reg='metal', ld=.6)
+    I(tube([(-.333, -.703, .800), (.333, -.703, .800)], .009, 5).x(M), 4, 1.15, reg='metal')
+    for i, x0 in enumerate(JBX): I(lathe([(.078, 0), (.078, .006), (.073, .011), (.0655, .011), (.0655, -.002)], 20).x(M @ jb_desk(x0, .095)), i, 1.1, reg='brass'); q = M @ jb_desk(x0, .222); j = (0, 2, 1)[i]; pic([q @ V(a, b, .0015) for a, b in ((-.080, -.040), (.080, -.040), (.080, .040), (-.080, .040))], 'song', (.01, (2 - j) / 3 + .01, .99, (3 - j) / 3 - .01), a=.3, ld=2)
+    # the board over it names the song: the words come from the page
+    bx_, bz = x - .061, 1.80; put(to(rbox(.030, .98, .32, .008).mv(bx_, y, bz - .16), 'plank', 'window', 7, k=1).tint(.55, .50, .46, a=.4)); E(quad([(bx_ + .0165, y - .455, bz - .125), (bx_ + .0165, y + .455, bz - .125), (bx_ + .0165, y + .455, bz + .125), (bx_ + .0165, y - .455, bz + .125)]), (.045, .05, .06), 1, .3)
+    for s in (-1, 1): H([(bx_ + .018, y - .49, bz + s * .143), (bx_ + .018, y + .49, bz + s * .143)], .036, .036, ('jt', s), tint=1.1, wane=(.004, .008)); H([(bx_ + .018, y + s * .473, bz - .126), (bx_ + .018, y + s * .473, bz + .126)], .036, .034, ('ju', s), tint=1.1, up=(0, 1, 0), wane=(.004, .008))
+    # speaker cloth behind bars, name plate
+    f, _ = solid2d([[(.28, 0), (.28, .52), (-.28, .52), (-.28, 0)]], -.425, -.42, 0); put(to(f.mv(0, 0, .20).x(M), 'tweed', 'window', 5, ang=5).tint(.75, .62, .42))
     for i in range(5): I(bx(.018, .02, .52).mv(-.22 + .11 * i, -.436, .20).x(M), i, 1.15, reg='metal')
-    for z in (.72, .175): I(rbox(.62, .03, .03, .008).mv(0, -.437, z).x(M), 1, 1.15, reg='metal')
-    for i in range(3): x0 = -.09 + .09 * i; pic([M @ V(a, -.4712, b) for a, b in ((x0 - .042, .922), (x0 + .042, .922), (x0 + .042, .964), (x0 - .042, .964))], 'song', (.01, (2 - i) / 3 + .01, .99, (3 - i) / 3 - .01), a=.3, ld=2)
+    for z in (.175,): I(rbox(.62, .03, .03, .008).mv(0, -.437, z).x(M), 1, 1.15, reg='metal')
     pic([M @ V(a, -.4495, b) for a, b in ((-.135, .40), (.135, .40), (.135, .525), (-.135, .525))], 'name', a=.75, ld=1.5)
 def coarse(fn, k=.74):
     """Small things on shelves and walls, seen from a metre or more, are a little less round."""

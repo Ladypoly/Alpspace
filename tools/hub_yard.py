@@ -82,7 +82,7 @@ def rails():
             w = (b - a) * R.uniform(.6, .9); heap(sg * x, (a + b) / 2 + R.uniform(-.1, .1), 1.075, .09, w / 2, R.uniform(.06, .11), f's{a}{sg}', 8)
     run(-1, -.95, 10.85); run(1, -.95, 1.45); run(1, 3.75, 10.85)
     for sg in (-1, 1):
-        for y in (5.2, 10.7): put(roundlog((sg * 9.75, y, -.05), (sg * 9.75, y, 3.12), .08, 'log_b', f'sp{sg}{y}', 7, 1.6, up=(0, 1, 0), taper=.8, ld=.6)); heap(sg * 9.75, y, 3.10, .11, .11, .10, y, 7)
+        for y in (5.2, 10.7): put(roundlog((sg * 9.75, y, -.05), (sg * 9.75, y, 3.12), .08, 'log_b', f'sp{sg}{y}', 7, 1.6, up=(0, 1, 0), taper=.8, ld=.6)); heap(sg * 9.75, y, 3.08, .078, .078, .12, y, 7)
         # step to the gondola on the right, lanterns beside the door
         p = V(sg * 2.12, -1.08, 2.30); rod([p + V(0, -.10, .10), p + V(0, .10, .33), p + V(0, .14, .33)], .011, 1, 4); I(bx(.05, .03, .30).mv(p.x, p.y - .06, p.z + .08), 2, 1.0); RM.lantern(p.x, p.y + .14, p.z - .08, 1.25)
     cy = L.CABLE[1]; planks((10.08, cy, -.03), (11.36, cy, -.03), 1.8, 7, .06, 'gs', (0, 1, 0), tint=.8, ld=.6, seg=9)
@@ -158,7 +158,7 @@ def oroof():
         y = -14.5
         while y < .7: ice(sg * (e + .06), y, ry(e) - .04, r.choice((.22, .3, .42, .6, .8)) * r.uniform(.8, 1.1)); y += r.choice((.3, .5, .9, 2.2, 3.2)) if y < -3 else r.choice((.2, .3, .4, 1.0))
     x = -7.8
-    while x < 7.9: ice(x, y1 + .12, ry(x) - .17, r.choice((.2, .3, .45, .7)) * r.uniform(.8, 1.15)); x += r.choice((.22, .34, .55, 1.3, 1.9))
+    while x < 7.9: ice(x, y1 + .12, ry(x) - .13, r.choice((.2, .3, .45, .7)) * r.uniform(.8, 1.15)); x += r.choice((.22, .34, .55, 1.3, 1.9))
     # chimney of split stone with a slab on feet
     cx, cy = L.FIRE; z = 5.0; i = 0
     while z < 8.6:
@@ -182,7 +182,7 @@ def sign():
     for c in caps: f, s = solid2d([ccw(c)], 0, .06, 0); PT(T(f + s, yb - .14), WHITE)
     x0 = -text_width('ALPSPACE', .09) / 2
     for ch in 'ALPSPACE':
-        w, o, ho = GL[ch]; m = lambda p: bend((p[0] + x0 + .1 * (p[1] - .5)) * h, p[1] * h); f, s = solid2d([[m(p) for p in inset(o, -.055)]], 0, .12, 0, True); PT(T(f, yb), (.96, .94, .90)); PT(T(s, yb), (.45, .08, .24), ld=.5); f, s = solid2d([[m(p) for p in l] for l in [o] + ho], 0, .16, .03); PT(T(f, yb + .15), PINK, 5); PT(T(s, yb + .15), (.98, .50, .72), 2, ld=.5); x0 += w + .09
+        w, o, ho = GL[ch]; m = lambda p: bend((p[0] + x0 + .1 * (p[1] - .5)) * h, p[1] * h); f, s = solid2d([[m(p) for p in inset(o, -.055)]], 0, .205, 0, True); PT(T(f, yb), (.96, .94, .90)); PT(T(s, yb), (.45, .08, .24), ld=.5); f, s = solid2d([[m(p) for p in l] for l in [o] + ho], 0, .16, .03); PT(T(f, yb + .15), PINK, 5); PT(T(s, yb + .15), (.98, .50, .72), 2, ld=.5); x0 += w + .09
     for z in (4.45, 5.35): rod([(-4.5 + (z > 5) * .6, yb - .43, z), (4.5 - (z > 5) * .6, yb - .43, z)], .045, 1, 5, .9)
     for x in (-3.1, 3.1): PT(beam((x, .55, ry(3.1) - .5), (x, yb - .3, ry(3.1) - .95), .08, .1, .0, 1, 0, 1, caps=(False, False)), BLK); PT(beam((x, yb - .43, 4.35), (x, yb - .43, 6.0), .08, .08, .0, 1, 0, 1, up=(0, 1, 0)), BLK)
     for x, z, w in ((-3.3, 5.75, .3), (.15, 7.6, .22), (3.25, 6.0, .3)): heap(x, yb - .28, z, w, .16, .15, x, 9)
@@ -214,7 +214,7 @@ def gates():
     lace([(V(cx + dx + s * 1.70, y - .235, z), V(cx + dx + s * 1.93, y - .21, z + (.05 if z > 3.4 else -.05))) for s in (-1, 1) for z in (3.0, 3.38, 3.76)])
     heap(cx + dx - .9, y, 3.80, 1.0, .26, .15, 'rt', 11); heap(cx + dx + 1.3, y, 3.80, .8, .25, .12, 'rt2', 10)
     for s in (-1, 1):
-        M = Matrix.Translation((cx + dx - s * .42, y - .05 * s, 3.72)) @ Matrix.Rotation(math.radians(s * 24), 4, 'Y'); put(to(tube([(0, 0, 0), (0, 0, 2.2)], .03, 6, up=(0, 1, 0)).x(M), 'plank', 'window', s, ld=.6).tint(1.3)); I(lathe([(0, 2.18), (.05, 2.21), (0, 2.28)], 6).x(M), 1, 1.1, reg='brass')
+        M = Matrix.Translation((cx + dx - s * .42, y - .05 * s, 3.72)) @ Matrix.Rotation(math.radians(s * 24), 4, 'Y'); put(to(tube([(0, 0, 0), (0, 0, 2.2)], .03, 6, up=(0, 1, 0)).x(M), 'plank', 'window', s, ld=.6).tint(1.3)); I(lathe([(0, 2.18), (.05, 2.21), (0, 2.28)], 6).x(M), 1, 1.1, reg='brass'); I(bx(.12, .46, .03).mv(cx + dx - s * .42, y, 3.79), s, .9)      # the plate that holds it on the box beam
         for sd in (-1, 1):
             P = sheet(lambda u, v: (s * (.03 + 1.2 * u), .09 * math.sin(u * 5.2 + v * .8) * (.25 + u), 1.25 + .82 * v + .05 * math.sin(u * 4)), 6, 2).mv(0, sd * .006); q = P3(P.v, P.f, P.uv, sheet='HutProps', ang=80, ld=.6); q.t = [[win('checker4', p.x * s / 1.25, (p.z - 1.2) / .93) for i in f for p in (P.v[i],)] for f in P.f]; q.c = [[(.5, .5, .5, .55 * clamp(P.v[i].x * s / 1.23)) for i in f] for f in P.f]; f = q.f[3]; n = (q.v[f[1]] - q.v[f[0]]).cross(q.v[f[2]] - q.v[f[0]]); (n.y * sd < 0) and flip(q); put(q.x(M), 'Sway')
     # TRICKS: a loop of bent timber, black hoops, a steel ring outside it, the banner along the crown and a leaping star
@@ -234,7 +234,7 @@ def gates():
     n = 16; A = [-33 + 246 * i / n for i in range(n + 1)]
     for t in (-1, 1): rod([P_(2.34, a, t * .15) for a in A], .024, t, 4, .9, up=(0, 1, .01), ld=.4); [rod([P_(2.08 if i % 2 else 2.34, a, t * .15), P_(2.34 if i % 2 else 2.08, b, t * .15)], .012, i, 3, .9, up=(0, 1, .01), ld=.4) for i, (a, b) in enumerate(zip(A, A[1:]))]; rod([P_(3.10, 57 + 66 * i / 8, t * .15) for i in range(9)], .022, t, 4, .9, up=(0, 1, .01), ld=.4)
     for a in (57, 79, 101, 123): [rod([P_(2.34, a, t * .15), P_(3.10, a, t * .15)], .018, t, 3, .9, up=(0, 1, .01), ld=.4) for t in (-1, 1)]; rod([P_(3.10, a, -.15), P_(3.10, a, .15)], .014, a, 3, .9, ld=.4)
-    banner(lambda u, v, sd: tuple(P_(2.385 + .68 * v, 119.5 - 59 * u, sd * (.18 + .025 * math.sin(math.pi * v) * math.sin(math.pi * u)))), 'cloth_tricks', 2, 12, .04); [foot(cx + s * 1.86, f't{s}', 1.0) for s in (-1, 1)]
+    banner(lambda u, v, sd: tuple(P_(2.385 + .68 * v, 119.5 - 59 * u, sd * (.18 + .025 * math.sin(math.pi * v) * math.sin(math.pi * u)))), 'cloth_tricks', 2, 12, .04); lace([(P_(r0, a, sd * .18), P_(r1, a + (1.4 if a > 90 else -1.4), sd * .15)) for a in (119.5, 60.5) for r0, r1 in ((2.385, 2.34), (3.065, 3.10)) for sd in (-1, 1)]); [foot(cx + s * 1.86, f't{s}', 1.0) for s in (-1, 1)]
     def star(R_, d, x, z, rot, T):
         P = Part([V(0, -d, 0), V(0, d, 0)]); m = 10
         for i in range(m): r = R_ if i % 2 == 0 else R_ * .47; a = math.radians(90 + rot + 36 * i); P.v += [V(r * math.cos(a), -.05, r * math.sin(a)), V(r * math.cos(a), .05, r * math.sin(a))]
@@ -253,7 +253,7 @@ def gates():
     for poly, T, d in (([(-1.62, 3.42), (1.72, 3.42), (1.32, 4.10), (.90, 3.84), (.20, 5.02)], SKY, .050), ([(.20, 5.06), (-.42, 4.42), (-.22, 4.24), (.0, 4.46), (.2, 4.14), (.38, 4.42), (.56, 4.30)][::-1], WHITE, .066), ([(1.32, 4.14), (.98, 3.92), (1.18, 3.72), (1.34, 3.88), (1.58, 3.70)][::-1], WHITE, .066), ([(.20, 4.14), (.38, 4.42), (.56, 4.30), (.90, 3.84), (1.18, 3.72), (1.2, 3.42), (.4, 3.42)], (.09, .27, .58), .058)):
         a = sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(len(poly))); poly = poly if a > 0 else poly[::-1]
         for sd in (-1, 1): p2 = poly if sd < 0 else [(-x, z) for x, z in poly][::-1]; f, s_ = solid2d([p2], -d, 0, 0); f = f if sd < 0 else f.x(S180); PT(f.mv(cx, y, 0), T, 1, ld=.8)
-    truss((cx - 1.95, y, 3.15), (cx + 1.95, y, 3.15), (0, 0, 1), .84, .30, 6); banner(lambda u, v, sd: (cx + (u - .5) * 3.4, y + sd * (.265 + .035 * math.sin(math.pi * v) * math.sin(math.pi * u)), 2.72 + .87 * v), 'cloth_free', 3); lace([(V(cx + s * 1.70, y - .265, z), V(cx + s * 1.92, y - .20, z)) for s in (-1, 1) for z in (2.78, 3.5)])
+    truss((cx - 1.95, y, 3.15), (cx + 1.95, y, 3.15), (0, 0, 1), .84, .30, 6); banner(lambda u, v, sd: (cx + (u - .5) * 3.4, y + sd * (.265 + .035 * math.sin(math.pi * v) * math.sin(math.pi * u)), 2.72 + .87 * v), 'cloth_free', 3); lace([(V(cx + s * 1.70, y + sd * .265, z), V(cx + s * 1.92, y + sd * .20, z)) for s in (-1, 1) for z in (2.78, 3.5) for sd in (-1, 1)])
     heap(cx + .20, y, 5.40, .24, .26, .14, 'ft', 9); heap(cx + 1.32, y, 4.42, .22, .24, .11, 'ft2', 8)
     # pads: printed boards let into the snow
     r = 1.3; pads = ((G['gateRace'], 'pad_race', [(-r + .06, -r), (r - .06, -r), (r, -r + .06), (r, r - .06), (r - .06, r), (-r + .06, r), (-r, r - .06), (-r, -r + .06)]), (0, 'pad_tricks', [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(0, 360, 12)]), (G['gateFreeride'], 'pad_freeride', [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(0, 360, 60)]))
@@ -261,7 +261,7 @@ def gates():
 # --------------------------------------------------------------------------------------------------- things to play with
 def campfire():
     C[0] = 'Yard'; bx_, by = L.BOWL; at = lambda r, a, z=0: K.pol(r, a, z, (bx_, by)); R = rnd('cf')
-    for i in range(9): put(rock(.40, .25, .30, f'fb{i}', 30, 8, .06, ld=.9).mv(0, 0, 0).rot('Z', 90).mv(.42, 0, -.02).rot('Z', i * 40 + R.uniform(-3, 3)).mv(bx_, by))
+    for i in range(9): put(rock(.40, .25, .38, f'fb{i}', 30, 8, .06, ld=.9).mv(0, 0, 0).rot('Z', 90).mv(.42, 0, -.02).rot('Z', i * 40 + R.uniform(-3, 3)).mv(bx_, by))
     I(lathe([(.16, .24), (.36, .31), (.50, .44), (.545, .56), (.56, .60), (.53, .612), (.50, .55), (.34, .42), (0, .38)], 13.0).mv(bx_, by), 1, .9, ang=50)
     for i, a in enumerate((10, 130, 250)): put(roundlog(at(.34, a, .47), at(-.04, a + 14, .72), .045, 'char', f'bl{i}', 7, .3, caps=(True, True), end='char').tint(.62), 'HutStone')
     E(lathe([(.33, .440), (.16, .475), (0, .49)], 10, .06).mv(bx_, by), (.95, .24, .05), 1, .1)
@@ -295,9 +295,9 @@ def wallside():
     for x in (4.88, 6.32): [H([(x, yy, -.01), (x, yy * .8 + .01, .41)], .09, .08, (x, yy), up=(0, 1, 0), tint=.7, caps=(False, False)) for yy in (-.12, .22)]; H([(x, -.18, .38), (x, .27, .38)], .05, .07, (x, 'c'), tint=.7)
     heap(4.95, -.05, .455, .28, .14, .07, 'bh', 9); q = to(rbox(.62, .42, .035, .012, 1, .004).rot('Z', 6).mv(6.0, .05, .46), 'white', 'window', 1, ld=.9)
     q.t = [[win('checker4', clamp(.1 + .8 * (q.v[i].x - 5.6) / .8), clamp(.1 + .8 * (q.v[i].y + .2) / .5)) for i in f] for f in q.f]; put(q.tint(1.0, a=.2))
-    crate(-3.4, -.55, 0, .92, .62, .50, 8, 'c1', tint=.9, slat_h=.16); crate(-3.32, -.58, .50, .60, .46, .40, -9, 'c2', tint=.7, slat_h=.13); crate(8.62, -.42, 0, .80, .66, .54, -6, 'c3', tint=.8, slat_h=.18); crate(8.80, -.45, .54, .54, .48, .36, 12, 'c4', tint=1.0, slat_h=.18); heap(8.80, -.45, .86, .26, .22, .12, 'crs', 9); heap(-3.62, -.42, .48, .22, .18, .10, 'crt', 8); [put(to(q.mv(-3.35 + dx, -.60, .88), 'bark', 'window', 1, ld=.6).tint(2.2, 1.5, .8)) for dx, q in ((-.10, lathe([(.05, 0), (.07, .05), (.04, .10), (0, .12)], 7)), (.09, lathe([(.05, 0), (.065, .05), (.04, .09), (0, .11)], 7)))]
+    crate(-3.4, -.55, 0, .92, .62, .50, 8, 'c1', tint=.9, slat_h=.16); crate(-3.32, -.58, .50, .60, .46, .40, -9, 'c2', tint=.7, slat_h=.13); crate(8.62, -.42, 0, .80, .66, .54, -6, 'c3', tint=.8, slat_h=.18); crate(8.80, -.45, .54, .54, .48, .36, 12, 'c4', tint=1.0, slat_h=.18); heap(8.80, -.45, .86, .26, .22, .12, 'crs', 9); heap(-3.62, -.42, .48, .22, .18, .10, 'crt', 8); heap(-3.32, -.58, .83, .285, .215, .075, 'crv', 9); [put(to(q.mv(-3.35 + dx, -.60, .88), 'bark', 'window', 1, ld=.6).tint(2.2, 1.5, .8)) for dx, q in ((-.10, lathe([(.05, 0), (.07, .05), (.04, .10), (0, .12)], 7)), (.09, lathe([(.05, 0), (.065, .05), (.04, .09), (0, .11)], 7)))]
     for i, (x, T) in enumerate(((3.05, RED), (3.45, SKY))):       # snow shovels
-        k = lambda P: P.rot('X', 9 + i).rot('Y', (-3, 4)[i]).mv(x, -.72, .02); put(to(k(tube([(0, 0, .30), (0, 0, 1.36)], .017, 6, (False, False), up=(0, 1, 0))), 'plank', 'window', i, ld=.8).tint(1.1)); E(k(tube([(-.07, 0, 1.37), (.07, 0, 1.37)], .018, 5)), BLK, 1); E(k(sheet(lambda u, v: ((u - .5) * (.36 - .06 * v), -.055 * (1 - (2 * u - 1) ** 2) * (.4 + v) + .02, .02 + .42 * v), 4, 2, .012)), T, 1)
+        k = lambda P: P.rot('X', 18.2 + i).rot('Y', (-3, 4)[i]).mv(x, -.735, -.022); put(to(k(tube([(0, 0, .30), (0, 0, 1.36)], .017, 6, (False, False), up=(0, 1, 0))), 'plank', 'window', i, ld=.8).tint(1.1)); E(k(tube([(-.07, 0, 1.37), (.07, 0, 1.37)], .018, 5)), BLK, 1); E(k(sheet(lambda u, v: ((u - .5) * (.36 - .06 * v), -.055 * (1 - (2 * u - 1) ** 2) * (.4 + v) + .055, .02 + .42 * v), 4, 2, .012)), T, 1)
     k = lambda P: P.rot('X', 76).mv(7.55, -.60, .06)                # sled
     for s in (-1, 1): put(to(k(sweep(smooth_path([(s * .2, -.02, .0), (s * .2, .5, .0), (s * .2, .92, .02), (s * .2, 1.12, .12), (s * .2, 1.1, .26)], 7), rect(.035, .045))), 'plank', 'window', s, ld=.8, ang=30).tint(1.0)); [put(to(k(sweep([(s * .2, yy, .02), (s * .2, yy, .19)], rect(.035, .03), up=(0, 1, 0), caps=(False, False))), 'plank', 'window', yy, ld=.5).tint(.8)) for yy in (.15, .5, .85)]
     for i in range(5): P = k(bx(.082, 1.0, .02).mv((i - 2) * .095, .52, .19)); PT(P, RED, i) if i % 2 == 0 else put(to(P, 'plank', 'window', i, ld=.8).tint(1.1))
@@ -314,7 +314,7 @@ def wallside():
     # snowman with goggles, beanie, scarf
     sx, sy = -13.0, 7.2; g = HH(sx, sy); k = lambda P: P.rot('Z', 65).mv(sx, sy, g)
     for r_, z, s in ((.52, .36, 1), (.38, .98, 2), (.27, 1.44, 3)): SN(lathe([(r_ * math.cos(math.radians(a)), r_ * math.sin(math.radians(a)) * .92) for a in (-50, -20, 10, 40, 65)] + [(0, r_ * .92)], 12.0, .03, s).mv(sx, sy, g + z), s, .6)
-    E(k(lathe([(.28, 1.41), (.315, 1.43), (.315, 1.53), (.27, 1.54)], 6, arc=(215, 325))), (.95, .50, .12), 1); E(k(lathe([(.275, 1.45), (.288, 1.46), (.288, 1.51), (.27, 1.515)], 10)), BLK, 1); E(k(lathe([(.27, 1.555), (.29, 1.60), (.24, 1.74), (.13, 1.83), (0, 1.86)], 10, .02)), PINK, 1, .1, ang=70); E(k(lathe([(.23, 1.18), (.32, 1.20), (.29, 1.29), (.2, 1.29)], 10, .03, 5)), RED, 1, .1, ang=70); E(k(sheet(lambda u, v: (.13 + .14 * u + .03 * v, -.36 - .07 * v, 1.22 - .42 * v), 1, 2, .02)), RED, 1, .1); E(k(lathe([(.035, 0), (0, .24)], 6).rot('X', 95).mv(0, -.25, 1.38)), (.98, .40, .08), 1)
+    E(k(lathe([(.28, 1.41), (.315, 1.43), (.315, 1.53), (.27, 1.54)], 6, arc=(215, 325))), (.95, .50, .12), 1); E(k(lathe([(.275, 1.45), (.288, 1.46), (.288, 1.51), (.27, 1.515)], 10)), BLK, 1); E(k(lathe([(.27, 1.555), (.29, 1.60), (.24, 1.74), (.13, 1.83), (0, 1.86)], 10, .02)), PINK, 1, .1, ang=70); E(k(lathe([(.23, 1.18), (.32, 1.20), (.29, 1.29), (.2, 1.29)], 10, .03, 5)), RED, 1, .1, ang=70); E(k(sheet(lambda u, v: (.10 + .13 * u + .03 * v, -math.sqrt((.312 + .075 * min(1, v * 2)) ** 2 - (.10 + .13 * u + .03 * v) ** 2), 1.22 - .42 * v), 1, 2, .02)), RED, 1, .1); E(k(lathe([(.035, 0), (0, .24)], 6).rot('X', 95).mv(0, -.25, 1.38)), (.98, .40, .08), 1)
     for s in (-1, 1): put(to(k(tube([(s * .33, 0, 1.05), (s * .62, -.05, 1.25), (s * .82, -.12, 1.52)], .018, 4)), 'bark', 'window', s, ld=.5))
     # flags
     for x, y, h, w, fh in ((-10.35, 11.35, 5.6, 1.9, 1.11), (10.35, 11.35, 5.6, 1.9, 1.11), (11.2, 20.6, 3.4, 1.2, .70), (-11.2, 20.6, 3.4, 1.2, .70)):

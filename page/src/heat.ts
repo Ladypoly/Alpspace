@@ -11,14 +11,14 @@ export type News =
     | { kind: "finished"; name: string; time: number; score: number } | { kind: "final"; place: number; of: number; winner: string; mode: HeatMode };
 
 export const GROUP = 6;
-export const GATHER = 15_000, FULL = 6_000, QUICK = 3_400, SEATING = 5_000, LONGEST = 45_000, LOCK = 3_000;
+export const GATHER = 30_000, FULL = 6_000, QUICK = 3_400, SEATING = 5_000, LONGEST = 75_000, LOCK = 3_000;
 const SAY = 500, SILENT = 6_000, WAIT_FOR_LAST = 60_000, CLEAR = 8, TOLD = 8_000; // CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
     if (typeof m.id !== "string" || !m.id || m.id.length > 40 || (m.mode !== 0 && m.mode !== 1) || !["gather", "ride", "done", "out"].includes(m.phase as string)) return null;
     const w = m.was, was = Array.isArray(w) && typeof w[0] === "string" && w[0].length <= 40 ? [w[0], num(w[1], 0, 3600, 0), num(w[2], 0, 1e9, 0)] as [string, number, number] : undefined;
-    return { tag: "alp:heat", id: m.id, mode: m.mode, course: m.course === 1 ? 1 : 0, phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
+    return { tag: "alp:heat", id: m.id, mode: m.mode, course: Math.floor(num(m.course, 0, 31, 0)), phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
 }
 // the best first: results, then who is furthest down (or has most points), and whoever left comes last
 export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {
@@ -160,7 +160,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         // how far down the hill the first rider is in front of me
         behind() { const me = own(); if (!mine || !me || me.phase !== "ride") return 0; return Math.max(0, ...[...mine.riders.values()].filter(r => r.phase === "ride").map(r => r.z - me.z)); },
         // groups still waiting that someone in the hut could join
-        calling: () => ([0, 1] as HeatMode[]).flatMap(mode => [0, 1].flatMap(course => { const h = open(mode, course); return h ? [{ mode, course, riders: waiting(h).length, left: leftOf(h), name: waiting(h)[0].name }] : []; })),
+        calling: () => ([0, 1] as HeatMode[]).flatMap(mode => [...new Set([...heats.values()].map(h => h.course))].sort((a, b) => a - b).flatMap(course => { const h = open(mode, course); return h ? [{ mode, course, riders: waiting(h).length, left: leftOf(h), name: waiting(h)[0].name }] : []; })),
     };
 }
 export type Heats = ReturnType<typeof makeHeats>;

@@ -58,11 +58,11 @@ export function makeTravel(w: TravelWiring, aboard = true) {
             return true;
         } finally { trips--; }
     }
-    async function home(at: P = HOME, leave?: () => Promise<void>) {
+    async function home(at: P = HOME, leave?: () => Promise<void>, yaw = 0) {
         trips++;
         try {
             let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, 0); await w.tell("World:slope", 0); }); inside = false; up = true; clear("hut"); void w.distant(false);
+            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, yaw); await w.tell("World:slope", 0); }); inside = false; up = true; clear("hut"); void w.distant(false);
             void w.maps.village.load().then(ok => { if (ok && up) void w.distant(false); }); // the view from the terrace, and the slope most will ride next
         } finally { trips--; }
     }

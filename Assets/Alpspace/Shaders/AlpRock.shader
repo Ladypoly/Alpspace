@@ -56,6 +56,7 @@ SubShader {
         #pragma vertex metaVert
         #pragma fragment metaFrag
         #define ALP_META_COLOR(t, c) t.rgb * _Stone.rgb
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial) half4 _Stone; CBUFFER_END
         #include "AlpMeta.hlsl"
         ENDHLSL

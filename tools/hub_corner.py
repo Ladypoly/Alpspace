@@ -90,7 +90,7 @@ def window(cy, w, cell):
 def curtains():
     cy, w = WC; x = -8.755; z1 = WZ1 + .26; q = to(tube([(x, cy - w / 2 - .42, z1), (x, cy + w / 2 + .42, z1)], .013, 8), 'iron', 'window', 5).tint(1.1, a=1); add('Corner', q)
     for s in (-1, 1):
-        add('Corner', to(lathe([(.0, 0), (.022, .008), (.028, .03), (.018, .05), (0, .056)], 8).rot('X', -90 * s).mv(x, cy + s * (w / 2 + .42), z1), 'iron', 'window', 6).tint(1.2, a=1)); add('Corner', to(tube([(x, cy + s * (w / 2 + .32), z1), (-9.02, cy + s * (w / 2 + .32), z1 + .03)], .009, 5), 'iron', 'window', 7).tint(1.1, a=1))
+        add('Corner', to(lathe([(.0, 0), (.022, .008), (.028, .03), (.018, .05), (0, .056)], 8).rot('X', -90 * s).mv(x, cy + s * (w / 2 + .42), z1), 'iron', 'window', 6).tint(1.2, a=1)); add('Corner', to(tube([(x, cy + s * (w / 2 + .32), z1), (-9.045, cy + s * (w / 2 + .32), z1 + .03)], .009, 5), 'iron', 'window', 7).tint(1.1, a=1))
         o = 7.3 * s; Y0, Y1 = (cy - w / 2 - .36, cy - w / 2 + .16) if s < 0 else (cy + w / 2 - .16, cy + w / 2 + .36); n = 30 if cy == WC[0] else 18; zb = WZ0 - .22; R = rnd(('cur', s).__repr__()); ph = [0]
         for _ in range(n): ph.append(ph[-1] + R.uniform(.7, 1.3))
         def f(u, v):
@@ -129,7 +129,7 @@ def roof():
                 p = to(rbox(.46, .014, .10, .003).rot('Y', sg * 28).mv(sg * 8.5, y + s2 * .150, 3.5), 'iron', 'window', i).tint(1.1, a=1); add(c, p)
                 if f: [add(c, to(lathe([(.017, 0), (.013, .010), (0, .013)], 6).rot('X', -90 * s2).mv(sg * 8.5 + q, y + s2 * .157, 3.55 - q * sg * .53), 'iron', 'window', 9).tint(1.6, a=1)) for q in (-.17, .17)]
         c = 'Corner' if y < CY and i != 1 else 'Shell'; add(c, hewn([(0, y, 3.3), (0, y, top)], .24, .24, 'beam_a', f'k{i}', up=(0, 1, 0), ld=.8, end='end_beam'))
-        for s2 in (-1, 1): add(c, to(rbox(.13, .014, .62, .003).mv(0, y + s2 * .143, 3.24), 'iron', 'window', i).tint(1.1, a=1)); add(c, to(rbox(.6, .014, .12, .003).mv(0, y + s2 * .143, 4.42), 'iron', 'window', i + 5).tint(1.1, a=1))
+        for s2 in (-1, 1): add(c, to(rbox(.13, .014, .62, .003).mv(0, y + s2 * .143, 3.24), 'iron', 'window', i).tint(1.1, a=1)); add(c, to(rbox(.6, .014, .12, .003).mv(0, y + s2 * .094, 4.42), 'iron', 'window', i + 5).tint(1.1, a=1))
 def front():
     yf = -1.4; A = lambda *a, **k: (add('Outer', hewn(a[0], a[1], a[2], 'beam_c', *a[4:], **{'seg': 2.2, 'tint': 1.25, **k})) if a[3] == 'plank' else add('Shell', hewn(*a, **{'seg': 2.2, **k})))
     for sg in (-1, 1):
@@ -369,7 +369,7 @@ def lived():
     r = rnd('fw'); rows = [(0, 11), (1, 10), (2, 11), (3, 8)]
     for j, n in rows:
         for i in range(n):
-            y = lerp(y0 + .12, y1 - .12, (i + .5 + .25 * (j % 2)) / (n + .3)); z = .145 + j * .128 + r.uniform(-.008, .008); R_ = r.uniform(.074, .092); a0 = r.uniform(0, 360); kind = r.choice((2, 2, 3, 0)); x0, x1 = -8.86 + r.uniform(-.01, .02), -8.42 + r.uniform(-.045, .045)
+            y = lerp(y0 + .12, y1 - .12, (i + .5 + .25 * (j % 2)) / (n + .3)); z = .126 + j * .092 + r.uniform(-.008, .008); R_ = r.uniform(.074, .092); a0 = r.uniform(0, 360); kind = r.choice((2, 2, 3, 0)); x0, x1 = -8.86 + r.uniform(-.01, .02), -8.42 + r.uniform(-.045, .045)
             if kind == 0: q = roundlog((x0, y, z), (x1, y, z), R_ * .85, 'bark', f'fw{j}{i}', 9, .5, caps=(False, True), wob=.05); add(C, q.tint(1.1)); continue
             sp = 180 if kind == 2 else 110; m = 4; an = [math.radians(a0 + sp * t / m) for t in range(m + 1)]; ce = (.0, .0); ring = [(R_ * math.cos(t), R_ * math.sin(t)) for t in an] + [(0, 0)]; cxy = (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)); ring = [(p[0] - cxy[0], p[1] - cxy[1]) for p in ring]; N = len(ring); P = Part([V(x0, y + p, z + q) for p, q in ring] + [V(x1, y + p + r.uniform(-.006, .006), z + q + r.uniform(-.006, .006)) for p, q in ring])
             bark = Part(P.v, [[t, t + N, t + 1 + N, t + 1][::-1] for t in range(m)], [[(0, t * .05), (.44, t * .05), (.44, t * .05 + .05), (0, t * .05 + .05)][::-1] for t in range(m)]); spl = Part(P.v, [[m, m + N, m + 1 + N, m + 1][::-1], [m + 1, m + 1 + N, N, 0][::-1]], [[(0, 1), (.44, 1), (.44, 1 + R_), (0, 1 + R_)][::-1], [(0, 1 + R_), (.44, 1 + R_), (.44, 1 + 2 * R_), (0, 1 + 2 * R_)][::-1]]); cap = Part(P.v, [[N + t for t in range(N)]], [[(p[0], p[1] + 3) for p in ring]])
@@ -378,7 +378,7 @@ def lived():
                 q = to(Part([p_.copy() for p_ in pt.v], pt.f, pt.uv), reg, 'window', (i, j), ang=40, k=1 if reg != 'end_log' else 1.0, ld=.9).tint(T, a=.3); used = drop(q, lambda c, n: False); add(C, used)
     # framed prints on the left wall
     for i, (y, z, t) in enumerate(((-6.95, 1.74, 1), (-7.92, 1.66, 3), (-8.90, 1.76, 2))):
-        w, h, b, x = .66, .935, .05, -8.955; P = quad([(x, y - w / 2, z - h / 2), (x, y + w / 2, z - h / 2), (x, y + w / 2, z + h / 2), (x, y - w / 2, z + h / 2)]); q = P3(P.v, P.f, P.uv, sheet='HutProps', ang=5); q.t = [[win(f'poster{t}', *u) for u in ((0, 0), (1, 0), (1, 1), (0, 1))]]; q.c = [[(.5, .5, .5, .5)] * 4]
+        w, h, b, x = .66, .935, .05, -8.955 - .021 * (i == 2); P = quad([(x, y - w / 2, z - h / 2), (x, y + w / 2, z - h / 2), (x, y + w / 2, z + h / 2), (x, y - w / 2, z + h / 2)]); q = P3(P.v, P.f, P.uv, sheet='HutProps', ang=5); q.t = [[win(f'poster{t}', *u) for u in ((0, 0), (1, 0), (1, 1), (0, 1))]]; q.c = [[(.5, .5, .5, .5)] * 4]
         n = (q.v[1] - q.v[0]).cross(q.v[2] - q.v[0]); q.f = q.f if n.x > 0 else [q.f[0][::-1]]
         if n.x <= 0: q.uv = [q.uv[0][::-1]]; q.t = [q.t[0][::-1]]
         mir = q.v[q.f[0][0]].y, q.t[0]; add(C, q)
@@ -386,8 +386,8 @@ def lived():
     # old wooden skis crossed on the back wall
     from hub_props import board
     for s in (-1, 1):
-        b = board(1.95, .082, .017, ski=True); b.uv = [[(v, u) for u, v in q] for q in b.uv]; q = to(b, 'plank', 'window', s, ang=50, ld=1.0).tint(1.35, .42, .50, a=.62); q = q.rot('X', 90).rot('Y', s * 31).rot('Z', 180).mv(-6.45, -14.40 + s * .014, 1.72); add(C, q); d = V(math.sin(math.radians(-s * 31)), 0, math.cos(math.radians(31)))
-        for t in (-.05, .09): c = V(-6.45, -14.375 + s * .014, 1.72) + d * t; I(rbox(.10, .022, .028, .005).rot('Y', s * 31).mv(c.x, c.y, c.z), t, .9)
+        b = board(1.95, .082, .017, ski=True); b.uv = [[(v, u) for u, v in q] for q in b.uv]; q = to(b, 'plank', 'window', s, ang=50, ld=1.0).tint(1.35, .42, .50, a=.62); q = q.rot('X', 90).rot('Y', s * 31).rot('Z', 180).mv(-6.45, -14.583 + s * .014, 1.72); add(C, q); d = V(math.sin(math.radians(-s * 31)), 0, math.cos(math.radians(31)))
+        for t in (-.05, .09): c = V(-6.45, -14.558 + s * .014, 1.72) + d * t; I(rbox(.10, .022, .028, .005).rot('Y', s * 31).mv(c.x, c.y, c.z), t, .9)
     # lantern with a candle on the window sill
     l = V(-9.0 + .04, WC[0] + .70, WZ0 + .012); I(rbox(.13, .13, .02, .004).mv(*l), 1, 1.0); I(rbox(.12, .12, .012, .003).mv(l.x, l.y, l.z + .20), 2, 1.0); I(lathe([(.075, .212), (.03, .262), (.012, .268), (0, .27)], 4).rot('Z', 45).mv(*l), 3, 1.0, ang=20)
     for a in (-1, 1):

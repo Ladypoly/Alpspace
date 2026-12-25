@@ -10,6 +10,7 @@ export interface Course {
     lips?: P[]; // edges worth jumping off
     ice?: number[][][]; // each patch as [z, x, half width] points down the hill
     lava?: number[][][]; // the same for lava
+    cracks?: number[][][]; // the same for bottomless gaps, with the height of their edge
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
@@ -56,17 +57,19 @@ export class Run {
     // on bare ice? Judged by where the rider is, as the snow has no other way to say it
     onIce(at: P): boolean { return this.within(this.course.ice, at); }
     onLava(at: P): boolean { return this.within(this.course.lava, at); }
-    private within(patches: number[][][] | undefined, at: P): boolean {
-        return (patches ?? []).some(patch => patch.some(([z, x, half], i) => {
+    // seven metres below the edge nobody climbs out again
+    private fell(at: P): boolean { return this.within(this.course.cracks, at, 7); }
+    private within(patches: number[][][] | undefined, at: P, below?: number): boolean {
+        return (patches ?? []).some(patch => patch.some(([z, x, half, edge], i) => {
             const b = patch[i + 1]; if (!b || at.z < z || at.z >= b[0]) return false;
-            const t = (at.z - z) / (b[0] - z); return Math.abs(at.x - x - (b[1] - x) * t) < half;
+            const t = (at.z - z) / (b[0] - z); return Math.abs(at.x - x - (b[1] - x) * t) < half && (below === undefined || at.y < edge + (b[3] - edge) * t - below);
         }));
     }
     // through the ground or out over the ridge: nothing down there leads back
     lost(at: P): boolean {
         const { line } = this.course;
         const [x, y] = line.reduce((best, p) => (Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best), line[0]);
-        return at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
+        return this.fell(at) || at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
     }
     // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
     // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
@@ -74,6 +77,7 @@ export class Run {
         const z = this.last?.z ?? 0, { line } = this.course;
         for (let i = line.findIndex(p => p[2] > z + 15 + 35 * Math.min(again, 3)); i >= 0 && i + 6 < line.length; i++) {
             const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
+            if (this.within(this.course.cracks, { x, y, z: at })) continue; // past the gap, never into it again
             if (y - y2 > 0 && y - y2 < (to - at) * 1.1) return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
         }
         return this.course.checkpoints.find(c => c.position.z > z + 5) ?? this.course.checkpoints.at(-1)!;

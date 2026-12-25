@@ -92,6 +92,10 @@ Slope file 124 MB, hut file 68 MB for both platforms together; each player loads
   in two scenes of its own (`BakeIn`, `BakeOut`); `Light` puts the maps on the hut in the workshop, `Cube` takes what metal and glass mirror.
   Lamps come from `hub_lights.json`. Bake the hut first and the slope last: reopening the workshop drops lightmaps set by script.
   `AlpLight.Finish` hands the slope its stored maps out again first, so it can be run alone, without a new bake.
+- **Things to play with in the hut** (jukebox, curling table, sticks, mugs, bell, gong, fire, podium names and confetti) stand in the game scene, not in
+  the hut's bundle: shapes `tools/hub_play.py`, scene and graphs `tools/HutPlay.cs` (`sh tools/hutplay.sh`, then `RideBuild.HutPlay` from
+  `output/HutPlayAll.cs`; `RideBuild.All` does not touch them), sounds `tools/make_hut_sounds.py`, page `jukebox`, `curlplay`, `toys`, `podium`.
+  Songs: one line each in `page/src/songs.ts`. Loose parts in the hut: `tools/hub_float.py` measures what touches nothing.
 - Textures hold colour only. The second UV set of every mesh is its lightmap. Distant versions carry the same light in their
   vertex colours (`AlpLight.Finish`).
 

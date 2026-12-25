@@ -242,8 +242,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     stations: {
       turnedDown: /* @__PURE__ */ __name((want, station, name) => `Station ${station}: the host turned down ${name}'s ${want} (the machine is busy, the player holds another one, or the request names a run that has moved on).`, "turnedDown"),
       freed: /* @__PURE__ */ __name((station, name) => `Station ${station}: the host frees the machine ${name === "" ? "" : `${name} held `}(game over long enough, the player gone, silent or idle).`, "freed"),
-      submitted: /* @__PURE__ */ __name((station, run) => `Station ${station}: run ${run} is over and goes to the world's score server, which replays it to count the score.`, "submitted"),
-      capped: /* @__PURE__ */ __name((station, run, ticks) => `Station ${station}: run ${run} reached the game's cap of ${ticks} ticks, so it ends where it stands and scores what it has, as the score server's replay does.`, "capped"),
+      submitted: /* @__PURE__ */ __name((station, run2) => `Station ${station}: run ${run2} is over and goes to the world's score server, which replays it to count the score.`, "submitted"),
+      capped: /* @__PURE__ */ __name((station, run2, ticks) => `Station ${station}: run ${run2} reached the game's cap of ${ticks} ticks, so it ends where it stands and scores what it has, as the score server's replay does.`, "capped"),
       holdsAnother: /* @__PURE__ */ __name((station, held) => `Station ${station}: this player already holds machine ${held}, and the host serves one machine a player, so the claim wasn't sent. Leave that machine first.`, "holdsAnother"),
       inUse: /* @__PURE__ */ __name((station) => `Station ${station}: the machine is in use, so the claim wasn't sent. Claim it once it is free; its own player starts over with again().`, "inUse"),
       unannounced: /* @__PURE__ */ __name((station, code) => `Station ${station}: the host's word on the machine's run didn't go out (${code}), so pages that missed it wait for the next, a few seconds on.`, "unannounced"),
@@ -462,6 +462,18 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(deviceStorage, "deviceStorage");
 
+  // node_modules/altspacevr-kit/dist/src/math/messages.js
+  var MATH_TEXT = {
+    badPathSpacing: "Path: emitter spacing must be a finite distance above zero. Set the world's spacing in metres before placing emitters.",
+    badBound: /* @__PURE__ */ __name((bound) => `Random: asked for a number below ${bound}, which isn't a whole number from 1 to 2^32, so there is nothing to pick from fairly. Pass the count of choices, such as a list's length.`, "badBound"),
+    wordsNeverFair: /* @__PURE__ */ __name((draws, unfair, bound) => `Random: the word source given drew ${draws} words in a row from the top ${unfair} that can't be shared fairly among ${bound} choices, so it never gives a fair pick. Give a source that fills its words with random bits, or leave it out for the platform's own.`, "wordsNeverFair"),
+    noDay: /* @__PURE__ */ __name((milliseconds) => `Daily seed: ${milliseconds} isn't a time in milliseconds, so it has no UTC day. Pass Date.now(), or a time read from a shared record that holds a number.`, "noDay"),
+    badRepeat: /* @__PURE__ */ __name((everySeconds) => `Shared event: a repeat every ${everySeconds} seconds has no runs to count, since the period must be a number of seconds above 0. Pass how far apart the runs start, such as 600 for every ten minutes.`, "badRepeat"),
+    runsOverlap: /* @__PURE__ */ __name((lastsSeconds, everySeconds) => `Shared event: a run lasts ${lastsSeconds} seconds but a new one starts every ${everySeconds}, so each run would cut the last one short. Repeat it no more often than it lasts, or shorten its timeline.`, "runsOverlap"),
+    notANumber: "Big number: the value is NaN, the result of sums such as 0/0 or Infinity - Infinity, so it has no digits to show. Find where the game's number first went NaN; a count read off the wire passes isNumber first.",
+    notWholeText: /* @__PURE__ */ __name((text) => `Big number: "${text}" isn't a whole number written in digits, so it can't be read without losing it. Pass a string of digits such as "12500" (a leading minus is fine), a BigInt, or a number.`, "notWholeText")
+  };
+
   // node_modules/altspacevr-kit/dist/src/features/travelVeil.js
   var VEIL_SHUT_AT = 0.4;
   var VEIL_OPEN_FROM = 0.62;
@@ -480,7 +492,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       renderer.SetMaterialColor("_Tint", { ...look.tint, a: progress }),
       renderer.SetMaterialColor("_Glow", { ...look.glow, a: 1 })
     ])), "paint");
-    const run = /* @__PURE__ */ __name(async (look, from, to, ms) => {
+    const run2 = /* @__PURE__ */ __name(async (look, from, to, ms) => {
       const steps = Math.max(1, Math.ceil(ms / timing.stepMs));
       for (let step = 1; step <= steps; step++) {
         await wait2(timing.stepMs);
@@ -499,15 +511,15 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           await paint(look, 0);
           await shell.SetActive(true);
           options.sounds?.PlayOneShot(0);
-          await run(look, 0, VEIL_SHUT_AT, timing.closeMs);
+          await run2(look, 0, VEIL_SHUT_AT, timing.closeMs);
           reached = VEIL_SHUT_AT;
           if (mine === generation)
             await move();
-          await run(look, VEIL_SHUT_AT, VEIL_OPEN_FROM, timing.holdMs);
+          await run2(look, VEIL_SHUT_AT, VEIL_OPEN_FROM, timing.holdMs);
           reached = VEIL_OPEN_FROM;
         } finally {
           options.sounds?.PlayOneShot(1);
-          await run(look, reached, 1, timing.openMs).finally(() => shell.SetActive(false)).finally(() => {
+          await run2(look, reached, 1, timing.openMs).finally(() => shell.SetActive(false)).finally(() => {
             busy = false;
           });
         }
@@ -738,7 +750,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         if (!leaf.startsWith(`${path}.`))
           continue;
         const keys = leaf.slice(path.length + 1).split(".");
-        const last = keys.pop();
+        const last2 = keys.pop();
         built ?? (built = {});
         let node = built;
         for (const key of keys) {
@@ -747,7 +759,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             node[key] = {};
           node = node[key];
         }
-        node[last] = value;
+        node[last2] = value;
       }
       return built;
     }, "valueAt");
@@ -981,8 +993,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       return false;
     if (stamp === null)
       return true;
-    const after = stamp.uid === me ? resumeWithinSeconds : staleAfterSeconds2;
-    return now - stamp.at > after * 1e3;
+    const after2 = stamp.uid === me ? resumeWithinSeconds : staleAfterSeconds2;
+    return now - stamp.at > after2 * 1e3;
   }
   __name(roomWasEmpty, "roomWasEmpty");
   var FEATURE = "Alive stamp";
@@ -1629,6 +1641,36 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       "UIKitCard#OnClick"
     ]
   };
+  function stepInto(value, key) {
+    return typeof value === "object" && value !== null || typeof value === "function" ? Reflect.get(value, key) : void 0;
+  }
+  __name(stepInto, "stepInto");
+  function memberAt(sdk, path) {
+    const [owner = "", method] = path.split("#");
+    const holder = owner.split(".").reduce(stepInto, sdk);
+    if (method === void 0)
+      return holder;
+    return stepInto(typeof holder === "function" ? holder.prototype : void 0, method);
+  }
+  __name(memberAt, "memberAt");
+  function isThere(sdk, path) {
+    const value = memberAt(sdk, path);
+    return path.includes("#") || /^[A-Z]\w*$/.test(path) ? typeof value === "function" : value !== void 0;
+  }
+  __name(isThere, "isThere");
+  function readCapabilities(sdk = Reflect.get(globalThis, "BS")) {
+    const report = { present: [], missing: [] };
+    for (const capability of Object.keys(CAPABILITIES)) {
+      const absent = CAPABILITIES[capability].filter((path) => !isThere(sdk, path));
+      if (absent.length === 0)
+        report.present.push(capability);
+      else
+        report.missing.push({ capability, members: absent });
+    }
+    return report;
+  }
+  __name(readCapabilities, "readCapabilities");
+  var hasCapability = /* @__PURE__ */ __name((report, capability) => report.present.includes(capability), "hasCapability");
 
   // node_modules/altspacevr-kit/dist/src/sdk/localPlayer.js
   var NOT_JOINED_ID = "local";
@@ -2777,6 +2819,312 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(wireMounts, "wireMounts");
 
+  // node_modules/altspacevr-kit/dist/src/math/random.js
+  var cryptoWords = /* @__PURE__ */ __name((words) => crypto.getRandomValues(words), "cryptoWords");
+  var WORD_RANGE = 2 ** 32;
+  var MOST_DRAWS = 64;
+  function fairRandomInt(bound, randomWords = cryptoWords) {
+    if (!Number.isInteger(bound) || bound < 1 || bound > WORD_RANGE)
+      throw new RangeError(MATH_TEXT.badBound(bound));
+    const usable = WORD_RANGE - WORD_RANGE % bound;
+    const word = new Uint32Array(1);
+    const mostDraws = randomWords === cryptoWords ? Number.POSITIVE_INFINITY : MOST_DRAWS;
+    for (let draws = 0; draws < mostDraws; draws++) {
+      const drawn = randomWords(word)[0];
+      if (drawn < usable)
+        return drawn % bound;
+    }
+    throw new Error(MATH_TEXT.wordsNeverFair(MOST_DRAWS, WORD_RANGE - usable, bound));
+  }
+  __name(fairRandomInt, "fairRandomInt");
+  function shuffled(items, below = fairRandomInt) {
+    const order = [...items];
+    for (let last2 = order.length - 1; last2 > 0; last2--) {
+      const swap = below(last2 + 1);
+      [order[last2], order[swap]] = [order[swap], order[last2]];
+    }
+    return order;
+  }
+  __name(shuffled, "shuffled");
+
+  // node_modules/altspacevr-kit/dist/src/math/shuffleBag.js
+  function shuffleBag(items, below = fairRandomInt) {
+    const choices = [...new Set(items)];
+    let remaining = [];
+    let previous;
+    return {
+      next() {
+        if (remaining.length === 0) {
+          remaining = shuffled(choices, below);
+          if (remaining.length > 1 && remaining.at(-1) === previous) {
+            const swap = below(remaining.length - 1);
+            [remaining[swap], remaining[remaining.length - 1]] = [remaining.at(-1), remaining[swap]];
+          }
+        }
+        previous = remaining.pop();
+        return previous;
+      },
+      reset() {
+        remaining = [];
+        previous = void 0;
+      }
+    };
+  }
+  __name(shuffleBag, "shuffleBag");
+
+  // node_modules/altspacevr-kit/dist/src/features/music/music.js
+  function musicPlayer(decks, options) {
+    if (!options.tracks.length || new Set(options.tracks.map((track) => track.id)).size !== options.tracks.length || !Number.isFinite(options.volume) || !Number.isFinite(options.fadeSeconds) || options.fadeSeconds < 0 || !Number.isFinite(options.loadTimeoutMs) || options.loadTimeoutMs <= 0 || options.tracks.some((track) => !track.id || !/^https?:\/\//.test(track.url) || track.seconds !== void 0 && (!Number.isFinite(track.seconds) || track.seconds <= 0)))
+      throw new Error(TEXT.music.badSetup);
+    const tracks = options.tracks.map((track) => ({ ...track }));
+    const bag = shuffleBag(tracks, options.below ?? fairRandomInt);
+    let chosen = options.order === "shuffled" ? bag.next() : tracks[0];
+    let wanted = false;
+    let disposed = false;
+    let level = Math.max(0, Math.min(1, options.volume));
+    let sentLevel = null;
+    let current = null;
+    let incoming = null;
+    let lastAt = null;
+    let work = null;
+    const failed = /* @__PURE__ */ new Set();
+    const history = [];
+    const warn = options.warn ?? console.warn;
+    const advance = /* @__PURE__ */ __name(() => {
+      history.push(chosen);
+      if (history.length > tracks.length)
+        history.shift();
+      chosen = options.order === "shuffled" ? bag.next() : tracks[(tracks.indexOf(chosen) + 1) % tracks.length];
+    }, "advance");
+    const discard = /* @__PURE__ */ __name(async (item) => {
+      if (item)
+        await item.deck.stop();
+    }, "discard");
+    const inspect = /* @__PURE__ */ __name(async (item, now, elapsed) => {
+      const state = await item.deck.state();
+      if (state === "failed" || !item.heard && now - item.requested >= options.loadTimeoutMs) {
+        const reason = state === "failed" ? await item.deck.failure() : TEXT.music.loadingTimedOut;
+        warn(TEXT.music.failed(item.track.id, reason));
+        failed.add(item.track);
+        if (failed.size === tracks.length) {
+          wanted = false;
+          warn(TEXT.music.exhausted);
+        }
+        return false;
+      }
+      if (item.playing && state === "playing")
+        item.elapsed += elapsed;
+      item.playing = state === "playing";
+      if (item.playing)
+        item.heard = true;
+      return !(state === "stopped" && item.heard);
+    }, "inspect");
+    const step = /* @__PURE__ */ __name(async (now) => {
+      const elapsed = lastAt === null ? 0 : Math.max(0, now - lastAt);
+      lastAt = now;
+      if (sentLevel !== level) {
+        const sending = level;
+        await Promise.all(decks.map((deck) => deck.volume(sending)));
+        sentLevel = sending;
+      }
+      if (!wanted || disposed) {
+        await discard(incoming);
+        incoming = null;
+        if (current) {
+          await current.deck.fade(0, options.fadeSeconds);
+          await discard(current);
+          current = null;
+        }
+        return;
+      }
+      if (incoming && incoming.track !== chosen) {
+        await discard(incoming);
+        incoming = null;
+      }
+      if (current && !await inspect(current, now, elapsed)) {
+        const ended = current.track;
+        await discard(current);
+        current = null;
+        if (!incoming && chosen === ended)
+          advance();
+      }
+      if (incoming && !await inspect(incoming, now, elapsed)) {
+        await discard(incoming);
+        incoming = null;
+        advance();
+      }
+      if (!wanted || disposed)
+        return;
+      if (current && !incoming && // after a failure the playing track runs to its end, or the broken one would be asked for again on every update
+      !failed.size && current.track === chosen && decks.length === 2 && current.track.seconds !== void 0 && current.elapsed >= Math.max(0, current.track.seconds - options.fadeSeconds) * 1e3)
+        advance();
+      if (!incoming && (!current || current.track !== chosen)) {
+        if (decks.length === 1 && current) {
+          await current.deck.fade(0, options.fadeSeconds);
+          await discard(current);
+          current = null;
+        }
+        if (!wanted || disposed)
+          return;
+        const deck = decks.find((candidate) => candidate !== current?.deck);
+        await deck.fade(0, 0);
+        incoming = { deck, track: chosen, requested: now, heard: false, playing: false, elapsed: 0 };
+        await deck.start(chosen.url);
+        return;
+      }
+      if (incoming?.playing) {
+        const promoted = incoming;
+        await Promise.all([
+          promoted.deck.fade(1, options.fadeSeconds),
+          ...current ? [current.deck.fade(0, options.fadeSeconds)] : []
+        ]);
+        await discard(current);
+        current = promoted;
+        incoming = null;
+        failed.clear();
+      }
+    }, "step");
+    const update = /* @__PURE__ */ __name((now) => {
+      if (disposed)
+        return Promise.resolve();
+      if (work)
+        return work;
+      work = step(now).catch(async (error) => {
+        wanted = false;
+        if (!disposed)
+          warn(TEXT.music.failed(chosen.id, errorCode(error)));
+        await Promise.allSettled(decks.map((deck) => deck.stop()));
+        current = incoming = null;
+      }).finally(() => {
+        work = null;
+      });
+      return work;
+    }, "update");
+    return {
+      play() {
+        if (!disposed) {
+          wanted = true;
+          failed.clear();
+        }
+      },
+      pause() {
+        wanted = false;
+      },
+      next: advance,
+      previous() {
+        chosen = history.pop() ?? tracks[(tracks.indexOf(chosen) + tracks.length - 1) % tracks.length];
+      },
+      choose(id) {
+        const track = tracks.find((candidate) => candidate.id === id);
+        if (!track || disposed)
+          return false;
+        chosen = track;
+        failed.clear();
+        return true;
+      },
+      volume(value) {
+        if (Number.isFinite(value))
+          level = Math.max(0, Math.min(1, value));
+      },
+      update,
+      view: /* @__PURE__ */ __name(() => ({
+        wanted,
+        playing: wanted && Boolean(current?.playing || incoming?.playing),
+        track: { ...chosen },
+        loading: Boolean(incoming && !incoming.playing)
+      }), "view"),
+      async dispose() {
+        if (disposed)
+          return;
+        disposed = true;
+        wanted = false;
+        await Promise.allSettled(decks.map((deck) => deck.dispose()));
+        await work;
+        await Promise.allSettled(decks.map((deck) => deck.stop()));
+        current = incoming = null;
+      }
+    };
+  }
+  __name(musicPlayer, "musicPlayer");
+
+  // node_modules/altspacevr-kit/dist/src/sdk/audioStream.js
+  async function audioStreamDeck(scene, holder, { graph, acknowledgementMs = 5e3 }) {
+    const capabilities = readCapabilities();
+    if (!hasCapability(capabilities, "audioStreams") || !hasCapability(capabilities, "componentLookup"))
+      throw new Error(TEXT.music.unavailable);
+    const stream = await holder.GetComponentAsync(BS.Unity.AudioStream);
+    if (!stream)
+      throw new Error(TEXT.music.missing(holder.name ?? graph));
+    await stream.SetPlayOnEnable(false);
+    await stream.SetLoop(false);
+    let sequence = 0;
+    let disposed = false;
+    const pending = /* @__PURE__ */ new Map();
+    const hear = /* @__PURE__ */ __name((event) => {
+      const prefix = `${graph}:faded:`;
+      if (typeof event.detail !== "string" || !event.detail.startsWith(prefix))
+        return;
+      const serial = Number(event.detail.slice(prefix.length));
+      const waiting = pending.get(serial);
+      if (!waiting)
+        return;
+      pending.delete(serial);
+      clearTimeout(waiting.timer);
+      waiting.resolve();
+    }, "hear");
+    holder.On("browser-message", hear);
+    const fade = /* @__PURE__ */ __name((gain, seconds) => {
+      if (disposed)
+        return Promise.reject(new Error(TEXT.music.disposed));
+      const serial = ++sequence;
+      return new Promise((resolve, reject) => {
+        const fail = /* @__PURE__ */ __name((error) => {
+          const waiting = pending.get(serial);
+          if (!waiting)
+            return;
+          clearTimeout(waiting.timer);
+          pending.delete(serial);
+          reject(error);
+        }, "fail");
+        const timer = setTimeout(() => fail(new Error(TEXT.music.noEnvelope(graph))), seconds * 1e3 + acknowledgementMs);
+        pending.set(serial, { resolve, reject, timer });
+        void scene.SendToVisualScripting(`${graph}:fade`, `${serial}|${gain}|${seconds}`).catch(() => fail(new Error(TEXT.music.noEnvelope(graph))));
+      });
+    }, "fade");
+    return {
+      async start(url) {
+        if (disposed)
+          throw new Error(TEXT.music.disposed);
+        await stream.Stop();
+        await stream.SetUrl(url);
+        if (!disposed)
+          await stream.Play();
+      },
+      stop: /* @__PURE__ */ __name(() => stream.Stop(), "stop"),
+      async state() {
+        const state = await stream.GetState();
+        const states = BS.Unity.BSAudioStreamState;
+        return state === states.Playing ? "playing" : state === states.Stopped ? "stopped" : state === states.Failed ? "failed" : "loading";
+      },
+      failure: /* @__PURE__ */ __name(() => stream.GetFailureReason(), "failure"),
+      fade,
+      volume: /* @__PURE__ */ __name((value) => disposed ? Promise.resolve() : scene.SendToVisualScripting(`${graph}:volume`, value), "volume"),
+      async dispose() {
+        if (disposed)
+          return;
+        disposed = true;
+        holder.Off("browser-message", hear);
+        for (const waiting of pending.values()) {
+          clearTimeout(waiting.timer);
+          waiting.reject(new Error(TEXT.music.disposed));
+        }
+        pending.clear();
+        await stream.Stop();
+      }
+    };
+  }
+  __name(audioStreamDeck, "audioStreamDeck");
+
   // node_modules/altspacevr-kit/dist/src/ui/radial.js
   var SLOTS = [1, 2];
   function radialMenu(owner) {
@@ -2960,7 +3308,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var EMBER_MEDALS = [125, 98, 84];
   var TRICK_MEDALS = [2e4, 1e5, 25e4];
   var raceMedal = /* @__PURE__ */ __name((seconds, times = RACE_MEDALS) => seconds <= times[2] ? 3 : seconds <= times[1] ? 2 : seconds <= times[0] ? 1 : 0, "raceMedal");
-  var trickMedal = /* @__PURE__ */ __name((score) => score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0, "trickMedal");
+  var trickMedal = /* @__PURE__ */ __name((score2) => score2 >= TRICK_MEDALS[2] ? 3 : score2 >= TRICK_MEDALS[1] ? 2 : score2 >= TRICK_MEDALS[0] ? 1 : 0, "trickMedal");
   var DESIGNS = ["Glacier", "Yeti", "Phoenix", "Dragon"];
   var DESIGN_NEEDS = ["", "A bronze medal in Tricks", "Gold in Race and Tricks", "A bronze medal in Race"];
   function gearOpen(p, gear) {
@@ -3008,9 +3356,9 @@ ${rows("race", clock)}
 ${rows("trick", big)}</size>`);
     }, "draw");
     const offer = /* @__PURE__ */ __name((kind) => {
-      const who = me(), score = best(kind);
-      if (!who || !score) return;
-      const next = merged(kind, lists[kind], { ...who, best: score });
+      const who = me(), score2 = best(kind);
+      if (!who || !score2) return;
+      const next = merged(kind, lists[kind], { ...who, best: score2 });
       if (!next) return;
       lists[kind] = next;
       draw();
@@ -3029,6 +3377,282 @@ ${rows("trick", big)}</size>`);
     return { offer, draw };
   }
   __name(wireBoard, "wireBoard");
+
+  // src/curling.ts
+  var R = 0.054;
+  var HOUSE = 2.43;
+  var SIDE = 0.33 - R;
+  var END = 2.95 - R;
+  var BACK = -0.3;
+  var FRICTION = 0.3;
+  var STONES = 8;
+  var WAIT = 2e4;
+  var SLOWEST = 0.98;
+  var FASTEST = 1.42;
+  var WIDEST = 0.13;
+  var GAP = 0.1;
+  var STEP = 1 / 240;
+  var KNOCK = 0.92;
+  var RAIL = 0.5;
+  function run(before, stone, vx, vz) {
+    const s = before.map((p, i) => i === stone ? { x: 0, z: 0, vx, vz } : p && { x: p[0], z: p[1], vx: 0, vz: 0 });
+    const legs = [], knocks = [];
+    const speed = /* @__PURE__ */ __name((b) => Math.sqrt(b.vx * b.vx + b.vz * b.vz), "speed");
+    const leg = /* @__PURE__ */ __name((i, t) => {
+      const b = s[i];
+      legs.push({ stone: i, t, x: b.x, z: b.z, vx: b.vx, vz: b.vz, lasts: speed(b) / FRICTION });
+    }, "leg");
+    const told = s.map(() => -1), due = /* @__PURE__ */ new Set();
+    leg(stone, 0);
+    told[stone] = 0;
+    let k = 0;
+    for (; k < 240 * 12; k++) {
+      const t = (k + 1) * STEP, hit = /* @__PURE__ */ new Set();
+      let moving = false;
+      for (const b of s) if (b) {
+        const v = speed(b);
+        if (v === 0) continue;
+        const left = v - FRICTION * STEP;
+        if (left <= 0) {
+          b.x += b.vx * STEP * 0.5;
+          b.z += b.vz * STEP * 0.5;
+          b.vx = b.vz = 0;
+          continue;
+        }
+        b.vx *= left / v;
+        b.vz *= left / v;
+        b.x += b.vx * STEP;
+        b.z += b.vz * STEP;
+        moving = true;
+      }
+      for (let i = 0; i < s.length; i++) {
+        const b = s[i];
+        if (!b) continue;
+        if (Math.abs(b.z) > SIDE && b.z * b.vz > 0) {
+          knocks.push({ t, hard: Math.abs(b.vz) });
+          b.z = b.z > 0 ? SIDE : -SIDE;
+          b.vz *= -RAIL;
+          hit.add(i);
+        }
+        if (b.x > END && b.vx > 0) {
+          knocks.push({ t, hard: b.vx });
+          b.x = END;
+          b.vx *= -RAIL * 0.5;
+          hit.add(i);
+        }
+        if (b.x < BACK && b.vx < 0) {
+          b.x = BACK;
+          b.vx = 0;
+          hit.add(i);
+        }
+        for (let j = i + 1; j < s.length; j++) {
+          const c = s[j];
+          if (!c) continue;
+          const dx = c.x - b.x, dz = c.z - b.z, d2 = dx * dx + dz * dz;
+          if (d2 >= 4 * R * R || d2 === 0) continue;
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, closing = (b.vx - c.vx) * nx + (b.vz - c.vz) * nz, over = (2 * R - d) / 2;
+          b.x -= nx * over;
+          b.z -= nz * over;
+          c.x += nx * over;
+          c.z += nz * over;
+          if (closing > 0) {
+            const q = closing * (1 + KNOCK) / 2;
+            b.vx -= q * nx;
+            b.vz -= q * nz;
+            c.vx += q * nx;
+            c.vz += q * nz;
+            if (closing > 0.04) knocks.push({ t, hard: closing });
+          }
+          hit.add(i);
+          hit.add(j);
+        }
+      }
+      for (const i of hit) due.add(i);
+      for (const i of due) if (t - told[i] >= GAP || !moving) {
+        leg(i, t);
+        told[i] = t;
+        due.delete(i);
+      }
+      if (!moving && !hit.size) break;
+    }
+    return { legs, knocks, rest: s.map((b) => b && [mm(b.x), mm(b.z)]), lasts: (k + 1) * STEP };
+  }
+  __name(run, "run");
+  var mm = /* @__PURE__ */ __name((v) => Math.round(v * 1e3) / 1e3, "mm");
+  var aimed = /* @__PURE__ */ __name((aim, power) => {
+    const v = SLOWEST + (FASTEST - SLOWEST) * power;
+    return [mm(v), mm(v * WIDEST * aim)];
+  }, "aimed");
+  var pointsAt = /* @__PURE__ */ __name((p) => {
+    if (!p) return 0;
+    const d = Math.sqrt((p[0] - HOUSE) ** 2 + p[1] ** 2);
+    return d <= 0.12 ? 3 : d <= 0.195 ? 2 : d <= 0.27 + R ? 1 : 0;
+  }, "pointsAt");
+  var score = /* @__PURE__ */ __name((at) => [0, 4].map((from) => at.slice(from, from + 4).reduce((sum, p) => sum + pointsAt(p), 0)), "score");
+  var empty = /* @__PURE__ */ __name((round = 0) => ({ n: 0, before: Array(STONES).fill(null), v: [0, 0], red: [], blue: [], round }), "empty");
+  var stoneOf = /* @__PURE__ */ __name((n) => n % 2 * 4 + (n >> 1), "stoneOf");
+  var last = /* @__PURE__ */ __name((g) => g.n ? run(g.before, stoneOf(g.n - 1), ...g.v) : null, "last");
+  var lying = /* @__PURE__ */ __name((g) => last(g)?.rest ?? g.before, "lying");
+  var sideOf = /* @__PURE__ */ __name((g, uid) => g.red.includes(uid) ? 0 : g.blue.includes(uid) ? 1 : -1, "sideOf");
+  function mayThrow(g, uid, waited) {
+    if (g.n >= STONES) return false;
+    const turn = g.n % 2, side = sideOf(g, uid), other = turn ? g.red : g.blue, own = turn ? g.blue : g.red;
+    return side === turn || side === -1 || !own.length && other.every((u) => u === uid) || waited > WAIT;
+  }
+  __name(mayThrow, "mayThrow");
+  function thrown(g, uid, v) {
+    const turn = g.n % 2, next = { ...g, n: g.n + 1, before: lying(g), v, red: [...g.red], blue: [...g.blue] };
+    if (sideOf(g, uid) === -1) {
+      const team = turn ? next.blue : next.red;
+      if (team.length < 8) team.push(uid);
+    }
+    return next;
+  }
+  __name(thrown, "thrown");
+  var pack = /* @__PURE__ */ __name((g) => ({ n: g.n, round: g.round, v: g.v.map((q) => Math.round(q * 1e3)), at: g.before.flatMap((p) => p ? [Math.round(p[0] * 1e3), Math.round(p[1] * 1e3)] : [-9999, 0]), red: g.red.join(" "), blue: g.blue.join(" ") }), "pack");
+  function unpack(raw) {
+    const r = raw;
+    if (!r || typeof r !== "object") return null;
+    const ints = /* @__PURE__ */ __name((v2, count, most) => Array.isArray(v2) && v2.length === count && v2.every((q) => Number.isInteger(q) && Math.abs(q) <= most) ? v2 : null, "ints");
+    const at = ints(r.at, STONES * 2, 9999), v = ints(r.v, 2, 2e3), n = Number(r.n), round = Number(r.round), ids = /* @__PURE__ */ __name((q) => String(q ?? "").split(" ").filter(Boolean).slice(0, 8), "ids");
+    if (!at || !v || !Number.isInteger(n) || n < 0 || n > STONES || !Number.isInteger(round)) return null;
+    return { n, round, v: [v[0] / 1e3, v[1] / 1e3], before: Array.from({ length: STONES }, (_, i) => at[2 * i] === -9999 ? null : [at[2 * i] / 1e3, at[2 * i + 1] / 1e3]), red: ids(r.red), blue: ids(r.blue) };
+  }
+  __name(unpack, "unpack");
+
+  // src/curlplay.ts
+  var PATH = "alp.curl";
+  var OVER = 9e3;
+  var LEFT_ALONE = 9e4;
+  var AIMING = 15e3;
+  var COLUMN = 9;
+  var rack = /* @__PURE__ */ __name((i) => [-0.18 - 0.15 * (i & 1), (i < 4 ? -1 : 1) * (0.13 + 0.125 * ((i & 3) >> 1))], "rack");
+  async function wireCurling(w) {
+    const now = w.now ?? (() => performance.now());
+    let g = empty(), since = now(), step = "idle", stepAt = 0, aim = 0, rolling = 0, asked = false;
+    const timers = /* @__PURE__ */ new Set();
+    const later = /* @__PURE__ */ __name((ms, run2) => {
+      const t = setTimeout(() => {
+        timers.delete(t);
+        run2();
+      }, ms);
+      timers.add(t);
+    }, "later");
+    const slide = /* @__PURE__ */ __name((i, x, z, vx = 0, vz = 0, lasts = 0) => void w.tell(`Curl${i}:go`, [x, z, vx, vz, lasts].map((v) => v.toFixed(4).padStart(COLUMN)).join("")), "slide");
+    const put = /* @__PURE__ */ __name((i, p) => slide(i, p[0], p[1]), "put");
+    const show = /* @__PURE__ */ __name((at) => at.forEach((p, i) => put(i, p ?? rack(i))), "show");
+    function words(at) {
+      const [red, blue] = score(at), top = `<color=#FF5A4A>RED ${red}</color>  :  <color=#5AB4FF>${blue} BLUE</color>`, side = g.n % 2 ? "<color=#5AB4FF>Blue</color>" : "<color=#FF5A4A>Red</color>";
+      const team = (g.n % 2 ? g.blue : g.red).filter(w.here), who = team.length ? w.nameOf(team[(g.n >> 1) % team.length]) : "";
+      const line = step === "aim" ? "Press: hold the direction" : step === "power" ? "Press: let it slide!" : g.n >= STONES ? red === blue ? "A DRAW!" : `${red > blue ? "RED" : "BLUE"} WINS!` : !g.n ? "Press the table to throw" : `${side}: ${who || "anyone"}, stone ${(g.n >> 1) + 1} of ${STONES / 2}`;
+      w.say(`${top}
+<size=58%>${line}</size>`);
+    }
+    __name(words, "words");
+    function stop() {
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+      rolling = 0;
+    }
+    __name(stop, "stop");
+    function quiet() {
+      step = "idle";
+      void w.tell("Curl:aim", 0);
+    }
+    __name(quiet, "quiet");
+    function take(next, live) {
+      const newShot = live && next.round === g.round && next.n === g.n + 1;
+      stop();
+      if (step !== "idle") quiet();
+      g = next;
+      since = now();
+      const shot = last(g);
+      if (!shot || !newShot) {
+        show(lying(g));
+        words(lying(g));
+        return;
+      }
+      show(g.before);
+      words(g.before);
+      rolling = now() + shot.lasts * 1e3;
+      w.sound("slide", 1);
+      for (const l of shot.legs) later(l.t * 1e3, () => slide(l.stone, l.x, l.z, l.vx, l.vz, l.lasts));
+      for (const k of shot.knocks) if (k.hard > 0.04) later(k.t * 1e3, () => w.sound("knock", Math.min(1, 0.15 + k.hard)));
+      later(shot.lasts * 1e3 + 100, () => {
+        rolling = 0;
+        since = now();
+        show(shot.rest);
+        words(shot.rest);
+        if (g.n >= STONES) w.sound("win", 1);
+      });
+    }
+    __name(take, "take");
+    const share = /* @__PURE__ */ __name((next) => {
+      take(next, true);
+      void w.store.share(PATH, pack(next), "Curling");
+    }, "share");
+    w.store.watch(PATH, (raw, live) => {
+      const next = unpack(raw);
+      if (next && JSON.stringify(pack(next)) !== JSON.stringify(pack(g))) take(next, live);
+    });
+    take(unpack(await w.store.read(PATH, "Curling")) ?? empty(), false);
+    return {
+      press() {
+        if (rolling || asked) return;
+        if (step === "idle") {
+          if (g.n >= STONES) {
+            share(empty(g.round + 1));
+            return;
+          }
+          if (!mayThrow(g, w.me(), now() - since)) {
+            w.sound("no");
+            return;
+          }
+          const i = stoneOf(g.n);
+          put(i, [0, 0]);
+          step = "aim";
+          stepAt = now();
+          w.sound("click");
+          void w.tell("Curl:aim", 1);
+          words(lying(g));
+          return;
+        }
+        asked = true;
+        setTimeout(() => {
+          asked = false;
+        }, 600);
+        w.sound("click");
+        void w.tell("Curl:ask", step === "aim" ? 1 : 2);
+      },
+      hear(message) {
+        const [what, raw] = message.split(":"), v = Number(raw) / 1e3;
+        if (!Number.isFinite(v)) return;
+        asked = false;
+        if (what === "aim" && step === "aim") {
+          aim = Math.max(-1, Math.min(1, v));
+          step = "power";
+          stepAt = now();
+          void w.tell("Curl:aim", 2);
+          words(lying(g));
+        } else if (what === "power" && step === "power") {
+          quiet();
+          share(thrown(g, w.me(), aimed(aim, Math.max(0, Math.min(1, v)))));
+        }
+      },
+      // twice a second or so
+      tick() {
+        const t = now();
+        if (step !== "idle" && t - stepAt > AIMING) {
+          quiet();
+          show(lying(g));
+          words(lying(g));
+        }
+        if (!rolling && step === "idle" && w.isHost() && g.n && t - since > (g.n >= STONES ? OVER : LEFT_ALONE)) share(empty(g.round + 1));
+      },
+      game: /* @__PURE__ */ __name(() => g, "game")
+    };
+  }
+  __name(wireCurling, "wireCurling");
 
   // src/run.ts
   var GATE_PENALTY = 2;
@@ -3087,19 +3711,23 @@ ${rows("trick", big)}</size>`);
     onLava(at) {
       return this.within(this.course.lava, at);
     }
-    within(patches, at) {
-      return (patches ?? []).some((patch) => patch.some(([z, x, half], i) => {
+    // seven metres below the edge nobody climbs out again
+    fell(at) {
+      return this.within(this.course.cracks, at, 7);
+    }
+    within(patches, at, below) {
+      return (patches ?? []).some((patch) => patch.some(([z, x, half, edge], i) => {
         const b = patch[i + 1];
         if (!b || at.z < z || at.z >= b[0]) return false;
         const t = (at.z - z) / (b[0] - z);
-        return Math.abs(at.x - x - (b[1] - x) * t) < half;
+        return Math.abs(at.x - x - (b[1] - x) * t) < half && (below === void 0 || at.y < edge + (b[3] - edge) * t - below);
       }));
     }
     // through the ground or out over the ridge: nothing down there leads back
     lost(at) {
       const { line } = this.course;
       const [x, y] = line.reduce((best, p) => Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best, line[0]);
-      return at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
+      return this.fell(at) || at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
     }
     // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
     // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
@@ -3107,6 +3735,7 @@ ${rows("trick", big)}</size>`);
       const z = this.last?.z ?? 0, { line } = this.course;
       for (let i = line.findIndex((p) => p[2] > z + 15 + 35 * Math.min(again, 3)); i >= 0 && i + 6 < line.length; i++) {
         const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
+        if (this.within(this.course.cracks, { x, y, z: at })) continue;
         if (y - y2 > 0 && y - y2 < (to - at) * 1.1) return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
       }
       return this.course.checkpoints.find((c) => c.position.z > z + 5) ?? this.course.checkpoints.at(-1);
@@ -3115,14 +3744,28 @@ ${rows("trick", big)}</size>`);
   __name(_Run, "Run");
   var Run = _Run;
 
+  // src/start.ts
+  function leads(mode, course, picked, calls) {
+    const mine = calls.filter((c) => c.mode === mode).sort((a, b) => a.left - b.left), here = mine.find((c) => c.course === course), other = mine.find((c) => c.course !== course);
+    if (here) return { course, call: here, other };
+    if (!picked && other) return { course: other.course, call: other };
+    return { course, other };
+  }
+  __name(leads, "leads");
+  var party = /* @__PURE__ */ __name((c) => c.riders > 1 ? `${c.name} + ${c.riders - 1}` : c.name, "party");
+  var countdown = /* @__PURE__ */ __name((ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1e3));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }, "countdown");
+
   // src/coach.ts
   var SKILLS = ["steer", "jump", "spin", "boost", "flip", "grab", "special"];
-  var GAP = 13;
+  var GAP2 = 13;
   var SHOWN = 4;
   var REACH = 45;
   function makeCoach(lips, w, learned, save) {
     const known = new Set(learned.filter((s) => SKILLS.includes(s))), shown = /* @__PURE__ */ new Map(), stick = w.stick.toLowerCase();
-    let last = -99, begun = -1, cued = -1;
+    let last2 = -99, begun = -1, cued = -1;
     const words = {
       steer: [`${w.stick.toUpperCase()}: STEER`, "Forward is faster, back brakes"],
       jump: [`HOLD ${w.jump.toUpperCase()} NOW`, "Let go at the edge"],
@@ -3150,11 +3793,11 @@ ${rows("trick", big)}</size>`);
           cued = m.t;
           return { line: "LET GO!", sub: "", seconds: 0.7 };
         }
-        if (m.t - last < GAP) return null;
+        if (m.t - last2 < GAP2) return null;
         const fits = /* @__PURE__ */ __name((s) => s === "steer" ? true : s === "boost" ? m.boost > 0.25 : s === "jump" ? to > 0.7 && to < 2 : to > 1 && to < 4 && (s !== "special" || m.boost >= 0.95), "fits");
         const next = SKILLS.filter((s) => !known.has(s)).slice(0, known.has("steer") ? 3 : 1).find(fits);
         if (!next) return null;
-        last = m.t;
+        last2 = m.t;
         const n = (shown.get(next) ?? 0) + 1;
         shown.set(next, n);
         if (n >= SHOWN) learn(next);
@@ -3168,7 +3811,7 @@ ${rows("trick", big)}</size>`);
       },
       fresh() {
         begun = -1;
-        last = -99;
+        last2 = -99;
       },
       done: /* @__PURE__ */ __name(() => SKILLS.every((s) => known.has(s)), "done")
     };
@@ -3177,11 +3820,11 @@ ${rows("trick", big)}</size>`);
 
   // src/heat.ts
   var GROUP = 6;
-  var GATHER = 15e3;
+  var GATHER = 3e4;
   var FULL = 6e3;
   var QUICK = 3400;
   var SEATING = 5e3;
-  var LONGEST = 45e3;
+  var LONGEST = 75e3;
   var LOCK = 3e3;
   var SAY = 500;
   var SILENT = 6e3;
@@ -3192,7 +3835,7 @@ ${rows("trick", big)}</size>`);
   function readBeacon(m) {
     if (typeof m.id !== "string" || !m.id || m.id.length > 40 || m.mode !== 0 && m.mode !== 1 || !["gather", "ride", "done", "out"].includes(m.phase)) return null;
     const w = m.was, was = Array.isArray(w) && typeof w[0] === "string" && w[0].length <= 40 ? [w[0], num(w[1], 0, 3600, 0), num(w[2], 0, 1e9, 0)] : void 0;
-    return { tag: "alp:heat", id: m.id, mode: m.mode, course: m.course === 1 ? 1 : 0, phase: m.phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
+    return { tag: "alp:heat", id: m.id, mode: m.mode, course: Math.floor(num(m.course, 0, 31, 0)), phase: m.phase, left: num(m.left, 0, LONGEST, GATHER), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), was };
   }
   __name(readBeacon, "readBeacon");
   function standings(mode, riders) {
@@ -3257,22 +3900,22 @@ ${rows("trick", big)}</size>`);
       speak();
     }
     __name(ready, "ready");
-    function moved(z, score) {
+    function moved(z, score2) {
       const r = own();
       if (r && r.phase === "ride") {
         r.z = z;
-        r.score = score;
+        r.score = score2;
       }
     }
     __name(moved, "moved");
-    function finish(time, score) {
+    function finish(time, score2) {
       const r = own();
       if (!mine || !r) return;
       r.phase = "done";
       r.time = Math.round(time * 1e3) / 1e3;
-      r.score = score;
+      r.score = score2;
       mine.firstDone || (mine.firstDone = w.now());
-      was = [mine.id, r.time, score];
+      was = [mine.id, r.time, score2];
       speak();
     }
     __name(finish, "finish");
@@ -3332,12 +3975,12 @@ ${rows("trick", big)}</size>`);
       else merge(h);
     }
     __name(hear, "hear");
-    function result(h, r, time, score) {
+    function result(h, r, time, score2) {
       r.phase = "done";
       r.time = time;
-      r.score = score;
+      r.score = score2;
       h.firstDone || (h.firstDone = w.now());
-      if (h === mine) news.push({ kind: "finished", name: r.name, time, score });
+      if (h === mine) news.push({ kind: "finished", name: r.name, time, score: score2 });
     }
     __name(result, "result");
     const lead = /* @__PURE__ */ __name(() => waiting(mine).map((r) => r.uid).sort()[0], "lead");
@@ -3453,7 +4096,7 @@ ${rows("trick", big)}</size>`);
         return Math.max(0, ...[...mine.riders.values()].filter((r) => r.phase === "ride").map((r) => r.z - me.z));
       },
       // groups still waiting that someone in the hut could join
-      calling: /* @__PURE__ */ __name(() => [0, 1].flatMap((mode) => [0, 1].flatMap((course) => {
+      calling: /* @__PURE__ */ __name(() => [0, 1].flatMap((mode) => [...new Set([...heats.values()].map((h) => h.course))].sort((a, b) => a - b).flatMap((course) => {
         const h = open(mode, course);
         return h ? [{ mode, course, riders: waiting(h).length, left: leftOf(h), name: waiting(h)[0].name }] : [];
       })), "calling")
@@ -3615,18 +4258,19 @@ ${rows("trick", big)}</size>`);
     const { world, mounts } = w;
     const HINTS = hints(w.words), hud = makeHud(world, `${w.words.grip} + ${w.words.boost}`);
     const progress = readProgress(w.storage.read(SAVE));
+    let stand = null;
     let slope = w.slopes[progress.slope] ?? w.slopes[0], course = slope.course, bellsOn = "";
     const best = /* @__PURE__ */ __name(() => slope.id === "ember" ? progress.ember : progress, "best");
     const seen = /* @__PURE__ */ __name((p) => ({ x: p.x + slope.at.x, y: p.y + slope.at.y, z: p.z + slope.at.z }), "seen");
     let phase = "hut", mode = 0, slot = -1, busy = false, switching = false;
-    let run = new Run(course), scorer = new Scorer(), startAt = 0, goAt = 0, countShown = -1, hint = 0, doneAt = 0;
+    let run2 = new Run(course), scorer = new Scorer(), startAt = 0, goAt = 0, countShown = -1, hint = 0, doneAt = 0;
     let boost = 0, st = 0, speed = 0, launched = 0, carried = false, icy = false;
     let stick = { x: 0, y: 0 }, held = null;
     let grabs = [], grabAt = 0, grabbed = 0, grabHand = -1, asked = null;
     let rolled = 0, leaned = "none", stillAt = 0;
     const grips = /* @__PURE__ */ new Set();
     let special = null;
-    let railTurn = 0, exitAt = -1e9, exitSince = 0, lent = 0, invited = "", steered = 0, shown = 0, far2 = { z: 0, at: 0 };
+    let railTurn = 0, exitAt = -1e9, exitSince = 0, lent = 0, invited = "", picked = false, steered = 0, shown = 0, far2 = { z: 0, at: 0 };
     const now = /* @__PURE__ */ __name(() => performance.now(), "now");
     const secs = /* @__PURE__ */ __name(() => now() / 1e3, "secs");
     const save = /* @__PURE__ */ __name(() => w.storage.write(SAVE, progress), "save");
@@ -3649,9 +4293,12 @@ YOURS</color>` : open ? DESIGNS[g % 4] : `<color=#FFFFFF77>${DESIGNS[g % 4]}
 LOCKED</color>`);
       }
       const mine = best(), r = raceMedal(mine.race || 1e9, slope.times), t = trickMedal(mine.trick);
-      world.say("ModeInfo0", mine.race ? `Best ${clock(mine.race)}  ${MEDALS[r]}` : `Bronze: ${clock(slope.times[0]).slice(0, -3)}`);
-      world.say("ModeInfo1", mine.trick ? `Best ${big(mine.trick)}  ${MEDALS[t]}` : `Bronze: ${big(TRICK_MEDALS[0])}`);
-      world.say("ModeInfo2", `Cowbells ${mine.bells.length} / ${course.bells.length}`);
+      best3 = [
+        mine.race ? `Best ${clock(mine.race)}  ${MEDALS[r]}` : `Bronze: ${clock(slope.times[0]).slice(0, -3)}`,
+        mine.trick ? `Best ${big(mine.trick)}  ${MEDALS[t]}` : `Bronze: ${big(TRICK_MEDALS[0])}`,
+        `Cowbells ${mine.bells.length} / ${course.bells.length}`
+      ];
+      signs(heats.calling());
       const next = nextUnlock(progress.career);
       world.say("Specials", "<size=128%>" + SPECIALS.map((s) => progress.career >= s.unlock ? `<color=#FFD640>${s.name}</color>  ${s.way}` : `<color=#FFFFFF66>${s.name}  ${big(s.unlock)}</color>`).join("\n") + `
 <size=80%>Career ${big(progress.career)}${next ? "" : "  ALL YOURS"}</size></size>`);
@@ -3659,6 +4306,22 @@ LOCKED</color>`);
 Boards on the right, then through a gate`);
     }
     __name(hut, "hut");
+    let best3 = ["", "", ""];
+    const signed = [];
+    function signs(calls) {
+      for (const m of [0, 1, 2]) {
+        const to = leads(m, slope.index, picked, calls), text = `<b>${w.slopes[to.course]?.name ?? ""}</b>
+${to.call ? `<color=#FFD640>${party(to.call)}  ${countdown(to.call.left)}</color>` : best3[m]}`, join = to.other ? `<b>JOIN ${party(to.other)}</b>
+${w.slopes[to.other.course]?.name ?? ""}  ${countdown(to.other.left)}` : "";
+        if (signed[m] !== text) world.say(`ModeInfo${m}`, signed[m] = text);
+        if (signed[m + 3] !== join && world.has(`Join${m}`)) {
+          if (!signed[m + 3] !== !join) world.show(`Join${m}`, Boolean(join));
+          signed[m + 3] = join;
+          if (join) world.say(`JoinText${m}`, join);
+        }
+      }
+    }
+    __name(signs, "signs");
     function pickSlope(i, quiet = false) {
       const to = w.slopes[i];
       if (!to || phase !== "hut" || busy && !quiet) return;
@@ -3668,11 +4331,12 @@ Boards on the right, then through a gate`);
         progress.slope = i;
         save();
         coach = teach();
-        run = new Run(course);
+        run2 = new Run(course);
         w.picked?.(i);
       }
       void w.tell("Map:show", i);
       if (!quiet) {
+        picked = true;
         world.sound("click");
         hut();
       }
@@ -3723,7 +4387,7 @@ Boards on the right, then through a gate`);
       return mounts.riding() === slot;
     }
     __name(board, "board");
-    async function start(next) {
+    async function start(next, join = false) {
       if (busy || phase !== "hut") return;
       if (freeSlot(next) < 0) {
         world.sound("miss");
@@ -3733,8 +4397,8 @@ Boards on the right, then through a gate`);
       busy = true;
       mode = next;
       world.sound("click");
-      const calls = heats.calling().filter((c) => c.mode === next);
-      if (calls.length && !calls.some((c) => c.course === slope.index)) pickSlope(calls[0].course, true);
+      const to = leads(next, slope.index, picked, heats.calling()), course2 = join && to.other ? to.other.course : to.course;
+      if (course2 !== slope.index) pickSlope(course2, true);
       phase = "boarding";
       if (mode !== 2) heats.enter(mode, w.idle(), slope.index);
       const here = w.maps[slope.id].ready();
@@ -3790,7 +4454,8 @@ Boards on the right, then through a gate`);
     }
     __name(ashore, "ashore");
     function line() {
-      run = new Run(course, best().bells);
+      stand = null;
+      run2 = new Run(course, best().bells);
       hot = 0;
       scorer = new Scorer();
       st = 1;
@@ -3849,7 +4514,7 @@ Boards on the right, then through a gate`);
     }
     __name(waiting, "waiting");
     function nextGate() {
-      const g = course.gates[run.gate];
+      const g = course.gates[run2.gate];
       if (g) void world.place("Next", seen(g.position), g.yaw);
       else world.show("Next", false);
     }
@@ -3897,7 +4562,7 @@ ${text.join("\n")}`);
       void toRide("spspin", 0);
       void toRide("spflip", 0);
       special = null;
-      const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1e3 + run.missed * GATE_PENALTY;
+      const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1e3 + run2.missed * GATE_PENALTY;
       scorer.settle(secs(), true);
       progress.career += scorer.score;
       let medal = 0, line2 = "", sub = "";
@@ -3907,7 +4572,7 @@ ${text.join("\n")}`);
         if (record) mine.race = seconds;
         hud.top(clock(seconds));
         line2 = medal ? `${MEDALS[medal]} MEDAL` : "FINISH";
-        sub = `${clock(seconds)}${run.missed ? `  (${run.missed} missed, +${run.missed * GATE_PENALTY} s)` : ""}${record ? "  NEW BEST" : ""}`;
+        sub = `${clock(seconds)}${run2.missed ? `  (${run2.missed} missed, +${run2.missed * GATE_PENALTY} s)` : ""}${record ? "  NEW BEST" : ""}`;
         if (medal < 3) sub += `    ${(seconds - slope.times[medal]).toFixed(1)} s to ${MEDALS[medal + 1]}`;
         w.ranked("race", slope.index);
       } else if (mode === 1) {
@@ -3977,22 +4642,26 @@ ${text.join("\n")}`);
     async function left() {
       if (switching || phase === "hut" || phase === "boarding") return;
       if (phase === "ride") bank();
+      const won = stand, step = won && w.podium?.spot(won.place);
+      stand = null;
       heats.leave();
       phase = "hut";
+      picked = false;
       busy = true;
       const was = slot;
       hud.wipe();
       void w.tell(`${slope.ghosts}:go`, 0);
       world.show("Next", false);
-      await w.travel.home(void 0, async () => {
+      await w.travel.home(step || void 0, async () => {
         world.show("Hud", false);
         const h = w.slopes[0].homes[was];
         if (h && slope.index) await world.place(`Home${was}`, { x: h[0], y: h[1], z: h[2] }, 0);
         void w.tell(`Ride${was}:home`, 1);
-      });
+      }, step?.yaw);
       slot = -1;
       busy = false;
       hut();
+      if (won) w.podium?.show(won.names);
     }
     __name(left, "left");
     const TH = ["", "1st", "2nd", "3rd", "4th", "5th", "6th"];
@@ -4042,6 +4711,7 @@ ${all.map(row).join("\n")}
         progress.career += WIN_BONUS;
         save();
       }
+      if (phase === "done") stand = { place: n.place, names: heats.group().filter((r) => r.phase === "done").map((r) => r.uid === w.me() ? w.myName?.() ?? "" : r.name) };
       if (phase === "done") {
         const at = doneAt, line2 = n.place === 1 ? "YOU WIN!" : `${TH[n.place].toUpperCase()} OF ${n.of}`, sub = n.place === 1 ? `+${big(WIN_BONUS)} career points` : `${n.winner} wins this one`;
         results();
@@ -4055,8 +4725,10 @@ ${all.map(row).join("\n")}
     }
     __name(heard, "heard");
     function invite() {
-      const call = phase === "hut" ? heats.calling()[0] : void 0, text = call ? `<b>${call.riders > 1 ? `${call.name} and ${call.riders - 1} more` : call.name}: ${MODE_NAMES[call.mode]}</b>${w.slopes.length > 1 ? `  ${w.slopes[call.course]?.name ?? ""}` : ""}
-${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e3)}` : "";
+      const all = phase === "hut" ? heats.calling() : [], call = [...all].sort((a, b) => a.left - b.left)[0], to = call && leads(call.mode, slope.index, picked, all);
+      const text = call ? `<b>${party(call)}: ${MODE_NAMES[call.mode]}</b>  ${w.slopes[call.course]?.name ?? ""}
+${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "yellow"} gate to join` : `JOIN button at the ${call.mode === 0 ? "red" : "yellow"} gate`}    ${countdown(call.left)}` : "";
+      if (phase === "hut") signs(all);
       if (call && !invited) world.sound("beep");
       if (text) world.say("Welcome", text);
       else if (invited && phase === "hut") hut();
@@ -4118,7 +4790,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     function carryBack() {
       rescues = secs() - rescued < 15 ? rescues + 1 : 0;
       rescued = secs();
-      const c = run.rescue(rescues);
+      const c = run2.rescue(rescues);
       carried = true;
       far2 = { z: c.position.z, at: secs() + 2 };
       hud.pop("BACK ON TRACK", "", 1.5, 3);
@@ -4170,19 +4842,19 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     __name(hear, "hear");
     function moved(at) {
       if (phase !== "ride") {
-        run.last = at;
+        run2.last = at;
         return;
       }
       if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
-      if (!carried && run.lost(at)) carryBack();
+      if (!carried && run2.lost(at)) carryBack();
       if (at.z > far2.z + 12 || stick.y < -0.4 || mode === 2) far2 = { z: Math.max(at.z, mode === 2 ? at.z : far2.z), at: secs() };
       else if (!carried && secs() - far2.at > 5) carryBack();
-      const ice = st === 0 && run.onIce(at);
+      const ice = st === 0 && run2.onIce(at);
       if (ice !== icy) {
         icy = ice;
         void toRide("ice", ice ? 1 : 0);
       }
-      if (st === 0 && run.onLava(at)) {
+      if (st === 0 && run2.onLava(at)) {
         if (!hot) {
           hot = secs();
           world.sound("boost");
@@ -4196,7 +4868,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
         if (r) landed(r, 2);
       }
       if (mode !== 2) heats.moved(at.z, scorer.score);
-      for (const pass of run.move(at, carried)) {
+      for (const pass of run2.move(at, carried)) {
         if (pass.kind === "finish") {
           finish();
           return;
@@ -4358,8 +5030,8 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
         void toRide("spflip", 0);
       }
       if (st === 0 && Math.abs(stick.x) > 0.4 && (steered += 0.1) > 0.8) did("steer");
-      if (!coach.done() && run.last && !special) {
-        const tip = coach.tip({ t: secs(), grounded: st === 0, at: run.last, speed, boost, crouched: Boolean(held?.jump) });
+      if (!coach.done() && run2.last && !special) {
+        const tip = coach.tip({ t: secs(), grounded: st === 0, at: run2.last, speed, boost, crouched: Boolean(held?.jump) });
         if (tip) hud.pop(tip.line, tip.sub, tip.seconds, 1);
       }
       const behind = mode === 0 ? heats.behind() : 0;
@@ -4375,13 +5047,13 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
         if (top) world.sound("medal");
       }
       if (mode === 0) {
-        const z = run.last?.z ?? 0;
+        const z = run2.last?.z ?? 0;
         let ahead = 0;
         for (const time of slope.times) {
           const at = Math.min(slope.pace.z.length - 1, s * slope.pace.seconds / time), k = Math.floor(at);
           if (slope.pace.z[k] > z) ahead++;
         }
-        hud.time(s + run.missed * GATE_PENALTY, heats.group().length > 1 ? `${TH[heats.place().place]} of ${heats.place().of}` : TH[ahead + 1]);
+        hud.time(s + run2.missed * GATE_PENALTY, heats.group().length > 1 ? `${TH[heats.place().place]} of ${heats.place().of}` : TH[ahead + 1]);
       } else if (mode === 1) hud.top(big(scorer.score), scorer.mult ? `+${big(scorer.pot)} x${scorer.mult}` : "");
     }
     __name(tick, "tick");
@@ -4418,12 +5090,102 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
   }
   __name(makeGame, "makeGame");
 
+  // src/songs.ts
+  var SONGS = [
+    { title: "Hut Beat" }
+  ];
+  var idOf = /* @__PURE__ */ __name((song) => song.file ?? "world", "idOf");
+  var songOf = /* @__PURE__ */ __name((id, songs = SONGS) => songs.find((s) => idOf(s) === id) ?? null, "songOf");
+  var after = /* @__PURE__ */ __name((id, songs = SONGS) => songs[(songs.findIndex((s) => idOf(s) === id) + 1) % songs.length], "after");
+
+  // src/jukebox.ts
+  var PATH2 = "alp.song";
+  var LOUD = [0, 0.1, 0.2, 0.32, 0.5, 0.75];
+  var START = 3;
+  var NEXT_EVERY = 1500;
+  var POLL = 700;
+  var readLevel = /* @__PURE__ */ __name((raw, first) => typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw < LOUD.length ? raw : first, "readLevel");
+  async function makeJukebox(w) {
+    const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
+    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song = songs[0], pressed = -Infinity, streams = null, heard = "";
+    const draw = /* @__PURE__ */ __name(() => w.say(`${song.title}
+<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`), "draw");
+    function apply() {
+      const file = song.file && streams;
+      w.built(file ? 0 : LOUD[level]);
+      if (streams) {
+        streams.volume(LOUD[level]);
+        if (file && level) {
+          streams.choose(song.file);
+          streams.play();
+        } else streams.pause();
+      }
+      draw();
+    }
+    __name(apply, "apply");
+    const take = /* @__PURE__ */ __name((raw) => {
+      const s = songOf(raw, songs);
+      if (s && s !== song) {
+        song = s;
+        apply();
+      }
+    }, "take");
+    w.store.watch(PATH2, take);
+    take(await w.store.read(PATH2, "Jukebox"));
+    const share = /* @__PURE__ */ __name((s) => {
+      song = s;
+      apply();
+      void w.store.share(PATH2, idOf(s), "Jukebox");
+    }, "share");
+    const louder = /* @__PURE__ */ __name((by) => {
+      level = Math.max(0, Math.min(LOUD.length - 1, level + by));
+      w.storage.write("alpspace.loud", level);
+      w.press(by > 0 ? "Louder" : "Quieter");
+      apply();
+    }, "louder");
+    apply();
+    void w.streams.then((s) => {
+      streams = s;
+      if (s) apply();
+    }, () => void 0);
+    (w.every ?? setInterval)(() => {
+      if (!streams) return;
+      void streams.update(now());
+      const v = streams.view(), id = v.track?.id ?? "";
+      if (song.file && v.wanted && v.playing && id !== heard) {
+        heard = id;
+        if (id !== song.file && w.isHost()) {
+          const s = after(song.file, songs);
+          share(s);
+        }
+      }
+    }, POLL);
+    return {
+      next() {
+        const t = now();
+        if (t - pressed < NEXT_EVERY) return;
+        pressed = t;
+        w.press("Next");
+        share(after(idOf(song), songs));
+      },
+      louder: /* @__PURE__ */ __name(() => louder(1), "louder"),
+      quieter: /* @__PURE__ */ __name(() => louder(-1), "quieter"),
+      play(id) {
+        const s = songOf(id, songs);
+        if (s) share(s);
+      },
+      song: /* @__PURE__ */ __name(() => song, "song"),
+      level: /* @__PURE__ */ __name(() => level, "level")
+    };
+  }
+  __name(makeJukebox, "makeJukebox");
+
   // ../Assets/Alpspace/bundles.json
-  var bundles_default = { host: "https://github.com/Ladypoly/Alpspace/releases/download/world-files/", hut: "Hut-2612250256.bee", slope: "VillageRun-2612250529.bee", ember: "EmberBowl-2612250615.bee" };
+  var bundles_default = { host: "https://github.com/Ladypoly/Alpspace/releases/download/world-files/", hut: "Hut-2612251003.bee", slope: "VillageRun-2612250529.bee", ember: "EmberBowl-2612250615.bee" };
 
   // src/maps.ts
   var TRIES = 3;
-  var STEP = 100;
+  var STEP2 = 100;
   var PATIENCE = 24e4;
   var GRACE = 5e3;
   var partsOf = /* @__PURE__ */ __name((tag) => {
@@ -4461,8 +5223,8 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
         for (const [k, v] of [["name", name], ["title", name], ["asset", asset], ["position", "0 0 0"]]) mine.setAttribute(k, v);
         yard.add(mine);
         let late = 0, slow = true;
-        for (let t = 0; t < PATIENCE; t += STEP) {
-          await yard.wait(STEP);
+        for (let t = 0; t < PATIENCE; t += STEP2) {
+          await yard.wait(STEP2);
           if (tag !== mine) return false;
           come = Math.max(come, Math.min(1, yard.progress(mine)));
           const state = mine.getAttribute("data-bs-state");
@@ -4472,7 +5234,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
               up = true;
               return true;
             }
-            if ((late += STEP) > GRACE) {
+            if ((late += STEP2) > GRACE) {
               slow = false;
               break;
             }
@@ -4515,6 +5277,1126 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere"), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere") };
   }
   __name(makeMaps, "makeMaps");
+
+  // ../Assets/Alpspace/Hub/hub_layout.json
+  var hub_layout_default = {
+    about: "Alpspace hub sockets. Unity hub-local metres, Y up, +Z out of the door towards the slope. Written by tools/hub_layout.py.",
+    version: 1,
+    spawn: {
+      position: [0, 0, -12.2],
+      forward: [0, 0, 1],
+      clearRadius: 1.5
+    },
+    door: {
+      position: [0, 0, -1.4],
+      forward: [0, 0, 1],
+      width: 3.2,
+      height: 2.65
+    },
+    mapTable: {
+      position: [0, 0.82, -7.6],
+      forward: [0, 0, -1],
+      topHeight: 0.82,
+      radius: 1.25
+    },
+    specialsBoard: {
+      position: [-2.75, 1.85, -14.42],
+      forward: [0, 0, 1],
+      width: 3,
+      height: 1.7
+    },
+    leaderboard: {
+      position: [2.45, 1.85, -14.42],
+      forward: [0, 0, 1],
+      width: 2.4,
+      height: 1.7
+    },
+    trophyShelf: {
+      position: [0, 1.12, -14.36],
+      forward: [0, 0, 1],
+      width: 1.9,
+      height: 1.3,
+      depth: 0.32
+    },
+    rackSnowboard: {
+      position: [8.62, 1.15, -5.6],
+      forward: [-1, 0, 0],
+      width: 2.4,
+      height: 2
+    },
+    rackSkis: {
+      position: [8.62, 1.15, -3.1],
+      forward: [-1, 0, 0],
+      width: 2,
+      height: 2
+    },
+    gearMounts: [
+      {
+        name: "board0",
+        position: [8.877, 1.08, -6.515],
+        forward: [-1, 0, 0],
+        spacing: 0.56,
+        label: {
+          position: [8.655, 0.2, -6.515],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "board1",
+        position: [8.877, 1.08, -5.955],
+        forward: [-1, 0, 0],
+        spacing: 0.56,
+        label: {
+          position: [8.655, 0.2, -5.955],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "board2",
+        position: [8.877, 1.08, -5.395],
+        forward: [-1, 0, 0],
+        spacing: 0.56,
+        label: {
+          position: [8.655, 0.2, -5.395],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "board3",
+        position: [8.877, 1.08, -4.835],
+        forward: [-1, 0, 0],
+        spacing: 0.56,
+        label: {
+          position: [8.655, 0.2, -4.835],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "skis0",
+        position: [8.877, 1.16, -4.005],
+        forward: [-1, 0, 0],
+        spacing: 0.54,
+        label: {
+          position: [8.655, 0.2, -4.005],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "skis1",
+        position: [8.877, 1.16, -3.465],
+        forward: [-1, 0, 0],
+        spacing: 0.54,
+        label: {
+          position: [8.655, 0.2, -3.465],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "skis2",
+        position: [8.877, 1.16, -2.925],
+        forward: [-1, 0, 0],
+        spacing: 0.54,
+        label: {
+          position: [8.655, 0.2, -2.925],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      },
+      {
+        name: "skis3",
+        position: [8.877, 1.16, -2.385],
+        forward: [-1, 0, 0],
+        spacing: 0.54,
+        label: {
+          position: [8.655, 0.2, -2.385],
+          forward: [-1, 0, 0],
+          width: 0.42,
+          height: 0.13
+        }
+      }
+    ],
+    fire: {
+      position: [-5.4, 0.55, -9.8],
+      radius: 0.55
+    },
+    fireBowl: {
+      position: [-6.9, 0.62, 3],
+      radius: 0.38
+    },
+    chimneyTop: {
+      position: [-5.4, 9.6, -9.8]
+    },
+    cableCar: {
+      position: [10.3, 0, 2.6],
+      forward: [1, 0, 0],
+      gondola: [12.35, 0, 2.6],
+      doorWidth: 1.2
+    },
+    slopeStart: {
+      position: [0, -0.6, 22],
+      forward: [0, 0, 1],
+      width: 17
+    },
+    stringLights: [
+      {
+        start: [-8.8, 3.2, -3.6],
+        end: [0, 3.32, -3.6],
+        sag: 0.42,
+        bulbs: [
+          [-8.067, 3.082, -3.6],
+          [-7.333, 2.987, -3.6],
+          [-6.6, 2.915, -3.6],
+          [-5.867, 2.867, -3.6],
+          [-5.133, 2.842, -3.6],
+          [-4.4, 2.84, -3.6],
+          [-3.667, 2.862, -3.6],
+          [-2.933, 2.907, -3.6],
+          [-2.2, 2.975, -3.6],
+          [-1.467, 3.067, -3.6],
+          [-0.733, 3.182, -3.6]
+        ]
+      },
+      {
+        start: [0, 3.32, -3.6],
+        end: [8.8, 3.2, -3.6],
+        sag: 0.42,
+        bulbs: [
+          [0.733, 3.182, -3.6],
+          [1.467, 3.067, -3.6],
+          [2.2, 2.975, -3.6],
+          [2.933, 2.907, -3.6],
+          [3.667, 2.862, -3.6],
+          [4.4, 2.84, -3.6],
+          [5.133, 2.842, -3.6],
+          [5.867, 2.867, -3.6],
+          [6.6, 2.915, -3.6],
+          [7.333, 2.987, -3.6],
+          [8.067, 3.082, -3.6]
+        ]
+      },
+      {
+        start: [-8.8, 3.2, -6.6],
+        end: [-2.2, 3.3, -6.6],
+        sag: 0.38,
+        bulbs: [
+          [-8.067, 3.061, -6.6],
+          [-7.333, 2.96, -6.6],
+          [-6.6, 2.896, -6.6],
+          [-5.867, 2.869, -6.6],
+          [-5.133, 2.88, -6.6],
+          [-4.4, 2.929, -6.6],
+          [-3.667, 3.015, -6.6],
+          [-2.933, 3.139, -6.6]
+        ]
+      },
+      {
+        start: [2.2, 3.3, -6.6],
+        end: [8.8, 3.2, -6.6],
+        sag: 0.38,
+        bulbs: [
+          [2.933, 3.139, -6.6],
+          [3.667, 3.015, -6.6],
+          [4.4, 2.929, -6.6],
+          [5.133, 2.88, -6.6],
+          [5.867, 2.869, -6.6],
+          [6.6, 2.896, -6.6],
+          [7.333, 2.96, -6.6],
+          [8.067, 3.061, -6.6]
+        ]
+      },
+      {
+        start: [0, 3.32, -12.6],
+        end: [8.8, 3.2, -12.6],
+        sag: 0.42,
+        bulbs: [
+          [0.733, 3.182, -12.6],
+          [1.467, 3.067, -12.6],
+          [2.2, 2.975, -12.6],
+          [2.933, 2.907, -12.6],
+          [3.667, 2.862, -12.6],
+          [4.4, 2.84, -12.6],
+          [5.133, 2.842, -12.6],
+          [5.867, 2.867, -12.6],
+          [6.6, 2.915, -12.6],
+          [7.333, 2.987, -12.6],
+          [8.067, 3.082, -12.6]
+        ]
+      },
+      {
+        start: [-8.8, 3.2, -12.6],
+        end: [0, 3.32, -12.6],
+        sag: 0.42,
+        bulbs: [
+          [-8.067, 3.082, -12.6],
+          [-7.333, 2.987, -12.6],
+          [-6.6, 2.915, -12.6],
+          [-5.867, 2.867, -12.6],
+          [-5.133, 2.842, -12.6],
+          [-4.4, 2.84, -12.6],
+          [-3.667, 2.862, -12.6],
+          [-2.933, 2.907, -12.6],
+          [-2.2, 2.975, -12.6],
+          [-1.467, 3.067, -12.6],
+          [-0.733, 3.182, -12.6]
+        ]
+      },
+      {
+        start: [-9.7, 3.35, -1],
+        end: [-9.75, 3.05, 5.2],
+        sag: 0.5,
+        bulbs: [
+          [-9.705, 3.14, -0.38],
+          [-9.71, 2.97, 0.24],
+          [-9.715, 2.84, 0.86],
+          [-9.72, 2.75, 1.48],
+          [-9.725, 2.7, 2.1],
+          [-9.73, 2.69, 2.72],
+          [-9.735, 2.72, 3.34],
+          [-9.74, 2.79, 3.96],
+          [-9.745, 2.9, 4.58]
+        ]
+      },
+      {
+        start: [-9.75, 3.05, 5.2],
+        end: [-9.75, 3.05, 10.7],
+        sag: 0.45,
+        bulbs: [
+          [-9.75, 2.872, 5.811],
+          [-9.75, 2.739, 6.422],
+          [-9.75, 2.65, 7.033],
+          [-9.75, 2.606, 7.644],
+          [-9.75, 2.606, 8.256],
+          [-9.75, 2.65, 8.867],
+          [-9.75, 2.739, 9.478],
+          [-9.75, 2.872, 10.089]
+        ]
+      },
+      {
+        start: [9.7, 3.35, -1],
+        end: [9.75, 3.05, 5.2],
+        sag: 0.5,
+        bulbs: [
+          [9.705, 3.14, -0.38],
+          [9.71, 2.97, 0.24],
+          [9.715, 2.84, 0.86],
+          [9.72, 2.75, 1.48],
+          [9.725, 2.7, 2.1],
+          [9.73, 2.69, 2.72],
+          [9.735, 2.72, 3.34],
+          [9.74, 2.79, 3.96],
+          [9.745, 2.9, 4.58]
+        ]
+      },
+      {
+        start: [9.75, 3.05, 5.2],
+        end: [9.75, 3.05, 10.7],
+        sag: 0.45,
+        bulbs: [
+          [9.75, 2.872, 5.811],
+          [9.75, 2.739, 6.422],
+          [9.75, 2.65, 7.033],
+          [9.75, 2.606, 7.644],
+          [9.75, 2.606, 8.256],
+          [9.75, 2.65, 8.867],
+          [9.75, 2.739, 9.478],
+          [9.75, 2.872, 10.089]
+        ]
+      }
+    ],
+    summitFrontEdge: [
+      [-22, -9.799, 22],
+      [-20, -6.393, 22],
+      [-18, -4.061, 22],
+      [-16, -2.539, 22],
+      [-14, -1.624, 22],
+      [-12, -1.071, 22],
+      [-10, -0.719, 22],
+      [-8, -0.6, 22],
+      [-6, -0.6, 22],
+      [-4, -0.6, 22],
+      [-2, -0.6, 22],
+      [0, -0.6, 22],
+      [2, -0.6, 22],
+      [4, -0.6, 22],
+      [6, -0.6, 22],
+      [8, -0.6, 22],
+      [10, -0.717, 22],
+      [12, -1.077, 22],
+      [14, -1.669, 22],
+      [16, -2.593, 22],
+      [18, -4.095, 22],
+      [20, -6.4, 22],
+      [22, -9.798, 22]
+    ],
+    podium: [
+      {
+        place: 1,
+        position: [8.05, 0.62, 5],
+        forward: [-1, 0, 0]
+      },
+      {
+        place: 2,
+        position: [8.05, 0.42, 5.97],
+        forward: [-1, 0, 0]
+      },
+      {
+        place: 3,
+        position: [8.05, 0.28, 4.03],
+        forward: [-1, 0, 0]
+      },
+      {
+        place: 4,
+        position: [8.03, 0.165, 7.02],
+        forward: [-1, 0, 0]
+      },
+      {
+        place: 5,
+        position: [8.03, 0.145, 2.98],
+        forward: [-1, 0, 0]
+      },
+      {
+        place: 6,
+        position: [8.47, 0.125, 7.72],
+        forward: [-1, 0, 0]
+      }
+    ],
+    solids: [
+      {
+        c: [-9.2, 1.65, -8.1],
+        s: [0.44, 3.3, 13.8],
+        rotY: 0,
+        name: "wall_left"
+      },
+      {
+        c: [9.2, 1.65, -8.1],
+        s: [0.44, 3.3, 13.8],
+        rotY: 0,
+        name: "wall_right"
+      },
+      {
+        c: [0, 2.75, -14.8],
+        s: [18.8, 5.5, 0.44],
+        rotY: 0,
+        name: "wall_back"
+      },
+      {
+        c: [-5.5, 2.25, -1.4],
+        s: [7.8, 4.5, 0.4],
+        rotY: 0,
+        name: "wall_front"
+      },
+      {
+        c: [5.5, 2.25, -1.4],
+        s: [7.8, 4.5, 0.4],
+        rotY: 0,
+        name: "wall_front"
+      },
+      {
+        c: [0, 3.575, -1.4],
+        s: [3.2, 1.85, 0.4],
+        rotY: 0,
+        name: "door_head"
+      },
+      {
+        c: [-5.4, 0.31, -9.8],
+        s: [2.2, 0.62, 1.9],
+        rotY: 0,
+        name: "fireplace"
+      },
+      {
+        c: [-5.4, 0.31, -9.8],
+        s: [1.9, 0.62, 2.2],
+        rotY: 0,
+        name: "fireplace"
+      },
+      {
+        c: [-5.4, 2.675, -9.8],
+        s: [1.6, 1.45, 1.6],
+        rotY: 0,
+        name: "hood"
+      },
+      {
+        c: [-7.197, 0.23, -7.524],
+        s: [0.9, 0.46, 1.148],
+        rotY: -128.29,
+        name: "sofa_seat"
+      },
+      {
+        c: [-7.882, 0.23, -8.3],
+        s: [0.9, 0.46, 1.148],
+        rotY: -148.86,
+        name: "sofa_seat"
+      },
+      {
+        c: [-8.251, 0.23, -9.268],
+        s: [0.9, 0.46, 1.148],
+        rotY: -169.43,
+        name: "sofa_seat"
+      },
+      {
+        c: [-8.256, 0.23, -10.304],
+        s: [0.9, 0.46, 1.148],
+        rotY: -190,
+        name: "sofa_seat"
+      },
+      {
+        c: [-7.897, 0.23, -11.275],
+        s: [0.9, 0.46, 1.148],
+        rotY: -210.57,
+        name: "sofa_seat"
+      },
+      {
+        c: [-7.219, 0.23, -12.058],
+        s: [0.9, 0.46, 1.148],
+        rotY: -231.14,
+        name: "sofa_seat"
+      },
+      {
+        c: [-6.31, 0.23, -12.554],
+        s: [0.9, 0.46, 1.148],
+        rotY: -251.71,
+        name: "sofa_seat"
+      },
+      {
+        c: [-7.389, 0.69, -7.28],
+        s: [0.28, 0.46, 1.148],
+        rotY: -128.29,
+        name: "sofa_back"
+      },
+      {
+        c: [-8.147, 0.69, -8.14],
+        s: [0.28, 0.46, 1.148],
+        rotY: -148.86,
+        name: "sofa_back"
+      },
+      {
+        c: [-8.556, 0.69, -9.211],
+        s: [0.28, 0.46, 1.148],
+        rotY: -169.43,
+        name: "sofa_back"
+      },
+      {
+        c: [-8.561, 0.69, -10.357],
+        s: [0.28, 0.46, 1.148],
+        rotY: -190,
+        name: "sofa_back"
+      },
+      {
+        c: [-8.164, 0.69, -11.433],
+        s: [0.28, 0.46, 1.148],
+        rotY: -210.57,
+        name: "sofa_back"
+      },
+      {
+        c: [-7.414, 0.69, -12.3],
+        s: [0.28, 0.46, 1.148],
+        rotY: -231.14,
+        name: "sofa_back"
+      },
+      {
+        c: [-6.407, 0.69, -12.848],
+        s: [0.28, 0.46, 1.148],
+        rotY: -251.71,
+        name: "sofa_back"
+      },
+      {
+        c: [0, 0.41, -7.6],
+        s: [2.4, 0.82, 1],
+        rotY: 0,
+        name: "map_table"
+      },
+      {
+        c: [0, 0.41, -7.6],
+        s: [2.4, 0.82, 1],
+        rotY: 90,
+        name: "map_table"
+      },
+      {
+        c: [0, 0.41, -7.6],
+        s: [2.3, 0.82, 1],
+        rotY: 45,
+        name: "map_table"
+      },
+      {
+        c: [0, 0.41, -7.6],
+        s: [2.3, 0.82, 1],
+        rotY: 135,
+        name: "map_table"
+      },
+      {
+        c: [6, 0.475, -11.1],
+        s: [0.7, 0.95, 5],
+        rotY: 0,
+        name: "bar"
+      },
+      {
+        c: [7.35, 0.475, -13.35],
+        s: [2, 0.95, 0.5],
+        rotY: 0,
+        name: "bar_return"
+      },
+      {
+        c: [8.72, 1.15, -11.1],
+        s: [0.5, 2.3, 5],
+        rotY: 0,
+        name: "back_bar"
+      },
+      {
+        c: [8.9, 1.15, -4.45],
+        s: [0.2, 2.3, 5],
+        rotY: 0,
+        name: "rack"
+      },
+      {
+        c: [0, 1.625, -14.35],
+        s: [2, 1.35, 0.35],
+        rotY: 0,
+        name: "trophies"
+      },
+      {
+        c: [-6.9, 0.475, -3.9],
+        s: [0.8, 0.95, 0.8],
+        rotY: 0,
+        name: "barrel_table"
+      },
+      {
+        c: [-7.85, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateRace_leg"
+      },
+      {
+        c: [-4.15, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateRace_leg"
+      },
+      {
+        c: [-1.85, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateTricks_leg"
+      },
+      {
+        c: [1.85, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateTricks_leg"
+      },
+      {
+        c: [4, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateFreeride_leg"
+      },
+      {
+        c: [8, 1.5, 8.6],
+        s: [0.6, 3, 0.7],
+        rotY: 0,
+        name: "gateFreeride_leg"
+      },
+      {
+        c: [-9.9, 0.525, 4.9],
+        s: [0.16, 1.05, 12],
+        rotY: 0,
+        name: "rail"
+      },
+      {
+        c: [9.9, 0.525, 0.2],
+        s: [0.16, 1.05, 2.6],
+        rotY: 0,
+        name: "rail"
+      },
+      {
+        c: [9.9, 0.525, 7.3],
+        s: [0.16, 1.05, 7.2],
+        rotY: 0,
+        name: "rail"
+      },
+      {
+        c: [-9.9, 1, 11],
+        s: [0.34, 2, 0.34],
+        rotY: 0,
+        name: "rail_post"
+      },
+      {
+        c: [9.9, 1, 11],
+        s: [0.34, 2, 0.34],
+        rotY: 0,
+        name: "rail_post"
+      },
+      {
+        c: [-6.9, 0.31, 3],
+        s: [1.05, 0.62, 1.05],
+        rotY: 0,
+        name: "fire_bowl"
+      },
+      {
+        c: [-6.9, 0.31, 3],
+        s: [1.05, 0.62, 1.05],
+        rotY: 45,
+        name: "fire_bowl"
+      },
+      {
+        c: [-8.484, 0.23, 4.179],
+        s: [0.45, 0.46, 1.329],
+        rotY: -143.33,
+        name: "bowl_bench"
+      },
+      {
+        c: [-8.875, 0.23, 3],
+        s: [0.45, 0.46, 1.329],
+        rotY: -180,
+        name: "bowl_bench"
+      },
+      {
+        c: [-8.484, 0.23, 1.821],
+        s: [0.45, 0.46, 1.329],
+        rotY: -216.67,
+        name: "bowl_bench"
+      },
+      {
+        c: [5.6, 0.23, 0.05],
+        s: [2.2, 0.46, 0.5],
+        rotY: 0,
+        name: "bench"
+      },
+      {
+        c: [-3.4, 0.475, -0.55],
+        s: [1, 0.95, 0.7],
+        rotY: 8,
+        name: "crates"
+      },
+      {
+        c: [8.7, 0.5, -0.4],
+        s: [1.1, 1, 0.8],
+        rotY: -6,
+        name: "crates"
+      },
+      {
+        c: [12.35, 1.2, 2.6],
+        s: [2.1, 2.4, 2],
+        rotY: 0,
+        name: "gondola"
+      },
+      {
+        c: [11.4, 2.3, -0.1],
+        s: [1.4, 5.4, 1.2],
+        rotY: 0,
+        name: "mast"
+      },
+      {
+        c: [-13, 0.65, 7.2],
+        s: [1.1, 1.9, 1.1],
+        rotY: 0,
+        name: "snowman"
+      },
+      {
+        c: [4.7, 0.4, -6.9],
+        s: [3.4, 0.8, 0.7],
+        rotY: 0,
+        name: "long_table"
+      },
+      {
+        c: [4.7, 0.225, -7.6],
+        s: [3.1, 0.45, 0.32],
+        rotY: 0,
+        name: "long_bench"
+      },
+      {
+        c: [4.7, 0.225, -6.2],
+        s: [3.1, 0.45, 0.32],
+        rotY: 0,
+        name: "long_bench"
+      },
+      {
+        c: [-8.72, 0.78, -2.66],
+        s: [0.5, 1.56, 0.9],
+        rotY: 0,
+        name: "jukebox"
+      },
+      {
+        c: [-3.15, 0.76, -1.98],
+        s: [1.75, 1.52, 0.5],
+        rotY: 0,
+        name: "drying_rack"
+      },
+      {
+        c: [5.67, 0.225, -1.98],
+        s: [2.1, 0.45, 0.46],
+        rotY: 0,
+        name: "window_bench"
+      },
+      {
+        c: [8.76, 0.225, -7.76],
+        s: [0.38, 0.45, 1.46],
+        rotY: 0,
+        name: "coat_bench"
+      },
+      {
+        c: [3.05, 0.32, 5.5],
+        s: [0.6, 0.64, 1.7],
+        rotY: 0,
+        name: "snow_trough"
+      },
+      {
+        c: [-3.05, 1.05, 10.05],
+        s: [1.1, 2.1, 0.3],
+        rotY: 0,
+        name: "bell_frame"
+      },
+      {
+        c: [3.05, 1, 10.05],
+        s: [1.2, 2, 0.3],
+        rotY: 0,
+        name: "gong_frame"
+      },
+      {
+        c: [-10.7, -0.333, 20.45],
+        s: [0.12, 1.95, 2.508],
+        rotY: -175.43,
+        name: "rim_fence"
+      },
+      {
+        c: [-11.693, -0.178, 18.671],
+        s: [0.12, 1.95, 2.076],
+        rotY: -120.67,
+        name: "rim_fence"
+      },
+      {
+        c: [-14.518, -0.198, 16.774],
+        s: [0.12, 1.95, 4.735],
+        rotY: -125.28,
+        name: "rim_fence"
+      },
+      {
+        c: [-17.783, -0.04, 13.452],
+        s: [0.12, 1.95, 4.728],
+        rotY: -145.72,
+        name: "rim_fence"
+      },
+      {
+        c: [-19.801, -0.072, 9.277],
+        s: [0.12, 1.95, 4.65],
+        rotY: -162.82,
+        name: "rim_fence"
+      },
+      {
+        c: [-20.57, -0.03, 4.81],
+        s: [0.12, 1.95, 4.495],
+        rotY: -177.91,
+        name: "rim_fence"
+      },
+      {
+        c: [-20.649, -0.043, 0.476],
+        s: [0.12, 1.95, 4.176],
+        rotY: 179.93,
+        name: "rim_fence"
+      },
+      {
+        c: [-20.457, -0.073, -3.649],
+        s: [0.12, 1.95, 4.092],
+        rotY: 174.69,
+        name: "rim_fence"
+      },
+      {
+        c: [-19.704, 0.016, -7.65],
+        s: [0.12, 1.95, 4.086],
+        rotY: 164,
+        name: "rim_fence"
+      },
+      {
+        c: [-18.201, -0.124, -11.428],
+        s: [0.12, 1.95, 4.086],
+        rotY: 152.62,
+        name: "rim_fence"
+      },
+      {
+        c: [-15.982, -0.161, -14.836],
+        s: [0.12, 1.95, 4.086],
+        rotY: 141.23,
+        name: "rim_fence"
+      },
+      {
+        c: [-13.134, 3e-3, -17.738],
+        s: [0.12, 1.95, 4.086],
+        rotY: 129.85,
+        name: "rim_fence"
+      },
+      {
+        c: [-9.769, 0.033, -20.021],
+        s: [0.12, 1.95, 4.086],
+        rotY: 118.46,
+        name: "rim_fence"
+      },
+      {
+        c: [-6.019, -0.068, -21.595],
+        s: [0.12, 1.95, 4.086],
+        rotY: 107.08,
+        name: "rim_fence"
+      },
+      {
+        c: [-2.033, -0.048, -22.397],
+        s: [0.12, 1.95, 4.086],
+        rotY: 95.69,
+        name: "rim_fence"
+      },
+      {
+        c: [2.033, 0.046, -22.397],
+        s: [0.12, 1.95, 4.086],
+        rotY: 84.31,
+        name: "rim_fence"
+      },
+      {
+        c: [6.019, -0.07, -21.595],
+        s: [0.12, 1.95, 4.086],
+        rotY: 72.92,
+        name: "rim_fence"
+      },
+      {
+        c: [9.769, 0.018, -20.021],
+        s: [0.12, 1.95, 4.086],
+        rotY: 61.54,
+        name: "rim_fence"
+      },
+      {
+        c: [13.134, -0.046, -17.738],
+        s: [0.12, 1.95, 4.086],
+        rotY: 50.15,
+        name: "rim_fence"
+      },
+      {
+        c: [15.982, -0.202, -14.836],
+        s: [0.12, 1.95, 4.086],
+        rotY: 38.77,
+        name: "rim_fence"
+      },
+      {
+        c: [18.201, -0.079, -11.428],
+        s: [0.12, 1.95, 4.086],
+        rotY: 27.38,
+        name: "rim_fence"
+      },
+      {
+        c: [19.704, -0.111, -7.65],
+        s: [0.12, 1.95, 4.086],
+        rotY: 16,
+        name: "rim_fence"
+      },
+      {
+        c: [20.457, -0.183, -3.649],
+        s: [0.12, 1.95, 4.092],
+        rotY: 5.31,
+        name: "rim_fence"
+      },
+      {
+        c: [20.649, -0.031, 0.476],
+        s: [0.12, 1.95, 4.176],
+        rotY: 0.07,
+        name: "rim_fence"
+      },
+      {
+        c: [20.57, 0.011, 4.81],
+        s: [0.12, 1.95, 4.495],
+        rotY: -2.09,
+        name: "rim_fence"
+      },
+      {
+        c: [19.801, -0.097, 9.277],
+        s: [0.12, 1.95, 4.65],
+        rotY: -17.18,
+        name: "rim_fence"
+      },
+      {
+        c: [17.783, -0.035, 13.452],
+        s: [0.12, 1.95, 4.728],
+        rotY: -34.28,
+        name: "rim_fence"
+      },
+      {
+        c: [14.518, -0.06, 16.774],
+        s: [0.12, 1.95, 4.735],
+        rotY: -54.72,
+        name: "rim_fence"
+      },
+      {
+        c: [11.693, -0.169, 18.671],
+        s: [0.12, 1.95, 2.076],
+        rotY: -59.33,
+        name: "rim_fence"
+      },
+      {
+        c: [10.7, -0.335, 20.45],
+        s: [0.12, 1.95, 2.508],
+        rotY: -4.57,
+        name: "rim_fence"
+      }
+    ],
+    gateRace: {
+      position: [-6, 0, 8.6],
+      forward: [0, 0, -1],
+      padSize: [2.6, 2.4],
+      clearWidth: 2.7,
+      clearHeight: 2.6,
+      mode: "race"
+    },
+    gateTricks: {
+      position: [0, 0, 8.6],
+      forward: [0, 0, -1],
+      padSize: [2.6, 2.4],
+      clearWidth: 2.7,
+      clearHeight: 2.6,
+      mode: "tricks"
+    },
+    gateFreeride: {
+      position: [6, 0, 8.6],
+      forward: [0, 0, -1],
+      padSize: [2.6, 2.4],
+      clearWidth: 2.7,
+      clearHeight: 2.6,
+      mode: "freeride"
+    }
+  };
+
+  // src/podium.ts
+  var PLACES = 6;
+  var STAYS = 75e3;
+  var PARTY = 9e3;
+  var PATH3 = "alp.podium";
+  var BLANK = ["1ST", "2ND", "3RD", "", "", ""];
+  var tidy = /* @__PURE__ */ __name((name) => name.replace(/[<>]/g, "").trim().slice(0, 16), "tidy");
+  function readNames(raw) {
+    const r = raw;
+    if (!r || typeof r !== "object" || !Number.isInteger(r.n)) return null;
+    const list = typeof r.names === "string" && r.names ? r.names.split("\n") : [];
+    return { names: list.slice(0, PLACES).map(tidy), n: r.n };
+  }
+  __name(readNames, "readNames");
+  var places = hub_layout_default.podium.map((p) => ({ x: p.position[0], y: p.position[1] + 0.03, z: p.position[2], yaw: Math.round(Math.atan2(p.forward[0], p.forward[2]) * 180 / Math.PI) }));
+  function makePodium(world, link) {
+    let n = 0, standing = "", down, calm;
+    function draw(names, cheer) {
+      for (let i = 0; i < PLACES; i++) world.say(`PodiumName${i + 1}`, names[i] || (names.length ? "" : BLANK[i]));
+      if (cheer && names.length) {
+        void link?.tell("Podium:cheer", 1);
+        clearTimeout(calm);
+        calm = setTimeout(() => void link?.tell("Podium:cheer", 0), PARTY);
+      }
+    }
+    __name(draw, "draw");
+    function take(raw, live) {
+      const r = readNames(raw);
+      if (!r || r.n === n) return;
+      const same = r.names.join("\n") === standing;
+      n = r.n;
+      standing = r.names.join("\n");
+      const here = new Set(link?.known().map(tidy));
+      draw(r.names.map((q) => !q ? "" : here.has(q) ? q : "A rider"), live && !same);
+      clearTimeout(down);
+      if (r.names.length) down = setTimeout(() => {
+        if (!link || link.isHost()) show([]);
+        else {
+          standing = "";
+          draw([], false);
+        }
+      }, STAYS);
+    }
+    __name(take, "take");
+    function show(names) {
+      const list = names.slice(0, PLACES).map(tidy);
+      while (list.length && !list[list.length - 1]) list.pop();
+      if (list.length && list.join("\n") === standing) return;
+      const record = { names: list.join("\n"), n: n + 1 + Math.floor(Math.random() * 1e3) };
+      take(record, true);
+      void link?.store.share(PATH3, record, "Podium");
+    }
+    __name(show, "show");
+    draw([], false);
+    if (link) {
+      link.store.watch(PATH3, take);
+      void link.store.read(PATH3, "Podium").then((raw) => take(raw, false));
+    }
+    return {
+      spot(place2) {
+        return { ...places[Math.max(1, Math.min(PLACES, Math.round(place2) || PLACES)) - 1] };
+      },
+      show
+    };
+  }
+  __name(makePodium, "makePodium");
+
+  // src/toys.ts
+  var PRESS = ["Bell", "Gong", "Log"];
+  var STICKS = 3;
+  var MUGS = 3;
+  var EATEN = 4;
+  var FRESH_AFTER = 2500;
+  var FORGOTTEN = 15e4;
+  var REST = 700;
+  var TAG = "alp:toy";
+  var MOST = { Stick: EATEN, Mug: 2 };
+  var readStage = /* @__PURE__ */ __name((raw, kind) => {
+    const v = Number(raw);
+    return raw !== null && raw !== void 0 && Number.isInteger(v) && v >= 0 && v <= MOST[kind] ? v : 0;
+  }, "readStage");
+  async function wireToys(w) {
+    const now = w.now ?? (() => performance.now()), rang = PRESS.map(() => -Infinity);
+    const ring = /* @__PURE__ */ __name((i) => {
+      if (now() - rang[i] < REST) return false;
+      rang[i] = now();
+      void w.tell(`${PRESS[i]}:hit`, 1);
+      return true;
+    }, "ring");
+    PRESS.forEach((name, i) => {
+      if (w.has(name)) w.on(name, "click", () => {
+        if (ring(i)) w.shout({ tag: TAG, i });
+      });
+    });
+    const all = [...Array.from({ length: STICKS }, (_, i) => ["Stick", i]), ...Array.from({ length: MUGS }, (_, i) => ["Mug", i])];
+    await Promise.all(all.map(async ([kind, i]) => {
+      const name = `${kind}${i}`, path = `alp.${kind.toLowerCase()}.${i}`;
+      if (!w.has(name)) return;
+      let clean;
+      const look = /* @__PURE__ */ __name((raw) => {
+        const stage = readStage(raw, kind);
+        void w.tell(`${name}:look`, stage);
+        clearTimeout(clean);
+        if (stage) clean = setTimeout(() => {
+          if (w.isHost()) void w.store.share(path, 0, "Hut toys");
+        }, FORGOTTEN);
+      }, "look");
+      w.store.watch(path, look);
+      w.on(name, "browser-message", (detail) => {
+        const [what, raw] = String(detail).split(":");
+        if (what !== "stage") return;
+        const stage = readStage(raw, kind);
+        void w.store.share(path, stage, "Hut toys");
+        if (kind === "Stick" && stage === EATEN) setTimeout(() => {
+          look(0);
+          void w.store.share(path, 0, "Hut toys");
+        }, FRESH_AFTER);
+      });
+      look(await w.store.read(path, "Hut toys"));
+    }));
+    return { hear(message) {
+      const i = Number(message.i);
+      if (Number.isInteger(i) && i >= 0 && i < PRESS.length) ring(i);
+    }, TAG };
+  }
+  __name(wireToys, "wireToys");
 
   // src/travel.ts
   var SEAT = { x: 0, y: 1940.05, z: 1249.65 };
@@ -4594,7 +6476,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
       }
     }
     __name(to, "to");
-    async function home(at = HOME, leave) {
+    async function home(at = HOME, leave, yaw = 0) {
       trips++;
       try {
         let left = false;
@@ -4607,7 +6489,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
         await to("hut", once);
         await w.carry(async () => {
           await once();
-          await w.teleport(at, 0);
+          await w.teleport(at, yaw);
           await w.tell("World:slope", 0);
         });
         inside = false;
@@ -4636,6 +6518,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     line: f.line,
     ice: f.ice,
     lava: f.lava,
+    cracks: f.cracks,
     gates: f.gates.map((g) => ({ ...g, position: point(g.position) })),
     checkpoints: f.checkpoints.map((c) => ({ ...c, position: point(c.position) })),
     bells: f.bells.map(point),
@@ -4714,6 +6597,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
       if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g);
     }, "wear");
     const boards = [];
+    const podium = makePodium(world, { store, tell, isHost: room.isHost, known: /* @__PURE__ */ __name(() => Object.values(scene.users).flatMap((u) => u?.name ? [nameOf(u.name)] : []), "known") });
     const game = makeGame({
       world,
       slopes,
@@ -4723,12 +6607,14 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
       veilTiming,
       maps,
       travel,
+      podium,
       storage,
       settings: /* @__PURE__ */ __name(() => settings, "settings"),
       tell,
       shout: /* @__PURE__ */ __name((message) => void scene.OneShot?.(message), "shout"),
       words,
       me: /* @__PURE__ */ __name(() => me()?.uid ?? "local", "me"),
+      myName: /* @__PURE__ */ __name(() => nameOf(me()?.name ?? ""), "myName"),
       idle: /* @__PURE__ */ __name(() => {
         const out = new Set(GRAPHS.map((_, i) => mounts.view(i).rider));
         return [...room.room()].filter((uid) => uid !== me()?.uid && !out.has(uid)).length;
@@ -4756,6 +6642,7 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     for (const m of [0, 1, 2]) {
       if (!world.has(`Mode${m}`)) continue;
       world.get(`Mode${m}`).On("click", () => void game.start(m));
+      if (world.has(`Join${m}`)) world.get(`Join${m}`).On("click", () => void game.start(m, true));
       world.get(`Pad${m}`).On("trigger-enter", (e) => {
         const who = e.detail.user;
         if (who?.uid && who.uid === me()?.uid) void game.start(m);
@@ -4798,11 +6685,14 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     scene.On("button-released", ({ detail }) => {
       if (isGrab(detail.button)) game.grip(false, Number(detail.side));
     });
+    let toys = null;
     scene.On("one-shot", ({ detail }) => {
       const from = senderOf(scene, detail.fromId);
       if (!from || from.uid === me()?.uid) return;
       const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
       if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
+      const toy = readTagged(detail.data, "alp:toy");
+      if (toy) toys?.hear(toy);
     });
     const menu = radialMenu(Promise.resolve(true));
     const choice = /* @__PURE__ */ __name((label, key, then) => menu.add({ label, toggle: { on: settings[key] }, press(on) {
@@ -4812,17 +6702,37 @@ ${call.mode === 0 ? "Red" : "Yellow"} gate to join    ${Math.ceil(call.left / 1e
     } }), "choice");
     choice("Steady view", "steady", () => game.settings());
     choice("Lean to steer", "body", () => game.settings());
-    const music = /* @__PURE__ */ __name(() => {
-      world.music(settings.music ? 0.32 : 0);
-      world.say("RadioText", settings.music ? "Music on" : "Music off");
-    }, "music");
-    if (world.has("Radio")) world.get("Radio").On("click", () => {
-      settings.music = !settings.music;
-      storage.write("alpspace.settings.v3", settings);
-      world.sound("click");
-      music();
+    const files = SONGS.flatMap((s) => s.file ? [{ id: s.file, url: new URL(s.file, location.href).href }] : []);
+    const jukebox = await makeJukebox({
+      store,
+      storage,
+      isHost: room.isHost,
+      first: settings.music ? START : 0,
+      say: /* @__PURE__ */ __name((text) => world.say("RadioText", text), "say"),
+      press: /* @__PURE__ */ __name((b) => void tell(`Juke:${b}`, 1), "press"),
+      built: world.music,
+      streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck" }).then((deck) => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: 0.8, loadTimeoutMs: 2e4, volume: 0.32 })) : Promise.resolve(null)
     });
-    music();
+    for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]]) if (world.has(n)) world.get(n).On("click", press);
+    if (world.has("Curl")) {
+      const curl = await wireCurling({
+        store,
+        me: /* @__PURE__ */ __name(() => me()?.uid ?? "local", "me"),
+        isHost: room.isHost,
+        nameOf: /* @__PURE__ */ __name((uid) => nameOf(room.nameOf(uid)), "nameOf"),
+        here: /* @__PURE__ */ __name((uid) => room.room().has(uid), "here"),
+        say: /* @__PURE__ */ __name((text) => world.say("CurlScore", text), "say"),
+        tell: /* @__PURE__ */ __name((m, v) => scene.SendToVisualScripting(m, v), "tell"),
+        sound: /* @__PURE__ */ __name((which, loud = 1) => void tell(`Curl:${which}`, loud), "sound")
+      });
+      world.get("Curl").On("click", curl.press);
+      world.get("Curl").On("browser-message", (e) => curl.hear(String(e.detail)));
+      setInterval(curl.tick, 500);
+    }
+    toys = await wireToys({ store, tell, isHost: room.isHost, has: world.has, shout: /* @__PURE__ */ __name((m) => void scene.OneShot?.(m), "shout"), on: /* @__PURE__ */ __name((n, event, run2) => {
+      if (event === "click") world.get(n).On("click", run2);
+      else world.get(n).On("browser-message", (e) => run2(e.detail));
+    }, "on") });
     void world.pinHands();
     setInterval(() => game.tick(), 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);

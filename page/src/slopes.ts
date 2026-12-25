@@ -15,12 +15,12 @@ export interface Slope {
     ghosts: string; // its pace riders' graph
 }
 interface CourseFile {
-    start: number; finish: number; at?: number[]; line: number[][]; ice?: number[][][]; lava?: number[][][]; bells: number[][];
+    start: number; finish: number; at?: number[]; line: number[][]; ice?: number[][][]; lava?: number[][][]; cracks?: number[][][]; bells: number[][];
     gates: { position: number[]; half: number; yaw: number }[]; checkpoints: { position: number[]; yaw: number }[]; lips: { position: number[] }[];
 }
 const point = ([x, y, z]: number[]): P => ({ x, y, z });
 export const readCourse = (f: CourseFile): Course => ({
-    start: f.start, finish: f.finish, line: f.line, ice: f.ice, lava: f.lava,
+    start: f.start, finish: f.finish, line: f.line, ice: f.ice, lava: f.lava, cracks: f.cracks,
     gates: f.gates.map(g => ({ ...g, position: point(g.position) })), checkpoints: f.checkpoints.map(c => ({ ...c, position: point(c.position) })),
     bells: f.bells.map(point), lips: f.lips.map(l => point(l.position)),
 });

@@ -30,8 +30,8 @@ for sg in (-1, 1): a, b = sorted((sg * 1.55, sg * 9.1)); add_ = K.add('Shell', t
 DET[0] = float(A.get('det', .64)); run(RM.ALL)
 TOYS = {}
 if A.get('only') != 'room':
-    import hub_yard as Y, hub_toys as TY
-    DET[0] = float(A.get('det', .57)); run(Y.ALL); DET[0] = .85; TOYS = TY.build(); DET[0] = 1.0
+    import hub_yard as Y, hub_toys as TY, hub_podium
+    DET[0] = float(A.get('det', .57)); run(Y.ALL + (hub_podium.podium,)); DET[0] = .85; TOYS = TY.build(); DET[0] = 1.0
 # the old first pass becomes the room; glowing, burning and glass parts of all areas are one mesh each
 SHARED = ('Bulbs', 'Fx', 'Glass'); G = {}
 for (c, n), ps in K.G.items(): c = 'All' if n in SHARED else 'Corner' if n == 'Fur' else 'Room' if c in ('Shell', 'Bar') else c; G.setdefault((c, 'HutBoards' if n == 'Floor' else n), []).extend(ps)

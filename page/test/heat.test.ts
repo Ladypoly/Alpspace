@@ -34,7 +34,7 @@ test("when all are ready the wait is over", () => {
 test("a friend whose slope is still loading is waited for, but not for ever", () => {
     const r = room(2); r.all.forEach(h => h.enter(0, 1)); r.run(500); r.all[0].seated(); r.run(25000); assert.ok(!r.goes[0]);
     r.all[1].seated(); r.run(7000); assert.ok(r.goes[0] && r.goes[1] && spread(r.goes) < 300);
-    const q = room(2); q.all.forEach(h => h.enter(0, 1)); q.run(500); q.all[0].seated(); q.run(60000); assert.ok(q.goes[0]);
+    const q = room(2); q.all.forEach(h => h.enter(0, 1)); q.run(500); q.all[0].seated(); q.run(90_000); assert.ok(q.goes[0]);
 });
 test("the one who keeps the countdown leaves, or simply vanishes: the others still start together", () => {
     for (const quietly of [false, true]) {

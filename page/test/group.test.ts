@@ -25,7 +25,7 @@ async function together(n: number, play: (r: Awaited<ReturnType<typeof make>>) =
 async function make(n: number, time: { due: { at: number; go: () => void }[]; clock: number }) {
     const riders: (number | null)[] = Array(8).fill(null), later = (ms: number, go: () => void) => { time.due.push({ at: time.clock + ms, go }); };
     const all = Array.from({ length: n }, (_, i) => {
-        const text = new Map<string, string>(), log: string[] = [], sounds: string[] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
+        const text = new Map<string, string>(), log: string[] = [], sounds: string[] = [], steps: number[] = [], shown: string[][] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
         const place = () => ({ ready: () => true, drop() {}, progress: () => 1, load: () => Promise.resolve(true) });
         const maps = { hut: place(), village: place(), ember: place() };
         const world = { get: () => ({}), has: () => true, say(k: string, v: string) { if (text.get(k) === v) return; text.set(k, v); if (v) log.push(`${k}: ${v}`); }, sound: (s: string) => void sounds.push(s), show() {}, place: async () => {}, teleport: async () => {}, buzz() {}, music() {}, pinHands: async () => {} };
@@ -37,11 +37,11 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
         const saved = new Map<string, unknown>(), told: [string, number][] = [];
         const game: ReturnType<typeof makeGame> = makeGame({
             world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
-            tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, turn: () => i, setGear() {}, ranked() {},
+            tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, myName: () => `Rider ${i}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
             idle: () => all.filter((_, k) => k !== i && !all[k].gone() && !riders.includes(k)).length,
             shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(JSON.parse(m)) as Beacon); }); },
         } as unknown as Wiring);
-        return { game, text, log, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
+        return { game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
     });
     const flush = async () => { for (let k = 0; k < 6; k++) await new Promise(d => setImmediate(d)); };
     async function run(ms: number, each?: (i: number) => void) {
@@ -86,7 +86,7 @@ test("alone in the room the countdown is short, and one slip on the exit button 
     r.restart(); await r.press(0, "exit", 1200); await r.run(6000); assert.equal(r.phases()[0], "ride", "held: from the top"); await r.press(0, "exit"); await r.run(300); await r.press(0, "exit"); await r.run(2500); assert.equal(r.phases()[0], "hut");
 }));
 test("someone in the hut is called to a waiting race, and joins it", { timeout: 60000 }, () => together(2, async r => {
-    void r.all[0].game.start(0); await r.run(3000); assert.match(r.all[1].text.get("Welcome")!, /Rider 0: RACE/); void r.all[1].game.start(0); await r.run(20000); assert.deepEqual(r.phases(), ["ride", "ride"]); assert.match(r.all[0].text.get("HudTop")!, / of 2/);
+    void r.all[0].game.start(0); await r.run(3000); assert.match(r.all[1].text.get("Welcome")!, /Rider 0: RACE/); void r.all[1].game.start(0); await r.run(34_000); assert.deepEqual(r.phases(), ["ride", "ride"]); assert.match(r.all[0].text.get("HudTop")!, / of 2/);
 }));
 test("friends on the other mountain are joined by the same gate, and everything there counts for that mountain", () => together(2, async r => {
     r.all[0].game.pickSlope(1); void r.all[0].game.start(0); await r.run(4000); assert.match(r.all[1].text.get("Welcome") ?? "", /EMBER BOWL/);
@@ -94,6 +94,18 @@ test("friends on the other mountain are joined by the same gate, and everything 
     await r.run(200_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "done"));
     const p = r.all[0].game.progress; assert.ok(p.ember.race > 60); assert.equal(p.race, 0); assert.ok(r.all[0].log.some(l => l.includes("YOU WIN"))); assert.ok(r.all[0].told.some(([m, v]) => m === "World:slope" && v === 1)); assert.ok(!r.all[0].log.some(l => l.includes("BACK ON TRACK")));
 }));
+test("a mountain picked at the table is where the gate leads, whoever calls; the JOIN button goes to the friend", () => together(3, async r => {
+    for (const k of [1, 2]) { r.all[k].game.pickSlope(1); r.all[k].game.pickSlope(0); }
+    r.all[0].game.pickSlope(1); void r.all[0].game.start(0); await r.run(4000); assert.match(r.all[1].text.get("ModeInfo0")!, /VILLAGE RUN/); assert.match(r.all[1].text.get("Welcome")!, /JOIN/);
+    void r.all[1].game.start(0); void r.all[2].game.start(0, true); await r.run(3000); assert.deepEqual(r.all.map(p => p.game.slope()), [1, 0, 1]);
+}));
 test("a run on one mountain never meets a group on the other", () => together(2, async r => {
-    r.all[0].game.pickSlope(1); void r.all[0].game.start(1); void r.all[1].game.start(1); await r.run(25_000); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);
+    r.all[0].game.pickSlope(1); void r.all[0].game.start(1); r.all[1].game.pickSlope(0); void r.all[1].game.start(1); await r.run(36_000); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);
+}));
+test("after a race with others each one comes back to their own step on the podium, alone in no race", { timeout: 60000 }, () => together(3, async r => {
+    for (const p of r.all) void p.game.start(0); await r.run(4000); for (let i = 0; i < 3; i++) await r.press(i, "jump"); await r.run(4500);
+    const speed = [20, 24, 22]; await r.run(130000, r.down(speed)); assert.deepEqual(r.phases(), everyone(3, "done"));
+    for (let i = 0; i < 3; i++) { await r.press(i, "exit"); await r.run(3500); }
+    assert.deepEqual(r.phases(), everyone(3, "hut")); assert.deepEqual(r.all.map(p => p.steps), [[3], [1], [2]]);
+    assert.deepEqual(r.all[0].shown[0], ["Rider 1", "Rider 2", "Rider 0"]);
 }));

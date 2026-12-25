@@ -1,6 +1,6 @@
-import { travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents } from "altspacevr-kit/features";
+import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents } from "altspacevr-kit/features";
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
-import { createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
+import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
 import { radialMenu } from "altspacevr-kit/ui";
 import emberCourse from "../../Assets/Alpspace/Ember/course.json" with { type: "json" };
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
@@ -8,9 +8,14 @@ import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
+import { wireCurling } from "./curlplay.ts";
 import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readBeacon } from "./heat.ts";
+import { START, makeJukebox } from "./jukebox.ts";
 import { makeMaps } from "./maps.ts";
+import { makePodium } from "./podium.ts";
+import { SONGS } from "./songs.ts";
+import { wireToys } from "./toys.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
@@ -73,10 +78,12 @@ async function boot() {
     const gearPath = (i: number) => `alp.gear.${i}`;
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g); };
     const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
+    // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
+    const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
     const game = makeGame({
-        world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, storage, settings: () => settings, tell,
+        world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
-        words, me: () => me()?.uid ?? "local",
+        words, me: () => me()?.uid ?? "local", myName: () => nameOf(me()?.name ?? ""),
         idle: () => { const out = new Set(GRAPHS.map((_, i) => mounts.view(i).rider)); return [...room.room()].filter(uid => uid !== me()?.uid && !out.has(uid)).length; },
         turn: () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? "")),
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
@@ -94,6 +101,7 @@ async function boot() {
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;
         world.get(`Mode${m}`).On("click", () => void game.start(m));
+        if (world.has(`Join${m}`)) world.get(`Join${m}`).On("click", () => void game.start(m, true)); // friends waiting on another mountain
         world.get(`Pad${m}`).On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.start(m); });
     }
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
@@ -115,11 +123,13 @@ async function boot() {
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
 
     // --- friends ---
+    let toys: Awaited<ReturnType<typeof wireToys>> | null = null;
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
         const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
         if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
+        const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
     });
 
     // --- comfort and sound, on the radial menu ---
@@ -127,10 +137,23 @@ async function boot() {
     const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v3", settings); then(); } });
     choice("Steady view", "steady", () => game.settings()); // the view stays upright through flips
     choice("Lean to steer", "body", () => game.settings());
-    // the app gives a world two radial slots, so music is the hut's radio
-    const music = () => { world.music(settings.music ? .32 : 0); world.say("RadioText", settings.music ? "Music on" : "Music off"); };
-    if (world.has("Radio")) world.get("Radio").On("click", () => { settings.music = !settings.music; storage.write("alpspace.settings.v3", settings); world.sound("click"); music(); });
-    music();
+
+    // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
+    // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
+    const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: new URL(s.file, location.href).href }] : []));
+    const jukebox = await makeJukebox({
+        store, storage, isHost: room.isHost, first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck" }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
+    });
+    for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);
+    if (world.has("Curl")) {
+        const curl = await wireCurling({
+            store, me: () => me()?.uid ?? "local", isHost: room.isHost, nameOf: uid => nameOf(room.nameOf(uid)), here: uid => room.room().has(uid),
+            say: text => world.say("CurlScore", text), tell: (m, v) => scene.SendToVisualScripting(m, v as number), sound: (which, loud = 1) => void tell(`Curl:${which}`, loud),
+        });
+        world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
+    }
+    toys = await wireToys({ store, tell, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
 
     void world.pinHands();
     setInterval(() => game.tick(), 100);
