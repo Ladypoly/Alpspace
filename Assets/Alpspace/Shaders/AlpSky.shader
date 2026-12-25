@@ -28,6 +28,10 @@ SubShader {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float3 d = normalize(i.d);
             half3 c = AlpSky(d);
+            UNITY_BRANCH if (AlpSpring() > .5) { // spring: a clear sky; the mountain brings its own clouds, and the peaks round it are real
+                half s0 = saturate(dot(d, ALP_SUN)); c += half3(1, .96, .86) * (smoothstep(.99955, .99975, s0) * 4 + pow(s0, 1400) * 1.2 + pow(s0, 160) * .22);
+                return half4(lerp(c, AlpHaze(d), smoothstep(.0, -.05, d.y)), 1);
+            }
             // high cirrus
             float2 p = d.xz / max(d.y + .12, .05);
             half w = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, p * float2(.10, .034) + _Time.y * .0006, 1).r * .6 + SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, p * float2(.27, .08) + .4, 1).r * .4;
