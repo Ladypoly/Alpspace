@@ -38,6 +38,13 @@ export class Spot {
     }
 }
 
+// One rider ran into another. Whoever saw it first says so, and the other one's own machine moves them: which board, how hard, which way (m/s).
+export interface Shove { tag: "alp:shove"; to: number; by: number; x: number; z: number }
+export function readShove(m: Record<string, unknown>): Shove | null {
+    const slot = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 8, push = (v: unknown) => typeof v === "number" && Math.abs(v) <= 15; // false for NaN too
+    return slot(m.to) && slot(m.by) && m.to !== m.by && push(m.x) && push(m.z) ? { tag: "alp:shove", to: m.to as number, by: m.by as number, x: m.x as number, z: m.z as number } : null;
+}
+
 // Going round in circles, or up a wall: twelve metres further down the hill are the least to make in this long. A big jump
 // off a side wall and back is no such thing, so time in full flight does not count.
 export class Headway {

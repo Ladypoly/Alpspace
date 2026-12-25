@@ -20,6 +20,7 @@ import { wireBoard } from "./board.ts";
 import { wireCurling } from "./curlplay.ts";
 import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readBeacon } from "./heat.ts";
+import { readShove } from "./run.ts";
 import { START, makeJukebox } from "./jukebox.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
@@ -144,6 +145,7 @@ async function boot() {
         if (!from || from.uid === me()?.uid) return;
         const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
         if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
+        const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
     });
 

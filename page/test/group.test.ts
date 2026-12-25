@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { makeGame, type Mode, type Wiring } from "../src/game.ts";
 import { readBeacon, type Beacon } from "../src/heat.ts";
+import { readShove } from "../src/run.ts";
 import { makeTravel } from "../src/travel.ts";
 import { KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
@@ -43,7 +44,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
             world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
             tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, myName: () => `Rider ${i}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
             idle: () => all.filter((_, k) => k !== i && !all[k].gone() && !riders.includes(k)).length,
-            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(JSON.parse(m)) as Beacon); }); },
+            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got); if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
         } as unknown as Wiring);
         return { game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
     });
@@ -123,4 +124,15 @@ test("after a race with others each one comes back to their own step on the podi
     for (let i = 0; i < 3; i++) { await r.press(i, "exit"); await r.run(3500); }
     assert.deepEqual(r.phases(), everyone(3, "hut")); assert.deepEqual(r.all.map(p => p.steps), [[3], [1], [2]]);
     assert.deepEqual(r.all[0].shown[0], ["Rider 1", "Rider 2", "Rider 0"]);
+}));
+test("one rider runs into another: the other one's board gets the other half, and nobody else can push it", { timeout: 60000 }, () => together(3, async r => {
+    for (const p of r.all) { void p.game.start(0 as Mode); await r.run(300); }
+    await r.run(4000); const [a, b, c] = r.all, slot = (i: number) => r.riders.indexOf(i), pushes = (i: number) => r.all[i].told.filter(([m]) => m === `Ride${slot(i)}:push`).length;
+    const bump = () => a.game.hear(`shove:${slot(1)}:450:-120`);
+    bump(); await r.run(500); assert.equal(pushes(1), 0, "nobody is pushed at the start line");
+    for (let i = 0; i < 3; i++) await r.press(i, "jump"); await r.run(4500); assert.deepEqual(r.phases(), everyone(3, "ride"));
+    bump(); await r.run(500); assert.equal(pushes(1), 1); assert.equal(pushes(2), 0);
+    const [x, z] = ["px", "pz"].map(k => b.told.filter(([m]) => m === `Ride${slot(1)}:${k}`).at(-1)![1]); assert.deepEqual([x, z], [4.5, -1.2]);
+    c.game.shoved("u1", { tag: "alp:shove", to: slot(2), by: slot(0), x: 5, z: 0 }); assert.equal(pushes(2), 0, "said by one who does not ride that board");
+    for (const bad of [{ to: 1, by: 1, x: 0, z: 0 }, { to: 9, by: 1, x: 0, z: 0 }, { to: 1, by: 2, x: 400, z: 0 }, { to: 1, by: 2, x: NaN, z: 0 }, { to: "1", by: 2, x: 0, z: 0 }, {}]) assert.equal(readShove(bad), null);
 }));

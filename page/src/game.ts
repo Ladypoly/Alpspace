@@ -1,7 +1,7 @@
 // One player's run: pick a mode, be carried to a board, count down, ride, land tricks, see the result, go again.
 import type { ControlIntents, Mounts, TravelVeil } from "altspacevr-kit/features";
 import type { DeviceStorage } from "altspacevr-kit/sdk";
-import { GATE_PENALTY, Headway, Run, Spot, type P } from "./run.ts";
+import { GATE_PENALTY, Headway, Run, Spot, type P, type Shove } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { type Call, countdown, leads, party } from "./start.ts";
 import { makeCoach } from "./coach.ts";
@@ -332,6 +332,8 @@ export function makeGame(w: Wiring) {
         else if (what === "grind") { const r = phase === "ride" ? scorer.rail(n[0] / 100, railTurn, secs()) : null; if (r) landed(r, 2); }
         else if (what === "jump") { world.sound("jump"); world.buzz(.25 + n[0] / 200, .08); launched = secs(); if (n[0] >= 40) did("jump"); }
         else if (what === "hit") { world.sound("crash"); world.buzz(1, .3); if (phase === "ride") { scorer.crash(); hud.pop("OUCH!", kept(), 1.4, 3); } }
+        else if (what === "shove" && phase === "ride") w.shout({ tag: "alp:shove", to: n[0], by: slot, x: n[1] / 100, z: n[2] / 100 }); // the other half of the bump
+        else if (what === "bump") { world.sound("land"); world.buzz(Math.min(1, .3 + n[0] / 120), .12); }
         else if (what === "stuck" && phase === "ride") carryBack();
         else if (what === "there") carried = false;
         else if (what === "hand" && asked) {
@@ -443,6 +445,8 @@ export function makeGame(w: Wiring) {
         phase: () => phase, progress,
         slot: () => slot,
         friend(uid: string, name: string, b: Beacon) { heats.hear(uid, name, b); },
+        // believed only from the one who rides that board; the graph then checks that somebody is close by
+        shoved(uid: string, s: Shove) { if (phase !== "ride" || carried || s.to !== slot || mounts.view(s.by).rider !== uid) return; void toRide("px", s.x); void toRide("pz", s.z); void toRide("push", s.by); },
         heats,
         settings() { if (phase === "hut") return; const s = w.settings(); void toRide("comfort", s.steady ? 1 : 0); void toRide("body", s.body ? 1 : 0); },
     };

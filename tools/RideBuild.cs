@@ -153,6 +153,9 @@ public static partial class RideBuild {
     public static string Paces() { AlpStage.Shop(); Physics.SyncTransforms(); Pace("PaceGold", MedalSeconds[0], 0f); Pace("PaceSilver", MedalSeconds[1], -2.6f); Pace("PaceBronze", MedalSeconds[2], 2.6f); AssetDatabase.SaveAssets(); return File.ReadAllText(R + "pace.json").Substring(0, 60); }
     // seats keep no easing of their own (RideGraph eases the board instead): sets it on the boards of the open scene
     public static string Seats() { var all = UnityEngine.Object.FindObjectsByType<BSSeat>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(x => x.name.StartsWith("AL_Seat")).ToArray(); foreach (var x in all) Set(x, ("viewSmoothing", 0f)); UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty(); return all.Length + " seats, " + all.Count(x => x.ViewSmoothing == 0f) + " without easing"; }
+    // the ride graphs find each other as the first eight children of Game (RideGraph.Others)
+    static void First(Transform game) { for (int i = 0; i < Slots; i++) game.Find("AL_Ride" + i).SetSiblingIndex(i); }
+    public static string BoardsFirst() { var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) return "open " + ScenePath + " first"; var game = s.GetRootGameObjects().First(o => o.name == "Game").transform; First(game); EditorSceneManager.MarkSceneDirty(s); return string.Join(" ", Enumerable.Range(0, Slots + 1).Select(i => game.GetChild(i).name)) + ", saved " + EditorSceneManager.SaveScene(s); }
     public static string Graphs() { for (int i = 0; i < Slots; i++) RideGraph.Save("Ride" + i, R + "Graphs/Ride" + i + ".asset"); AssetDatabase.SaveAssets(); return "graphs written"; }
     static void Twin(GameObject go, string id) { // sends the board's turn to the others; see RideGraph
         var v = go.GetComponent<Variables>().declarations; var t = go.transform.Find("Twin") ?? go.transform.Find("AL_Twin" + id); if (!t) t = G(go.transform, "Twin", Vector3.zero); t.name = "AL_Twin" + id; t.gameObject.layer = RideGraph.RideLayer; Id(t);
@@ -225,7 +228,7 @@ public static partial class RideBuild {
         foreach (var r in gates.GetComponentsInChildren<MeshRenderer>(true)) AlpBuild.Detail(r.gameObject, Vector3.zero, 280, new Renderer[] { r }, null);
         foreach (Transform t in root) { if (t.name.StartsWith("AL_Bell")) AlpBuild.Detail(t.gameObject, Vector3.zero, 280, t.GetComponentsInChildren<MeshRenderer>(true), null); if (t.name.StartsWith("AL_Ride")) { var parts = t.GetComponentsInChildren<MeshRenderer>(true); if (parts.Length > 0) AlpBuild.Detail(t.gameObject, Vector3.zero, 200, parts, null); } }
         { var t = root.Find("Hut"); AlpBuild.Detail(t.gameObject, new Vector3(0, 1, -4), 70, t.GetComponentsInChildren<MeshRenderer>(true), null); }
-        AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s, ScenePath);
+        First(root); AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s, ScenePath);
         return "ride built: " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<MeshRenderer>(false).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles shown";
     }
     // Choosing a mountain: the arrows on the big table's rim. The board, the name on it and the mountains come with the hut's bundle (HutBuild.Table,
