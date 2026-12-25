@@ -1,6 +1,6 @@
 // Boards, skis, flags and bells: moving things, so lit per vertex by the same sun and sky the slope was baked with.
 Shader "Alpspace/Gear" {
-Properties { [NoScaleOffset] _MainTex ("Sheet", 2D) = "white" {} _Spin ("Turns on the spot (bells)", Float) = 0 _Glow ("Own light", Range(0,2)) = 0 _Flutter ("Loose cloth flutters", Range(0,1)) = 1 }
+Properties { [NoScaleOffset] _MainTex ("Sheet", 2D) = "white" {} _Spin ("Turns on the spot (bells)", Float) = 0 _Glow ("Own light", Range(0,2)) = 0 _Flutter ("Loose cloth flutters", Range(0,1)) = 1 _Foil ("Print shimmers like foil", Range(0,2)) = 0 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
     Pass {
@@ -10,9 +10,9 @@ SubShader {
         #pragma multi_compile_instancing
         #include "Alp.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-        CBUFFER_START(UnityPerMaterial) half _Spin, _Glow, _Flutter; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half _Spin, _Glow, _Flutter, _Foil; CBUFFER_END
         struct A { float4 vertex : POSITION; float3 normal : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-        struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half3 lit : TEXCOORD1; half3 shine : TEXCOORD2; half4 fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
+        struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half3 lit : TEXCOORD1; half3 shine : TEXCOORD2; half4 fog : TEXCOORD3; float sheen : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float3 p = i.vertex.xyz, n = i.normal;
@@ -28,11 +28,13 @@ SubShader {
             o.lit = i.color.rgb * light * .92 + i.color.rgb * _Glow;
             half shiny = i.color.a, rim = pow(1 - saturate(dot(N, view)), 4);
             o.shine = shiny * (half3(1, .9, .72) * pow(saturate(dot(N, h)), 40) * 1.3 + rim * half3(.35, .45, .6));
-            o.fog = AlpFog(ws); return o;
+            o.fog = AlpFog(ws); o.sheen = dot(view, float3(1.7, 1.1, 2.3)) + i.uv.y * 1.6 + i.uv.x * 3 + _Time.y * .16; return o;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            half3 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * i.lit + i.shine;
+            half3 art = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb, c = art * i.lit + i.shine;
+            half band = frac(i.sheen); // a rainbow that runs over the print as the board turns, brightest in a narrow stripe
+            c += (.5 + .5 * cos(6.283 * (band + half3(0, .33, .67)))) * (art + .10) * (.35 + 1.5 * smoothstep(.75, 1, 1 - abs(band * 2 - 1))) * _Foil * step(.2505, i.uv.y);
             return half4(lerp(c, i.fog.rgb, i.fog.a), 1);
         }
         ENDHLSL

@@ -64,6 +64,10 @@ City's asleep under ten floors of snow!
 **Title:** Standing Wave
 **Style:** surf rock meets synthwave, 140 BPM, A minor, tremolo-picked reverb surf guitar, analog synth bass, gated snare, rolling toms, choir pads swelling like an ocean, epic, icy and huge, soaring guitar melody, instrumental, no slow intro
 
+## 9. First Thaw: `first-thaw.mp3`
+**Title:** Down to the Lake
+**Style:** euphoric organic house meets indie folk, 118 BPM, D major, fingerpicked acoustic guitar, airy pads, warm sub bass, hand claps, bright whistle melody, soft wordless choir, wide open mountain sky, melting snow and birdsong, starts high and cold with sparse bells, grows warmer and fuller with every section, carefree, instrumental
+
 ## 7. Hut, daytime: `hut-cocoa.mp3`
 **Title:** Marshmallow Weather
 **Style:** cozy lofi hip hop with alpine folk, 82 BPM, F major, soft zither, warm upright bass, brushed drums, gentle accordion, muted electric piano, fireplace crackle, tape warmth, relaxed and smiling, instrumental, seamless loop

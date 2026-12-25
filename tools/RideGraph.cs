@@ -97,7 +97,7 @@ public static class RideGraph {
         ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .15f, ["Fire"] = 0f, ["Roll"] = 0f, ["RollAt"] = 0f, ["RollV"] = 0f, ["PRoll"] = 0f, ["Tilted"] = 0f, ["Blind"] = 0f, ["NoTilt"] = 0f, ["Probe"] = 0f, ["UpSet"] = Vector3.up, ["FS"] = Vector3.forward, ["DFlip"] = 0f, ["DRoll"] = 0f, ["VUp"] = Vector3.up, ["VF"] = Vector3.forward, ["VT"] = 0f, ["QWas"] = Quaternion.identity, ["Nudge"] = 0f, ["Rest"] = Quaternion.identity, ["Behind"] = 0f, ["Charge"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
         ["NoGround"] = 0f, ["RailCool"] = 0f, ["Spin"] = 0f, ["SpinAt"] = 0f, ["FlipAt"] = 0f, ["SpinV"] = 0f, ["Flip"] = 0f, ["FlipV"] = 0f, ["Bank"] = 0f, ["Down"] = 0f, ["Rep"] = 0f, ["RailT"] = 0f, ["Slip"] = 0f, ["SpSpin"] = 0f, ["SpFlip"] = 0f,
         ["Acc"] = 0f, ["Keep"] = 0f, ["Stuck"] = 0f, ["Body2"] = 0f, ["Cal"] = 0f, ["HeadX"] = 0f, ["HeadY"] = .7f, ["HeadWas"] = .7f, ["Rise"] = 0f, ["Nv"] = 0f, ["StickS"] = 0f, ["Pose"] = Quaternion.identity, ["PFlip"] = 0f, ["PBank"] = 0f, ["PSpin"] = 0f, ["HeadS"] = 0f, ["HeadU"] = 0f, ["BSteer"] = 0f, ["BLean"] = 0f, ["BJump"] = 0f, ["ToX"] = 0f, ["ToY"] = 0f, ["ToZ"] = 0f, ["To"] = Vector3.zero, ["ToW"] = Vector3.forward, ["Fwd"] = 1f,
-        ["Body"] = null, ["Sync"] = null, ["Seat"] = null, ["SeatT"] = null, ["Rig"] = null, ["RigA"] = null, ["RigB"] = null, ["Home"] = null, ["Burst"] = null, ["Wind"] = null, ["Carve"] = null, ["Grind"] = null, ["Track"] = null, ["TrackR"] = null, ["Line"] = null, ["Plow"] = null, ["Wing"] = null, ["Wake"] = null, ["Sk0"] = null, ["Sk1"] = null, ["Sk2"] = null, ["Sk3"] = null, ["MatB"] = null, ["MatS"] = null, ["Hud"] = null, ["HudBar"] = null, ["Rush"] = null, ["HandL"] = null, ["HandR"] = null, ["Fx"] = null, ["SeatB"] = null, ["SeatBT"] = null, ["SeatS"] = null, ["SeatST"] = null, ["Twin"] = null, ["TwinSync"] = null,
+        ["Body"] = null, ["Sync"] = null, ["Seat"] = null, ["SeatT"] = null, ["Rig"] = null, ["RigA"] = null, ["RigB"] = null, ["Home"] = null, ["Burst"] = null, ["Wind"] = null, ["Carve"] = null, ["Grind"] = null, ["Track"] = null, ["TrackR"] = null, ["Line"] = null, ["Plow"] = null, ["Wing"] = null, ["Wake"] = null, ["Skis"] = 0f, ["MatB"] = null, ["MatS"] = null, ["Hud"] = null, ["HudBar"] = null, ["Rush"] = null, ["HandL"] = null, ["HandR"] = null, ["Fx"] = null, ["SeatB"] = null, ["SeatBT"] = null, ["SeatS"] = null, ["SeatST"] = null, ["Twin"] = null, ["TwinSync"] = null,
     };
     static readonly Type RB = typeof(Rigidbody), T3 = typeof(Transform), V3 = typeof(Vector3), F1 = typeof(float), Au = typeof(AudioSource), Ps = typeof(ParticleSystem);
 
@@ -115,8 +115,9 @@ public static class RideGraph {
             g.Tell(g.Text("hand:{0}:{1}:{2}", g.Int(g.Get(at, V3, "x") * 100f), g.Int(g.Get(at, V3, "y") * 100f), g.Int(g.Get(at, V3, "z") * 100f)));
         });
         g.Hear(id + ":gear", v => { // every page says it, so everyone sees the same board; each kind has its own way to stand
-            for (int i = 0; i < 8; i++) { var part = g.Fn(V("RigB"), T3, "GetChild", new[] { typeof(int) }, new X((object)i)); g.Call(g.Get(part, T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, g.Abs(v - (float)i) < .5f); }
-            g.If(V("Riding") < .5f, () => { g.Set("Seat", g.Pick(v > 3.5f, V("SeatS"), V("SeatB"))); g.Set("SeatT", g.Pick(v > 3.5f, V("SeatST"), V("SeatBT"))); });
+            for (int i = 0; i < 24; i++) { var part = g.Fn(V("RigB"), T3, "GetChild", new[] { typeof(int) }, new X((object)i)); g.Call(g.Get(part, T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, g.Abs(v - (float)i) < .5f); }
+            g.Set("Skis", g.Pick(((v > 3.5f) & (v < 7.5f)) | (v > 15.5f), 1f, 0f)); // 0-3 and 8-15 boards, 4-7 and 16-23 skis: the first eight keep the numbers players have saved
+            g.If(V("Riding") < .5f, () => { g.Set("Seat", g.Pick(V("Skis") > .5f, V("SeatS"), V("SeatB"))); g.Set("SeatT", g.Pick(V("Skis") > .5f, V("SeatST"), V("SeatBT"))); });
         });
         g.Hear(id + ":top", v => g.Set("Top", v)); g.Hear(id + ":spspin", v => g.Set("SpSpin", v)); g.Hear(id + ":spflip", v => g.Set("SpFlip", v));
         g.Hear(id + ":boost", v => g.Set("Boost", g.Clamp(V("Boost") + v, 0f, 1f)));
@@ -334,8 +335,8 @@ public static class RideGraph {
                     // A trail can't be broken: Unity goes on through a jump and only makes it thin, which the groove's shader, laying it out to full width, can't see.
                     // So a jump runs it deep under the mountain: straight down at the lip, across, and up again where the board lands.
                     g.If(V("Drawn") > .5f, () => g.Put(V("Line"), T3, "position", g.Get(V("Track"), T3, "position")), () => { // touching down: a board leaves one groove, skis leave two
-                        g.Set("Drawn", 1f); g.Set("Kick", g.Clamp(V("Flew") * .6f - .08f, 0f, 1.1f)); g.Set("Flew", 0f); X On(string k) => g.Get(V(k), typeof(GameObject), "activeInHierarchy");
-                        g.If(On("Sk0") | On("Sk1") | On("Sk2") | On("Sk3"), () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatS")), () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatB")));
+                        g.Set("Drawn", 1f); g.Set("Kick", g.Clamp(V("Flew") * .6f - .08f, 0f, 1.1f)); g.Set("Flew", 0f);
+                        g.If(V("Skis") > .5f, () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatS")), () => g.Put(V("TrackR"), typeof(Renderer), "sharedMaterial", V("MatB")));
                         g.Put(V("Line"), T3, "position", g.VAdd(g.Get(V("Track"), T3, "position"), new Vector3(0, -150, 0)));
                     });
                     var sun = Ray(at, new Vector3(-.5505f, .4204f, .7206f), 160f); g.Set("Sunny", g.Mv(V("Sunny"), g.Pick(new X(sun.result), 0f, 1f), t * 5f));

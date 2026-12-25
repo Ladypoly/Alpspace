@@ -71,6 +71,13 @@ export class Run {
         const [x, y] = line.reduce((best, p) => (Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best), line[0]);
         return this.fell(at) || at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
     }
+    // past the finish the snow ends soon: sliding on over its edge, or through it
+    over(at: P): boolean { return at.z > this.course.line.at(-1)![2] - 25 || this.lost(at); }
+    // the middle of the finish area, where a finished rider can stand
+    home(): { position: P; yaw: number } {
+        const { line, finish } = this.course, [x, y, z] = line.find(p => p[2] >= finish + 20) ?? line.at(-1)!;
+        return { position: { x, y, z }, yaw: 0 };
+    }
     // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
     // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
     rescue(again = 0): { position: P; yaw: number } {

@@ -19,7 +19,7 @@ import { wireToys } from "./toys.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { EMBER_MEDALS, RACE_MEDALS } from "./tricks.ts";
+import { EMBER_MEDALS, GEARS, RACE_MEDALS, SPOTS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -76,7 +76,7 @@ async function boot() {
     void travel.home(ARRIVAL);
 
     const gearPath = (i: number) => `alp.gear.${i}`;
-    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g); };
+    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < GEARS) void tell(`Ride${i}:gear`, g); };
     const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
     // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
@@ -96,7 +96,8 @@ async function boot() {
     for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "ember" ? game.progress.ember : game.progress)[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name));
 
     // --- hands on things ---
-    for (let g = 0; g < 8; g++) world.get(`Gear${g}`).On("click", () => game.pickGear(g));
+    for (let i = 0; i < SPOTS; i++) world.get(`Gear${i}`).On("click", () => game.pickGear(i));
+    if (world.has("GearMore")) world.get("GearMore").On("click", () => game.moreGear());
     for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]] as const) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;

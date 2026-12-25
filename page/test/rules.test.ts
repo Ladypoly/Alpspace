@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { airName, airPoints, clock, FRESH, gearOpen, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
+import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, gearAt, gearOn, gearOpen, GEARS, kindOf, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
 import { Run, type Course } from "../src/run.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 
@@ -69,6 +70,21 @@ test("medals and gear", () => {
     assert.equal(readProgress({ gear: 2 }).gear, 0);
     assert.equal(clock(61.5), "1:01.50");
 });
+test("one plain skin to start with, every other one is earned, by a way of its own", () => {
+    assert.deepEqual(DESIGNS.filter(d => d.open(FRESH)).map(d => d.name), ["Glacier"]); assert.equal(new Set(DESIGNS.map(d => d.need)).size, DESIGNS.length);
+    const file = (n: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${n}/course.json`, import.meta.url), "utf8")).bells.length;
+    assert.deepEqual([file("Village"), file("Ember")], [BELLS.village, BELLS.ember]);
+    const some = (n: number) => Array.from({ length: n }, (_, i) => i), have = (p: Partial<Progress>) => DESIGNS.filter(d => d.open({ ...FRESH, ...p })).map(d => d.name).slice(1), em = (b: Partial<Progress["ember"]>) => ({ ember: { ...FRESH.ember, ...b } });
+    assert.deepEqual(have({ race: 160 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(12) }), []); assert.deepEqual(have({ bells: some(13) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
+    assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
+    assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]);
+    assert.equal(have({ race: 100, trick: 3e5, bells: some(13), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(9) } }).length, DESIGNS.length - 1);
+});
+test("skin numbers: old saves keep their board, the rack shows each one once, an earned one stays", () => {
+    assert.deepEqual([0, 3, 4, 7, 8, 15, 16, 23].map(g => [kindOf(g), designOf(g)]), [["board", 0], ["board", 3], ["skis", 0], ["skis", 3], ["board", 4], ["board", 11], ["skis", 4], ["skis", 11]]);
+    const all = [0, 1, 2].flatMap(r => Array.from({ length: 8 }, (_, s) => gearOn(r, s))); assert.equal(new Set(all).size, GEARS); for (const g of all) assert.equal(gearAt(kindOf(g), designOf(g)), g);
+    const p = readProgress({ gear: 21, skins: [9, 99, "x"] }); assert.equal(p.gear, 21); assert.deepEqual(p.skins, [0, 9]); assert.equal(readProgress({ gear: 20 }).gear, 0);
+});
 test("a hand on the board names the grab", () => {
     assert.equal(reachedGrab("board", 0, .7), "Nose Grab");
     assert.equal(reachedGrab("board", -.2, 0), "Method");
@@ -94,6 +110,13 @@ test("far off the line misses gates, being carried misses too, and rescue goes o
     assert.ok(run.missed > 0);
     assert.ok(run.rescue().position.z > run.last!.z);
     assert.ok(run.rescue(1).position.z > run.rescue().position.z + 25, "the second rescue in a row goes past the spot");
+});
+test("a finished rider stands in the finish area, and one who slides on over the edge of the snow is put there", () => {
+    const run = new Run(c), end = c.line.at(-1)!, home = run.home().position;
+    assert.ok(home.z > c.finish && !run.over(home));
+    assert.ok(!run.over({ x: home.x + 60, y: home.y + 30, z: c.finish + 40 }), "rolling out softly is left alone");
+    assert.ok(run.over({ x: 80, y: end[1] + 30, z: end[2] - 5 }), "about to leave the snow");
+    assert.ok(run.over({ x: home.x, y: home.y - 80, z: home.z }), "through the snow");
 });
 test("a rider who fell through the world is carried back, one in a big jump is not", () => {
     const point = ([x, y, z]: number[]) => ({ x, y, z });

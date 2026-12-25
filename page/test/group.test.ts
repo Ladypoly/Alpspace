@@ -71,7 +71,7 @@ test("six friends race: all on boards, off together, places, one result, and a r
     r.restart(); const speed = [17, 18, 19, 20, 21, 22]; await r.run(60000, r.down(speed)); assert.match(r.all[0].text.get("HudTop")!, /6th of 6/); assert.match(r.all[5].text.get("HudTop")!, /1st of 6/);
     assert.ok(r.all[0].told.filter(([m]) => m.endsWith(":boost")).length > 10, "the last one is helped along"); assert.ok(r.all[0].log.some(l => l.includes("CATCH UP")));
     await r.run(90000, r.down(speed)); assert.deepEqual(r.phases(), everyone(6, "done"));
-    await r.run(10000); assert.equal(r.all[5].text.get("HudTrick"), "YOU WIN!"); assert.equal(r.all[0].text.get("HudTrick"), "6TH OF 6"); const board = r.all[0].text.get("HudCount")!; assert.equal((board.match(/Rider \d|You/g) ?? []).length, 6, board); assert.match(board, /1 {2}Rider 5/); assert.match(board, /1 win\b/);
+    await r.run(10000); assert.equal(r.all[5].text.get("HudTrick"), "YOU WIN!"); assert.ok(r.all[5].game.progress.skins.includes(7) && r.all[5].log.some(l => l.includes("Moon Wolf")), "winning earns the wolf"); assert.ok(!r.all[0].game.progress.skins.includes(7)); assert.equal(r.all[0].text.get("HudTrick"), "6TH OF 6"); const board = r.all[0].text.get("HudCount")!; assert.equal((board.match(/Rider \d|You/g) ?? []).length, 6, board); assert.match(board, /1 {2}Rider 5/); assert.match(board, /1 win\b/);
     await r.press(2, "jump"); await r.run(1500); assert.match(r.all[0].text.get("HudCount")!, /Rider 2 goes again! Enter: join/);
     for (const i of [0, 1, 3, 4, 5]) await r.press(i, "jump"); await r.run(4000); assert.deepEqual(r.phases(), everyone(6, "count")); await r.run(16000); assert.deepEqual(r.phases(), everyone(6, "ride")); assert.match(r.all[1].text.get("HudTop")!, / of 6/);
 }));

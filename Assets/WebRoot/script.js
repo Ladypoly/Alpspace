@@ -3309,19 +3309,43 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var TRICK_MEDALS = [2e4, 1e5, 25e4];
   var raceMedal = /* @__PURE__ */ __name((seconds, times = RACE_MEDALS) => seconds <= times[2] ? 3 : seconds <= times[1] ? 2 : seconds <= times[0] ? 1 : 0, "raceMedal");
   var trickMedal = /* @__PURE__ */ __name((score2) => score2 >= TRICK_MEDALS[2] ? 3 : score2 >= TRICK_MEDALS[1] ? 2 : score2 >= TRICK_MEDALS[0] ? 1 : 0, "trickMedal");
-  var DESIGNS = ["Glacier", "Yeti", "Phoenix", "Dragon"];
-  var DESIGN_NEEDS = ["", "A bronze medal in Tricks", "Gold in Race and Tricks", "A bronze medal in Race"];
-  function gearOpen(p, gear) {
-    const race = Math.max(raceMedal(p.race || 1e9), raceMedal(p.ember.race || 1e9, EMBER_MEDALS)), trick = Math.max(trickMedal(p.trick), trickMedal(p.ember.trick));
-    return [true, trick > 0, race === 3 && trick === 3, race > 0][gear % 4];
-  }
-  __name(gearOpen, "gearOpen");
-  var kindOf = /* @__PURE__ */ __name((gear) => gear > 3 ? "skis" : "board", "kindOf");
+  var FEATS = ["word", "win", "down:village", "down:ember"];
+  var BELLS = { village: 13, ember: 9 };
+  var IBEX = 5e5;
+  var rung = /* @__PURE__ */ __name((p) => [Math.min(BELLS.village, p.bells.length), Math.min(BELLS.ember, p.ember.bells.length)], "rung");
+  var medals = /* @__PURE__ */ __name((p) => ({ race: [raceMedal(p.race || 1e9), raceMedal(p.ember.race || 1e9, EMBER_MEDALS)], trick: [trickMedal(p.trick), trickMedal(p.ember.trick)] }), "medals");
+  var both = /* @__PURE__ */ __name((a, least) => a.filter((m) => m >= least).length, "both");
+  var DESIGNS = [
+    { name: "Glacier", need: "", open: /* @__PURE__ */ __name(() => true, "open") },
+    { name: "Yeti", need: "Bronze in Tricks", open: /* @__PURE__ */ __name((p) => both(medals(p).trick, 1) > 0, "open") },
+    { name: "Phoenix", need: "Gold in Race and Tricks", open: /* @__PURE__ */ __name((p) => both(medals(p).race, 3) > 0 && both(medals(p).trick, 3) > 0, "open"), far: /* @__PURE__ */ __name((p) => `${Math.min(1, both(medals(p).race, 3)) + Math.min(1, both(medals(p).trick, 3))} / 2`, "far") },
+    { name: "Dragon", need: "Bronze in Race", open: /* @__PURE__ */ __name((p) => both(medals(p).race, 1) > 0, "open") },
+    { name: "Marmot", need: "Finish on both mountains", open: /* @__PURE__ */ __name((p) => downs(p) === 2, "open"), far: /* @__PURE__ */ __name((p) => `${downs(p)} / 2`, "far") },
+    { name: "Bella", need: "All cowbells of a mountain", open: /* @__PURE__ */ __name((p) => rung(p)[0] === BELLS.village || rung(p)[1] === BELLS.ember, "open"), far: /* @__PURE__ */ __name((p) => rung(p)[0] / BELLS.village > rung(p)[1] / BELLS.ember ? `${rung(p)[0]} / ${BELLS.village}` : `${rung(p)[1]} / ${BELLS.ember}`, "far") },
+    { name: "Star Whale", need: "Spell ALPSPACE in one run", open: /* @__PURE__ */ __name((p) => p.feats.includes("word"), "open") },
+    { name: "Moon Wolf", need: "Win against a friend", open: /* @__PURE__ */ __name((p) => p.feats.includes("win"), "open") },
+    { name: "Lava Koi", need: "Gold in Race, Ember Bowl", open: /* @__PURE__ */ __name((p) => medals(p).race[1] === 3, "open") },
+    { name: "Thunder Ibex", need: "500 000 career points", open: /* @__PURE__ */ __name((p) => p.career >= IBEX, "open"), far: /* @__PURE__ */ __name((p) => big(Math.min(IBEX, p.career)), "far") },
+    { name: "Frost Fox", need: "Cowbells of both mountains", open: /* @__PURE__ */ __name((p) => rung(p)[0] + rung(p)[1] === BELLS.village + BELLS.ember, "open"), far: /* @__PURE__ */ __name((p) => `${rung(p)[0] + rung(p)[1]} / ${BELLS.village + BELLS.ember}`, "far") },
+    { name: "Aurora", need: "All four gold medals", open: /* @__PURE__ */ __name((p) => golds(p) === 4, "open"), far: /* @__PURE__ */ __name((p) => `${golds(p)} / 4`, "far") }
+  ];
+  var downs = /* @__PURE__ */ __name((p) => Number(p.feats.includes("down:village") || p.race > 0 || p.trick > 0) + Number(p.feats.includes("down:ember") || p.ember.race > 0 || p.ember.trick > 0), "downs");
+  var golds = /* @__PURE__ */ __name((p) => both(medals(p).race, 3) + both(medals(p).trick, 3), "golds");
+  var GEARS = DESIGNS.length * 2;
+  var SPOTS = 8;
+  var RACKS = GEARS / SPOTS;
+  var kindOf = /* @__PURE__ */ __name((gear) => gear > 15 || gear > 3 && gear < 8 ? "skis" : "board", "kindOf");
+  var designOf = /* @__PURE__ */ __name((gear) => gear < 8 ? gear % 4 : 4 + gear % 8, "designOf");
+  var gearAt = /* @__PURE__ */ __name((kind, design) => (design < 4 ? design : design + 4) + (kind === "board" ? 0 : design < 4 ? 4 : 8), "gearAt");
+  var gearOn = /* @__PURE__ */ __name((rack2, spot) => gearAt(spot < 4 ? "board" : "skis", rack2 * 4 + spot % 4), "gearOn");
+  var skinOpen = /* @__PURE__ */ __name((p, design) => p.skins.includes(design) || DESIGNS[design].open(p), "skinOpen");
+  var gearOpen = /* @__PURE__ */ __name((p, gear) => skinOpen(p, designOf(gear)), "gearOpen");
   function readProgress(raw) {
     const r = typeof raw === "object" && raw ? raw : {};
     const n = /* @__PURE__ */ __name((v, hi) => typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(hi, v) : 0, "n");
     const best = /* @__PURE__ */ __name((o) => ({ race: n(o.race, 3600), trick: n(o.trick, 1e9), bells: Array.isArray(o.bells) ? [...new Set(o.bells.filter((b) => Number.isInteger(b) && b >= 0 && b < 64))] : [] }), "best");
-    const p = { career: n(r.career, 1e9), ...best(r), ember: best(typeof r.ember === "object" && r.ember ? r.ember : {}), slope: n(r.slope, 1) === 1 ? 1 : 0, gear: Math.floor(n(r.gear, 7)), learned: Array.isArray(r.learned) ? r.learned.filter((s) => typeof s === "string").slice(0, 16) : [] };
+    const p = { career: n(r.career, 1e9), ...best(r), ember: best(typeof r.ember === "object" && r.ember ? r.ember : {}), slope: n(r.slope, 1) === 1 ? 1 : 0, gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter((f) => r.feats.includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s) => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], learned: Array.isArray(r.learned) ? r.learned.filter((s) => typeof s === "string").slice(0, 16) : [] };
+    p.skins = DESIGNS.flatMap((_, i) => skinOpen(p, i) ? [i] : []);
     if (!gearOpen(p, p.gear)) p.gear = 0;
     return p;
   }
@@ -3728,6 +3752,15 @@ ${rows("trick", big)}</size>`);
       const { line } = this.course;
       const [x, y] = line.reduce((best, p) => Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best, line[0]);
       return this.fell(at) || at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
+    }
+    // past the finish the snow ends soon: sliding on over its edge, or through it
+    over(at) {
+      return at.z > this.course.line.at(-1)[2] - 25 || this.lost(at);
+    }
+    // the middle of the finish area, where a finished rider can stand
+    home() {
+      const { line, finish } = this.course, [x, y, z] = line.find((p) => p[2] >= finish + 20) ?? line.at(-1);
+      return { position: { x, y, z }, yaw: 0 };
     }
     // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
     // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
@@ -4286,12 +4319,7 @@ ${rows("trick", big)}</size>`);
     }, "did");
     const toRide = /* @__PURE__ */ __name((message, value) => w.tell(`Ride${slot}:${message}`, value), "toRide");
     function hut() {
-      for (let g = 0; g < 8; g++) {
-        const open = gearOpen(progress, g);
-        world.say(`GearName${g}`, progress.gear === g ? `<color=#FFD640>${DESIGNS[g % 4]}
-YOURS</color>` : open ? DESIGNS[g % 4] : `<color=#FFFFFF77>${DESIGNS[g % 4]}
-LOCKED</color>`);
-      }
+      shelve();
       const mine = best(), r = raceMedal(mine.race || 1e9, slope.times), t = trickMedal(mine.trick);
       best3 = [
         mine.race ? `Best ${clock(mine.race)}  ${MEDALS[r]}` : `Bronze: ${clock(slope.times[0]).slice(0, -3)}`,
@@ -4306,6 +4334,30 @@ LOCKED</color>`);
 Boards on the right, then through a gate`);
     }
     __name(hut, "hut");
+    let rack2 = Math.floor(designOf(progress.gear) / 4);
+    function shelve() {
+      for (let i = 0; i < RACKS; i++) world.show(`GearSet${i}`, i === rack2);
+      for (let i = 0; i < SPOTS; i++) {
+        const g = gearOn(rack2, i), d = DESIGNS[designOf(g)];
+        world.say(`GearName${i}`, progress.gear === g ? `<color=#FFD640>${d.name}
+YOURS</color>` : gearOpen(progress, g) ? d.name : `<color=#C9D2E6>${d.name}${d.far ? `  <size=70%>${d.far(progress)}</size>` : ""}
+<size=70%>${d.need}</size></color>`);
+      }
+      world.say("GearPage", `<b>MORE ></b>
+${rack2 + 1} / ${RACKS}
+<size=70%>${DESIGNS.filter((_, i) => skinOpen(progress, i)).length} of ${DESIGNS.length}
+earned</size>`);
+    }
+    __name(shelve, "shelve");
+    function moreGear() {
+      rack2 = (rack2 + 1) % RACKS;
+      world.sound("click");
+      shelve();
+    }
+    __name(moreGear, "moreGear");
+    const feat = /* @__PURE__ */ __name((f) => {
+      if (!progress.feats.includes(f)) progress.feats.push(f);
+    }, "feat");
     let best3 = ["", "", ""];
     const signed = [];
     function signs(calls) {
@@ -4342,11 +4394,13 @@ ${w.slopes[to.other.course]?.name ?? ""}  ${countdown(to.other.left)}` : "";
       }
     }
     __name(pickSlope, "pickSlope");
-    function pickGear(g) {
+    function pickGear(spot) {
+      const g = gearOn(rack2, spot);
       if (!gearOpen(progress, g)) {
         world.sound("miss");
-        world.say(`GearName${g}`, `<color=#FF9A7A>${DESIGN_NEEDS[g % 4]}</color>`);
-        setTimeout(hut, 2600);
+        world.say(`GearName${spot}`, `<color=#FF9A7A>Still to earn
+<size=62%>${DESIGNS[designOf(g)].need}</size></color>`);
+        setTimeout(shelve, 2600);
         return;
       }
       progress.gear = g;
@@ -4537,7 +4591,12 @@ ${w.slopes[to.other.course]?.name ?? ""}  ${countdown(to.other.left)}` : "";
     }
     __name(go, "go");
     function unlocks(before, gearBefore) {
-      const news = [...unlocked(progress.career).filter((s) => s.unlock > before).map((s) => `New special: ${s.name}`), ...[0, 1, 2, 3].filter((g) => !gearBefore[g] && gearOpen(progress, g)).map((g) => `New board and skis: ${DESIGNS[g]}`)];
+      const won = DESIGNS.flatMap((_, i) => !gearBefore[i] && skinOpen(progress, i) ? [i] : []);
+      if (won.length) {
+        progress.skins.push(...won);
+        save();
+      }
+      const news = [...unlocked(progress.career).filter((s) => s.unlock > before).map((s) => `New special: ${s.name}`), ...won.map((i) => `New board and skis: ${DESIGNS[i].name}`)];
       if (news.length) setTimeout(() => {
         world.sound("unlock");
         const text = news.slice(0, 2);
@@ -4553,7 +4612,14 @@ ${text.join("\n")}`);
       }, 3200);
     }
     __name(unlocks, "unlocks");
-    const openNow = /* @__PURE__ */ __name(() => [0, 1, 2, 3].map((g) => gearOpen(progress, g)), "openNow");
+    const openNow = /* @__PURE__ */ __name(() => DESIGNS.map((_, i) => skinOpen(progress, i)), "openNow");
+    function earned(change) {
+      const before = progress.career, gear = openNow();
+      change();
+      save();
+      unlocks(before, gear);
+    }
+    __name(earned, "earned");
     function finish() {
       phase = "done";
       doneAt = now();
@@ -4565,6 +4631,7 @@ ${text.join("\n")}`);
       const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1e3 + run2.missed * GATE_PENALTY;
       scorer.settle(secs(), true);
       progress.career += scorer.score;
+      feat(`down:${slope.id}`);
       let medal = 0, line2 = "", sub = "";
       if (mode === 0) {
         medal = raceMedal(seconds, slope.times);
@@ -4708,8 +4775,10 @@ ${all.map(row).join("\n")}
       }
       if (n.place === 1) {
         world.sound("medal");
-        progress.career += WIN_BONUS;
-        save();
+        earned(() => {
+          progress.career += WIN_BONUS;
+          feat("win");
+        });
       }
       if (phase === "done") stand = { place: n.place, names: heats.group().filter((r) => r.phase === "done").map((r) => r.uid === w.me() ? w.myName?.() ?? "" : r.name) };
       if (phase === "done") {
@@ -4760,6 +4829,7 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
         void toRide("boost", 1);
         hud.pop("ALPSPACE!", "Boost filled to the top", 4, 5);
         world.sound("unlock");
+        earned(() => feat("word"));
       }
     }
     __name(landed, "landed");
@@ -4791,12 +4861,16 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
       rescues = secs() - rescued < 15 ? rescues + 1 : 0;
       rescued = secs();
       const c = run2.rescue(rescues);
-      carried = true;
       far2 = { z: c.position.z, at: secs() + 2 };
       hud.pop("BACK ON TRACK", "", 1.5, 3);
-      for (const [k, v] of [["yaw", c.yaw], ["x", seen(c.position).x + HUB.x], ["y", seen(c.position).y + HUB.y + 1.6], ["z", seen(c.position).z + HUB.z], ["goto", 1]]) void toRide(k, v);
+      put(c);
     }
     __name(carryBack, "carryBack");
+    function put(c) {
+      carried = true;
+      for (const [k, v] of [["yaw", c.yaw], ["x", seen(c.position).x + HUB.x], ["y", seen(c.position).y + HUB.y + 1.6], ["z", seen(c.position).z + HUB.z], ["goto", 1]]) void toRide(k, v);
+    }
+    __name(put, "put");
     function hear(text) {
       const [what, ...rest] = text.replace(/"/g, "").split(":");
       const n = rest.map(Number);
@@ -4843,6 +4917,7 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
     function moved(at) {
       if (phase !== "ride") {
         run2.last = at;
+        if (phase === "done" && !busy && !carried && run2.over(at)) put(run2.home());
         return;
       }
       if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
@@ -4874,16 +4949,15 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
           return;
         }
         if (pass.kind === "bell") {
-          best().bells.push(pass.index);
-          save();
+          earned(() => {
+            best().bells.push(pass.index);
+            if (best().bells.length === course.bells.length) progress.career += 1e4;
+          });
           world.show(`Bell${pass.index}`, false);
           world.sound("cowbell");
           world.buzz(0.5, 0.15);
           const all = best().bells.length === course.bells.length;
-          if (all) {
-            progress.career += 1e4;
-            world.sound("unlock");
-          }
+          if (all) world.sound("unlock");
           hud.pop(all ? "ALL THE COWBELLS!" : "COWBELL!", all ? "+10 000 career points" : `${best().bells.length} of ${course.bells.length}`, 2.6, 4);
         } else if (mode === 0) {
           nextGate();
@@ -5064,6 +5138,7 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
     return {
       start,
       pickGear,
+      moreGear,
       pickSlope: /* @__PURE__ */ __name((i) => pickSlope(i), "pickSlope"),
       nextSlope: /* @__PURE__ */ __name((by) => pickSlope((slope.index + by + w.slopes.length) % w.slopes.length), "nextSlope"),
       slope: /* @__PURE__ */ __name(() => slope.index, "slope"),
@@ -6594,7 +6669,7 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
     const gearPath = /* @__PURE__ */ __name((i) => `alp.gear.${i}`, "gearPath");
     const wear = /* @__PURE__ */ __name((i, raw) => {
       const g = Number(raw);
-      if (Number.isInteger(g) && g >= 0 && g < 8) void tell(`Ride${i}:gear`, g);
+      if (Number.isInteger(g) && g >= 0 && g < GEARS) void tell(`Ride${i}:gear`, g);
     }, "wear");
     const boards = [];
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: /* @__PURE__ */ __name(() => Object.values(scene.users).flatMap((u) => u?.name ? [nameOf(u.name)] : []), "known") });
@@ -6637,7 +6712,8 @@ ${to?.course === call.course ? `Walk through the ${call.mode === 0 ? "red" : "ye
     for (const s of slopes) boards.push(await wireBoard(store, mine, (kind) => (s.id === "ember" ? game.progress.ember : game.progress)[kind], (text) => {
       if (game.slope() === s.index) world.say("Leaders", text);
     }, s.index ? `${s.id}.` : "", s.name));
-    for (let g = 0; g < 8; g++) world.get(`Gear${g}`).On("click", () => game.pickGear(g));
+    for (let i = 0; i < SPOTS; i++) world.get(`Gear${i}`).On("click", () => game.pickGear(i));
+    if (world.has("GearMore")) world.get("GearMore").On("click", () => game.moreGear());
     for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]]) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
     for (const m of [0, 1, 2]) {
       if (!world.has(`Mode${m}`)) continue;

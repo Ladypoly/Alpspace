@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Flutter: 0
+    - _Foil: 0
     - _Glow: 0
     - _Spin: 0
     m_Colors: []

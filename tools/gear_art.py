@@ -69,7 +69,7 @@ S.resize((768, 768)).save(ROOT / "output/gear/sheet.jpg")
 # ---- the three mode signs: colour, picture and word each say which one it is ----
 W, H = 512, 768
 Q = Image.new("RGB", (2048, 1024), "#f6f2ea")
-CARD = [("RACE", "#e5251d", "#8d0f14", "Beat the clock and", "three pace riders"), ("TRICKS", "#ffb400", "#d96a00", "One run for points.", "Chain them, land them"), ("FREERIDE", "#1f9bf0", "#0e3f96", "No clock. Find the", "twelve cowbells")]
+CARD = [("RACE", "#e5251d", "#8d0f14", "Beat the clock and", "three pace riders"), ("TRICKS", "#ffb400", "#d96a00", "One run for points.", "Chain them, land them"), ("FREERIDE", "#1f9bf0", "#0e3f96", "No clock. Find all", "hidden cowbells")]
 
 
 def hexed(c):
