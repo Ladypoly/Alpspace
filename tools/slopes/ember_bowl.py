@@ -35,6 +35,7 @@ ROADS = [
 ]
 GULLIES = [dict(id="ash_half", path=[(1330, -20), (1390, -34), (1460, -22), (1530, -36), (1610, -14)], w=13, depth=5.0, flat=2.6)]
 BUMPS = [dict(a=1350, b=1590, ua=0, ub=34, h=1.1, along=42, across=0), dict(a=2100, b=2160, ua=-34, ub=0, h=.7, along=32, across=0)]
+ICE = [("ash_half", 1346, 1602, .6)]  # the half-pipe under the glacier is frozen
 SPINES = [dict(path=[(172, -46), (214, -40)], w=9, h=3.2), dict(path=[(2040, -14), (2084, -10)], w=8, h=2.4)]
 DECKS = []
 CEILINGS = [dict(path=[(392, 70), (430, 82), (520, 84), (572, 68)], w=9.5, h=9.5, kind="rock")]

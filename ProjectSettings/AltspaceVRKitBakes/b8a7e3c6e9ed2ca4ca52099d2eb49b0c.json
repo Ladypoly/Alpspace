@@ -1,77 +1,79 @@
 {
     "lightmaps": [
-        "file:0e43ae29eeb4d7824cd5362c20db9b84",
-        "file:7048a16e697188bc908a63b33ddb8ed6",
-        "file:4f8d0102f1f9bbda3ee3b1591a20d7a3",
-        "file:eb3bac04e832d0f73c36e5d393d2dff6",
-        "file:5d4c2aac13fd6837943383e2f1885ea7",
-        "file:4ea6372f26d8e8ab9ee5610bf2606f08",
-        "file:6b0aa751ad7b5be0430ea11a53d81df2",
-        "file:5022778fb6abef612f6f1b3e8c52968f",
-        "file:39eecabc886dde2f1f0eaafd03bba4f4",
-        "file:38f81c4d1e34f1fcca2879dbcbf0d8e5",
-        "file:d440511ba7e486f1b6c16d5e7378a599",
-        "file:4ea252c313decd94793df4597a242be0",
-        "file:11fa67e82b76c4e5fec6077bc4cb72e8",
-        "file:d22d389cb924cdb948ecbbc35bd3fd20",
-        "file:1eb4fb4f476a53a84809c1813e5b23eb",
-        "file:38e9d9c6744a7389929040efcce7aa5f",
-        "file:4dcfccee3eec49c343940eaf7eb1c039",
-        "file:84a61a5d88d13b6df7242585ad335b0d",
-        "file:32d5acadb6c993fcbc95787660cff69b",
-        "file:7004b27d6fe8167242d5f721ca921986",
-        "file:4c62994391980ebd7a574c09ffe0524d",
-        "file:070e51f870dfaec94953a69b74905ce8",
-        "file:549d656f9b4345edb4362ef4cef7a6d9",
-        "file:ba554f244a6a089dbebeb32d47ab9f09",
-        "file:a51570c23bd853f78f22af410cf32703",
-        "file:87a4d6113889e0930e3174b91f97fc41",
-        "file:9727ec776d12275cf99bf0a769e791e7",
-        "file:03ce7375a488f1ab6dd20f07eb05ad38",
-        "file:74c22a58e04a254f7ead99c0dd36bcb2",
-        "file:1ae665586bd06db3747f21d11f30dfd3",
-        "file:db40320646f54398fa8c2d5f38067a24",
-        "file:5573b27ae7516ed4e87bf636619c9ead",
-        "file:e072a2285aa52eaacebeeb8219236905",
-        "file:dc0bb4e2349b7b9a3ec86abaad59eef8",
-        "file:21c940ec18975a5b3c8f6bd51cbf4d48",
-        "file:99d0b3db8b9a4befbd8a7bbb551edd66",
-        "file:a8c55581fa0fe5efa881855ab2f91fc1",
-        "file:a120b2fe1a6d8168b6b5126d55d3cb95",
-        "file:3cceac690632a64b26e9b39c0d156281",
-        "file:5f1e13e162d85695af66f5f1dfa075a8",
-        "file:9db7a830b333c96276db0af1810b872a",
-        "file:683041419605ba93c249ce64b24ac511",
-        "file:55d5e4e73f04aacb1d11ea2dc17c3fac",
-        "file:15e092a5309e2f3fff8f2f0a7284f839",
-        "file:4f10e354d6800cded2061bac115b478a",
-        "file:cd78727d376ce10ff205d39da527e538",
-        "file:866e2cf2f5047571d2b6d27c04030564",
-        "file:f71fc12fdd1dca6818fb835a4365c00c",
-        "file:8e06e103a09713249fb0823b5e33a022",
-        "file:6301194f1d405bc3d74559fd4a7006f4",
-        "file:1d330f86475940f0236c1b4ca5d17254",
-        "file:c05b3e07c3016cacb5b340c53b78bf1b",
-        "file:98893234771fda3c8876aa1b23f4f9f8",
-        "file:80da4fd69199059a631b77c202b8c657",
-        "file:cd7f15c6eb5ded7b1fa28ab67c3607d9",
-        "file:fca7457d77c070b9208f70da813f225a",
-        "file:bf5f88b4a1eb022f6ca0fcf4e17d4530",
-        "file:dea21ba973e4e33b0bc2e72a2a3ce5e2",
-        "file:1ea6406745b2ee95e582aeb6a7bff545",
-        "file:db6131ec626d59873b9db7f94398c2ab",
-        "file:07bd4cd78bef5586b402529db032ebfc",
-        "file:835660497ba5e0bbb84f902ff0986c4f",
-        "file:02472154a951f69fc21f6222dc353092",
-        "file:c0d9a0049d347f8a078bdc7cf40d6da2",
-        "file:1669778473cf869314a60c433a8d121c",
-        "file:a5c362c10b99871ecf468de60cc9402e",
-        "file:07f1e5ed70cf5b92d9570034a9aee98e",
-        "file:a0c4cd8d4860172b6c77c710ca582681",
-        "file:598856b6e29af503df697150f9dd5a43",
-        "file:901b959fad5f35240a331f0165bf2d71",
-        "file:549e56afe9d8a70ee5c7106ea33cf736",
-        "file:af0bc80e68ba947316988eae0eb0a55a"
+        "file:b147f5e81057fbc63d21588acc0bf401",
+        "file:ec42fb73368f9af9b8da74f17a8d1151",
+        "file:9bba2e33983cc64f9e0d0a381e4de9da",
+        "file:f36037dc772a386c25f2887bf9befd15",
+        "file:5d4f14bf0a9e8d8000cd2fdafe184c09",
+        "file:b8d3f554e42b1dd57ff935bef5910b10",
+        "file:af71df3f1cee79160bcf229b37bf9053",
+        "file:5bddb2d34ae3a12ad44b44caa9ac3661",
+        "file:0d4e954844aa288e5fc18636f31626a4",
+        "file:124c41222f425e5d832bc86943a6d2ad",
+        "file:7179709b725a3929d564650126d0ebe4",
+        "file:ad5365c1bf3c0b42231ee321d15693f5",
+        "file:c50a287e15d3e09e77f678698ff17d1b",
+        "file:65d49b6d875fa45919297bd308d9f292",
+        "file:fd326616c001e27920ad96ae7d727268",
+        "file:e6c0c6c455236231b8ca337a85d2e8f3",
+        "file:04f871f4be0ab95b7b58b300c41b401e",
+        "file:913981db5dae465d094d2012a654646e",
+        "file:a04db3cddb7769ed8183416ab898950c",
+        "file:ab281ab2ab0e747019739cb54f0d53d9",
+        "file:a903490d3f9b6d78d47e456bbf7a60a1",
+        "file:ff88b82f363a64b3114133ccc0455800",
+        "file:0f6aeb50e7e157b2a310c34c913c6c24",
+        "file:cc3008e717d26c91189848e686fda807",
+        "file:a4f6ead5bd92c6eb93c0c37a3cfcb188",
+        "file:947bcd85706c552afa876f0b4aee2455",
+        "file:21ddf6aba622186c4c5140ba85faf770",
+        "file:d4c0b37ef12e9509f64032dd151e57b8",
+        "file:52b80a101aae695a234251f3523d1dec",
+        "file:718a7fc1d61b5e897961bd56ef117fd6",
+        "file:beea137042617b06283ebb163a66528d",
+        "file:c410340a6291c1dfe27e77c9e8d4b284",
+        "file:4cac420f9050b3f5831f00f3661c6496",
+        "file:ce7e5c20297cb13cc2a54baf59973954",
+        "file:e1aa565264a47d9b4258ac8349e75e87",
+        "file:42ad731155da50c0464d58f934567280",
+        "file:c960326dd7accf325a658668c9e80489",
+        "file:e3748ef87d0e4e4fbd39e6b2f9a680c5",
+        "file:aa3b2945a45579eabfd7fa0382431c55",
+        "file:cfb7a9dd19f429b6c467226676f2f779",
+        "file:74c1ed09abcd6e514def0652ed8236de",
+        "file:87fa75d2a9ede5fa1e05684366e3b8ce",
+        "file:4add646303f1c8c8d3bdd0c30435afe5",
+        "file:d991780b2871d1df39a87b2a36cc5f0f",
+        "file:7306e22d529f1ac36aa4a1c059281b47",
+        "file:6cb8a8c3a0b29df2bb3d3a0f8c6e8ac4",
+        "file:862db3ec2d0a15f3ee38b40d53d2b7ca",
+        "file:dd4cd24dd5783f438ac9fe400af40c9a",
+        "file:c137c34fe995d349c94e833da75d647b",
+        "file:2dc9d6c7a287767ff21d8713e5f7a041",
+        "file:7b463dbb613d3679ca5e686ed3d4cf72",
+        "file:95feb1627caecf85ac456c5c9c3dc1d1",
+        "file:51b1b92a48efcbfabe57188daa783c30",
+        "file:d0a7f24010459cb279c49507109d043b",
+        "file:4d95e3390cbdb7d0f01e72af6c1c5e07",
+        "file:debf6de65bbea7c017e4aa2187dcd0e1",
+        "file:b7ec60f34e7b30077cc8d2730d7be434",
+        "file:89cd573d45fd059eb004743f2710f6bb",
+        "file:0de412e5a4cd91edf44b8cbfff28d32f",
+        "file:74e12ed12f85f669f0b8d5272b3cbd98",
+        "file:8bc8b6f1f285948025779550f0e4d398",
+        "file:7b41b36cddced1124be56123c1c7e108",
+        "file:6c99641773d7a9c604073bed7cd9edee",
+        "file:411efac6f230c01e59db7abb1aa00c4d",
+        "file:e0c24f6f1c1b57da54ee24f3ce2b6c34",
+        "file:246146977bc20d6b7d170701b0abfb6e",
+        "file:78236c5b81e494d091a83b7b70e3b782",
+        "file:959320e448aa4294bd6c47d0956faf65",
+        "file:b375a82bdeca1ad272361257a8026875",
+        "file:4db528b78c8523b6bb82859fefafe1d1",
+        "file:5b180c0c70a1f01f9be2285736583ef8",
+        "file:b7bf6d3e395b727ceeea923ab2b6792a",
+        "file:9c28a9f1d18e30607d2850d483a2cfb1",
+        "file:a5e49154e2541ce15a720dc978cdabc9"
     ],
     "baked": [
         {
@@ -212,7 +214,7 @@
         },
         {
             "path": "Ember/Rocks/Rocks_10",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 3544"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_10 7165"
         },
         {
             "path": "Ember/Rocks/Rocks_11",
@@ -220,7 +222,7 @@
         },
         {
             "path": "Ember/Rocks/Rocks_12",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 6294"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_12 9044"
         },
         {
             "path": "Ember/Rocks/Rocks_13",
@@ -232,11 +234,11 @@
         },
         {
             "path": "Ember/Rocks/Rocks_15",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 5962"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_15 8904"
         },
         {
             "path": "Ember/Rocks/Rocks_16",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 5383"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Rocks_16 6855"
         },
         {
             "path": "Ember/Rocks/Rocks_17",
@@ -280,7 +282,7 @@
         },
         {
             "path": "Ember/Props/Props_04",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 11744"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Props_04 13773"
         },
         {
             "path": "Ember/Props/Props_06",
@@ -348,95 +350,83 @@
         },
         {
             "path": "Ember/Trees/Trees_01",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_01 144"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_01 180"
         },
         {
             "path": "Ember/Trees/Trees_02",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_02 192"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_02 204"
         },
         {
             "path": "Ember/Trees/Trees_03",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_03 900"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_03 1020"
         },
         {
             "path": "Ember/Trees/Trees_04",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_04 264"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_04 204"
         },
         {
             "path": "Ember/Trees/Trees_05",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_05 216"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_05 132"
         },
         {
             "path": "Ember/Trees/Trees_06",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_06 432"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_06 348"
         },
         {
             "path": "Ember/Trees/Trees_07",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_07 744"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_07 780"
         },
         {
             "path": "Ember/Trees/Trees_08",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 144"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_08 240"
         },
         {
             "path": "Ember/Trees/Trees_09",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 588"
-        },
-        {
-            "path": "Ember/Trees/Trees_10",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_10 216"
-        },
-        {
-            "path": "Ember/Trees/Trees_11",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_11 228"
-        },
-        {
-            "path": "Ember/Trees/Trees_12",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_12 192"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_09 540"
         },
         {
             "path": "Ember/Trees/Trees_13",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 516"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_13 528"
         },
         {
             "path": "Ember/Trees/Trees_14",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 552"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_14 264"
         },
         {
             "path": "Ember/Trees/Trees_15",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 696"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_15 216"
         },
         {
             "path": "Ember/Trees/Trees_16",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 696"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_16 444"
         },
         {
             "path": "Ember/Trees/Trees_17",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 864"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_17 984"
         },
         {
             "path": "Ember/Trees/Trees_18",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 648"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_18 684"
         },
         {
             "path": "Ember/Trees/Trees_19",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1128"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_19 1392"
         },
         {
             "path": "Ember/Trees/Trees_20",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 600"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_20 852"
         },
         {
             "path": "Ember/Trees/Trees_21",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 348"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_21 504"
         },
         {
             "path": "Ember/Trees/Trees_22",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1008"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_22 1224"
         },
         {
             "path": "Ember/Trees/Trees_23",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_23 504"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Trees_23 708"
         },
         {
             "path": "Ember/Basalt/Basalt_00",
@@ -452,15 +442,15 @@
         },
         {
             "path": "Ember/Basalt/Basalt_04",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_04 11358"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_04 20508"
         },
         {
             "path": "Ember/Basalt/Basalt_05",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_05 4248"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_05 30740"
         },
         {
             "path": "Ember/Basalt/Basalt_06",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_06 2376"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_06 3084"
         },
         {
             "path": "Ember/Basalt/Basalt_07",
@@ -475,24 +465,32 @@
             "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_09 3286"
         },
         {
+            "path": "Ember/Basalt/Basalt_10",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_10 12983"
+        },
+        {
+            "path": "Ember/Basalt/Basalt_11",
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_11 11998"
+        },
+        {
             "path": "Ember/Basalt/Basalt_12",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_12 3418"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_12 14858"
         },
         {
             "path": "Ember/Basalt/Basalt_13",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_13 3034"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_13 3094"
         },
         {
             "path": "Ember/Basalt/Basalt_14",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_14 3530"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_14 46316"
         },
         {
             "path": "Ember/Basalt/Basalt_15",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_15 3418"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_15 59784"
         },
         {
             "path": "Ember/Basalt/Basalt_16",
-            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_16 3100"
+            "state": "3000.00 560.00 -1250.00 0.000 0.000 0.000 1.000 1.00 1.00 1.00 mesh Basalt_16 36465"
         },
         {
             "path": "Ember/Basalt/Basalt_17",

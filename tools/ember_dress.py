@@ -1,4 +1,4 @@
-"""What only Ember Bowl has: lava, basalt columns, the lava tube, the old lift, geysers, hot springs, its signs. Run by slope_build.py inside its own names.
+"""What only Ember Bowl has: lava, basalt columns, the lava tube, the Forge, the Glacier and the Frost Tube, the old lift, geysers, hot springs, its signs. Run by slope_build.py inside its own names.
 Three more meshes per section: Basalt (world-projected stone, lightmapped), Lava (glows by itself; blue 1 is spring water), Steam (cards the shader turns to the eye)."""
 basalt, lava, steam = ({i: [] for i in range(N)} for _ in range(3))
 WAYS = [vc.way(k) for k in vc.WAYS]
@@ -298,7 +298,7 @@ for c in SR.CEILINGS:
     cz_ = np.array([v[s, 2].mean() for s in f])
     for i in sorted({chunk(q) for q in cz_}):
         part = [s for s, q in zip(f, cz_) if chunk(q) == i]
-        basalt[i].append((v, part, np.full(len(v), .5), 60))
+        basalt[i].append((v, part, np.full(len(v), .5), 50))
         add(solid, ZB + i * CH + 50, v, np.array([(s[0], s[e], s[e + 1]) for s in part for e in range(1, len(s) - 1)]))
     for sg in (-1, 1):  # lava runs along the foot of both walls
         z2 = np.arange(c["z0"] + 4, c["z1"] - 3, 2.5)
@@ -402,6 +402,362 @@ def spring(z, u, r, seed):
 
 for k, (z, u, r) in enumerate(((1972, -64, 7), (2036, 66, 8), (2084, -66, 8.5), (2126, 60, 7), (2150, -56, 6))):
     spring(z, u, r, k + 1)
+
+# ---- the great caves: the Forge over the lava river, the Glacier over the dunes, the Frost Tube through the crater wall ------------------------
+POURS = []  # where falling lava lights a cave
+CAVES = []  # z0, z1, u(z), half width: nothing grows under a roof
+
+
+def covered(x, z):
+    return any(c[0] - 6 < z < c[1] + 6 and abs(x - float(vc.centre(z)) - float(c[2](z))) < c[3] + 7 for c in CAVES)
+
+
+def stone(v, f, ice=0.0, tone=None, hard=True, angle=50):
+    """Puts a mesh into the stone of its sections and into what a board can touch."""
+    v = np.asarray(v, float)
+    tone = np.full(len(v), .5) if tone is None else tone
+    mid = np.array([v[s, 2].mean() for s in f])
+    for i in sorted({chunk(q) for q in mid}):
+        part = [s for s, q in zip(f, mid) if chunk(q) == i]
+        basalt[i].append((v, part, tone, angle, ice))
+        add(solid if hard else shade_only, ZB + i * CH + 50, v, np.array([(s[0], s[e], s[e + 1]) for s in part for e in range(1, len(s) - 1)]))
+
+
+class Cave:
+    """A rough vault over the way: thick, torn at both mouths, open to the sky where it has holes. Its foot sinks into the sides of the valley."""
+
+    def __init__(self, z0, z1, u, w, h, thick, cell, ice, holes=(), seed=1, rough=.10, ribs=0.0, torn=5.0, lift=0.0):
+        self.ice, self.u = ice, u
+        n = int((z1 - z0) / cell) + 1
+        zc = self.zc = np.linspace(z0, z1, n)
+        self.W = W = np.broadcast_to(w(zc) if callable(w) else w, n).astype(float)
+        self.H = H = np.broadcast_to(h(zc) if callable(h) else h, n).astype(float)
+        ax = self.ax = vc.centre(zc) + u(zc)
+        flo = vc.terrain(ax, zc)
+        k = max(1, int(24 / cell)) | 1
+        flo = self.flo = np.convolve(np.pad(flo, k // 2, "edge"), np.ones(k) / k, "valid") + lift
+        m = int(math.pi * 1.2 * (W.max() + H.max()) / 2 / cell) + 1
+        a = np.linspace(-.13, 1.13, m) * np.pi
+        A, Q = np.meshgrid(a, zc)
+        arc = A * W.mean()
+        big = max(8.0, W.mean() * .42)
+        end = np.exp(-((zc - z0) / (cell * 3)) ** 2) + np.exp(-((zc - z1) / (cell * 3)) ** 2)
+        rib = 1 - ribs * np.maximum(0, np.cos((zc - z0) * 2 * np.pi / 46)) ** 6
+
+        def shell(t, b, s):
+            r = 1 + rough * noise(arc, Q, big, s) + rough * .7 * noise(arc, Q, big * .42, s + 1) + (rough * .35 * noise(arc, Q, big * .17, s + 2) if t == 0 else 0)
+            r = r * (rib[:, None] if t == 0 else 1)
+            Wq, Hq, axq, floq = (np.interp(Qh, zc, q) for q in (W, H, ax, flo))
+            tz = (torn * noise(arc, Q * 0 + s, big * .5, s + 3) + torn * .5 * noise(arc, Q * 0, big * .2, s + 4)) * end[:, None]
+            return np.stack([axq - np.cos(Ah) * (Wq + t) * r, floq + np.sin(Ah) * (Hq + t * b) * r, Qh + tz], -1)
+        hole, Ah, Qh = np.zeros(A.shape, bool), A.copy(), Q.copy()
+        for hz, ha, rz, ra in holes:
+            wob = 1 + .22 * noise(arc, Q, rz * .8, seed + 30) + .10 * noise(arc, Q, rz * .3, seed + 31)
+            dz, da = (Q - hz) / rz, (A - np.pi * ha) * W[:, None] / ra
+            d = np.hypot(dz, da) / wob
+            inside = d < 1
+            hole |= inside
+            near = np.zeros_like(inside)
+            for i_, j_ in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                near |= np.roll(np.roll(inside, i_, 0), j_, 1)
+            rim = near & ~inside
+            Qh = np.where(rim, hz + (Q - hz) / d, Qh)
+            Ah = np.where(rim, np.pi * ha + (A - np.pi * ha) / d, Ah)
+        inn, out = self.inn, _ = shell(0, 1, seed * 10), shell(thick, 1.0, seed * 10 + 5)
+        gap = np.linalg.norm(out - inn, axis=-1, keepdims=True)
+        out = inn + (out - inn) / gap * np.maximum(gap, thick * .55)
+        P = np.concatenate([inn.reshape(-1, 3), out.reshape(-1, 3)])
+        up = P[:, 1] - vc.terrain(P[:, 0], P[:, 2])
+        nm = n * m
+        K = np.arange(nm).reshape(n, m)
+        keep = self.keep = ~(hole[:-1, :-1] | hole[1:, 1:] | hole[1:, :-1] | hole[:-1, 1:])
+        cells = np.stack([K[:-1, :-1], K[1:, :-1], K[1:, 1:], K[:-1, 1:]], -1)
+        ins = cells[keep & (up[cells].max(-1) > -2.0)].tolist()
+        outs = (cells[keep & (up[cells + nm].max(-1) > -2.0)] + nm).tolist()
+        f = toward(P, ins, lambda p: self.axis(p) - p) + toward(P, outs, lambda p: p - self.axis(p))
+        for row, d in ((0, -1.0), (n - 1, 1.0)):
+            f += toward(P, [[K[row, j], K[row, j + 1], K[row, j + 1] + nm, K[row, j] + nm] for j in range(m - 1) if up[[K[row, j], K[row, j + 1]]].max() > -2], lambda p: np.tile([0, 0, d], (len(p), 1)))
+        for hz, ha, rz, ra in holes:
+            i0 = int(np.argmin(abs(zc - hz)))
+            c = np.array([ax[i0] - math.cos(np.pi * ha) * W[i0], flo[i0] + math.sin(np.pi * ha) * H[i0], hz])
+            for i in range(n - 1):
+                for j in range(m - 1):
+                    if keep[i, j] or np.linalg.norm(inn[i, j] - c) > max(rz, ra) * 1.7:
+                        continue
+                    for (p, q), (a_, b_) in (((K[i, j], K[i + 1, j]), (i, j - 1)), ((K[i, j + 1], K[i + 1, j + 1]), (i, j + 1)), ((K[i, j], K[i, j + 1]), (i - 1, j)), ((K[i + 1, j], K[i + 1, j + 1]), (i + 1, j))):
+                        if 0 <= a_ < n - 1 and 0 <= b_ < m - 1 and keep[a_, b_]:
+                            f += toward(P, [[p, q, q + nm, p + nm]], lambda x: c - x)
+        used = np.unique(np.concatenate([np.ravel(s) for s in f]))
+        new = np.full(len(P), -1)
+        new[used] = np.arange(len(used))
+        v = P[used]
+        stone(v, [[int(new[q]) for q in s] for s in f], ice, .5 + .5 * noise(v[:, 0] + v[:, 1], v[:, 2], 9, seed), angle=50 if ice else 24)
+        CAVES.append((z0, z1, u, float(W.max()) + thick))
+        self.g = np.random.default_rng(seed)
+
+    def axis(self, p):
+        """A point of the way's own axis beside each point, low in the cave."""
+        return np.stack([np.interp(p[:, 2], self.zc, self.ax), np.interp(p[:, 2], self.zc, self.flo + self.H * .3), p[:, 2]], 1)
+
+    def roof(self, x, z):
+        """Height of the vault over a place."""
+        i = int(np.argmin(abs(self.zc - z)))
+        r = self.inn[i]
+        top = r[r[:, 1] > self.flo[i]]
+        j = int(np.argmin(abs(top[:, 0] - x)))
+        return float(top[j, 1])
+
+    def veins(self, count, wide, water=0.0, steps=9, lo=.12):
+        """Light that shines through the vault."""
+        n, m = self.inn.shape[:2]
+        g = self.g
+        for _ in range(count):
+            fi, fj, h, path = float(g.integers(2, n - 3)), g.uniform(lo, 1 - lo) * (m - 1), g.uniform(-3, 3), []
+            for s in range(steps):
+                i0, j0 = int(np.clip(fi, 0, n - 2)), int(np.clip(fj, 0, m - 2))
+                if not self.keep[i0, j0]:
+                    break
+                ti, tj = fi - i0, fj - j0
+                p = (self.inn[i0, j0] * (1 - ti) + self.inn[i0 + 1, j0] * ti) * (1 - tj) + (self.inn[i0, j0 + 1] * (1 - ti) + self.inn[i0 + 1, j0 + 1] * ti) * tj
+                d = self.axis(p[None])[0] - p
+                path.append(p + d / np.linalg.norm(d) * .22)
+                h += g.normal(0, .55)
+                fi, fj = np.clip(fi + math.cos(h) * .5, 1, n - 2), np.clip(fj + math.sin(h) * .5, 1, m - 3)
+            if len(path) < 5:
+                continue
+            p = np.array(path)
+            q = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])  # a soft line through the points, then a little torn
+            tt = np.linspace(0, len(p) - 1.001, (len(p) - 1) * 3 + 1)
+            k0, fr = tt.astype(int), (tt % 1)[:, None]
+            a0, a1, a2, a3 = q[k0], q[k0 + 1], q[k0 + 2], q[k0 + 3]
+            p = .5 * (2 * a1 + (a2 - a0) * fr + (2 * a0 - 5 * a1 + 4 * a2 - a3) * fr ** 2 + (3 * a1 - a0 - 3 * a2 + a3) * fr ** 3)
+            p += g.normal(0, wide * .35, p.shape)
+            d = np.gradient(p, axis=0)
+            s = np.cross(d, self.axis(p) - p)
+            s /= np.linalg.norm(s, axis=1, keepdims=True) + 1e-9
+            w = wide * g.uniform(.6, 1.3) * np.sin(np.pi * np.linspace(.04, .96, len(p))) ** .6 * g.uniform(.55, 1.25, len(p))
+            flow(p[:, None] + s[:, None] * (np.array([-1.0, 0, 1]) * w[:, None])[..., None], np.arange(len(p)) * .8, np.array([-1.0, 0, 1]), np.array([1.0, 0, 1]), .3, water, want=lambda q: self.axis(q) - q)
+
+    def hang(self, count, long, r, room=15.0, lo=.2):
+        """What grows down from the roof: broken basalt columns, or icicles in the ice."""
+        n, m = self.inn.shape[:2]
+        g = self.g
+        for _ in range(count):
+            i, j = int(g.integers(1, n - 1)), int(g.uniform(lo, 1 - lo) * (m - 1))
+            if not self.keep[min(i, n - 2), min(j, m - 2)] or not self.keep[max(i - 1, 0), max(j - 1, 0)]:
+                continue
+            c = self.inn[i, j]
+            free = c[1] - gy(c[0], c[2]) - room
+            if free < 2:
+                continue
+            v, f, tone = [], [], []
+            spots = [(0.0, 0.0)] + [(1.75 * r * math.cos(q), 1.75 * r * math.sin(q)) for q in np.arange(6) * np.pi / 3 + .52] + [(3.3 * r * math.cos(q), 3.3 * r * math.sin(q)) for q in g.uniform(0, 6.3, 4)]
+            for e, (dx, dz) in enumerate(spots):
+                L = min(free, long * g.uniform(.35, 1.0) * (1.25 if e == 0 else .9 if e < 7 else .5))
+                if L < .8:
+                    continue
+                q, top, t = c + [dx, 0, dz], 3.0 + 2.5 * r, g.uniform(0, 1)
+                rows = [(top, 1.15), (0, .9), (-L * .5, .48), (-L * .86, .16), (-L, .02)] if self.ice else [(top, 1.0), (-L, 1.0), (-L - .14, .86)]
+                k0 = len(v)
+                for y, s in rows:
+                    v += [q + [math.cos(b) * r * s, y, math.sin(b) * r * s] for b in np.arange(6) * np.pi / 3]
+                tone += [t] * (6 * len(rows))
+                for a in range(len(rows) - 1):
+                    f += [[k0 + a * 6 + b, k0 + a * 6 + (b + 1) % 6, k0 + a * 6 + 6 + (b + 1) % 6, k0 + a * 6 + 6 + b] for b in range(6)]
+                f.append([k0 + (len(rows) - 1) * 6 + b for b in range(6)])
+            if f:
+                v = np.array(v)
+                stone(v, outward(v, f), self.ice, np.array(tone), hard=False)
+
+    def pillar(self, z, u, r, seed=0):
+        """Holds up the roof: a stand of melted stone, or a waterfall frozen on its way down."""
+        g = np.random.default_rng(seed + int(z))
+        x = float(vc.centre(z)) + u
+        y0, y1 = gy(x, z) - 2.5, self.roof(x, z) + 2.5
+        rows, sides = 11, 14
+        th = np.arange(sides) * 2 * np.pi / sides
+        flute = 1 + (.13 * np.sin(5 * th + seed) + .09 * np.sin(3 * th + 2 * seed) + g.normal(0, .05, sides) if self.ice else .16 * np.sin(4 * th + seed) + g.normal(0, .07, sides))
+        t = np.linspace(0, 1, rows)
+        wide = r * (1 + 1.0 * np.maximum(0, 1 - t / .32) ** 2 + 1.7 * np.maximum(0, (t - .62) / .38) ** 2)
+        P = np.zeros((rows, sides, 3))
+        lean = np.stack([noise(t * 30, t * 0 + seed, 14, 3), noise(t * 30, t * 0 + seed, 14, 4)], 1) * r * .5
+        for k in range(rows):
+            tw = th + t[k] * (.0 if self.ice else .5)
+            q = wide[k] * flute * (1 + g.normal(0, .03, sides))
+            P[k] = np.stack([x + lean[k, 0] + np.cos(tw) * q, np.full(sides, y0 + (y1 - y0) * t[k]), z + lean[k, 1] + np.sin(tw) * q], 1)
+        K = np.arange(rows * sides).reshape(rows, sides)
+        f = [[int(K[a, b]), int(K[a, (b + 1) % sides]), int(K[a + 1, (b + 1) % sides]), int(K[a + 1, b])] for a in range(rows - 1) for b in range(sides)]
+        v = P.reshape(-1, 3)
+        stone(v, outward(v, f), self.ice, np.repeat(t, sides) * .4 + g.uniform(0, .5))
+        busy.append((x, z, r * 2.5))
+
+    def pour(self, z, u, r, foot=None, seed=0):
+        """Lava that falls through the roof."""
+        g = np.random.default_rng(seed + int(z) + 5)
+        x = float(vc.centre(z)) + u
+        y0 = gy(x, z) + .2 if foot is None else foot
+        near = self.inn[(np.hypot(self.inn[..., 0] - x, self.inn[..., 2] - z) < 7 + r) & (self.inn[..., 1] > y0 + 8)]
+        y1 = float(near[:, 1].max()) + 1.0
+        for k in range(3):  # one thick stream and two thin ones that find their way back to it
+            rr, off, turn = r * (1, .42, .30)[k], (0, 1.45, 1.75)[k] * r, seed + k * 2.6
+            rows, sides = 15, (10, 7, 7)[k]
+            t = np.linspace(0, 1, rows)[::-1]
+            th = np.linspace(0, 2 * np.pi, sides + 1)
+            shape = 1 + .22 * np.sin(2 * th + seed + k) + .10 * np.sin(5 * th)
+            wide = rr * (.74 + .20 * t + .10 * np.sin(t * 9 + seed + k) + 1.0 * np.maximum(0, 1 - t / .12) ** 1.5 + .45 * np.maximum(0, (t - .90) / .10) ** 1.5)
+            ox, oz = x + np.cos(turn) * off * smooth(.02, .55, t), z + np.sin(turn) * off * smooth(.02, .55, t)
+            P = np.stack([np.stack([a_ + np.cos(th + .5 * q) * w * shape * 1.3, np.full(sides + 1, y0 + (y1 - y0) * q), b_ + np.sin(th + .5 * q) * w * shape], 1) for q, w, a_, b_ in zip(t, wide, ox, oz)])
+            mid = np.stack([np.repeat(ox, sides + 1), P[..., 1].ravel(), np.repeat(oz, sides + 1)], 1)
+            flow(P, (1 - t) * (y1 - y0) / 2.5, np.linspace(-1, 1, sides + 1) * 5 * (1, .5, .4)[k], np.abs(np.sin(th * 1.5)) * .30, 5.0, want=lambda p: (p - np.stack([np.interp(p[:, 1], P[::-1, 0, 1], ox[::-1]), p[:, 1], np.interp(p[:, 1], P[::-1, 0, 1], oz[::-1])], 1)) * [1, 0, 1])
+        for q in (.12, .5, .86) if y1 - y0 > 22 else (.2, .75):
+            POURS.append([x, y0 + (y1 - y0) * q, float(z), 2.1 if r > 1.7 else 1.1, 60 if r > 1.7 else 36, 1])
+        plume([x, y0 - .5, z], 9 + r * 2, r * 3.2, .5, seed)
+        return x, y0
+
+
+def outward(v, f):
+    """Turns every face away from the middle of the loose part it belongs to."""
+    v = np.asarray(v, float)
+    root = np.arange(len(v))
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for s in f:
+        for q in s[1:]:
+            root[find(q)] = find(s[0])
+    part = np.array([find(a) for a in range(len(v))])
+    mid = {k: v[part == k].mean(0) for k in np.unique(part)}
+    done = []
+    for s in f:
+        p = v[s]
+        n = np.cross(p[1] - p[0], p[2] - p[0]) + (np.cross(p[2] - p[0], p[3] - p[0]) if len(s) > 3 else 0)
+        c = p.mean(0) - mid[part[s[0]]]
+        if len(s) < 6:  # a side looks away from the upright axis, a cap away from the middle
+            c = c * [1, 0, 1]
+        done.append(s if (n * c).sum() > 0 else s[::-1])
+    return done
+
+
+def pond(z0, u0, r, seed=0, water=0.0):
+    """A small pool with a ring of stones; lava or meltwater. Returns its level."""
+    g = np.random.default_rng(seed + int(z0))
+    cxz = float(vc.centre(z0)) + u0
+    th, q = np.linspace(0, 2 * np.pi, 25), np.linspace(0, 1, 5)
+    wob = 1 + .14 * np.sin(3 * th + seed) + .08 * np.sin(5 * th)
+    X, Z = cxz + r * q[:, None] * wob * np.sin(th), z0 + r * q[:, None] * wob * np.cos(th)
+    y = float(np.percentile(vc.terrain(X, Z), 60)) + .3
+    v, f = sheet(np.stack([X, np.full(X.shape, y), Z], -1))
+    col = np.ones((len(v), 4)) * [0, .3, water, 1]
+    col[:, 0] = np.repeat(q ** 4, 25)
+    lava[chunk(z0)].append((v, toward(v, f, UP), np.stack([X.ravel() / 6, Z.ravel()], 1), col))
+    if not water:
+        LAVA_AT.append([[z0 + r * k, cxz, r * math.sqrt(1 - k * k) * .9] for k in (-.7, 0, .7)])
+    for t in np.linspace(0, 2 * np.pi, 15)[:-1]:
+        d = r * 1.08 + g.uniform(0, .8)
+        p = (cxz + d * math.sin(t), z0 + d * math.cos(t))
+        put_rock(("boulder_a", "boulder_b")[int(g.integers(0, 2))], p[0], gy(*p) - .2, p[1], g.uniform(0, 360), g.uniform(.45, .95))
+    busy.append((cxz, z0, r + 4))
+    return y
+
+
+def crystals(z, u, size, lean=0.0, seed=0, n=8):
+    """A burst of ice: six-sided spikes round one root."""
+    g = np.random.default_rng(seed + int(z * 3 + u))
+    x = float(vc.centre(z)) + u
+    if min(abs(u - float(f(z))) for f in WAYS) < 9 + size * .3:
+        return
+    root = np.array([x, gy(x, z) - .8, z])
+    v, f, tone = [], [], []
+    for k in range(n):
+        a, tilt = g.uniform(0, 6.28), (0 if k == 0 else g.uniform(.25, .95))
+        d = np.array([math.cos(a) * tilt + lean, 1.0, math.sin(a) * tilt])
+        d /= np.linalg.norm(d)
+        M, L, r = frame(d), size * (1 if k == 0 else g.uniform(.35, .85)), size * g.uniform(.09, .15)
+        p = root + [math.cos(a) * tilt * size * .22, 0, math.sin(a) * tilt * size * .22]
+        k0 = len(v)
+        for y, s in ((0, .8), (L * .74, 1.0), (L, .04)):
+            v += [p + M[:, 2] * y + (M[:, 0] * math.cos(b) + M[:, 1] * math.sin(b)) * r * s for b in np.arange(6) * np.pi / 3]
+        tone += [g.uniform(.4, 1)] * 18
+        for e in range(2):
+            for b in range(6):
+                s = [k0 + e * 6 + b, k0 + e * 6 + (b + 1) % 6, k0 + e * 6 + 6 + (b + 1) % 6, k0 + e * 6 + 6 + b]
+                q = np.array([v[i] for i in s])
+                nn = np.cross(q[1] - q[0], q[2] - q[0])
+                c = q.mean(0) - p
+                f.append(s if (nn * (c - d * (c @ d))).sum() > 0 else s[::-1])
+    stone(np.array(v), f, 1.0, np.array(tone))
+    busy.append((x, z, size * .5))
+
+
+line_u = lambda pts: vc.pchip([p[0] for p in pts], [p[1] for p in pts])
+middle = lambda z: np.asarray(z, float) * 0
+
+# The Forge: the mountain closes over the lava river. Columns stand in the lava, more of it falls through the roof
+forge = Cave(934, 1218, middle, lambda z: 80 + 8 * np.sin(np.pi * (z - 934) / 284), lambda z: 33 + 11 * np.sin(np.pi * (z - 934) / 284) ** .7, 7, 4.8, 0.0, holes=((1012, .60, 13, 11), (1100, .38, 15, 12)), seed=3, rough=.085, ribs=.10, torn=9)
+for z, u, r in ((972, -25, 3.6), (1000, 27, 4.0), (1046, -30, 4.4), (1078, 32, 4.2), (1118, -27, 3.8), (1140, 27, 3.6)):
+    forge.pillar(z, u, r, int(z) % 7)
+for z, u, r in ((950, -27, 2.0), (952, 28, 2.2), (1022, -31, 2.4), (1052, 33, 2.6), (1098, -29, 2.6), (1112, 30, 2.2), (1160, -22, 1.8), (1164, 23, 2.0)):
+    forge.pour(z, u, r, seed=int(z) % 5)
+for z, yaw, row in ((forge.zc[0] + 1, 180, ((-70, "cliff_c", .8), (-50, "cliff_a", .74), (-27, "cliff_b", .62), (-7, "cliff_c", .85), (15, "cliff_a", .70), (38, "cliff_b", .74), (60, "cliff_a", .8), (76, "cliff_c", .8))),
+                    (forge.zc[-1] - 1, 0, ((-66, "cliff_a", .8), (-40, "cliff_c", .9), (-14, "cliff_b", .56), (10, "cliff_c", .8), (34, "cliff_a", .72), (62, "cliff_b", .8)))):  # broken cliffs crown both mouths
+    for u, name, k in row:
+        x = float(vc.centre(z)) + u
+        put_rock(name, x, forge.roof(x, z) + 5.5, z, yaw + float(vc.yaw(z)) + 14 * math.sin(u), (k * 1.35, k * 1.15, k * 1.3), hard=False, air=True)
+forge.veins(64, .34, steps=12)
+forge.hang(46, 11, 1.15, room=17)
+
+# The Glacier: ice over the dunes, lava that melts its way in, meltwater that glows
+glacier = Cave(1336, 1602, middle, lambda z: 70 + 6 * np.sin(np.pi * (z - 1336) / 266), lambda z: 27 + 9 * np.sin(np.pi * (z - 1336) / 266) ** .7, 6, 4.4, 1.0, holes=((1424, .42, 12, 9), (1500, .63, 15, 11), (1562, .40, 9, 8)), seed=5, rough=.075, ribs=.12, torn=9)
+for z, u, r in ((1370, -52, 3.4), (1404, 31, 2.8), (1450, -50, 3.6), (1494, 34, 3.0), (1520, -58, 3.6), (1552, 62, 3.0), (1580, -44, 3.0)):
+    glacier.pillar(z, u, r, int(z) % 7)
+for z, u, r in ((1440, 33, 6.5), (1486, -56, 7.0), (1530, 27, 4.5)):
+    glacier.pour(z, u, r * .33, pond(z, u, r, 3) + .1, seed=int(z) % 5)
+glacier.veins(60, .30, 1.0, steps=13)
+glacier.hang(130, 15, .85, room=14)
+for sg, off, a, b in ((-1, 60, 1350, 1476), (-1, 62, 1500, 1592), (1, 71, 1350, 1590)):  # meltwater along the walls
+    z2 = np.arange(a, b, 3.0)
+    u2 = sg * (off + 1.6 * noise(z2, z2 * 0, 17, 70 + sg))
+    half = (1.5 + .8 * noise(z2, z2 * 0, 11, 72)) * smooth(0, 12, z2 - a) * (1 - smooth(-12, 0, z2 - b)) + .05
+    e = np.linspace(-1, 1, 5)
+    X, Z = vc.centre(z2)[:, None] + u2[:, None] + e * half[:, None], np.repeat(z2[:, None], 5, 1)
+    y = vc.terrain(X, Z).max(1) + .06
+    flow(np.stack([X, np.minimum(y[:, None], vc.terrain(X, Z) + .9), Z], -1), z2 - a, e, np.abs(e) ** 2, 1.0, 1.0)
+for k, (z, u, s) in enumerate(((1330, -58, 9), (1334, 66, 10), (1344, -64, 7), (1384, 66, 8), (1392, -58, 7), (1428, -62, 9), (1462, 68, 9), (1476, 32, 5), (1508, -46, 6), (1540, 66, 8), (1548, -60, 9), (1590, 58, 8), (1606, -62, 10), (1610, 60, 9))):
+    crystals(z, u, s, -np.sign(u) * .25, k)
+
+# The Frost Tube: the left way out of the crater, ice where its twin on the right is fire
+frost_u = line_u(((380, -62), (430, -74), (480, -66), (540, -36)))
+frost = Cave(394, 520, frost_u, lambda z: 10.4 + 2.2 * np.sin(np.pi * (z - 394) / 63) ** 2, lambda z: 10.2 + 2.6 * np.sin(np.pi * (z - 394) / 63) ** 2, 4.2, 2.7, 1.0, holes=((457, .52, 9, 5.5),), seed=8, rough=.09, ribs=.05, torn=3)
+frost.veins(22, .085, 1.0, steps=10, lo=.16)
+frost.hang(60, 3.4, .24, room=5.8, lo=.22)
+for sg in (-1, 1):
+    z2 = np.arange(398, 517, 1.5)
+    u2 = frost_u(z2) + sg * (6.6 + .5 * noise(z2, z2 * 0, 9, 80 + sg))
+    w2 = (.22 + .15 * noise(z2, z2 * 0, 9, 82 + sg)) * smooth(0, 10, z2 - 398) * (1 - smooth(-10, 0, z2 - 517)) + .03
+    e = np.array([-1.0, 0, 1])
+    X, Z = vc.centre(z2)[:, None] + u2[:, None] + e * w2[:, None], np.repeat(z2[:, None], 3, 1)
+    flow(np.stack([X, vc.terrain(X, Z) + .14, Z], -1), z2 - z2[0], e, np.abs(e), 1.0, 1.0)
+for k, (z, du, s) in enumerate(((386, -15, 6), (387, 15, 5.5), (526, -14, 5), (524, 15, 6))):
+    crystals(z, float(frost_u(z)) + du, s, 0, 40 + k)
+# soft lamps that exist only for the bake (AlpLight.Setup): daylight that soaks through the ice, and the lava in the caves. x, y, z, strength, reach, 1 for lava
+LAMPS = [[float(vc.centre(z)) + u, float(np.interp(z, c.zc, c.flo)) + up, float(z), k, far, 0]
+         for c, step, us, up, k, far in ((glacier, 30, (-40, 0, 40), 15, .42, 62), (frost, 21, (None,), 6, .42, 34))
+         for z in np.arange(c.zc[0] + step * .5, c.zc[-1], step) for u in (us if us[0] is not None else (float(c.u(z)),))]
+for arm in LAVA_AT[:2]:  # the river in the Forge
+    for q in arm:
+        if 945 < q[0] < 1212:
+            LAMPS.append([q[1], gy(q[1], q[0]) + 4.5, q[0], 1.4, 44, 1])
+LAMPS += POURS
+for c in SR.CEILINGS:  # the lava tube
+    way = line_u(c["path"])
+    for k, z in enumerate(np.arange(c["path"][0][0] + 10, c["path"][-1][0] - 6, 13.0)):
+        x = float(vc.centre(z) + way(z)) + (-1, 1)[k % 2] * c["w"] * .45
+        LAMPS.append([x, gy(x, z) + 2.6, float(z), 1.25, 27, 1])
+(OUT / "lamps.json").write_text(json.dumps(LAMPS), encoding="utf-8")
+say("caves: stone", sum(len(q[1]) for s in basalt.values() for q in s), "lava", sum(len(q[1]) for s in lava.values() for q in s))
 
 # ---- the old lift ----------------------------------------------------------
 RUST, PAINT_ = (.62, .20, .12), (.80, .22, .10)
@@ -526,7 +882,7 @@ for s in (-1, 1):  # the crest behind it
 # ---- signs -----------------------------------------------------------------
 banner_arch(vc.START + 6, 11, 6.2, 3, RED, title="EMBER BOWL", back="ALPSPACE")
 banner_arch(vc.FINISH, 24, 8.5, 2, YEL, title="FINISH", ink=(1, .72, .10), plate=(.035, .035, .05))
-NAMES = {"Three breaches": (("THE VENT", BLU), ("THE TOOTH", RED), ("LAVA TUBE", YEL)), "Lava river": (("WEST WALL", BLU), ("THE CRUST", RED), ("EMBER RUN", YEL)), "Ash dunes": (("ASH PIPE", RED), ("DUNES", BLU), ("FUMAROLE", YEL))}
+NAMES = {"Three breaches": (("FROST TUBE", BLU), ("THE TOOTH", RED), ("LAVA TUBE", YEL)), "Lava river": (("WEST WALL", BLU), ("THE CRUST", RED), ("EMBER RUN", YEL)), "Ash dunes": (("ASH PIPE", RED), ("DUNES", BLU), ("FUMAROLE", YEL))}
 for q in vc.FORKS:
     for (z, u, *h), (title, tint) in zip(q["marks"], NAMES[q["name"]]):
         near = min(WAYS, key=lambda f: abs(float(f(z)) - u))
@@ -548,11 +904,16 @@ def ground_colour(x, z, u, col, ice):
     stone = np.array([.075, .066, .070]) * (1 + .5 * noise(x, y, 3.1, 8) + .3 * noise(z, y, 1.4, 9))[..., None]
     col = col * (1 - ash[..., None] * .62) + np.array([.30, .26, .27]) * (ash[..., None] * .62)
     # ash on the wind: long soft streaks down the whole run, thin where people ride most
+    # under the ice the snow is blue, in the Forge soot lies on it
+    cold = np.max([smooth(c[0] - 14, c[0] + 12, z) * (1 - smooth(c[1] - 12, c[1] + 14, z)) * smooth(c[3] + 8, c[3] - 8, np.abs(u - c[2](z))) for c in CAVES[1:]], 0)
+    soot = smooth(930, 965, z) * (1 - smooth(1190, 1225, z)) * np.clip(.35 + .9 * noise(x, z, 13, 51) + .4 * noise(x, z, 4, 52), 0, .8)
+    col = col * (1 - soot[..., None] * .5) + np.array([.17, .135, .135]) * soot[..., None] * .5
     a = noise(x * 1.0 + z * .22, z * .16, 9, 21) * .55 + noise(x + z * .15, z * .22, 3.4, 22) * .25 + noise(x, z, 60, 23) * .55
     veil = smooth(.02, .34, a) * (.46 - .16 * smooth(12, 0, free)) * smooth(40, 130, z) * (1 - ice)
     col = col * (1 - veil[..., None]) + np.array([.34, .29, .31]) * veil[..., None]
+    col = col * (1 - cold[..., None] * (1 - ice[..., None]) * np.array([.46, .20, .03]))
     k = (k * (1 - ice))[..., None]
-    return col * (1 - k) + stone * k
+    return col * (1 - k) + stone * k * (1 + cold[..., None] * np.array([1.0, 4.0, 6.0]))
 
 
 def join(name, parts, fill):
@@ -589,7 +950,8 @@ def extra():
             co = np.array([(-q.co.x, q.co.z, -q.co.y) for q in me.vertices])
             foot = np.clip(1 - (co[:, 1] - vc.terrain(co[:, 0], co[:, 2])) / 1.2, 0, 1)
             me.uv_layers.new(name="UVMap")
-            paint_verts(me, li, np.stack([tone, foot, tone * 0, tone * 0 + 1], 1))
+            ice = np.concatenate([np.full(len(q[0]), q[2] if len(q) > 2 else 0.0) for q in fill])
+            paint_verts(me, li, np.stack([tone, foot * (1 - ice), ice, tone * 0 + 1], 1))
             me.uv_layers.new(name="Light")
             me.uv_layers.active = me.uv_layers["Light"]
             only(o)

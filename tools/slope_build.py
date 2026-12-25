@@ -305,11 +305,11 @@ def open_rim(name):
 RIM = {n: open_rim(n) for n in ("cliff_a", "cliff_b", "cliff_c", "tower", "spire", "boulder_a", "boulder_b", "ice_a", "ice_b", "rock_arch")}
 
 
-def put_rock(name, x, y, z, yaw, s, hard=True, plain=False):
-    """One sculpted piece, turned about the upright axis. s: size, or (along, up, out). plain: only the light version, for far away."""
+def put_rock(name, x, y, z, yaw, s, hard=True, plain=False, air=False):
+    """One sculpted piece, turned about the upright axis. s: size, or (along, up, out). plain: only the light version, for far away. air: it stands on a roof."""
     k = np.broadcast_to(np.asarray(s, float), 3)
     rim = RIM.get(name)
-    if rim is not None:  # on steep ground it sinks until the open foot is under the snow all round
+    if rim is not None and not air:  # on steep ground it sinks until the open foot is under the snow all round
         w = rim * k @ rot_y(yaw).T + [x, y, z]
         y -= float(np.clip((w[:, 1] - vc.terrain(w[:, 0], np.minimum(w[:, 2], vc.Z1 - 1))).max() + .15, 0, .45 * k[1] * np.ptp(PIECE[name + "_v"][:, 1])))
     place = lambda v: v * k @ rot_y(yaw).T + [x, y, z]
@@ -571,7 +571,7 @@ while count < want and tries < 60000:
         continue
     if any((x - bx) ** 2 + (z - bz) ** 2 < br * br for bx, bz, br in busy):
         continue
-    if vc.in_cut(z, u) or any(abs(u - float(f(z))) < 5.5 for f in WAYS):
+    if vc.in_cut(z, u) or any(abs(u - float(f(z))) < 5.5 for f in WAYS) or "covered" in globals() and covered(x, z):
         continue
     if abs(u) < wide + 1:
         if min(abs(u - float(g["u"](z))) / g["w"] for g in vc.GULLIES if g["z0"] - 20 < z < g["z1"] + 20 or g is vc.GULLIES[0]) < 1.5 or abs(u) < 7:

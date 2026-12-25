@@ -21,7 +21,7 @@ public static class AlpLight {
         int size = final ? 1024 : 512; var signs = File.ReadAllText(V + "signs.json"); // boards need a map of their own to be lit cleanly
         Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; int n = 0;
         foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt" }) if (v.Find(kind)) foreach (Transform t in v.Find(kind)) {
-            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
+            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, t.GetComponent<MeshFilter>().sharedMesh.vertexCount > 9000 ? size : size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
         }
         var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>()) if (!r.name.StartsWith("HutAll_")) Catch(r, null);
         var old = GameObject.Find("Light"); if (old) UnityEngine.Object.DestroyImmediate(old); var root = new GameObject("Light").transform;
@@ -30,6 +30,9 @@ public static class AlpLight {
         bool dusk = S.Mood > 0; sun.color = (dusk ? new Color(1, .46f, .22f) : new Color(1, .80f, .55f)).gamma; sun.intensity = dusk ? .72f : 1.0f; sun.indirectIntensity = 1; sun.shadowSpread = .02f; sun.samples = final ? 32 : 6;
         var sky = new GameObject("Sky").AddComponent<BakerySkyLight>(); sky.transform.SetParent(root); sky.color = (dusk ? new Color(.36f, .34f, .78f) : new Color(.36f, .52f, .95f)).gamma; sky.intensity = dusk ? .42f : .46f; sky.samples = final ? 64 : 12; sky.hemispherical = false;
         if (v.Find("Lava")) foreach (Transform t in v.Find("Lava")) Glow(t.gameObject, root, final);
+        if (File.Exists(S.Dir + "lamps.json")) foreach (var q in Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(S.Dir + "lamps.json"))) { // daylight that soaks through a roof of ice, and lava in a cave: Bakery drops large light sheets
+            var o = new GameObject("Soak").AddComponent<BakeryPointLight>(); o.transform.SetParent(root); o.transform.position = v.position + new Vector3((float)q[0], (float)q[1], (float)q[2]); o.color = ((int)q[5] == 1 ? new Color(1, .20f, .045f) : new Color(.24f, .62f, 1)).gamma; o.intensity = (float)q[3]; o.cutoff = (float)q[4]; o.shadowSpread = 2.5f; o.realisticFalloff = false; o.samples = final ? 32 : 8; o.indirectIntensity = 1;
+        }
         PrefabUtility.ApplyPrefabInstance(v.gameObject, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); BakerySettingsGuard.Final = final; return (final ? "final" : "draft") + " ready to bake, renderers " + n;
     }
     // what glows lights what stands round it: lava red, spring water green. A lighter copy of the mesh, only for the bake
@@ -39,7 +42,8 @@ public static class AlpLight {
             var keep = new List<int>(); for (int i = 0; i < t.Length; i += 3) if (c[t[i]].b > .5f == water) { keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); } if (keep.Count == 0) continue;
             var m = new Mesh { name = lava.name + (water ? "_water" : "_glow") }; m.vertices = v.Select(p => p + Vector3.up * .05f).ToArray(); m.uv = from.uv; m.normals = from.normals; m.triangles = keep.ToArray(); m.RecalculateBounds(); Directory.CreateDirectory(L + "Glow"); var path = L + "Glow/" + m.name + ".asset"; AssetDatabase.DeleteAsset(path); AssetDatabase.CreateAsset(m, path);
             var g = new GameObject(m.name); g.transform.SetParent(root, false); g.transform.position = lava.transform.position; g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = lava.GetComponent<MeshRenderer>().sharedMaterial; r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = true;
-            var l = g.AddComponent<BakeryLightMesh>(); l.color = (water ? new Color(.25f, .95f, .90f) : new Color(1, .27f, .05f)).gamma; l.intensity = water ? 1.1f : 3.4f; l.cutoff = water ? 14 : 45; l.samples = final ? 256 : 48; l.samples2 = final ? 16 : 6; l.indirectIntensity = 1;
+            var l = g.AddComponent<BakeryLightMesh>(); l.color = (water ? new Color(.25f, .95f, .90f) : new Color(1, .27f, .05f)).gamma; l.intensity = water ? 1.1f : 3.4f; l.cutoff = water ? 18 : 50; float area = 0; var w3 = m.vertices; for (int i = 0; i < keep.Count; i += 3) area += Vector3.Cross(w3[keep[i + 1]] - w3[keep[i]], w3[keep[i + 2]] - w3[keep[i]]).magnitude * .5f;
+            l.samples = Mathf.Clamp((int)(area / (water ? 1.2f : 8) * (final ? 3 : 1)), final ? 256 : 48, 3000); /* a ray that stands for too much area is dropped without a word */ l.samples2 = final ? 16 : 6; l.indirectIntensity = 1;
         }
     }
     public static string Bake() {

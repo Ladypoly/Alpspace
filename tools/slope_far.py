@@ -67,7 +67,7 @@ for i in range(99):
     stone = bpy.data.objects.get(f"Basalt_{i:02d}")
     if stone:
         k = copy(stone, f"FarBasalt_{i:02d}")
-        cut(k, min(1, 700 / max(1, tris(k))))
+        cut(k, min(1, max(700, min(2600, tris(k) * .16)) / max(1, tris(k))))  # a section under a cave roof needs more
         done.append(k)
     parts = []
     prop = bpy.data.objects.get(f"Props_{i:02d}")
