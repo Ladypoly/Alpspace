@@ -37,25 +37,6 @@ SubShader {
             c += AlpMix(half3(1.0, .86, .6) * (smoothstep(.99955, .99975, sun) * 3 + pow(sun, 900) * .9), half3(1.0, .30, .10) * (smoothstep(.9985, .99875, sun) * .8 + pow(sun, 160) * .35)); // low and red behind the ash
             float az = atan2(d.x, d.z) / 6.2831853 + .5, e = asin(d.y) * 57.29578;
             half3 hz = AlpHaze(d);
-            // the great volcano beyond the valley, still awake: a cone with a broken top, lava in its gullies, and its smoke lit from below
-            if (_AlpMood > .5) {
-                float size = 1.45, seen = e; float x = ((az - .5) * 360 - 17) / size, w = abs(x) / 19; e /= size; // degrees from its middle
-                half n = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2(x * .021 + .3, e * .017), 1).r - .5, n2 = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2(x * .09, e * .05 + .2), 1).r - .5;
-                float slope = 15.5 * pow(saturate(1 - w), 1.75) + n * 1.2 * saturate(w * 5), crest = 11.6 + n2 * .9 + abs(x) * .22;
-                float high = min(slope, crest); half inside = smoothstep(high + .10, high - .10, e);
-                // smoke first: it leans away on the wind and swells as it climbs
-                float up = e - 10.8, lean = x - up * .42 - sin(up * .30 + 1) * .8, wide = 1.5 + max(up, 0) * .36;
-                half puff = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2(lean / wide * .13 + .5, up * .030 - _Time.y * .0035), 1).r * .6 + SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2(lean * .055, up * .075 - _Time.y * .009), 1).r * .4;
-                half smoke = smoothstep(1.15, .35, abs(lean) / wide + (.5 - puff) * 1.7) * smoothstep(-.6, .6, up) * smoothstep(34, 14, up);
-                half3 soot = lerp(half3(.075, .042, .062), half3(.42, .17, .13), saturate(puff * 1.7 - .55 + (x < 0 ? .1 : 0))) + half3(1.0, .26, .05) * exp(-max(up, 0) * .42) * (.55 + .35 * sin(_Time.y * .9 + puff * 6)) * .9;
-                c = lerp(c, soot, smoke * .92);
-                half3 rock = lerp(half3(.055, .036, .055), half3(.30, .13, .11), saturate(.45 - x * .05 + n2 * 2.4) * .8); // the sun's side is the left one
-                rock = lerp(rock, half3(.50, .30, .34), smoothstep(.02, .20, n2 + n * .4 + (e - 6.5) * .02) * smoothstep(3, 7, e) * .55);
-                float gully = abs(frac(x * .135 / max(1 - e / 17, .15) + n * .55 + .08) - .5) * 2; // lava down some of its gullies, breaking up lower down
-                half run = smoothstep(.115, .02, gully) * smoothstep(1.5, 5, e + n2 * 9) + smoothstep(.6, 0, abs(e - crest + .25)) * step(abs(x), 3.2) * .7;
-                rock += (half3(1.0, .28, .045) * run + half3(.5, .10, .02) * smoothstep(.42, .0, gully) * smoothstep(2, 9, e) * .35) * (.85 + .15 * sin(_Time.y * .7 + e));
-                c = lerp(c, lerp(rock, hz, .30 + .5 * smoothstep(7, 0, e)), inside); e = seen;
-            }
             half4 r = band(az, e, -7, 13.0, 2, 3, .30); c = lerp(c, lerp(r.rgb * AlpMix(1, half3(.42, .26, .33)), hz, .58), r.a);
             r = band(az, e, -9, 14.5, 0, 2, .12); c = lerp(c, lerp(r.rgb * AlpMix(1, half3(.30, .19, .26)), hz, .36), r.a);
             // the sea of clouds under it all

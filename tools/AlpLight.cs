@@ -52,7 +52,7 @@ public static class AlpLight {
         if (!go) { go = new GameObject("!ftraceLightmaps") { hideFlags = HideFlags.HideInHierarchy }; EditorSceneManager.MoveGameObjectToScene(go, scene); }
         var s = go.GetComponent<ftLightmapsStorage>(); if (!s) s = go.AddComponent<ftLightmapsStorage>();
         BakerySettingsGuard.Restore(); BakerySettingsGuard.Fill(s); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(scene); Directory.CreateDirectory("output/" + S.Id); File.WriteAllText(Log, "started " + DateTime.Now.ToString("HH:mm:ss"));
-        var w = EditorWindow.GetWindow<ftRenderLightmap>(); w.LoadRenderSettings(); EditorApplication.delayCall += () => w.RenderButton(false); return "bake asked for";
+        var w = EditorWindow.GetWindow<ftRenderLightmap>(); w.LoadRenderSettings(); if ("Assets/" + ftRenderLightmap.outputPath + "/" != L) return "not baked: Bakery would write into " + ftRenderLightmap.outputPath + " instead of " + L; EditorApplication.delayCall += () => w.RenderButton(false); return "bake asked for";
     }
     public static string State() { var m = LightmapSettings.lightmaps; return "busy " + ftRenderLightmap.bakeInProgress + " lightmaps " + m.Length + " files " + (Directory.Exists(L) ? Directory.GetFiles(L, "*_final.hdr").Length : 0) + " first " + (m.Length > 0 && m[0].lightmapColor ? AssetDatabase.GetAssetPath(m[0].lightmapColor) + " " + m[0].lightmapColor.width + " " + m[0].lightmapColor.format : "none"); }
 

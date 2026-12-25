@@ -10,6 +10,8 @@ New next to the Village Run's shapes:
   RIDGES    a wall of snow across the whole canyon, opened only by roads: z, height, half thickness, u from, u to
   DECKS     ridden surfaces over the snow (bridges, trunks, pipes): (z, u, metres over the snow there), half width
   CEILINGS  a roof over a stretch: (z, u) path, half width, height; the ground stays a height map, so a cave is a slot with a lid
+  CRACKS    a bottomless gap in the snow: z of its near edge (`lip`: the step whose lip it follows), w metres long, u from a to b, depth; or `path` [(z, u)] and
+            `half` for one that runs down the mountain. `bridges` [(u, half width)] stay whole. rim() is the snow without them, terrain() has them.
 Rail and deck heights are measured from the snow below their points, not from the base slope.
 Hub-local Unity metres: x right, y up, z down the mountain; u is x from the centre line.
 """
@@ -78,23 +80,27 @@ class Slope:
         gr = self._grade(self._z)
         self._h = np.concatenate([[0], np.cumsum((gr[1:] + gr[:-1]) / 2 * .25)])
         for k in ("STEPS", "ISLANDS", "BUMPS", "GULLIES", "ICE", "ICE_BOX", "SPINES", "SHELVES", "RIDGES", "DECKS", "CEILINGS", "CABLES", "LOGS", "TOWERS", "ARCHES",
-                  "HOUSES", "GATES", "CHECKPOINTS", "BELLS", "SECTIONS", "FORKS", "CALM"):
+                  "HOUSES", "GATES", "CHECKPOINTS", "BELLS", "SECTIONS", "FORKS", "CALM", "CRACKS"):
             setattr(self, k, list(get(k)))
         self.WAYS = g["WAYS"]
-        for f in self.GULLIES + self.SPINES + self.CEILINGS:
+        for c in self.CRACKS:
+            if "lip" in c:
+                c["step"] = next(q for q in self.STEPS if q["z"] == c["lip"])
+                c.setdefault("z", c["lip"] + .9)
+        for f in self.GULLIES + self.SPINES + self.CEILINGS + [c for c in self.CRACKS if "path" in c]:
             f["u"], f["z0"], f["z1"] = self._path(f["path"])
         self.roads = []
         for r in get("ROADS"):
             r = {**dict(edge=5.5, inn=24, out=22, berm=0.0, bowl=1.2, rough=.35), **r}
             r["u"], r["z0"], r["z1"] = self._path([q[:2] for q in r["path"]])
-            pts = [(z, up if up is not None else float(self.terrain(float(self.centre(z)) + u, z)) - float(self.base(z))) for z, u, up in r["path"]]
+            pts = [(z, up if up is not None else float(self.rim(float(self.centre(z)) + u, z)) - float(self.base(z))) for z, u, up in r["path"]]
             r["up"] = pchip(*np.array(pts, float).T)
             self.roads.append(r)
         self.CUTS = self.roads
         for d in self.DECKS:
             d["u"], d["z0"], d["z1"] = self._path([q[:2] for q in d["path"]])
-            d["y"] = pchip([q[0] for q in d["path"]], [float(self.terrain(float(self.centre(z)) + u, z)) + up for z, u, up in d["path"]])
-        for k in ("centre", "base", "level", "floor_w", "terrain", "ice", "paint", "rails", "course", "yaw", "way", "in_cut", "best_u"):
+            d["y"] = pchip([q[0] for q in d["path"]], [float(self.rim(float(self.centre(z)) + u, z)) + up for z, u, up in d["path"]])
+        for k in ("centre", "base", "level", "floor_w", "terrain", "rim", "pit", "ice", "paint", "rails", "course", "yaw", "way", "in_cut", "best_u"):
             g[k] = getattr(self, k)
         self._grid = None
 
@@ -149,7 +155,41 @@ class Slope:
         wide = i["half"] * (.25 + .75 * grow) * (1 + .18 * noise(z, np.asarray(z) * 0, 21, i["a"]))
         return grow * (1 - smooth(i["top"], 1.0, np.abs(u - i["u"] - 2.5 * noise(z, np.asarray(z) * 0, 34, i["b"])) / wide))
 
+    def pit(self, x, z):
+        """How far the ground is gone here."""
+        x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
+        out = np.zeros(x.shape)
+        if not z.size:
+            return out
+        lo, hi = float(z.min()), float(z.max())
+        for c in self.CRACKS:
+            if "path" in c:
+                if c["z0"] > hi or c["z1"] < lo:
+                    continue
+                u = x - self.centre(z) - c["u"](z)
+                wide = c["half"] * np.sqrt(np.clip(np.minimum(z - c["z0"], c["z1"] - z) / 26, 0, 1)) * (1 + .22 * noise(z, z * 0, 9, c["z0"]))
+                k = (1 - smooth(-.9, .1, np.abs(u) - wide)) * (wide > .8)
+            else:
+                if c["z"] - 60 > hi or c["z"] + c["w"] + 60 < lo:
+                    continue
+                u = x - self.centre(z)
+                near = self.lip(c["step"], u) + .9 if "lip" in c else c["z"] + c.get("skew", 0) * (u - (c["a"] + c["b"]) / 2) + c.get("rag", 1.0) * noise(u, u * 0, 9, c["z"]) * 1.2
+                far = c["w"] + c.get("rag", 1.0) * (noise(u, u * 0, 11, c["z"] + 1) * 1.6 + noise(u, u * 0, 4, c["z"] + 2) * .5)
+                end = np.clip(np.minimum(u - c["a"], c["b"] - u) / c.get("taper", 14), 0, 1)  # it closes to a point at both ends
+                mid, half = near + far / 2, far / 2 * end ** .6
+                if "lip" in c:  # the edge under the lip stays where the lip is
+                    mid = near + half
+                k = (1 - smooth(-.9, .1, np.abs(z - mid) - half)) * (half > .6)
+            for b in c.get("bridges", ()):
+                v = np.abs(u - b[0] - (.6 * noise(z, z * 0, 8, 7)))
+                k = k * smooth(b[1], b[1] + 1.6, v)
+            out = np.maximum(out, k * c.get("depth", 48))
+        return out
+
     def terrain(self, x, z):
+        return self.rim(x, z) - (self.pit(x, z) if self.CRACKS else 0)
+
+    def rim(self, x, z):
         x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
         lo, hi = (float(z.min()), float(z.max())) if z.size else (0.0, 0.0)
         here = lambda a, b: a <= hi and b >= lo  # shapes that end before or start after this patch are skipped
@@ -245,7 +285,7 @@ class Slope:
             p = np.array(c["pts"], float)
             zz = np.linspace(p[0, 0], p[-1, 0], int((p[-1, 0] - p[0, 0]) / 3) + 1)
             x = self.centre(zz) + pchip(p[:, 0], p[:, 1])(zz)
-            on = self.surface if c.get("deck") else self.terrain
+            on = self.surface if c.get("deck") else self.rim
             y = pchip(p[:, 0], [float(on(float(self.centre(z)) + u, z)) + up for z, u, up in p])(zz)
             floor = on(x, zz) + .5
             y = np.maximum(y, floor)
@@ -264,7 +304,12 @@ class Slope:
         """Height of a deck here, NaN beside it."""
         q = (u - d["u"](z)) / d["w"]
         on = (np.abs(q) <= 1) & (z >= d["z0"]) & (z <= d["z1"])
-        return np.where(on, d["y"](z) - d.get("crown", 0) * q * q, np.nan)
+        return np.where(on, d["y"](z) - d.get("crown", 0) * q * q + self.deck_bank(d, q, z), np.nan)
+
+    def deck_bank(self, d, q, z):
+        """Snow drifted up against both sides of a deck (`bank` metres high, 2.2 m wide): it turns riders back instead of letting them drop off."""
+        t = np.clip((np.abs(q) * d["w"] - d["w"] + 2.2) / 2.2, 0, 1)
+        return d.get("bank", 0) * t * t * np.clip((z - d["z0"]) / 9, 0, 1)
 
     def surface(self, x, z, way=None):
         """The highest ridden surface, snow or a deck; for a route, without the decks it passes under."""
@@ -287,7 +332,7 @@ class Slope:
 
     def place(self, z, u, up):
         x = float(self.centre(z)) + u
-        return [round(x, 3), round(float(self.terrain(x, z)) + up, 3), float(z)]
+        return [round(x, 3), round(float(self.rim(x, z)) + up, 3), float(z)]
 
     def lips(self):
         """Middle, left and right end of every lip as (z, u, step)."""
@@ -303,12 +348,12 @@ class Slope:
         ways = {}
         for k in self.WAYS:
             x = self.centre(zz) + self.way(k)(zz)
-            ways[k] = np.round(np.stack([x, self.terrain(x, zz), zz], 1), 3).tolist()
+            ways[k] = np.round(np.stack([x, self.rim(x, zz), zz], 1), 3).tolist()
         patches = [[[z, float(self.centre(z) + self._channel(n)["u"](z)), self._channel(n)["w"] * s * .8] for z in np.linspace(a + 6, b - 6, 8)] for n, a, b, s in self.ICE]
         patches += [[[z, float(self.centre(z)) + at, h * .8] for z in np.linspace(a + 6, b - 6, 8)] for a, b, at, h in self.ICE_BOX]
         return dict(id=self.id, name=self.name, hub=list(HUB), start=self.START, finish=self.FINISH, line=next(iter(ways.values())), ways=ways, ice=np.round(np.array(patches), 1).tolist() if patches else [],
                     halfWidth=np.round(self.floor_w(zz), 2).tolist(),
-                    gates=[dict(position=self.place(z, np.mean([float(self.way(k)(z)) for k in self.WAYS]), 0), half=13.0, yaw=self.yaw(z)) for z in self.GATES],
+                    cracks=self.cracks(), gates=[dict(position=self.place(z, np.mean([float(self.way(k)(z)) for k in self.WAYS]), 0), half=13.0, yaw=self.yaw(z)) for z in self.GATES],
                     checkpoints=[dict(position=self.place(z, self.best_u(z), .6), yaw=self.yaw(z)) for z in self.CHECKPOINTS],
                     bells=[self.place(*b) for b in self.BELLS], towers=self.TOWERS, houses=self.HOUSES, arches=self.ARCHES, rails=self.rails(),
                     decks=[dict(id=d["id"], kind=d["kind"], half=d["w"], points=[[round(float(self.centre(z) + d["u"](z)), 2), round(float(d["y"](z)), 2), float(z)] for z in np.linspace(d["z0"], d["z1"], 12)]) for d in self.DECKS],
@@ -316,16 +361,29 @@ class Slope:
                     sections=[dict(name=n, start=a, end=b) for n, a, b in self.SECTIONS])
 
     # ---- the same mountain as arrays, for the rider and the eye ------------
+    def cracks(self):
+        """For the page: where a rider below the edge has fallen in. Patches of [z, x, half width, height of the edge]."""
+        out = []
+        for c in self.CRACKS:
+            if "path" in c:
+                zz = np.linspace(c["z0"] + 2, c["z1"] - 2, max(3, int((c["z1"] - c["z0"]) / 12)))
+                rows = [(z, float(c["u"](z)), c["half"] + 10) for z in zz]  # who falls at speed is soon under the snow beside it
+            else:
+                lean = abs(c.get("skew", 0) or c.get("step", {}).get("skew", 0)) * (c["b"] - c["a"]) / 2
+                rows = [(z, (c["a"] + c["b"]) / 2, (c["b"] - c["a"]) / 2) for z in np.linspace(c["z"] - lean - 2, c["z"] + c["w"] + lean + 3, 4)]
+            out.append([[round(float(z), 1), round(float(self.centre(z)) + u, 1), round(h, 1), round(float(self.rim(float(self.centre(z)) + u, z)), 1)] for z, u, h in rows])
+        return out
+
     def grid(self):
         if self._grid is None:
             zz, uu = np.arange(self.Z0, self.Z1 + 40), np.arange(-190.0, 190.1)
             U, Z = np.meshgrid(uu, zz)
             X = self.centre(Z) + U
-            snow = np.concatenate([self.terrain(X[i:i + 60], Z[i:i + 60]) for i in range(0, len(zz), 60)])
+            snow = np.concatenate([self.rim(X[i:i + 60], Z[i:i + 60]) - (self.pit(X[i:i + 60], Z[i:i + 60]) * 8 if self.CRACKS else 0) for i in range(0, len(zz), 60)])
             deck = np.full(snow.shape, -1e9)
             for d in self.DECKS:
                 deck = np.fmax(deck, self.deck_y(d, U, Z))
-            self._grid = dict(zz=zz, uu=uu, X=X, Z=Z, U=U, snow=snow, deck=deck, ice=self.ice(X, Z), cx=self.centre(zz))
+            self._grid = dict(zz=zz, uu=uu, X=X, Z=Z, U=U, snow=snow, deck=deck, ice=self.ice(X, Z), cx=self.centre(zz), rim=np.fmax(snow, self.rim(X, Z)) if self.CRACKS else snow)
         return self._grid
 
 
@@ -370,7 +428,7 @@ def _nrm(a):
 
 
 @njit(cache=True)
-def ride(S, D, I, cx, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jump, late, side, tmax, aim_rail):
+def ride(S, D, I, cx, W, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jump, late, side, tmax, aim_rail):
     """One rider with a pilot. line: x, y, z every metre. lips: z, x from, x to. boost: 0 none, 1 earned, 2 always. Returns log, events, end state."""
     dt, hip = .02, .9
     N = int(tmax / dt)
@@ -419,9 +477,12 @@ def ride(S, D, I, cx, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jum
         gr, gl = _ground(S, D, cx, p[0] + rt[0], p[1], p[2] + rt[2]), _ground(S, D, cx, p[0] - rt[0], p[1], p[2] - rt[2])
         e1 = np.array([2 * fh[0], gn - gt, 2 * fh[2]])
         e2 = np.array([2 * rt[0], gr - gl, 2 * rt[2]])
+        seen = min(gn, gt, gr, gl) > p[1] - 29.5  # the ride feels no further down than this: over a crack there is no snow at all
         hn = _nrm(np.array([e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]))
         mid = (gn + gt + gr + gl) / 4
-        h = (p[1] - mid) * hn[1] - hip
+        if not seen:
+            hn = np.array([0.0, 1.0, 0.0])
+        h = (p[1] - mid) * hn[1] - hip if seen else 99.0
         vn = V @ hn
         ice = _bil(I, cx, p[0], p[2]) if st == 0 else 0.0
         # rails: a magnet a little wider than the board
@@ -543,6 +604,28 @@ def ride(S, D, I, cx, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jum
                     else:
                         V = V * .6
                         down = 1.0
+        edge = _bil(W, cx, p[0], p[2])
+        if st != 2 and edge - p[1] > 4 and edge - _bil(S, cx, p[0], p[2]) > 4:  # fallen into a crack: put down past it
+            ev[ne] = np.array([6.0, p[2], p[0], p[2], p[0], air, 0, sp, 0, 0])
+            ne = min(ne + 1, 398)
+            carried += 1
+            a = min(max(int(p[2] + 6 - line[0, 2]), 0), len(line) - 1)
+            for q in range(120):
+                if a + 14 >= len(line):
+                    break
+                gone = 0.0
+                for e in (0, 5, 10):
+                    gone = max(gone, _bil(W, cx, line[a + e, 0], line[a + e, 2]) - _ground(S, D, cx, line[a + e, 0], 1e9, line[a + e, 2]))
+                if gone < 1:
+                    break
+                a += 1
+            a = min(a + 3, len(line) - 1)
+            p = np.array([line[a, 0], _ground(S, D, cx, line[a, 0], 1e9, line[a, 2]) + 1.6, line[a, 2]])
+            b = min(a + 6, len(line) - 1)
+            F = _nrm(np.array([line[b, 0] - line[a, 0], 0.0, line[b, 2] - line[a, 2] + 1e-6]))
+            V, stuck, st, air = F * 13.0, 0.0, 1, 0.0
+            if carried > 6:
+                break
         sp = math.sqrt(V @ V)
         if sp < 3 and st != 2:
             stuck += dt
@@ -579,7 +662,7 @@ class Rider:
 
     def __init__(self, s):
         self.s, g = s, s.grid()
-        self.g = [np.ascontiguousarray(g[k].astype(np.float64)) for k in ("snow", "deck", "ice", "cx")]
+        self.g = [np.ascontiguousarray(g[k].astype(np.float64)) for k in ("snow", "deck", "ice", "cx", "rim")]
         self.lines = {}
         zz = np.arange(s.Z0, s.Z1 + 30)
         for k in s.WAYS:
@@ -664,6 +747,8 @@ def check(s, say=print):
                 for q in e:
                     if q[0] == 5:
                         fail(w, lv, side, "stops at z", round(q[3]))
+                    if q[0] == 6:
+                        fail(w, lv, side, "falls into the crack at z", round(q[3]))
                     if q[0] == 2:
                         fail(w, lv, side, "hits a wall at z", round(q[3]), "with", round(q[6]), "m/s")
                     if q[0] == 1:
@@ -692,7 +777,7 @@ def check(s, say=print):
         lost = []
         for side in (-5.5, -3.3, -1.1, 1.1, 3.3, 5.5):
             log, ev, end, t = R.go(w, "steady", side)
-            lost += [f"{side:+.1f} {'wall' if e[0] == 2 else 'stop' if e[0] == 5 else 'hard'} z{e[3]:.0f}" for e in ev if e[0] in (2, 5) or e[0] == 1 and e[6] > HARD["quick"]]
+            lost += [f"{side:+.1f} {'wall' if e[0] == 2 else 'stop' if e[0] == 5 else 'fell' if e[0] == 6 else 'hard'} z{e[3]:.0f}" for e in ev if e[0] in (2, 5, 6) or e[0] == 1 and e[6] > HARD["quick"]]
             for d in s.DECKS:
                 q = log[(log[:, 3] > d["z0"] + 14) & (log[:, 3] < d["z1"] - 4)]
                 if w in d.get("under", ()) or not len(q) or abs(float(s.way(w)((d["z0"] + d["z1"]) / 2)) - float(d["u"]((d["z0"] + d["z1"]) / 2))) > d["w"]:
@@ -817,7 +902,7 @@ def check(s, say=print):
             e = ride(*R.g, R.lines[home], R.lips[:0], R.segs, p[1, 0], p[1, 2], v1, p[1, 1] + .5, min(p[-1, 2] + 160, s.FINISH), 1.0, 0, False, .08, 0.0, 60.0, -1)
             after = [q for q in e[1] if q[3] >= p[-1, 2] - 3]
             off.append(max([q[6] for q in after if q[0] == 1], default=0))
-            if e[2] != 1 or any(q[0] in (2, 5) for q in after):
+            if e[2] != 1 or any(q[0] in (2, 5, 6) for q in after):
                 fail("rail", rid, "leaves the rider in trouble at", v1, "m/s")
         out["rails"][rid] = dict(reach=f"{got}/{tries}", way=way, length=round(float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())), leave=round(float(max(off)), 1))
         if got < 3:
@@ -830,7 +915,7 @@ def check(s, say=print):
             fail("rail", rid, "is too steep", a.min().round(), a.max().round())
     # riders put down anywhere: does anyone get stuck
     rng = np.random.default_rng(5)
-    lost, spots, N = 0, [], 300
+    lost, spots, N, fell = 0, [], 300, 0
     for _ in range(N):
         z = float(rng.uniform(60, s.FINISH - 150))
         here = [r for r in s.roads if r["z0"] + 20 < z < r["z1"] - 20]
@@ -848,10 +933,11 @@ def check(s, say=print):
         line[:, 0] = np.interp(zs, line[:, 2], line[:, 0]) * f + (s.centre(zs) + u) * (1 - f)
         e = R.go(w, "calm", z0=z, x0=x, v0=6.0, rails=False, line=line)
         st = [q for q in e[1] if q[0] == 5]
+        fell += any(q[0] == 6 for q in e[1])
         if st or e[2] != 1:
             lost += 1
             spots.append((round(z), round(u), round(st[0][3]) if st else -1))
-    out["stuck"] = f"{lost}/{N}"
+    out["stuck"], out["fell"] = f"{lost}/{N}", f"{fell}/{N}"
     if lost:
         fail(lost, "of", N, "riders put down at random needed carrying: (from z, u, stopped at z)", spots[:8])
     # how much mountain the headset sees at once, next to the first slope
@@ -897,3 +983,34 @@ def view_cost(s, rows=False):
         return out
     r = np.array(out)
     return dict(near=round(float(r[:, 1].mean()), 1), far=round(float(r[:, 2].mean()), 1), worst=int((r[:, 1] * 4 + r[:, 2]).max()))
+
+
+# ---- what tools/slope_build.py wants of a course ----------------------------
+def ready(g, at):
+    """Lets the builder take a course file as it is: the level place behind the start, where the cable car ends, gates as wide as the ways, and the names it asks for."""
+    s = g["S"]
+    snow, edge, course0 = s.terrain, s.rim, s.course
+
+    def back(f):
+        def h(x, z):
+            x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
+            y = f(x, np.maximum(z, 24.0))
+            d = np.maximum(24.0 - z, 0)
+            if d.max(initial=0) > 0:
+                y = y + 5.5 * smooth(16, 40, d) - 34 * smooth(48, 104, d) + smooth(6, 30, d) * (noise(x, z, 17, 41) * 1.1 + noise(x, z, 7, 42) * .3) - smooth(4, 30, d) * .004 * np.maximum(np.abs(x) - 20, 0) ** 2
+            return y
+        return h
+
+    def course():
+        c = course0()
+        c["at"] = list(at)
+        zz = [q[2] for q in c["line"]]
+        for q in c["gates"]:
+            z = q["position"][2]
+            mid, wide = q["position"][0] - float(s.centre(z)), float(s.floor_w(z))
+            reach = max(abs(float(np.interp(z, zz, [p[0] for p in w])) - q["position"][0]) for w in c["ways"].values())
+            q["half"] = round(max(13.0, min(max(reach + 7, .6 * wide if z > 300 else 0), wide - 3 - abs(mid))), 1)
+        return c
+    g.update(terrain=back(snow), rim=back(edge), course=course, Z0=s.Z0, START=s.START, HUB=HUB, CUTS=s.roads, AT=list(at), noise=noise, smooth=smooth, pchip=pchip, mask=mask)
+    for k in ("ARCHES", "SHELVES", "ROOFS", "HOUSES", "GULLIES", "ISLANDS", "DECKS", "CEILINGS", "CRACKS", "TOWERS"):
+        g.setdefault(k, [])

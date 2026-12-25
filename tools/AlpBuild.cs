@@ -6,6 +6,7 @@ public static class AlpBuild {
     public const string V = "Assets/Alpspace/Village/", M = V + "Materials/", ScenePath = "Assets/Scenes/Alpspace.unity";
     public static readonly Vector3 Hub = new Vector3(0, 560, -1250);
     static Slope S => AlpSlope.Now; static string D => S.Dir; static string P => S.Dir + S.Name; static string DM => D + "Materials/";
+    static bool OwnTrim => File.Exists(D + "Trim.png"); static string Trim => OwnTrim ? D + "Trim.png" : V + "Trim.png"; // the picture everything built is dressed in
     static bool Has(string kind) => File.Exists(P + kind + ".fbx");
 
     public static void Tex(string path, int size, bool srgb, bool alpha, TextureWrapMode wrap, int block = 6, bool read = false) {
@@ -43,7 +44,7 @@ public static class AlpBuild {
         AssetDatabase.StartAssetEditing();
         try {
             foreach (var f in Directory.GetFiles(D, "Terrain_*.png")) Tex(f.Replace('\\', '/'), 1024, true, true, TextureWrapMode.Clamp, 8);
-            Tex(V + "Trim.png", 2048, true, true, TextureWrapMode.Repeat); Tex(V + "Trees.png", 2048, true, true, TextureWrapMode.Clamp, 5); Tex(V + "Crag.png", 4096, true, true, TextureWrapMode.Clamp); Tex(V + "CragN.png", 2048, false, true, TextureWrapMode.Clamp, 5);
+            Tex(Trim, 2048, true, true, TextureWrapMode.Repeat); Tex(V + "Trees.png", 2048, true, true, TextureWrapMode.Clamp, 5); Tex(V + "Crag.png", 4096, true, true, TextureWrapMode.Clamp); Tex(V + "CragN.png", 2048, false, true, TextureWrapMode.Clamp, 5);
             Tex(V + "Ranges.png", 2048, true, true, TextureWrapMode.Repeat); Tex(V + "Detail.png", 512, false, true, TextureWrapMode.Repeat, 5); Tex(V + "Clouds.png", 512, false, true, TextureWrapMode.Repeat, 5);
             Model(P + "Terrain.fbx", true); foreach (var k in new[] { "Rocks", "RocksFar", "Props", "Trees", "Far", "Basalt", "Steam", "Movers" }) if (Has(k)) Model(P + k + ".fbx", false); if (Has("Lava")) Model(P + "Lava.fbx", true);
             Model(P + "Solid.fbx", true, ModelImporterNormals.None); Tex(Grain, 1024, false, true, TextureWrapMode.Repeat, 5);
@@ -61,7 +62,7 @@ public static class AlpBuild {
         world.transform.position = Hub + S.At; var box = world.transform.Find("AL_OutOfSight"); if (box) UnityEngine.Object.DestroyImmediate(box.gameObject); // AlpLight.Finish makes it again
         Air();
         var det = V + "Detail.png";
-        var rock = Mat(DM, "Rock", "Alpspace/Rock", ("_MainTex", V + "Crag.png"), ("_Shape", V + "CragN.png")); var prop = Mat(M, "Props", "Alpspace/Prop", ("_MainTex", V + "Trim.png")); var tree = Mat(M, "Trees", "Alpspace/Tree", ("_MainTex", V + "Trees.png")); if (S.Mood > 0) rock.SetColor("_Stone", new Color(.40f, .34f, .36f).gamma);
+        var rock = Mat(DM, "Rock", "Alpspace/Rock", ("_MainTex", V + "Crag.png"), ("_Shape", V + "CragN.png")); var prop = Mat(OwnTrim ? DM : M, "Props", "Alpspace/Prop", ("_MainTex", Trim)); var tree = Mat(M, "Trees", "Alpspace/Tree", ("_MainTex", V + "Trees.png")); if (S.Mood > 0) rock.SetColor("_Stone", new Color(.40f, .34f, .36f).gamma);
         Material Of(string kind, string name) => kind == "Rocks" ? rock : kind == "Props" ? prop : kind == "Trees" ? tree : kind == "Basalt" ? Mat(DM, "Basalt", "Alpspace/Basalt", ("_MainTex", Grain)) : kind == "Lava" ? Mat(DM, "Lava", "Alpspace/Lava", ("_MainTex", V + "Clouds.png"))
             : kind == "Steam" ? Mat(DM, "Steam", "Alpspace/Steam", ("_MainTex", V + "Clouds.png")) : Mat(DM, name, "Alpspace/Snow", ("_MainTex", D + name + ".png"), ("_Detail", det));
         long tris = 0;
@@ -127,9 +128,9 @@ public static class AlpBuild {
     static void Movers(Transform world) {
         if (!Has("Movers")) return; var root = Fresh(world, "Movers"); var all = AssetDatabase.LoadAllAssetsAtPath(P + "Movers.fbx").OfType<Mesh>().ToDictionary(m => m.name);
         foreach (var q in Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(D + "movers.json"))) {
-            var g = new GameObject((string)q["name"]); g.transform.SetParent(root, false); g.transform.localPosition = new Vector3((float)q["at"][0], (float)q["at"][1], (float)q["at"][2]); g.transform.localRotation = Quaternion.Euler(0, (float)q["yaw"], 0);
+            var g = new GameObject((string)q["name"]); g.transform.SetParent(root, false); g.transform.localPosition = new Vector3((float)q["at"][0], (float)q["at"][1], (float)q["at"][2]); g.transform.localRotation = Quaternion.Euler(0, (float)q["yaw"], 0) * Quaternion.Euler(0, 0, -((float?)q["pitch"] ?? 0));
             g.AddComponent<MeshFilter>().sharedMesh = all[g.name]; var r = g.AddComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            var m = Mat(DM, g.name, "Alpspace/Mover", ("_MainTex", V + "Trim.png")); m.SetFloat("_Travel", (float)q["travel"]); m.SetFloat("_Period", (float)q["period"]); m.SetFloat("_Lo", (float)q["lo"]); m.SetFloat("_Hi", (float)q["hi"]); EditorUtility.SetDirty(m); r.sharedMaterial = m;
+            var m = Mat(DM, g.name, "Alpspace/Mover", ("_MainTex", Trim)); m.SetFloat("_Travel", (float)q["travel"]); m.SetFloat("_Period", (float)q["period"]); m.SetFloat("_Lo", (float)q["lo"]); m.SetFloat("_Hi", (float)q["hi"]); EditorUtility.SetDirty(m); r.sharedMaterial = m;
         }
     }
     // ash and embers round the eye: 220 flakes, moved by their shader

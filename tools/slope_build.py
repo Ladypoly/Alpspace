@@ -1,7 +1,7 @@
 """Builds one mountain in headless Blender: terrain, rock, forest, props, cables, FBX. What only one mountain has is in its *_dress.py.
 No light in here: colours only, and a second UV set for the lightmap Bakery makes in Unity (tools/AlpLight.cs).
 
-blender -b --factory-startup --python tools/slope_build.py -- village|ember [--quick]
+blender -b --factory-startup --python tools/slope_build.py -- village|ember|<course file in tools/slopes> [--quick]
 """
 import importlib
 import json
@@ -30,10 +30,14 @@ SLOPES = dict(
                  inner=lambda z: 590 < z < 790 or 380 < z < 560 or 1640 < z < 1930 or 1000 < z < 1340, bare=lambda z: -.32 if 380 < z < 1000 else -.08, clear=1950, sunny=(1.20, 1.0, .78), shady=(.40, .52, .84)),
     ember=dict(course="ember_course", folder="Ember", dress="ember_dress.py", back=-80.0, pieces=24, trees=420, seed=31,
                inner=lambda z: 1330 < z < 1600, bare=lambda z: .30 if z < 1250 else .02, clear=1900, sunny=(.60, .33, .27), shady=(.20, .19, .30)))
-NAME = next((a for a in ARGS if a in SLOPES), "village")
-CFG = SLOPES[NAME]
+NAME = next((a for a in ARGS if not a.startswith("-")), "village")
 sys.path.insert(0, str(ROOT / "tools/slopes"))
-vc = importlib.import_module(CFG["course"])
+if NAME in SLOPES:
+    CFG = SLOPES[NAME]
+    vc = importlib.import_module(CFG["course"])
+else:  # any other mountain brings its own settings in BUILD, in its course file tools/slopes/<name>.py
+    vc = importlib.import_module(NAME)
+    CFG = vc.BUILD
 PRE = CFG["folder"]  # files are called after it: EmberTerrain.fbx
 OUT, WORK = ROOT / "Assets/Alpspace" / PRE, ROOT / "output" / NAME
 OUT.mkdir(parents=True, exist_ok=True)
@@ -105,18 +109,50 @@ us = np.concatenate([-side[:0:-1], side])
 zs = np.arange(ZB, vc.Z1 + .01, 2.0 if QUICK else 1.0)
 U, Z = np.meshgrid(us, zs)
 X = vc.centre(Z) + U
-Y = vc.terrain(X, Z)
+CRACKED = bool(getattr(vc, "CRACKS", None))
+Y = vc.rim(X, Z) if CRACKED else vc.terrain(X, Z)
 V = np.stack([X, Y, Z], -1).reshape(-1, 3)
 nu, nz = len(us), len(zs)
 idx = np.arange(nu * nz).reshape(nz, nu)
 a, b, c, d = idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel()
 Q = np.stack([a, d, c, b], 1)  # up-facing in Unity axes: (z step) x (x step) = +y
-terrain = new_object("Terrain", V, [tuple(q) for q in Q.tolist()])
+EDGE = np.zeros(len(V), bool)
+if CRACKED:  # a crack is a hole in the snow. The corners next to its edge move onto it, so the edge is clean
+    gone = lambda x, z: vc.pit(x, z) - 1.5
+    far = gone(X, Z).ravel()
+    pull, best = V.copy(), np.full(len(V), 9.0)
+    for p, q in ((a, b), (a, d), (a, c), (b, d)):
+        m = (far[p] > 0) != (far[q] > 0)
+        p, q = p[m], q[m]
+        lo, hi = np.where(far[p] > 0, q, p), np.where(far[p] > 0, p, q)  # snow, hole
+        s0, s1 = np.zeros(len(p)), np.ones(len(p))
+        for _ in range(9):
+            t = (s0 + s1) / 2
+            w = V[lo] * (1 - t[:, None]) + V[hi] * t[:, None]
+            inside = gone(w[:, 0], w[:, 2]) > 0
+            s1, s0 = np.where(inside, t, s1), np.where(inside, s0, t)
+        w = V[lo] * (1 - s0[:, None]) + V[hi] * s0[:, None]
+        for j, at in ((lo, s0), (hi, 1 - s0)):
+            for k in np.where(at <= .5)[0]:
+                if at[k] < best[j[k]]:
+                    best[j[k]], pull[j[k]] = at[k], w[k]
+    EDGE = best < 9
+    V = pull
+    V[EDGE, 1] = vc.rim(V[EDGE, 0], V[EDGE, 2])
+    tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+    m = V[tri].mean(1)
+    cut = (gone(m[:, 0], m[:, 2]) > 0) | ((far[tri] > 0) & ~EDGE[tri]).any(1)
+    whole = ~(cut[:len(Q)] | cut[len(Q):] | EDGE[Q].any(1))
+    faces = [tuple(q) for q in Q[whole].tolist()] + [tuple(q) for q in tri[~cut & ~np.tile(whole, 2)].tolist()]
+else:
+    faces = [tuple(q) for q in Q.tolist()]
+terrain = new_object("Terrain", V, faces)
 say("terrain grid", len(V))
 only(terrain)
 # weight 1 collapses freely, lower weights cost more, and 0 would freeze a vertex altogether
 vg = terrain.vertex_groups.new(name="cut")
 w = np.clip(.3 + np.maximum(np.abs(U) - 52, 0) / 60, .3, 1).ravel()
+w[EDGE] = 0
 for lvl in np.unique(np.round(w, 1)):
     vg.add(np.where(np.round(w, 1) == lvl)[0].tolist(), float(lvl), "REPLACE")
 if "--sweep" in ARGS:
@@ -311,7 +347,7 @@ def put_rock(name, x, y, z, yaw, s, hard=True, plain=False, air=False):
     rim = RIM.get(name)
     if rim is not None and not air:  # on steep ground it sinks until the open foot is under the snow all round
         w = rim * k @ rot_y(yaw).T + [x, y, z]
-        y -= float(np.clip((w[:, 1] - vc.terrain(w[:, 0], np.minimum(w[:, 2], vc.Z1 - 1))).max() + .15, 0, .45 * k[1] * np.ptp(PIECE[name + "_v"][:, 1])))
+        y -= float(np.clip((w[:, 1] - getattr(vc, "rim", vc.terrain)(w[:, 0], np.minimum(w[:, 2], vc.Z1 - 1))).max() + .15, 0, .45 * k[1] * np.ptp(PIECE[name + "_v"][:, 1])))
     place = lambda v: v * k @ rot_y(yaw).T + [x, y, z]
     c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     hue = rng.uniform(0, 1)
@@ -325,7 +361,7 @@ def put_rock(name, x, y, z, yaw, s, hard=True, plain=False, air=False):
 
 shade_only = {i: [[], [], 0] for i in range(N)}  # out of reach, but it still throws a shadow
 busy = []  # discs nothing else may stand in: x, z, radius
-ground = lambda x, z: float(vc.terrain(x, z))
+ground = lambda x, z: float(getattr(vc, "rim", vc.terrain)(x, z))
 for q, (z, u, r, h) in enumerate(vc.TOWERS):
     x = float(vc.centre(z)) + u
     k = r / 4.9
@@ -344,7 +380,7 @@ for sgn in (-1, 1):
         x = float(vc.centre(z)) + u
         k = rng.uniform(.62, 1.12)
         name = ("cliff_a", "cliff_b", "cliff_c", "cliff_a", "cliff_c")[rng.integers(0, 5)]
-        if (z < vc.FINISH - 320 or rng.random() < .5) and not vc.in_cut(z, u, 14):
+        if (z < vc.FINISH - 320 or rng.random() < .5) and not vc.in_cut(z, u, 14) and CFG.get("cliffs", lambda z, u: True)(z, u):
             yw = float(vc.yaw(z)) - sgn * 90 + rng.uniform(-16, 16)
             out = np.array([math.sin(math.radians(yw)), math.cos(math.radians(yw))]) * 3.4 * k
             along = np.array([out[1], -out[0]]) / 3.4 * 9
@@ -362,7 +398,8 @@ for sgn in (-1, 1):
         x = float(vc.centre(z)) + u
         if abs(u) < 118:
             k = rng.uniform(1.05, 1.6)
-            put_rock(("cliff_a", "cliff_b", "cliff_c")[rng.integers(0, 3)], x, ground(x - sgn * 5, last(z)) - .8, last(z), float(vc.yaw(z)) - sgn * 90 + rng.uniform(-20, 20), (k * 1.15, k, k), hard=False, plain=True)
+            if CFG.get("high", lambda z, u: True)(z, u):
+                put_rock(("cliff_a", "cliff_b", "cliff_c")[rng.integers(0, 3)], x, ground(x - sgn * 5, last(z)) - .8, last(z), float(vc.yaw(z)) - sgn * 90 + rng.uniform(-20, 20), (k * 1.15, k, k), hard=False, plain=True)
         z += rng.uniform(34, 58)
     z = 40.0
     while z < END + 20:  # the skyline: broken teeth along both rims
@@ -521,7 +558,7 @@ exec(compile((ROOT / "tools" / CFG["dress"]).read_text(encoding="utf-8"), CFG["d
 
 # the finish: chalets round a snow arena, boards along the run-out, strings of lamps, and a crowd of snowmen
 FX = float(vc.centre(vc.FINISH))
-for k, (z, u, L, W, up, yw) in enumerate(((vc.FINISH + 24, -45, 15, 10.5, 6.2, 68), (vc.FINISH + 24, 45, 17, 11, 6.6, -68), (vc.FINISH + 58, -41, 14, 10, 5.6, 40), (vc.FINISH + 58, 41, 15, 10, 6.0, -40), (vc.FINISH + 86, 0, 26, 13, 8.2, 90))):
+for k, (z, u, L, W, up, yw) in enumerate(((vc.FINISH + 24, -45, 15, 10.5, 6.2, 68), (vc.FINISH + 24, 45, 17, 11, 6.6, -68), (vc.FINISH + 58, -41, 14, 10, 5.6, 40), (vc.FINISH + 58, 41, 15, 10, 6.0, -40), (vc.FINISH + 86, 0, 26, 13, 8.2, 90))) if CFG.get("chalets", True) else ():
     chalet(("chalet", "hut", "farmhouse", "stadel", "farmhouse")[k], z, u, L, W, up, .34, yw, 0, seed=60 + k)
 for s in (-1, 1):
     for k in range(11):  # boards: chevrons and chequers, a dark back, a rail and snow on top
@@ -604,7 +641,7 @@ while count < want and tries < 60000:
     if vc.in_cut(z, u) or any(abs(u - float(f(z))) < 5.5 for f in WAYS) or "covered" in globals() and covered(x, z):
         continue
     if abs(u) < wide + 1:
-        if min(abs(u - float(g["u"](z))) / g["w"] for g in vc.GULLIES if g["z0"] - 20 < z < g["z1"] + 20 or g is vc.GULLIES[0]) < 1.5 or abs(u) < 7:
+        if vc.GULLIES and min(abs(u - float(g["u"](z))) / g["w"] for g in vc.GULLIES if g["z0"] - 20 < z < g["z1"] + 20 or g is vc.GULLIES[0]) < 1.5 or abs(u) < 7:
             continue
         if any(-14 < z - s["z"] < 62 and s["a"] - 3 < u < s["b"] + 3 for s in vc.STEPS):
             continue
@@ -744,7 +781,7 @@ def rock_object(name, pieces):
     me.uv_layers.new(name="Light").data.foreach_set("uv", np.concatenate([p[6] * (p[7] * size) + at[q] for q, p in enumerate(pieces)]).astype(np.float32).ravel())
     me.uv_layers.new(name="Turn").data.foreach_set("uv", np.concatenate([np.tile([p[3], p[4]], len(p[1]) * 3) for p in pieces]))
     hue = np.concatenate([np.full(len(p[0]), p[5]) for p in pieces])
-    above = v[:, 1] - vc.terrain(v[:, 0], v[:, 2])
+    above = v[:, 1] - getattr(vc, "rim", vc.terrain)(v[:, 0], v[:, 2])
     col = np.ones((len(v), 4))
     col[:, 1] = np.clip(1 - above / .9, 0, 1)
     col[:, 2] = hue
@@ -831,6 +868,11 @@ def terrain_colour(i):
     col = col * (1 - pa) + PAINT * pa
     if "ground_colour" in globals():
         col = ground_colour(x, z, u, col, ic)
+    if getattr(vc, "CRACKS", None):  # down in a crack: blue ice first, then nothing at all
+        deep = vc.pit(x, z)
+        blue, black = vc.smooth(.3, 3, deep), vc.smooth(3, 17, deep)
+        col = (col * (1 - blue[..., None]) + np.array(CFG.get("depth", (.10, .30, .46))) * blue[..., None]) * (1 - black[..., None]) + .004 * black[..., None]
+        ic = ic * (1 - blue)
     return np.dstack([srgb(col), ic])
 
 
@@ -952,7 +994,8 @@ for _, o in RF_OBJ:
     o.hide_render = False
 export(f"{PRE}RocksFar", [o for _, o in RF_OBJ])
 export(f"{PRE}Props", [o for _, o in P_OBJ], "FACE")
-export(f"{PRE}Trees", [o for _, o in F_OBJ])
+if F_OBJ:  # a frozen sea has none
+    export(f"{PRE}Trees", [o for _, o in F_OBJ])
 export(f"{PRE}Solid", [o for _, o in C_OBJ])
 EXTRA = extra() if "extra" in globals() else {}
 for k, objs in EXTRA.items():

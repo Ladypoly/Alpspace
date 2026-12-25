@@ -221,10 +221,13 @@ public static partial class RideBuild {
             var t = G(h, "AL_Gear" + i, p); t.localRotation = Quaternion.LookRotation(-fw); Id(t); var m = Show(t, "Look", (i < 4 ? "Board_" : "Skis_") + names[i % 4], gear, new Vector3(0, 0, .02f)); m.localRotation = Quaternion.Euler(-90, 0, 0) * Quaternion.identity; // hung nose up, deck to the room
             t.gameObject.layer = 5; var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.46f, 1.8f, .3f); var lab = mounts?[i]["label"]; Words(h, "AL_GearName" + i, lab != null ? P(lab["position"]) + fw * .004f : p + fw * .1f + Vector3.down * .98f, .42f, ink, new Vector2(.42f, .13f)).localRotation = Quaternion.LookRotation(-fw);
         }
-        var radio = G(h, "AL_Radio", new Vector3(-8.6f, .9f, -2.66f), 5); Id(radio); /* the jukebox */ var rb0 = radio.gameObject.AddComponent<BoxCollider>(); rb0.isTrigger = true; rb0.size = new Vector3(.8f, 1.7f, 1.05f);
-        Words(h, "AL_RadioText", new Vector3(-8.4f, 1.8f, -2.79f), .8f, Color.white, new Vector2(1.2f, .2f)).localRotation = Quaternion.LookRotation(Vector3.left);
+        // the jukebox and everything else to play with: tools/HutPlay.cs
         int k = 0; foreach (var n in new[] { "gateRace", "gateTricks", "gateFreeride" }) { var g = hubj[n]; if (g == null) { k++; continue; } var p = P(g["position"]); var t = G(h, "AL_Mode" + k, p + Vector3.up * 1.3f, 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(2.7f, 2.6f, .3f);
-            var pad = G(h, "AL_Pad" + k, p + Vector3.up); Page<BSColliderEvents>(pad); var d = pad.gameObject.AddComponent<BoxCollider>(); d.isTrigger = true; d.size = new Vector3(1.9f, 1.8f, 1.0f); Words(h, "AL_ModeInfo" + k, p + new Vector3(0, 2.02f, -.1f), 2.7f, ink, new Vector2(2.6f, .5f)); k++; }
+            var pad = G(h, "AL_Pad" + k, p + Vector3.up); Page<BSColliderEvents>(pad); var d = pad.gameObject.AddComponent<BoxCollider>(); d.isTrigger = true; d.size = new Vector3(1.9f, 1.8f, 1.0f); Words(h, "AL_ModeInfo" + k, p + new Vector3(0, 2.02f, -.1f), 2.7f, ink, new Vector2(2.6f, .5f));
+            if (k < 2) { // friends waiting on another mountain: the page shows it only then. Seated, one hand reaches it
+                var join = G(h, "AL_Join" + k, p + new Vector3(2.05f, 1.12f, -.35f), 5); Id(join); var jc = join.gameObject.AddComponent<BoxCollider>(); jc.isTrigger = true; jc.size = new Vector3(1.1f, .5f, .2f);
+                var plate = Show(join, "Plate", "BarBack", plank, new Vector3(.55f, 0, .05f), 180); plate.localScale = new Vector3(1.1f, 7, 1); Words(join, "AL_JoinText" + k, new Vector3(0, 0, -.02f), .95f, ink, new Vector2(1.0f, .42f));
+            } k++; }
         var lb = hubj["leaderboard"]; var sp = hubj["specialsBoard"]; var back = Quaternion.Euler(0, 180, 0);
         foreach (var (n, o, w) in new[] { ("AL_Leaders", P(lb["position"]), (float)lb["width"]), ("AL_Specials", P(sp["position"]), (float)sp["width"]) }) { var t = Words(h, n, o + new Vector3(0, 0, .06f), .85f, ink, new Vector2(w - .25f, 1.5f), "", 0, 1); t.localRotation = back; }
         var mt = hubj["mapTable"]; var info = Words(h, "AL_Welcome", P(mt["position"]) + new Vector3(0, 1.45f, 0), 1.6f, new Color(1, .96f, .86f), new Vector2(4, .8f));

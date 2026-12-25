@@ -72,7 +72,7 @@ class Cave:
         self.W = W = np.broadcast_to(w(zc) if callable(w) else w, n).astype(float)
         self.H = H = np.broadcast_to(h(zc) if callable(h) else h, n).astype(float)
         ax = self.ax = vc.centre(zc) + u(zc)
-        flo = vc.terrain(ax, zc)
+        flo = getattr(vc, "rim", vc.terrain)(ax, zc)
         k = max(1, int(24 / cell)) | 1
         flo = self.flo = np.convolve(np.pad(flo, k // 2, "edge"), np.ones(k) / k, "valid") + lift
         m = int(math.pi * 1.2 * (W.max() + H.max()) / 2 / cell) + 1
@@ -107,7 +107,7 @@ class Cave:
         gap = np.linalg.norm(out - inn, axis=-1, keepdims=True)
         out = inn + (out - inn) / gap * np.maximum(gap, thick * .55)
         P = np.concatenate([inn.reshape(-1, 3), out.reshape(-1, 3)])
-        up = P[:, 1] - vc.terrain(P[:, 0], P[:, 2])
+        up = P[:, 1] - getattr(vc, "rim", vc.terrain)(P[:, 0], P[:, 2])
         nm = n * m
         K = np.arange(nm).reshape(n, m)
         keep = self.keep = ~(hole[:-1, :-1] | hole[1:, 1:] | hole[1:, :-1] | hole[:-1, 1:])
@@ -344,7 +344,7 @@ def extra():
             me.set_sharp_from_angle(angle=math.radians(max(q[1] for q in fill)))
             tone = np.concatenate([q[0] for q in fill])
             co = np.array([(-q.co.x, q.co.z, -q.co.y) for q in me.vertices])
-            foot = np.clip(1 - (co[:, 1] - vc.terrain(co[:, 0], co[:, 2])) / 1.2, 0, 1)
+            foot = np.clip(1 - (co[:, 1] - getattr(vc, "rim", vc.terrain)(co[:, 0], co[:, 2])) / 1.2, 0, 1)
             me.uv_layers.new(name="UVMap")
             ice = np.concatenate([np.full(len(q[0]), q[2] if len(q) > 2 else 0.0) for q in fill])
             paint_verts(me, li, np.stack([tone, foot * (1 - ice), ice, tone * 0 + 1], 1))

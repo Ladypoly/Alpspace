@@ -5,12 +5,14 @@ using System.Linq; using UnityEditor; using UnityEditor.SceneManagement; using U
 // on opening the scene and before every bake (tools/AlpLight.cs). Change them here, not in the window.
 [InitializeOnLoad]
 public static class BakerySettingsGuard {
-    static readonly string[] Scenes = { "Assets/Alpspace/Workshop.unity", "Assets/Alpspace/WorkshopEmber.unity" }; static readonly string[] Folders = { "Alpspace/Village/Light", "Alpspace/Ember/Light" }; // each mountain its own
+    const string Shop = "Assets/Alpspace/Workshop";
+    // each mountain its own folder, by the name of its workshop: Workshop.unity is the Village, WorkshopEmber.unity is Ember, and so on. Null: no workshop
+    public static string Folder(string scene) { if (!scene.StartsWith(Shop) || !scene.EndsWith(".unity")) return null; var n = scene.Substring(Shop.Length, scene.Length - Shop.Length - 6); return "Alpspace/" + (n == "" ? "Village" : n) + "/Light"; }
     // draft for testing, final only when the creator asks for it
     public static bool Final { get => EditorPrefs.GetBool("Alpspace.FinalBake", false); set => EditorPrefs.SetBool("Alpspace.FinalBake", value); }
     static BakerySettingsGuard() { EditorApplication.delayCall += Restore; EditorSceneManager.sceneOpened += (s, _) => Restore(); }
     public static void Restore() {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || System.Array.IndexOf(Scenes, EditorSceneManager.GetActiveScene().path) < 0) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode || Folder(EditorSceneManager.GetActiveScene().path) == null) return;
         var g = AssetDatabase.LoadAssetAtPath<ftGlobalStorage>("Assets/Bakery/ftGlobalStorage.asset");
         if (g) { // what this PC's graphics card runs, as Bakery's own detection found it
             g.foundCompatibleSetup = true; g.runsNonRTX = g.runsRTX6 = g.runsOptix5 = g.runsOptix6 = false; g.runsRTX9 = g.runsOptix7 = g.runsOIDN = g.runsOIDN2 = true; EditorUtility.SetDirty(g);
@@ -23,7 +25,7 @@ public static class BakerySettingsGuard {
         s.renderSettingsRTXMode = true; s.renderSettingsDenoise = true; s.renderSettingsDenoiserType = (int)ftGlobalStorage.DenoiserType.OpenImageDenoise2; s.renderSettingsFixSeams = true;
         s.renderSettingsUserRenderMode = 0; s.renderSettingsRenderDirMode = 0; s.renderSettingsLightProbeMode = 1; s.renderSettingsBounces = Final ? 3 : 1; s.renderSettingsGISamples = Final ? 32 : 8;
         s.renderSettingsTexelsPerUnit = 4; s.renderSettingsUnwrapUVs = false; s.renderSettingsForceDisableUnwrapUVs = true; s.renderSettingsUnloadScenes = false; s.renderSettingsSettingsMode = 1;
-        s.renderSettingsSuppressPopups = true; s.renderSettingsOverwriteWarning = false; s.renderSettingsCheckOverlaps = false; s.renderSettingsUseScenePath = false; s.renderSettingsOutPath = Folders[Mathf.Max(0, System.Array.IndexOf(Scenes, EditorSceneManager.GetActiveScene().path))];
+        s.renderSettingsSuppressPopups = true; s.renderSettingsOverwriteWarning = false; s.renderSettingsCheckOverlaps = false; s.renderSettingsUseScenePath = false; s.renderSettingsOutPath = Folder(EditorSceneManager.GetActiveScene().path) ?? "Alpspace/Unsorted/Light"; /* never a mountain's own */
         s.renderSettingsPrefabWarning = false; s.renderSettingsSamplesWarning = false; s.renderSettingsBeepOnFinish = false; EditorUtility.SetDirty(s);
     }
 }
