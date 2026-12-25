@@ -68,7 +68,7 @@ SubShader {
             half4 dt = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.uv.xy * _DetailTile); half metal = saturate(i.col.a * 2 - 1);
             half d = lerp(dot(dt, _DetailMask), dt.a * .3 + .35, max(metal, saturate(t.a * 4 - 2)) * _MetalDetail); // polished metal and paint must not take the stone's pits
             half3 alb = t.rgb * i.col.rgb * (2 * lerp(1, d * 2, _DetailAmount));
-            half3 n = normalize(i.n) * IS_FRONT_VFACE(face, 1, -1), v = normalize(half3(_WorldSpaceCameraPos - i.ws));
+            half3 n = normalize(i.n) * IS_FRONT_VFACE(face, 1, -1), v = normalize(_WorldSpaceCameraPos - i.ws);
             half ndv = saturate(dot(n, v));
             half3 light = AlpBakedLight(i.uv.zw);
             half3 c = alb * light;

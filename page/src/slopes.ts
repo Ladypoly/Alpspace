@@ -2,7 +2,7 @@
 // They stand 3 km apart, so riders on different ones never meet; positions in a course are seen from that mountain's own start.
 import type { Course, P } from "./run.ts";
 
-export type SlopeId = "village" | "ember" | "thaw";
+export type SlopeId = "village" | "ember" | "thaw" | "city";
 export interface Slope {
     id: SlopeId;
     index: number; // what the scene's graphs and the other pages know it by

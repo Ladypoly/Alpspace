@@ -83,8 +83,8 @@ public static class AlpBuild {
         Movers(world.transform);
         Far(world.transform, prop); if (S.Mood > 0) Embers(world.transform);
         Rails(world.transform);
-        if (S.Mood > 0) { var old = world.transform.Find("AL_SlopeHere"); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); }
-        Here(world.transform, S.Mood > 0 ? "AL_EmberHere" : "AL_SlopeHere"); // the page waits for this name before it takes anyone there
+        if (S.Marker != "AL_SlopeHere") { var old = world.transform.Find("AL_SlopeHere"); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); }
+        Here(world.transform, S.Marker); // the page waits for this name before it takes anyone there
         PrefabUtility.SaveAsPrefabAssetAndConnect(world, S.Prefab, InteractionMode.AutomatedAction); // the slope ships as this prefab, its light with it
         AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(s, AlpStage.ShopPath);
         return "placed, triangles " + tris;

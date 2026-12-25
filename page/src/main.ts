@@ -2,11 +2,13 @@ import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NE
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
 import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
 import { radialMenu } from "altspacevr-kit/ui";
+import cityCourse from "../../Assets/Alpspace/City/course.json" with { type: "json" };
 import emberCourse from "../../Assets/Alpspace/Ember/course.json" with { type: "json" };
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
+import cityPace from "../../Assets/Alpspace/Ride/pace_whiteout_city.json" with { type: "json" };
 import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
 import { wireCurling } from "./curlplay.ts";
@@ -20,7 +22,7 @@ import { wireToys } from "./toys.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { EMBER_MEDALS, GEARS, RACE_MEDALS, SPOTS } from "./tricks.ts";
+import { CITY_MEDALS, EMBER_MEDALS, GEARS, RACE_MEDALS, SPOTS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -34,6 +36,7 @@ const slopes: Slope[] = [
     { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
     { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
     { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
+    { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
 ];
 
 // the SDK arrives after this script, and the scene's objects after the SDK

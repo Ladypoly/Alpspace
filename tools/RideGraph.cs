@@ -457,7 +457,7 @@ public static class RideGraph {
     // The table shows MapA turning into MapB, Map tells how far; picked again meanwhile, it hurries and then goes on to the newest choice
     public static ScriptGraphAsset SaveWorld(string path) {
         var g = new G(); foreach (var n in new[] { "Map", "MapA", "MapB", "MapTo", "Msg" }) { g.vars[n] = n == "Msg" ? "" : (object)0f; g.g.variables.Set(n, g.vars[n]); }
-        g.Hear("World:slope", v => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMood"), v); g.Put(null, typeof(RenderSettings), "ambientLight", g.Pick(v > 1.5f, new X((object)new Color(.66f, .74f, .86f)), g.Pick(v > .5f, new X((object)new Color(.52f, .36f, .42f)), new X((object)new Color(.62f, .66f, .82f))))); });
+        g.Hear("World:slope", w => { var v = g.Let(g.Pick(w > 2.5f, new X((object)0f), w)); /* the mountains after the third share the first one's golden day; their own skies come with them */ g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMood"), v); g.Put(null, typeof(RenderSettings), "ambientLight", g.Pick(v > 1.5f, new X((object)new Color(.66f, .74f, .86f)), g.Pick(v > .5f, new X((object)new Color(.52f, .36f, .42f)), new X((object)new Color(.62f, .66f, .82f))))); });
         g.Hear("Map:show", v => g.Set("MapTo", v));
         void Show(string name, string v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), g.V(v));
         g.Each<Update>(() => g.If(g.Abs(g.V("MapA") - g.V("MapB")) > .5f, () => {

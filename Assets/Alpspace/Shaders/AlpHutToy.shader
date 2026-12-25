@@ -33,7 +33,7 @@ SubShader {
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
-            half3 alb = t.rgb * i.col.rgb * 2, n = normalize(i.n), v = normalize(half3(_WorldSpaceCameraPos - i.ws));
+            half3 alb = t.rgb * i.col.rgb * 2, n = normalize(i.n), v = normalize(_WorldSpaceCameraPos - i.ws);
             half3 light = lerp(_LightDown.rgb, _LightUp.rgb, n.y * .5 + .5);
             half metal = saturate(i.col.a * 2 - 1), gloss = t.a * saturate(i.col.a * 2), rough = 1 - gloss; float3 r = reflect(-v, n);
             #if defined(_SKY)

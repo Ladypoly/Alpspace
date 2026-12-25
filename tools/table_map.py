@@ -1,7 +1,8 @@
 """The mountains on the hut's map table as one mesh that turns from one into another: every corner knows its height on all of them.
 python tools/table_map.py      writes output/hub/map/TableMap.bin (HutBuild.Table makes the mesh of it), and in Assets/Alpspace/Hub/Textures
-TableMap.png (above the Village Run and Ember Bowl, below First Thaw; lava or water in alpha) and TableName.png (their names, one under the other)"""
+TableMap.png (a square each, two in a row from the upper left; what glows, lava, water or windows, in alpha) and TableName.png (their names, one under the other)"""
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import ember_table as ET  # noqa: E402
 import hub_tex as HT  # noqa: E402
+import run_table as RT  # noqa: E402
 import thaw_table as TT  # noqa: E402
 import village_course as VC  # noqa: E402
 
@@ -24,7 +26,10 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Assets/Alpspace/Hub/Te
 WORK = ROOT / "output/hub/map"
 WORK.mkdir(parents=True, exist_ok=True)
 MR, N, S = 1.10, 560, 1024
-NAMES = ["VILLAGE RUN", "EMBER BOWL", "FIRST THAW"]
+NAMES = ["VILLAGE RUN", "EMBER BOWL", "FIRST THAW", "WHITEOUT CITY"]  # in the order of the page's mountains
+RUNS = [RT.Run("City")]  # those after First Thaw
+MAPS, HELD = len(NAMES), 7  # HELD: as many as the mesh has room for (Alpspace/TableMap)
+assert MAPS == 3 + len(RUNS) and re.search(r"#define MAPS (\d)", (ROOT / "Assets/Alpspace/Shaders/AlpTableMap.shader").read_text(encoding="utf-8"))[1] == str(MAPS)
 g = (np.arange(N) + .5) / N * 2 * MR - MR
 X, Y = np.meshgrid(g, g)  # x to the right, y towards the door
 RAD = np.hypot(X, Y)
@@ -40,7 +45,7 @@ ember = ET.height(X / MR * ET.R, Y / MR * ET.R) * MR / ET.R
 thaw = TT.height(X, Y)
 edge = np.clip((1.095 - RAD) / .05, 0, 1)
 edge = edge * edge * (3 - 2 * edge)
-H = [h * edge + .006 * (1 - edge) for h in (village, ember, thaw)]
+H = [h * edge + .006 * (1 - edge) for h in (village, ember, thaw, *(m.height(X, Y) for m in RUNS))]
 
 
 def at(h, x, y):
@@ -66,7 +71,7 @@ for turn in range(60):
     e[inside] = err
     peaks = (e == ndi.maximum_filter(e, 9)) & (e > 0)
     j, i = np.nonzero(peaks)
-    o = np.argsort(-e[j, i])[: min(90, 3600 - len(P))]
+    o = np.argsort(-e[j, i])[: min(110, 4400 - len(P))]
     if not len(o):
         break
     P = np.concatenate([P, np.stack([g[i[o]], g[j[o]]], 1)])
@@ -85,31 +90,38 @@ def normals(h):
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
-hA, hB, hC = (at(h, *P.T) for h in H)
-nA, nB, nC = (normals(h) for h in H)
+high, lean = [at(h, *P.T) for h in H], [normals(h) for h in H]
+
+
+def corner(p, n, uv, others):
+    """One corner: place, normal, picture on the first mountain, then height and slope (x, z) on each of the others."""
+    others = others + [(0, 0, 0)] * (HELD - 1 - len(others))
+    return np.concatenate([p, n, uv, *others])
+
+
 uv = np.stack([P[:, 0] / (2 * MR) + .5, P[:, 1] / (2 * MR) + .5], 1)
-V = [np.concatenate([[p[0], ha, p[1]], na, u, [hb, hc], [nb[0], nb[2], nc[0], nc[2]]]) for p, ha, hb, hc, na, nb, nc, u in zip(P, hA, hB, hC, nA, nB, nC, uv)]
+V = [corner([p[0], high[0][i], p[1]], lean[0][i], uv[i], [(high[k][i], lean[k][i][0], lean[k][i][2]) for k in range(1, MAPS)]) for i, p in enumerate(P)]
 F = [list(t) for t in tri]
 # the houses and the hut on the village's mountain; they sink into the others. Their colours stand in the picture's unused corners.
 SWATCH = {"wall": (.02, .02), "roof": (.05, .02), "flag": (.02, .05), "pole": (.05, .05)}
 COL = {"wall": (112, 74, 46), "roof": (236, 240, 248), "flag": (232, 40, 44), "pole": (190, 160, 96)}
 
 
-def solid(corners, faces, colour, lowA, lowB, lowC):
+def solid(corners, faces, colour, *low):
     for f in faces:
         q = np.array([corners[k] for k in f], float)
         n = np.cross(q[1] - q[0], q[2] - q[0])
         n /= np.linalg.norm(n) + 1e-9
         k = len(V)
         for p in q:
-            V.append(np.concatenate([[p[0], p[1] + lowA, p[2]], n, SWATCH[colour], [p[1] + lowB, p[1] + lowC], [n[0], n[2], n[0], n[2]]]))
+            V.append(corner([p[0], p[1] + low[0], p[2]], n, SWATCH[colour] if isinstance(colour, str) else colour[len(V) - k], [(p[1] + q, n[0], n[2]) for q in low[1:]]))
         F.extend([[k, k + m, k + m + 1] for m in range(1, len(q) - 1)])
 
 
 def house(x, y, turn, s):
     r = np.radians(turn)
     spin = lambda p: (x + (p[0] * np.cos(r) + p[2] * np.sin(r)) * s, p[1] * s, y + (-p[0] * np.sin(r) + p[2] * np.cos(r)) * s)  # noqa: E731
-    low = [float(at(h, x, y)) - (.06 if k == 1 else .30 if k else 0) for k, h in enumerate(H)]
+    low = [float(at(h, x, y)) - (0 if k == 0 else .06 if k == 1 else .30) for k, h in enumerate(H)]
     box = [spin((i * .5, h, k * .7)) for h in (-.3, .55) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     solid(box, [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], "wall", *low)
     top = [spin(p) for p in ((-.65, .45, -.85), (0, 1.05, -.85), (.65, .45, -.85), (-.65, .45, .85), (0, 1.05, .85), (.65, .45, .85))]
@@ -123,6 +135,40 @@ def flag(x, y, there):
     solid([(x, .026, y), (x, .042, y), (x + .022, .034, y)], [[0, 1, 2], [2, 1, 0]], "flag", *low)
 
 
+# the city's houses: a box with a white roof, its walls from four little pictures in the picture's lower right corner
+TILE = 72 / S
+
+
+def block(m, there, wx, wz, w, l, turn, tall, kind):
+    q = cv2.boxPoints(((wx, wz), (w, l), turn))
+    x, y = m.spot(q[:, 0], q[:, 1])
+    if np.hypot(x, y).max() > MR * .93:
+        return 0
+    foot = [float(at(h, x.mean(), y.mean())) for h in H]
+    low = [f if k == there else min(f - .16, -.01) for k, f in enumerate(foot)]
+    up = tall / m.sc * 1.25
+    c = [(x[i], b, y[i]) for b in (-.02, up) for i in range(4)]
+    u0, v0 = 1 - TILE * (1 + kind % 2) + .003, TILE * (kind // 2) + .003
+    t = TILE - .006
+    vs = min(1, tall / 60)
+    for i in range(4):
+        j = (i + 1) % 4
+        f = [i, j, j + 4, i + 4]
+        q3 = np.array([c[k] for k in f])
+        out = np.cross(q3[1] - q3[0], q3[2] - q3[0])
+        mid = q3.mean(0) - [x.mean(), 0, y.mean()]
+        us = [(u0, v0), (u0 + t * .5, v0), (u0 + t * .5, v0 + t * vs), (u0, v0 + t * vs)]
+        if out[0] * mid[0] + out[2] * mid[2] < 0:
+            f, us = f[::-1], us[::-1]
+        solid(c, [f], us, *low)
+    top = [4, 5, 6, 7]
+    q3 = np.array([c[k] for k in top])
+    solid(c, [top if np.cross(q3[1] - q3[0], q3[2] - q3[0])[1] > 0 else top[::-1]], "roof", *low)
+    return 1
+
+
+for there, m in enumerate(RUNS, 3):
+    print(m.name, "houses on the table", sum(block(m, there, *q, k % 4) for k, q in enumerate(m.houses)))
 course = json.loads((ROOT / "Assets/Alpspace/Village/course.json").read_text(encoding="utf-8"))
 sc, top = float(z["scale"]), float(z["top"])
 spot = lambda wx, wz: (-wx / sc, top - wz / sc)  # noqa: E731
@@ -133,9 +179,12 @@ for q in course["gates"][::2]:
     flag(*spot(q["position"][0], q["position"][2]), 0)
 for q in ET.COURSE["gates"][::2]:
     flag(*ET.SPOT(q["position"][0], q["position"][2]), 1)
+for there, m in enumerate(RUNS, 3):
+    for q in m.course["gates"]:
+        flag(*(float(v) for v in m.spot(q["position"][0], q["position"][2])), there)
 V, F = np.array(V, np.float32), np.array(F, np.int32)
-(WORK / "TableMap.bin").write_bytes(struct.pack("<2i", len(V), len(F)) + V.tobytes() + F.tobytes())
-print("whole mesh", V.shape, F.shape, "highest", V[:, 1].max(), V[:, 8].max(), V[:, 9].max())
+(WORK / "TableMap.bin").write_bytes(struct.pack("<3i", len(V), len(F), HELD) + V.tobytes() + F.tobytes())
+print("whole mesh", V.shape, F.shape, "highest", [round(float(V[:, k].max()), 3) for k in [1] + [8 + 3 * q for q in range(MAPS - 1)]])
 
 # the picture: row 0 of an image is the top, which is the side towards the door
 light = lambda h: cv2.resize(np.clip(1 + sum(k * d for k, d in zip((-.25, .35), np.gradient(h, g[1] - g[0]))), .66, 1.16).astype(np.float32), (S, S), interpolation=cv2.INTER_CUBIC)  # noqa: E731
@@ -169,12 +218,32 @@ left = draw_run(left, *spot(run[:, 0], run[:, 2]))
 right = draw_run(np.ascontiguousarray(right), *ET.SPOT(*ET.LINE.T))
 ends = np.array(TT.COURSE["line"])[[1, -1]]
 third = draw_run(third, *TT.SPOT(ends[:, 0], ends[:, 2]), line=False)
+rest = []
+for m in RUNS:
+    img, lit = m.paint(S)
+    rest.append([draw_run(np.ascontiguousarray(img[::-1]), *m.spot(m.line[:, 0], m.line[:, 2])), (lit[::-1] * 255).astype(np.uint8)])
+cells = [[left, np.zeros((S, S), np.uint8)], [right, glow], [third, water], *rest]
+# four walls with their windows, some of them lit
+rng = np.random.default_rng(3)
+n = round(TILE * S)
+for k, (wall, pane, wide, tall) in enumerate((((128, 62, 46), (38, 44, 58), 6, 8), ((176, 160, 136), (44, 52, 66), 6, 8), ((86, 112, 132), (40, 62, 82), 4, 6), ((146, 144, 142), (46, 52, 62), 8, 7))):
+    tile, on = np.full((n, n, 3), wall, np.uint8), np.zeros((n, n), np.uint8)
+    for a in range(2, n - tall + 2, tall):
+        for b in range(1, n - wide + 2, wide):
+            hot = rng.random() < .24
+            tile[a:a + tall - 3, b:b + wide - 2] = (255, 190, 96) if hot else pane
+            on[a:a + tall - 3, b:b + wide - 2] = 255 if hot else 0
+    for img, lit in cells:
+        img[S - n * (k // 2 + 1):S - n * (k // 2), S - n * (k % 2 + 1):S - n * (k % 2)] = tile
+        lit[S - n * (k // 2 + 1):S - n * (k // 2), S - n * (k % 2 + 1):S - n * (k % 2)] = on
 for k, (u, v) in SWATCH.items():
     x0, x1, y0, y1 = (int(q * S) for q in (u - .014, u + .014, 1 - v - .014, 1 - v + .014))
-    left[max(y0, 0):y1, max(x0, 0):x1] = right[max(y0, 0):y1, max(x0, 0):x1] = third[max(y0, 0):y1, max(x0, 0):x1] = COL[k]
-    glow[max(y0, 0):y1, max(x0, 0):x1] = water[max(y0, 0):y1, max(x0, 0):x1] = 0
-blank = np.zeros((S, S), np.uint8)
-sheet = np.concatenate([np.concatenate([np.dstack([left, blank]), np.dstack([right, glow])], 1), np.concatenate([np.dstack([third, water]), np.dstack([third * 0, blank])], 1)], 0)
+    for img, lit in cells:
+        img[max(y0, 0):y1, max(x0, 0):x1] = COL[k]
+        lit[max(y0, 0):y1, max(x0, 0):x1] = 0
+cells = [np.dstack(q) for q in cells]
+cells += [cells[0] * 0] * (len(cells) % 2)
+sheet = np.concatenate([np.concatenate(cells[k:k + 2], 1) for k in range(0, len(cells), 2)], 0)
 Image.fromarray(sheet, "RGBA").save(OUT / "TableMap.png")
 
 # the names, painted on the plate; they roll like a drum

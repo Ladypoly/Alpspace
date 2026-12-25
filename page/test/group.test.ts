@@ -7,13 +7,14 @@ import { makeTravel } from "../src/travel.ts";
 import { KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
 import { placeOf, readCourse } from "../src/slopes.ts";
-import { EMBER_MEDALS, RACE_MEDALS } from "../src/tricks.ts";
+import { CITY_MEDALS, EMBER_MEDALS, RACE_MEDALS } from "../src/tricks.ts";
 
 const file = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Village/course.json", import.meta.url), "utf8")), pace = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/pace.json", import.meta.url), "utf8"));
 const ember = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ember/course.json", import.meta.url), "utf8"));
 const thaw = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Thaw/course.json", import.meta.url), "utf8"));
-const slopes = [{ id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(file), pace, times: RACE_MEDALS, homes: [], ghosts: "Pace" }, { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(ember), course: readCourse(ember), pace, times: EMBER_MEDALS, homes: [], ghosts: "PaceE" }, { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thaw), course: readCourse(thaw), pace, times: RACE_MEDALS, homes: [], ghosts: "", free: true }];
-const courses = [file, ember, thaw];
+const city = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/City/course.json", import.meta.url), "utf8"));
+const slopes = [{ id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(file), pace, times: RACE_MEDALS, homes: [], ghosts: "Pace" }, { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(ember), course: readCourse(ember), pace, times: EMBER_MEDALS, homes: [], ghosts: "PaceE" }, { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thaw), course: readCourse(thaw), pace, times: RACE_MEDALS, homes: [], ghosts: "", free: true }, { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(city), course: readCourse(city), pace, times: CITY_MEDALS, homes: [], ghosts: "PaceC" }];
+const courses = [file, ember, thaw, city];
 const still = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false };
 
 // whole games side by side on one clock: real rules, real words, real travelling; only the app underneath is made up
@@ -28,7 +29,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
     const all = Array.from({ length: n }, (_, i) => {
         const text = new Map<string, string>(), log: string[] = [], sounds: string[] = [], steps: number[] = [], shown: string[][] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
         const place = () => ({ ready: () => true, drop() {}, progress: () => 1, load: () => Promise.resolve(true) });
-        const maps = { hut: place(), village: place(), ember: place(), thaw: place() };
+        const maps = { hut: place(), village: place(), ember: place(), thaw: place(), city: place() };
         const world = { get: () => ({}), has: () => true, say(k: string, v: string) { if (text.get(k) === v) return; text.set(k, v); if (v) log.push(`${k}: ${v}`); }, sound: (s: string) => void sounds.push(s), show() {}, place: async () => {}, teleport: async () => {}, buzz() {}, music() {}, pinHands: async () => {} };
         const drop = () => { if (mine === null) return; const was = mine; mine = null; later(120, () => { riders[was] = null; }); game.left(); };
         const mounts = { ride(slot: number) { later(60 + i * 7, () => { if (riders[slot] === null && !away) { riders[slot] = i; later(60, () => { mine = slot; }); } }); }, dismount: () => { const was = mine; mine = null; if (was !== null) { later(120, () => { riders[was] = null; }); void game.left(); } }, steer: (s: typeof still) => void steered.push(s), riding: () => mine, view: (slot: number) => ({ mount: slot, ride: 0, rider: riders[slot] === null ? null : `u${riders[slot]}`, riderName: null, mine: riders[slot] === i, asking: false }) };
@@ -105,6 +106,11 @@ test("First Thaw is a free ride through every gate: no race opens, grass is felt
     await r.run(200_000, r.down([30, 0])); assert.deepEqual(r.phases(), ["done", "hut"]); const { told, log, game } = r.all[0]; const [x, y, z] = thaw.at; game.hear(`p:${Math.round((x + HUB.x) * 10)}:${Math.round((y - 1344.4 + HUB.y) * 10)}:${Math.round((z + 4300 + HUB.z) * 10)}`); // sliding on over the water
     assert.ok(told.some(([m, v]) => m === "World:slope" && v === 2)); assert.ok(told.some(([m, v]) => /:soft$/.test(m) && v === 1)); assert.ok(told.some(([m, v]) => /:soft$/.test(m) && v === 2)); assert.ok(!told.some(([m]) => m === ":go"));
     assert.ok(log.some(l => l.includes("AT THE LAKE"))); assert.ok(!log.some(l => /MEDAL|MISSED|BACK ON TRACK|Cowbells 0/.test(l) && !l.startsWith("ModeInfo"))); assert.deepEqual(game.progress.feats, ["down:thaw"]); assert.equal(game.progress.race, 0);
+}));
+test("Whiteout City is raced like the others: friends meet there, and its medals and light are its own", () => together(2, async r => {
+    r.all[0].game.pickSlope(3); void r.all[0].game.start(0); await r.run(4000); assert.match(r.all[1].text.get("Welcome") ?? "", /WHITEOUT CITY/); void r.all[1].game.start(0); await r.run(30_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "ride"));
+    await r.run(120_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "done")); const { game, told, log } = r.all[0];
+    assert.ok(game.progress.city.race > 40); assert.equal(game.progress.race, 0); assert.ok(told.some(([m, v]) => m === "World:slope" && v === 3)); assert.ok(told.some(([m]) => m === "PaceC:go")); assert.ok(!log.some(l => l.includes("BACK ON TRACK")));
 }));
 test("a run on one mountain never meets a group on the other", () => together(2, async r => {
     r.all[0].game.pickSlope(1); void r.all[0].game.start(1); r.all[1].game.pickSlope(0); void r.all[1].game.start(1); await r.run(36_000); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);

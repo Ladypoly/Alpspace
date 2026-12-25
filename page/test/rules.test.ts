@@ -74,11 +74,11 @@ test("medals and gear", () => {
 test("one plain skin to start with, every other one is earned, by a way of its own", () => {
     assert.deepEqual(DESIGNS.filter(d => d.open(FRESH)).map(d => d.name), ["Glacier"]); assert.equal(new Set(DESIGNS.map(d => d.need)).size, DESIGNS.length);
     const file = (n: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${n}/course.json`, import.meta.url), "utf8")).bells.length;
-    assert.deepEqual([file("Village"), file("Ember")], [BELLS.village, BELLS.ember]);
+    assert.deepEqual([file("Village"), file("Ember"), file("City")], [BELLS.village, BELLS.ember, BELLS.city]);
     const some = (n: number) => Array.from({ length: n }, (_, i) => i), have = (p: Partial<Progress>) => DESIGNS.filter(d => d.open({ ...FRESH, ...p })).map(d => d.name).slice(1), em = (b: Partial<Progress["ember"]>) => ({ ember: { ...FRESH.ember, ...b } });
     assert.deepEqual(have({ race: 160 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(12) }), []); assert.deepEqual(have({ bells: some(13) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
     assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ feats: ["down:ember", "down:thaw"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
-    assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]);
+    assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]); assert.deepEqual(have({ bells: some(13), city: { race: 0, trick: 0, bells: some(9) } }), ["Bella", "Frost Fox"]); assert.deepEqual(have({ city: { race: 90, trick: 0, bells: [] }, feats: ["down:thaw"] }), ["Dragon", "Marmot"]);
     assert.equal(have({ race: 100, trick: 3e5, bells: some(13), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(9) } }).length, DESIGNS.length - 1);
 });
 test("skin numbers: old saves keep their board, the rack shows each one once, an earned one stays", () => {

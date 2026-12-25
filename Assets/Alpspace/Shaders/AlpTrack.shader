@@ -4,11 +4,11 @@
 Shader "Alpspace/Track" {
 // The trail itself is a hair-thin thread along the board's path. A small map of which way the slope faces (_Tilt) says how to lay it out to full
 // width, so an old track stays flat on its own piece of snow whatever the board is doing now.
-Properties { [NoScaleOffset] _Noise ("Noise R", 2D) = "gray" {} [NoScaleOffset] _Crumbs ("Crumbs: height R, light G, open B", 2D) = "gray" {} [NoScaleOffset] _Tilt ("Slope faces, RG", 2D) = "gray" {} [NoScaleOffset] _TiltE ("The same for the mountain 3 km to the side", 2D) = "gray" {} [NoScaleOffset] _TiltT ("The same for the mountain 3 km to the other side", 2D) = "gray" {} _Twin ("Two grooves", Float) = 0 _Area ("Map corner xz, 1 / size", Vector) = (0,0,1,1) _AreaE ("The same for the second", Vector) = (0,0,1,1) _AreaT ("And the third", Vector) = (0,0,1,1) }
+Properties { [NoScaleOffset] _Noise ("Noise R", 2D) = "gray" {} [NoScaleOffset] _Crumbs ("Crumbs: height R, light G, open B", 2D) = "gray" {} [NoScaleOffset] _Tilt ("Slope faces, RG", 2D) = "gray" {} [NoScaleOffset] _TiltE ("The same for the mountain at 3 km", 2D) = "gray" {} [NoScaleOffset] _TiltT ("The same for the mountain at -3 km", 2D) = "gray" {} [NoScaleOffset] _TiltC ("The same for the mountain at 6 km", 2D) = "gray" {} [NoScaleOffset] _TiltR ("The same for the mountain at -6 km", 2D) = "gray" {} [NoScaleOffset] _TiltW ("The same for the mountain at 9 km", 2D) = "gray" {} [NoScaleOffset] _TiltA ("The same for the mountain at -9 km", 2D) = "gray" {} _Twin ("Two grooves", Float) = 0 _Area ("Map corner xz, 1 / size", Vector) = (0,0,1,1) _AreaE ("The same for the one at 3 km", Vector) = (0,0,1,1) _AreaT ("The same for the one at -3 km", Vector) = (0,0,1,1) _AreaC ("The same for the one at 6 km", Vector) = (0,0,1,1) _AreaR ("The same for the one at -6 km", Vector) = (0,0,1,1) _AreaW ("The same for the one at 9 km", Vector) = (0,0,1,1) _AreaA ("The same for the one at -9 km", Vector) = (0,0,1,1) }
 HLSLINCLUDE
 #include "Alp.hlsl"
-TEXTURE2D(_Noise); SAMPLER(sampler_Noise); TEXTURE2D(_Crumbs); SAMPLER(sampler_Crumbs); TEXTURE2D(_Tilt); TEXTURE2D(_TiltE); TEXTURE2D(_TiltT); SAMPLER(sampler_Tilt);
-CBUFFER_START(UnityPerMaterial) float4 _Area, _AreaE, _AreaT; half _Twin; CBUFFER_END
+TEXTURE2D(_Noise); SAMPLER(sampler_Noise); TEXTURE2D(_Crumbs); SAMPLER(sampler_Crumbs); TEXTURE2D(_Tilt); TEXTURE2D(_TiltE); TEXTURE2D(_TiltT); TEXTURE2D(_TiltC); TEXTURE2D(_TiltR); TEXTURE2D(_TiltW); TEXTURE2D(_TiltA); SAMPLER(sampler_Tilt);
+CBUFFER_START(UnityPerMaterial) float4 _Area, _AreaE, _AreaT, _AreaC, _AreaR, _AreaW, _AreaA; half _Twin; CBUFFER_END
 #define SUNLIGHT ALP_SUNLIGHT
 #define SHADE ALP_SHADELIGHT
 struct A { float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; float2 uv : TEXCOORD0; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -26,7 +26,10 @@ SubShader {
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             o.ws = TransformObjectToWorld(i.vertex.xyz);
-            half2 t; if (o.ws.x > 1500) t = SAMPLE_TEXTURE2D_LOD(_TiltE, sampler_Tilt, (o.ws.xz - _AreaE.xy) * _AreaE.zw, 0).rg; else if (o.ws.x < -1500) t = SAMPLE_TEXTURE2D_LOD(_TiltT, sampler_Tilt, (o.ws.xz - _AreaT.xy) * _AreaT.zw, 0).rg; else t = SAMPLE_TEXTURE2D_LOD(_Tilt, sampler_Tilt, (o.ws.xz - _Area.xy) * _Area.zw, 0).rg; t = t * 2 - 1; float3 up = normalize(float3(t.x, sqrt(saturate(1 - dot(t, t))) + .02, t.y));
+            half2 t; int place = (int)round(o.ws.x / 3000); // the mountains stand 3 km apart, to both sides
+            #define FACE(n, map, area) if (place == n) t = SAMPLE_TEXTURE2D_LOD(map, sampler_Tilt, (o.ws.xz - area.xy) * area.zw, 0).rg; else
+            FACE(1, _TiltE, _AreaE) FACE(-1, _TiltT, _AreaT) FACE(2, _TiltC, _AreaC) FACE(-2, _TiltR, _AreaR) FACE(3, _TiltW, _AreaW) FACE(-3, _TiltA, _AreaA) t = SAMPLE_TEXTURE2D_LOD(_Tilt, sampler_Tilt, (o.ws.xz - _Area.xy) * _Area.zw, 0).rg;
+            t = t * 2 - 1; float3 up = normalize(float3(t.x, sqrt(saturate(1 - dot(t, t))) + .02, t.y));
             float2 go = normalize(TransformObjectToWorldDir(i.tangent.xyz, false).xz + 1e-5); float3 ahead = float3(go.x, -dot(go, up.xz) / up.y, go.y), side = normalize(cross(up, ahead));
             o.ws += side * ((i.uv.y - .5) * 2 * HALF); o.up = up; o.across = side; float3 v = _WorldSpaceCameraPos - o.ws; float l = length(v);
             o.pos = TransformWorldToHClip(o.ws + v * min(.03, .12 / max(l, .1))); // drawn a little nearer, so small bumps never swallow it

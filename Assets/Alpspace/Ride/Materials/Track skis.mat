@@ -35,12 +35,28 @@ Material:
         m_Texture: {fileID: 2800000, guid: 8f534e9d0f0ad05448b31cbb4c85d8dc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _TiltA:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TiltC:
+        m_Texture: {fileID: 2800000, guid: 9052aaf1fbddf2742b4ad54fe81ae639, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _TiltE:
         m_Texture: {fileID: 2800000, guid: aa908dfb634d63f4291bd457e3a49967, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _TiltR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _TiltT:
         m_Texture: {fileID: 2800000, guid: 661ecbc031b2ae84086b9c75a57997d1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TiltW:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -48,7 +64,11 @@ Material:
     - _Twin: 1
     m_Colors:
     - _Area: {r: -300.0067, g: -1235.4512, b: 0.0015479833, a: 0.00040233842}
+    - _AreaA: {r: 0, g: 0, b: 1, a: 1}
+    - _AreaC: {r: 5778.1357, g: -1335.4023, b: 0.0022636338, a: 0.0005303872}
     - _AreaE: {r: 2722.6455, g: -1335.4021, b: 0.001802563, a: 0.00041573023}
+    - _AreaR: {r: 0, g: 0, b: 1, a: 1}
     - _AreaT: {r: -3792, g: -1298, b: 0.00063131313, a: 0.00022956841}
+    - _AreaW: {r: 0, g: 0, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

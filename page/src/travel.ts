@@ -6,9 +6,10 @@ import type { P } from "./run.ts";
 export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
 export const HOME: P = { x: 0, y: .05, z: 4.5 }, ARRIVAL: P = { x: 0, y: .05, z: -12.2 };
 const SOON = 1200, STAY = 2600, LOOK = 200, TIP = 5500, AGAIN = 4000;
-const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW" } as const;
+const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW", city: "WHITEOUT CITY" } as const;
 // one mountain in memory at a time, and the hut belongs to the first one
-const APART: Record<keyof typeof NAMES, (keyof typeof NAMES)[]> = { hut: ["ember", "thaw"], village: ["ember", "thaw"], ember: ["hut", "village", "thaw"], thaw: ["hut", "village", "ember"] };
+const ALL = Object.keys(NAMES) as (keyof typeof NAMES)[], NEAR = (w: string) => w === "hut" || w === "village";
+const APART = Object.fromEntries(ALL.map(w => [w, ALL.filter(o => o !== w && !(NEAR(w) && NEAR(o)))])) as Record<keyof typeof NAMES, (keyof typeof NAMES)[]>;
 export interface TravelWiring {
     maps: Maps;
     say(name: string, text: string): void;

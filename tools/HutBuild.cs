@@ -52,10 +52,10 @@ public static class HutBuild {
     // baked with is cut out for it. The board with the arrows (tools/hub_table.py) grows out of the rim; what is clicked is in the game scene (RideBuild.Pick).
     const float TableR = 1.1f, TableY = .808f; static readonly Vector3 TableAt = new Vector3(0, TableY, -7.6f);
     static Mesh Both() {
-        using var f = new BinaryReader(File.OpenRead("output/hub/map/TableMap.bin")); int n = f.ReadInt32(), k = f.ReadInt32(); var v = new Vector3[n]; var no = new Vector3[n]; var u = new List<Vector4>(); var n2 = new List<Vector4>();
-        for (int i = 0; i < n; i++) { v[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); no[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); u.Add(new Vector4(f.ReadSingle(), f.ReadSingle(), f.ReadSingle(), f.ReadSingle())); n2.Add(new Vector4(f.ReadSingle(), f.ReadSingle(), f.ReadSingle(), f.ReadSingle())); }
+        using var f = new BinaryReader(File.OpenRead("output/hub/map/TableMap.bin")); int n = f.ReadInt32(), k = f.ReadInt32(), maps = f.ReadInt32(), wide = 2 + (maps - 1) * 3; var v = new Vector3[n]; var no = new Vector3[n]; var u = Enumerable.Range(0, wide / 4).Select(_ => new List<Vector4>()).ToArray(); if (wide % 4 != 0) throw new Exception("not whole fours");
+        for (int i = 0; i < n; i++) { v[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); no[i] = new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle()); foreach (var q in u) q.Add(new Vector4(f.ReadSingle(), f.ReadSingle(), f.ReadSingle(), f.ReadSingle())); }
         var t = new int[k * 3]; for (int i = 0; i < t.Length; i++) t[i] = f.ReadInt32(); Directory.CreateDirectory(H + "Table"); var p = H + "Table/TableMap.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(p); bool fresh = !m; if (fresh) m = new Mesh(); else m.Clear();
-        m.name = "TableMap"; m.vertices = v; m.normals = no; m.SetUVs(0, u); m.SetUVs(1, n2); m.triangles = t; m.bounds = new Bounds(new Vector3(0, .36f, 0), new Vector3(2.3f, .8f, 2.3f)); if (fresh) AssetDatabase.CreateAsset(m, p); EditorUtility.SetDirty(m); return m;
+        m.name = "TableMap"; m.vertices = v; m.normals = no; if (n > 65535) throw new Exception("too many corners"); for (int i = 0; i < u.Length; i++) m.SetUVs(i, u[i]); m.triangles = t; m.bounds = new Bounds(new Vector3(0, .36f, 0), new Vector3(2.3f, .8f, 2.3f)); if (fresh) AssetDatabase.CreateAsset(m, p); EditorUtility.SetDirty(m); return m;
     }
     static Mesh Cut(Mesh m, List<int> tris, string name) {
         var at = new Dictionary<int, int>(); var from = new List<int>(); var t = new int[tris.Count]; for (int i = 0; i < t.Length; i++) { if (!at.TryGetValue(tris[i], out int k)) { at[tris[i]] = k = from.Count; from.Add(tris[i]); } t[i] = k; }

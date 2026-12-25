@@ -8,8 +8,10 @@ public static class AlpBundle {
     static void Say(string s) => File.AppendAllText(State, DateTime.Now.ToString("HH:mm:ss ") + s + "\n");
     public static string Make(string which) {
         var path = which == "hut" ? "Assets/Alpspace/Hub/Hut.prefab" : AlpSlope.All.First(s => s.Key == which).Prefab; if (which != "hut" && AlpSlope.Now.Key != which) return "AlpSlope.Use that mountain first"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
-        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else if (which != "thaw") AlpLight.Finish(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
+        if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else if (which != "thaw") Relight(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }
+    // the city has far houses of its own that take the near ones' light: CityBuild.Finish does both. It is joined in by tools/city.sh, so it is looked for by name
+    static void Relight() { var own = AlpSlope.Now.Id == "whiteout_city" ? "CityBuild" : null; if (own == null) { AlpLight.Finish(); return; } var t = typeof(AlpBundle).Assembly.GetType(own) ?? throw new Exception("make this bundle with output/CityAll.cs"); t.GetMethod("Finish").Invoke(null, null); }
     static async void Run(string which, GameObject prefab, string path) {
         EditorApplication.LockReloadAssemblies(); // the platform change wants a script reload; this has to outlive it
         try {
