@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Terrain_01
-  m_Shader: {fileID: 4800000, guid: 56780d95f63c28f4c8fd05297fd44e49, type: 3}
+  m_Shader: {fileID: 4800000, guid: 566d6f262b8d88944aebc46f6f6ec4a4, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,12 +27,18 @@ Material:
         m_Texture: {fileID: 2800000, guid: 6a46e67867c72754cbc655589ab30a1e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Glow:
+        m_Texture: {fileID: 2800000, guid: 2858a78bbf1405843a5c7e1d3e86e3a6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: c0b84eeebd619a34e9fb207db8323494, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
-    m_Colors: []
+    m_Floats:
+    - _Own: 0
+    m_Colors:
+    - _GlowAt: {r: 44, g: 1512, b: 116, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
