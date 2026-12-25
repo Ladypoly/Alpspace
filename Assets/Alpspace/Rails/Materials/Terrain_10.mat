@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Terrain_10
-  m_Shader: {fileID: 4800000, guid: 56780d95f63c28f4c8fd05297fd44e49, type: 3}
+  m_Shader: {fileID: 4800000, guid: cc0ba2587ca4f524bb17585c0e698bc2, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

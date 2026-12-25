@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Basalt
-  m_Shader: {fileID: 4800000, guid: a1fdb9ed30498074f9c939c6d796d249, type: 3}
+  m_Shader: {fileID: 4800000, guid: 6fe4f1ea9e18e074baf5992fb3618a22, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 2800000, guid: 6a46e67867c72754cbc655589ab30a1e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 148d257588a72e7439e835075a4e9b2f, type: 3}
         m_Scale: {x: 1, y: 1}
