@@ -63,7 +63,7 @@ public static partial class RideBuild {
     const string Crumbs = "Assets/Alpspace/Village/Crumbs.png", TiltMap = "Assets/Alpspace/Village/Tilt.png";
     // by where a mountain stands, in steps of 3 km: the end of its names in the scene and in Alpspace/Track
     static string Letter(Slope s) => new Dictionary<int, string> { [0] = "", [1] = "E", [-1] = "T", [2] = "C", [-2] = "R", [3] = "W", [-3] = "A" }[Mathf.RoundToInt(s.At.x / 3000)];
-    static Dictionary<string, float[]> Medals => new() { ["village"] = MedalSeconds, ["ember"] = EmberSeconds, ["whiteout_city"] = new[] { 55f, 75f, 100f } }; // as in page/src/tricks.ts, best first
+    static Dictionary<string, float[]> Medals => new() { ["village"] = MedalSeconds, ["ember"] = EmberSeconds, ["whiteout_city"] = new[] { 55f, 75f, 100f }, ["runaway_express"] = new[] { 62f, 78f, 100f }, ["frozen_wave"] = new[] { 60f, 74f, 92f }, ["black_abyss"] = new[] { 60f, 74f, 92f } }; // as in page/src/tricks.ts, best first
     static IEnumerable<Slope> Races => AlpSlope.All.Where(s => !s.Free);
     static Material Grooves(string n, float two, Dictionary<Slope, Vector4> areas) { var m = Mat(n, "Track", new[] { ("_Noise", "Assets/Alpspace/Village/Clouds.png"), ("_Crumbs", Crumbs) }.Concat(areas.Keys.Select(s => ("_Tilt" + Letter(s), s.Dir + "Tilt.png"))).ToArray()); foreach (var (s, a) in areas) m.SetVector("_Area" + Letter(s), a); m.SetFloat("_Twin", two); return m; }
     // the track shader reads red and green at full size only: two channels, no smaller copies, a fifth of the download
@@ -77,8 +77,11 @@ public static partial class RideBuild {
         Physics.SyncTransforms(); bool open = at.Free, town = at.Id == "whiteout_city"; var parts = AlpSlope.Root(at).transform.Find(open ? "Solid" : "Terrain").GetComponentsInChildren<MeshCollider>(); var b = parts[0].bounds; foreach (var p in parts) b.Encapsulate(p.bounds);
         if (open) b = new Bounds(new Vector3(Hub.x + at.At.x, b.center.y, Hub.z + 2130), new Vector3(1584, b.size.y, 4356)); /* only where anyone rides, three metres a point */ float per = open ? 3 : 1;
         int w = Mathf.Min(1024, Mathf.CeilToInt(b.size.x / per / 4) * 4), h = Mathf.Min(2048, Mathf.CeilToInt(b.size.z / per / 4) * 4); var px = new Color32[w * h];
+        // wagons, bridges and the ship are ridden too, but never what hangs over them: only within two metres of the deck's own line
+        var decks = (JObject.Parse(File.ReadAllText(at.Dir + "course.json"))["decks"] ?? new JArray()).SelectMany(d => d["points"].Select(q => (p: Hub + at.At + P(q), half: (float)d["half"] + 1))).ToArray();
+        bool Deck(Vector3 q) => decks.Any(d => Mathf.Abs(q.z - d.p.z) < 9 && Mathf.Abs(q.x - d.p.x) < d.half && Mathf.Abs(q.y - d.p.y) < 5);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            var n = Vector3.up; float top = float.MinValue; foreach (var q in Physics.RaycastAll(new Vector3(b.min.x + (x + .5f) / w * b.size.x, b.max.y + 5, b.min.z + (y + .5f) / h * b.size.z), Vector3.down, b.size.y + 10, RideGraph.Ground)) if (q.point.y > top && (q.collider.name.StartsWith("Terrain") || (town && q.normal.y > .6f))) /* in the city its roofs are ridden too */ { top = q.point.y; n = q.normal; }
+            var n = Vector3.up; float top = float.MinValue; foreach (var q in Physics.RaycastAll(new Vector3(b.min.x + (x + .5f) / w * b.size.x, b.max.y + 5, b.min.z + (y + .5f) / h * b.size.z), Vector3.down, b.size.y + 10, RideGraph.Ground)) if (q.point.y > top && (q.collider.name.StartsWith("Terrain") || (q.normal.y > .6f && (town || Deck(q.point))))) /* in the city every roof is ridden */ { top = q.point.y; n = q.normal; }
             px[y * w + x] = new Color(n.x * .5f + .5f, n.z * .5f + .5f, 0, 1);
         }
         var t = new Texture2D(w, h, TextureFormat.RGBA32, false, true); t.SetPixels32(px); File.WriteAllBytes(map, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); AssetDatabase.ImportAsset(map); AlpBuild.Tex(map, 2048, false, false, TextureWrapMode.Clamp, 4); TiltSmall(map);

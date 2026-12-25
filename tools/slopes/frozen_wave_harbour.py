@@ -257,7 +257,7 @@ def smack(z, u, yaw, pitch, roll, tint, L=11.0, mast_=True, lit=True, sail_=None
 
 
 for z, u, yaw, pt_, rl, tint, L, s_ in ((F_ + 26, -35.5, 6, -3, 5, NAVY, 11, None), (F_ + 41, -34.5, -8, 2, -7, OCHRE, 10, 1), (F_ + 62, -34, 14, -2, 9, RUST, 11.5, None), (F_ + 30, 35, -10, 4, -6, RUST, 11, 1), (F_ + 50, 35.5, 5, -3, 8, MOSS, 10, None),
-                                        (F_ + 82, -17, 72, 5, 13, NAVY, 11, 1), (1466, -38, 38, -10, 20, MOSS, 10, None), (1534, 37, -30, 9, -19, OCHRE, 10, None)):
+                                        (F_ + 82, -35, 24, 5, 13, NAVY, 11, 1), (1466, -38, 38, -10, 20, MOSS, 10, None), (1534, 37, -30, 9, -19, OCHRE, 10, None)):
     smack(z, u, yaw, pt_, rl, tint, L, True, z > F_, s_)
 rowboat(F_ + 20, -29, 30, 0, 4, OCHRE), rowboat(F_ + 60, 28.5, -40, 0, -5, NAVY)
 # a crane on the right quay

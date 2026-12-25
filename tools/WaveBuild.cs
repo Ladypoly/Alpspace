@@ -40,6 +40,8 @@ public static class WaveBuild {
     }
     // the page waits for this name before it takes anyone there; the other one belongs to the Village Run
     static void Mark(Transform w) { var old = w.Find("AL_SlopeHere"); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); AlpBuild.Here(w, AlpSlope.Now.Marker); }
+    // the light on everything, after a bake or when the workshop was opened again
+    public static string Finish() { Open(); var log = AlpLight.Finish(); return log + "; " + Dress(); }
     // after AlpLight.Finish: the lowest versions take the same light sheets
     public static string Dress() {
         Open(); var world = AlpSlope.Root(AlpSlope.Now); var w = world.transform; int n = 0; if (PrefabUtility.IsPartOfPrefabInstance(world)) PrefabUtility.UnpackPrefabInstance(world, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
@@ -141,13 +143,13 @@ public static class WaveBuild {
     }
     // packs the mountain for the platform Unity is set to, only to weigh it: output/wave/bundle, nothing the page loads
     public static string Pack() {
-        var o = "output/wave/bundle"; Directory.CreateDirectory(o); var b = new AssetBundleBuild { assetBundleName = "frozen_wave_weight", assetNames = new[] { AlpSlope.Drafts.Concat(AlpSlope.All).First(q => q.Id == "frozen_wave").Prefab } };
+        var o = "output/wave/bundle"; Directory.CreateDirectory(o); var b = new AssetBundleBuild { assetBundleName = "frozen_wave_weight", assetNames = new[] { AlpSlope.All.First(q => q.Id == "frozen_wave").Prefab } };
         var m = BuildPipeline.BuildAssetBundles(o, new[] { b }, BuildAssetBundleOptions.ForceRebuildAssetBundle, EditorUserBuildSettings.activeBuildTarget); return m ? EditorUserBuildSettings.activeBuildTarget + " " + (new FileInfo(o + "/frozen_wave_weight").Length / 1048576f).ToString("0.0", C) + " MB packed" : "failed, see the log";
     }
     // what the bundle has to carry, as the platform it is set to stores it
     public static string Weight() {
         var size = typeof(Editor).Assembly.GetType("UnityEditor.TextureUtil").GetMethod("GetStorageMemorySizeLong", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new[] { typeof(Texture) }, null); var s = EditorUserBuildSettings.activeBuildTarget + "\n"; double all = 0, mesh = 0;
-        foreach (var d in AssetDatabase.GetDependencies(AlpSlope.Drafts.Concat(AlpSlope.All).First(q => q.Id == "frozen_wave").Prefab, true).OrderBy(q => q)) foreach (var o in AssetDatabase.LoadAllAssetsAtPath(d)) { if (o is Texture t) { double m = (long)size.Invoke(null, new object[] { t }) / 1048576.0; all += m; if (m > .6) s += $"{Path.GetFileName(d)} {t.width}x{t.height} {(t is Texture2D q ? q.format.ToString() : "")} {m:0.0} MB\n"; } if (o is Mesh k) { double m = k.vertexCount * (double)Enumerable.Range(0, k.vertexBufferCount).Sum(b => k.GetVertexBufferStride(b)); for (int i = 0; i < k.subMeshCount; i++) m += k.GetIndexCount(i) * (k.indexFormat == IndexFormat.UInt16 ? 2 : 4); mesh += m / 1048576.0; } }
+        foreach (var d in AssetDatabase.GetDependencies(AlpSlope.All.First(q => q.Id == "frozen_wave").Prefab, true).OrderBy(q => q)) foreach (var o in AssetDatabase.LoadAllAssetsAtPath(d)) { if (o is Texture t) { double m = (long)size.Invoke(null, new object[] { t }) / 1048576.0; all += m; if (m > .6) s += $"{Path.GetFileName(d)} {t.width}x{t.height} {(t is Texture2D q ? q.format.ToString() : "")} {m:0.0} MB\n"; } if (o is Mesh k) { double m = k.vertexCount * (double)Enumerable.Range(0, k.vertexBufferCount).Sum(b => k.GetVertexBufferStride(b)); for (int i = 0; i < k.subMeshCount; i++) m += k.GetIndexCount(i) * (k.indexFormat == IndexFormat.UInt16 ? 2 : 4); mesh += m / 1048576.0; } }
         return s + $"pictures {all:0.0} MB, meshes {mesh:0.0} MB, before packing";
     }
 }

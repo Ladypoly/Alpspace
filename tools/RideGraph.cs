@@ -272,7 +272,7 @@ public static class RideGraph {
                         g.Set("Boost", g.Pick(fire, g.Clamp(V("Boost") - dt * .30f, 0f, 1f), V("Boost")));
                         g.Set("Fire", g.Pick(fire, 1f, 0f)); var s3 = g.Pick(fire, s2 + dt * 6.5f * g.Clamp((V("Top") * 37f - s2) * .12f, 0f, 1f), s2); // a push that fades out towards 133 km/h
                         g.If(V("Hold") > .5f, () => { // held: roll up to the start line and stop on it; past it (the finish) run out softly
-                            var left = g.Let(g.Clamp((Line + -1250f - g.Get(pos, V3, "z")) * 1.1f, 0f, 4.2f)); g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), g.Mv(s0, left, dt * g.Pick(s0 > left, g.Pick(V("Soft") > 1.5f, 7f, 22f), 3f))));
+                            var left = g.Let(g.Clamp((Line + -1250f - g.Get(pos, V3, "z")) * 1.1f, 0f, 4.2f)); g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), g.Mv(s0, left, dt * g.Pick(s0 > left, g.Pick(V("Soft") > 1.5f, 7f, 26f + g.Clamp(s0 - 20f, 0f, 35f) * .6f), 3f))));
                         }, () => g.Set("Vel", g.VMul(g.Norm(g.Pick(s1 > .2f, v2, V("F"))), s3)));
                         // legs: a damped spring to standing height. Pulling down is no stronger than gravity and a half, so a lip still lets go
                         g.Set("Nv", g.Clamp(V("Nv") + g.Clamp(h * -170f - V("Nv") * 25f, -14f, 160f) * dt, -7f, 9f)); g.Set("Corr", g.VMul(hn, V("Nv")));
@@ -457,7 +457,9 @@ public static class RideGraph {
     // The table shows MapA turning into MapB, Map tells how far; picked again meanwhile, it hurries and then goes on to the newest choice
     public static ScriptGraphAsset SaveWorld(string path) {
         var g = new G(); foreach (var n in new[] { "Map", "MapA", "MapB", "MapTo", "Msg" }) { g.vars[n] = n == "Msg" ? "" : (object)0f; g.g.variables.Set(n, g.vars[n]); }
-        g.Hear("World:slope", w => { var v = g.Let(g.Pick(w > 2.5f, new X((object)0f), w)); /* the mountains after the third share the first one's golden day; their own skies come with them */ g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMood"), v); g.Put(null, typeof(RenderSettings), "ambientLight", g.Pick(v > 1.5f, new X((object)new Color(.66f, .74f, .86f)), g.Pick(v > .5f, new X((object)new Color(.52f, .36f, .42f)), new X((object)new Color(.62f, .66f, .82f))))); });
+        g.Hear("World:slope", w => { var v = g.Let(g.Pick(w > 2.5f, new X((object)0f), w)); /* the mountains after the third share the first one's golden day; their own skies come with them */ g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMood"), v);
+            g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_RailShift"), g.F(typeof(BS.SyncedClock), "Phase01", new[] { typeof(double) }, new X((object)3600.0)) * 3600f - g.Get(null, typeof(Time), "timeSinceLevelLoad")); // the trains run by the room's clock: everyone sees them in the same place
+             g.Put(null, typeof(RenderSettings), "ambientLight", g.Pick(v > 1.5f, new X((object)new Color(.66f, .74f, .86f)), g.Pick(v > .5f, new X((object)new Color(.52f, .36f, .42f)), new X((object)new Color(.62f, .66f, .82f))))); });
         g.Hear("Map:show", v => g.Set("MapTo", v));
         void Show(string name, string v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), g.V(v));
         g.Each<Update>(() => g.If(g.Abs(g.V("MapA") - g.V("MapB")) > .5f, () => {

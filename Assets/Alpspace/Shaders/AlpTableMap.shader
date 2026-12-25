@@ -19,7 +19,7 @@ SubShader {
         #pragma shader_feature_local _NAME
         #include "Alp.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); half4 _LightUp, _LightDown; float _TableMap, _TableA, _TableB;
-        #define MAPS 4
+        #define MAPS 7
         #define ROWS ((MAPS + 1) / 2)
         float2 Sheet(float2 uv, float k) { int n = (int)(k + .5); return (clamp(uv, .002, .998) + float2(n % 2, ROWS - 1 - n / 2)) / float2(2, ROWS); }
         struct In { float4 vertex : POSITION; float3 normal : NORMAL; float4 uv : TEXCOORD0; float4 b : TEXCOORD1; float4 c : TEXCOORD2; float4 d : TEXCOORD3; float4 e : TEXCOORD4; UNITY_VERTEX_INPUT_INSTANCE_ID }; // from uv.zw on: height and slope (x, z) on the second mountain, the third, and so on, one after the other

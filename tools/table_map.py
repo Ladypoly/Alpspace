@@ -26,8 +26,8 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Assets/Alpspace/Hub/Te
 WORK = ROOT / "output/hub/map"
 WORK.mkdir(parents=True, exist_ok=True)
 MR, N, S = 1.10, 560, 1024
-NAMES = ["VILLAGE RUN", "EMBER BOWL", "FIRST THAW", "WHITEOUT CITY"]  # in the order of the page's mountains
-RUNS = [RT.Run("City")]  # those after First Thaw
+NAMES = ["VILLAGE RUN", "EMBER BOWL", "FIRST THAW", "WHITEOUT CITY", "RUNAWAY EXPRESS", "FROZEN WAVE", "BLACK ABYSS"]  # in the order of the page's mountains
+RUNS = [RT.Run(n) for n in ("City", "Rails", "Wave", "Abyss")]  # those after First Thaw
 MAPS, HELD = len(NAMES), 7  # HELD: as many as the mesh has room for (Alpspace/TableMap)
 assert MAPS == 3 + len(RUNS) and re.search(r"#define MAPS (\d)", (ROOT / "Assets/Alpspace/Shaders/AlpTableMap.shader").read_text(encoding="utf-8"))[1] == str(MAPS)
 g = (np.arange(N) + .5) / N * 2 * MR - MR
@@ -71,7 +71,7 @@ for turn in range(60):
     e[inside] = err
     peaks = (e == ndi.maximum_filter(e, 9)) & (e > 0)
     j, i = np.nonzero(peaks)
-    o = np.argsort(-e[j, i])[: min(110, 4400 - len(P))]
+    o = np.argsort(-e[j, i])[: min(110, 5600 - len(P))]
     if not len(o):
         break
     P = np.concatenate([P, np.stack([g[i[o]], g[j[o]]], 1)])
@@ -103,8 +103,8 @@ uv = np.stack([P[:, 0] / (2 * MR) + .5, P[:, 1] / (2 * MR) + .5], 1)
 V = [corner([p[0], high[0][i], p[1]], lean[0][i], uv[i], [(high[k][i], lean[k][i][0], lean[k][i][2]) for k in range(1, MAPS)]) for i, p in enumerate(P)]
 F = [list(t) for t in tri]
 # the houses and the hut on the village's mountain; they sink into the others. Their colours stand in the picture's unused corners.
-SWATCH = {"wall": (.02, .02), "roof": (.05, .02), "flag": (.02, .05), "pole": (.05, .05)}
-COL = {"wall": (112, 74, 46), "roof": (236, 240, 248), "flag": (232, 40, 44), "pole": (190, 160, 96)}
+SWATCH = {"wall": (.02, .02), "roof": (.05, .02), "flag": (.02, .05), "pole": (.05, .05), "iron": (.08, .02), "red": (.08, .05), "hull": (.02, .08), "lit": (.05, .08)}
+COL = {"wall": (112, 74, 46), "roof": (236, 240, 248), "flag": (232, 40, 44), "pole": (190, 160, 96), "iron": (38, 48, 66), "red": (150, 34, 34), "hull": (84, 54, 36), "lit": (255, 196, 104)}
 
 
 def solid(corners, faces, colour, *low):
@@ -167,6 +167,42 @@ def block(m, there, wx, wz, w, l, turn, tall, kind):
     return 1
 
 
+def thing(m, there, wx, wz, yaw, corners, faces, colour, drop=.10):
+    """Something that lies on one mountain and sinks into the others: corners in metres, along its way (x), up and across, larger than life."""
+    x, y = (float(v) for v in m.spot(wx, wz))
+    a, k = np.radians(yaw), 1 / m.sc
+    way, off = np.array([np.cos(a), -np.sin(a)]), np.array([np.sin(a), np.cos(a)])
+    o = np.array([float(v) for v in m.spot(0, 0)])
+    turn = lambda p: np.array([float(v) for v in m.spot(*(way * p[0] + off * p[2]))]) - o  # noqa: E731
+    c = [(x + turn(p)[0], p[1] * k, y + turn(p)[1]) for p in corners]
+    foot = [float(at(h, x, y)) for h in H]
+    low = [f if q == there else min(f - drop, -.02) for q, f in enumerate(foot)]
+    mid = np.mean(c, 0)
+    for f in faces:
+        q = np.array([c[i] for i in f])
+        out = np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - mid) > 0
+        solid(c, [f if out else f[::-1]], colour, *low)
+
+
+def crate(x0, x1, y0, y1, wide, tip=1.0):
+    """A box, or with tip under 1 one that narrows towards its front."""
+    q = [(x0, -wide), (x1, -wide * tip), (x1, wide * tip), (x0, wide)]
+    return [(x, y, z) for y in (y0, y1) for x, z in q], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]
+
+
+for there, m in enumerate(RUNS, 3):
+    for x, z0, a, long, fast, _ in ((*t[:3], t[3] * 1.4, *t[4:]) for t in m.trains()):  # the engine ahead, its wagons with snow on their roofs behind
+        yaw, n = np.degrees(a), 4
+        thing(m, there, x, z0, yaw, *crate(long * .3, long * .5, 1, 13, 6), "iron")
+        thing(m, there, x, z0, yaw, *crate(long * .43, long * .46, 13, 19, 2), "iron")
+        for k in range(n):
+            e = long * (.27 - .2 * k)
+            thing(m, there, x, z0, yaw, *crate(e - long * .18, e, 2, 11, 5.5), "red" if fast else "wall")
+            thing(m, there, x, z0, yaw, *crate(e - long * .18, e, 11, 13, 6), "roof")
+    if m.name == "Wave":  # the ship the race goes through, bow down the slope
+        x, _ = np.array(next(d for d in m.course["decks"] if d["id"] == "ship_deck")["points"])[:, [0, 2]].mean(0)
+        for box, col in ((crate(-70, 40, -8, 20, 17), "hull"), (crate(40, 78, -8, 22, 17, .12), "hull"), (crate(-70, -44, 20, 36, 16), "hull"), (crate(-71.5, -70, 22, 33, 12), "lit"), (crate(-68, -46, 36, 38, 16), "roof"), (crate(-42, 40, 20, 21.5, 14), "roof"), (crate(-20, -17, 20, 84, 1.8), "pole"), (crate(20, 23, 20, 76, 1.8), "pole"), (crate(-19.5, -17.5, 58, 61, 20), "pole"), (crate(20.5, 22.5, 52, 55, 18), "pole")):
+            thing(m, there, float(x), 826.0, -90, *box, col, drop=.16)
 for there, m in enumerate(RUNS, 3):
     print(m.name, "houses on the table", sum(block(m, there, *q, k % 4) for k, q in enumerate(m.houses)))
 course = json.loads((ROOT / "Assets/Alpspace/Village/course.json").read_text(encoding="utf-8"))

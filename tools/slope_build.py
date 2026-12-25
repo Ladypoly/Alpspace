@@ -558,7 +558,7 @@ exec(compile((ROOT / "tools" / CFG["dress"]).read_text(encoding="utf-8"), CFG["d
 
 # the finish: chalets round a snow arena, boards along the run-out, strings of lamps, and a crowd of snowmen
 FX = float(vc.centre(vc.FINISH))
-for k, (z, u, L, W, up, yw) in enumerate(((vc.FINISH + 24, -45, 15, 10.5, 6.2, 68), (vc.FINISH + 24, 45, 17, 11, 6.6, -68), (vc.FINISH + 58, -41, 14, 10, 5.6, 40), (vc.FINISH + 58, 41, 15, 10, 6.0, -40), (vc.FINISH + 86, 0, 26, 13, 8.2, 90))) if CFG.get("chalets", True) else ():
+for k, (z, u, L, W, up, yw) in enumerate(((vc.FINISH + 24, -45, 15, 10.5, 6.2, 68), (vc.FINISH + 24, 45, 17, 11, 6.6, -68), (vc.FINISH + 58, -41, 14, 10, 5.6, 40), (vc.FINISH + 58, 41, 15, 10, 6.0, -40), (vc.FINISH + 101, 0, 26, 13, 8.2, 90))) if CFG.get("chalets", True) else ():
     chalet(("chalet", "hut", "farmhouse", "stadel", "farmhouse")[k], z, u, L, W, up, .34, yw, 0, seed=60 + k)
 for s in (-1, 1):
     for k in range(11):  # boards: chevrons and chequers, a dark back, a rail and snow on top
