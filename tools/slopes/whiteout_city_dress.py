@@ -1,540 +1,622 @@
-"""Whiteout City: towers up to their tenth floor in snow, roofs and a toppled tower to ride, an office, the metro, a broken highway, buried cars, the clock. Run by slope_build.py inside its own names; its trim sheet is city_trim.py's."""
+"""Whiteout City as it stands: streets of towers up to their tenth floor in snow, roofs and a toppled tower to ride, an office, the metro with its train, a broken highway, the clock plaza, the rescue camp.
+Run by slope_build.py inside its own names. The parts are whiteout_city_kit.py's, the pictures city_trim.py's."""
 exec(compile((ROOT / "tools/slope_caves.py").read_text(encoding="utf-8"), "slope_caves.py", "exec"))
 exec(compile((ROOT / "tools/slopes/wild_kit.py").read_text(encoding="utf-8"), "wild_kit.py", "exec"))
+exec(compile((ROOT / "tools/slopes/whiteout_city_kit.py").read_text(encoding="utf-8"), "whiteout_city_kit.py", "exec"))
 SR = vc.S
 g_ = np.random.default_rng(17)
-CON, DIRTY, STEEL = (.92, .92, .95), (.62, .62, .66), (.42, .43, .47)
-GLOW, REDL = (1.0, .92, .78), (1.0, .10, .06)
-BAND = dict(concrete=(0.0, 1.0), glass=(1.0, 2.0))  # the two house fronts: each 32 m long and two floors of 4 m high
-
-
-def pane(g, q, out, front, u0, u1, v0=0.0, v1=1.0, tint=(1, 1, 1)):
-    """A piece of house front. Corners: low left, low right, top right, top left; u in metres along the house, v 0 to 1 over two floors."""
-    q = np.asarray(q, float)
-    b = BAND[front][0]
-    V_ = lambda v: (b + .008 + v * .984) / 8
-    uv = [(u0 / 32, V_(v0)), (u1 / 32, V_(v0)), (u1 / 32, V_(v1)), (u0 / 32, V_(v1))]
-    if np.cross(q[1] - q[0], q[3] - q[0]) @ np.asarray(out, float) < 0:
-        q, uv = q[[1, 0, 3, 2]], [uv[1], uv[0], uv[3], uv[2]]
-    g.face(q, uv, tint)
-
-
-def clear(z, u, r):
-    """Is this spot off every way and every deck?"""
-    zz = np.arange(z - r - 6, z + r + 7, 4.0)
-    if min(np.abs(u - f(zz)).min() for f in WAYS) < r + 7:
-        return False
-    return not any(d["z0"] - r < z < d["z1"] + r and abs(u - float(d["u"](np.clip(z, d["z0"], d["z1"])))) < d["w"] + r + 2 for d in SR.DECKS)
-
-
-def block(z, u, L, W, top, yaw=0.0, front="concrete", lean=(0.0, 0.0), tint=(1, 1, 1), seed=0, roof=True, ledge=True):
-    """A house up to its waist in snow. L along the valley, W across, top: metres it stands out of the snow at its middle. lean: degrees forward and sideways."""
-    r = np.random.default_rng(seed + int(z * 7 + u))
-    x = float(vc.centre(z)) + u
-    o = np.array([x, gy(x, z), z])
-    a, b = math.radians(lean[0]), math.radians(lean[1])
-    R = rot_y(float(vc.yaw(z)) + yaw) @ np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]) @ np.array([[math.cos(b), math.sin(b), 0], [-math.sin(b), math.cos(b), 0], [0, 0, 1.0]])
-    P = lambda sx, y, sz: o + R @ np.array([sx * W / 2, y, sz * L / 2])
-    g, w = props[chunk(z)], walls[chunk(z)]
-    low = min(gy(*P(sx, 0, sz)[[0, 2]]) for sx in (-1, 1) for sz in (-1, 1)) - o[1] - 2.0
-    off = r.integers(0, 16) * 2.0
-    for (ax, az), (bx, bz), long in (((-1, -1), (1, -1), W), ((1, -1), (1, 1), L), ((1, 1), (-1, 1), W), ((-1, 1), (-1, -1), L)):
-        out = R @ np.array([(ax + bx) / 2.0, 0, (az + bz) / 2.0])
-        ground_ = min(gy(*P(ax, 0, az)[[0, 2]]), gy(*P(bx, 0, bz)[[0, 2]])) - o[1] - 1.5
-        y = top
-        while y > ground_:
-            pane(g, [P(ax, y - 8, az), P(bx, y - 8, bz), P(bx, y, bz), P(ax, y, az)], out, front, off, off + round(long / 2) * 2, tint=tint)
-            y -= 8
-        off += 6
-        turn_to(w, [P(ax, low, az), P(bx, low, bz), P(bx, top, bz), P(ax, top, az)], out, "stone")
-    turn_to(w, [P(-1, top, -1), P(1, top, -1), P(1, top, 1), P(-1, top, 1)], R[:, 1], "stone")
-    if ledge and front == "concrete":  # pillars at the corners and a band every four floors give the flat fronts some depth
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                g.beam(P(sx, low, sz), P(sx, top, sz), 1.1, 1.1, "roof", tuple(np.array(tint) * .9), up=R[:, 2], bevel=0)
-        for y in np.arange(top - 16, low + 4, -16):
-            for s in (-1, 1):
-                g.box(P(s, y, 0), (.7, .8, L + .9), "roof", tint, R, 0)
-                g.box(P(0, y, s), (W + .9, .8, .7), "roof", tint, R, 0)
-    elif ledge:
-        for k in range(1, int(W // 6)):  # steel fins
-            for s in (-1, 1):
-                g.beam(P(-1 + 2 * k / int(W // 6), max(low, top - 44), s), P(-1 + 2 * k / int(W // 6), top + 1.2, s), .3, .5, "steel", STEEL, up=R[:, 0], bevel=0)
-    for s in (-1, 1):  # parapet
-        g.box(P(s, top + .4, 0), (.8, 1.5, L + .9), "roof", CON, R, 0)
-        g.box(P(0, top + .4, s), (W + .9, 1.5, .8), "roof", CON, R, 0)
-    g.soft_slab(P(0, top - .1, 0), (W - .4, 1.5, L - .4), R, (4, 4), .1, seed=seed + int(z))
-    if roof:
-        k = r.integers(0, 4)
-        if k == 0:  # a water tank on legs
-            c = P(.3, top, .2)
-            for q in range(4):
-                e = R @ np.array([1.6 * (-1) ** q, 0, 1.6 * (1 if q > 1 else -1)])
-                g.beam(c + e, c + e + R[:, 1] * 3.4, .22, .22, "steel", STEEL, bevel=0)
-            g.lathe([(2.3, 3.2), (2.4, 3.4), (2.4, 7.0), (2.2, 7.1), (0, 8.7)], c, 12, "beam", (.7, .5, .4), R)
-            g.lathe([(2.5, 7.1), (2.3, 7.6), (0, 9.2)], c, 12, "snow", (1, 1, 1), R)
-        elif k == 1:  # plant room and air ducts
-            g.box(P(-.2, top + 2.0, -.15), (W * .42, 4.4, L * .36), "roof", DIRTY, R, 0)
-            g.soft_slab(P(-.2, top + 4.1, -.15), (W * .42 + .4, .9, L * .36 + .4), R, (3, 3), .3, seed=int(z))
-            g.tube([P(.5, top + 1.6, -.6), P(.5, top + 1.6, .55), P(.1, top + 1.6, .6)], .7, 7, "steel", (.6, .62, .66))
-        elif k == 2:  # a mast with its red lamp
-            for e in range(3):
-                q = R @ np.array([1.3 * math.cos(e * 2.09), 0, 1.3 * math.sin(e * 2.09)])
-                g.tube([P(0, top, 0) + q, P(0, top + 15, 0) + q * .15], .12, 4, "steel", REDL if e else WHT, cap=False)
-            c = P(0, top + 15.2, 0)
-            for s in (-1, 1):
-                shine(g, [c + R @ np.array(p) for p in ((-.4, 0, s * .3), (.4, 0, s * .3), (.4, .8, s * .3), (-.4, .8, s * .3))], R[:, 2] * s, REDL)
-    busy.append((x, z, max(L, W) * .62))
-    return P, R
-
-
-def ridden(d, front, tint=(1, 1, 1)):
-    """A house whose roof is ridden: drifted over at its upper end, standing free at its lower one."""
-    slab(d, .5, strip="snow", side="roof")
-    z0, z1 = d["z0"] + 2, d["z1"] - .5
-    n = max(2, int(round((z1 - z0) / 8)))
-    zz = np.linspace(z0, z1, n + 1)
-    e = lambda z, q, y: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * (d["w"] - .35), y, z])
-    top = lambda z: float(d["y"](z)) - .45
-    foot = lambda z, q: gy(float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], z) - 1.2
-    for a, b in zip(zz[:-1], zz[1:]):
-        for q in (-1, 1):
-            low = min(foot(a, q), foot(b, q))
-            k = 0
-            while max(top(a), top(b)) - k * 8 > low:
-                pane(props[chunk(a)], [e(a, q, top(a) - (k + 1) * 8), e(b, q, top(b) - (k + 1) * 8), e(b, q, top(b) - k * 8), e(a, q, top(a) - k * 8)], (q, 0, 0), front, a, a + 8, tint=tint)
-                k += 1
-            turn_to(walls[chunk(a)], [e(a, q, low), e(b, q, low), e(b, q, top(b)), e(a, q, top(a))], (q, 0, 0), "stone")
-    k = 0
-    while top(z1) - k * 8 > min(foot(z1, -1), foot(z1, 1)):
-        pane(props[chunk(z1)], [e(z1, -1, top(z1) - (k + 1) * 8), e(z1, 1, top(z1) - (k + 1) * 8), e(z1, 1, top(z1) - k * 8), e(z1, -1, top(z1) - k * 8)], (0, 0, 1), front, 0, round(d["w"]) * 2, tint=tint)
-        k += 1
-    turn_to(walls[chunk(z1)], [e(z1, -1, top(z1) - 12), e(z1, 1, top(z1) - 12), e(z1, 1, top(z1)), e(z1, -1, top(z1))], (0, 0, 1), "stone")
-    g = props[chunk((z0 + z1) / 2)]
-    for q in (-1, 1):  # a low parapet along the sides, none at the end: that is the jump
-        for a, b in zip(zz[:-1], zz[1:]):
-            if (a - z0) > 9:
-                g.beam(e(a, q, top(a) + .55), e(b, q, top(b) + .55), .6, .9, "roof", CON, bevel=0)
-    for q in np.linspace(-.8, .8, 5):  # a string of warning lamps on the edge shows where the roof ends
-        c = e(z1 + .1, q, top(z1) - .1)
-        shine(g, [c + p for p in ((-.35, -.35, .15), (.35, -.35, .15), (.35, .1, .15), (-.35, .1, .15))], (0, 0, 1), REDL)
-        shine(g, [c + p for p in ((-.3, .52, -.3), (.3, .52, -.3), (.3, .52, .1), (-.3, .52, .1))], (0, 1, 0), REDL)
-    for z in zz:
-        busy.append((float(vc.centre(z)) + float(d["u"](z)), z, d["w"] + 4))
-
-
-# ---- what is ridden --------------------------------------------------------------
 deck = {d["id"]: d for d in SR.DECKS}
-for k, (n, front, tint) in enumerate((("roof_a", "concrete", (1, .93, .84)), ("roof_b", "glass", (1, 1, 1)), ("roof_c", "concrete", (.98, .72, .60)), ("roof_d", "concrete", (.86, .95, 1)), ("roof_e", "concrete", (1, .88, .66)))):
-    ridden(deck[n], front, tint)
-
-# the toppled tower lies on its back: its front is the road
-d = deck["tower"]
-e = lambda z, q, dy=0.0: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], float(d["y"](z)) + dy, z])
-zz = np.arange(d["z0"], d["z1"] + .1, 8.0)
-zz[-1] = d["z1"]
-for a, b in zip(zz[:-1], zz[1:]):
-    g, w = props[chunk(a)], walls[chunk(a)]
-    pane(g, [e(b, -1), e(b, 1), e(a, 1), e(a, -1)], (0, 1, 0), "glass", 0, 2 * d["w"], tint=(1.05, 1.05, 1.1))
-    turn_to(w, [e(a, -1), e(b, -1), e(b, 1), e(a, 1)], (0, 1, 0), "stone")
-    for q in (-1, 1):
-        for k in range(2):
-            pane(g, [e(b, q, -8 * k - 8), e(b, q, -8 * k), e(a, q, -8 * k), e(a, q, -8 * k - 8)][::-1], (q, 0, 0), "glass", 8 * k, 8 * k + 8)
-        turn_to(w, [e(a, q, -12), e(b, q, -12), e(b, q), e(a, q)], (q, 0, 0), "stone")
-        g.beam(e(a, q, .1), e(b, q, .1), .8, .8, "roof", CON, bevel=0)
-    g.beam(e(b, -1, -.28), e(b, 1, -.28), .5, .62, "roof", CON, bevel=0)
-for q, z, s in ((-.62, 850, 5), (.58, 864, 6), (-.5, 880, 5.5), (.66, 890, 4)):  # snow that has stayed on it
-    props[chunk(z)].soft_slab(e(z, q, -.12), (s, .42, s * 1.5), None, (4, 5), .5, seed=z)
-z1 = d["z1"]
-g = props[chunk(z1)]
-turn_to(g, [e(z1, -1, -11), e(z1, 1, -11), e(z1, 1), e(z1, -1)], (0, 0, 1), "roof", DIRTY)
-turn_to(walls[chunk(z1)], [e(z1, -1, -11), e(z1, 1, -11), e(z1, 1), e(z1, -1)], (0, 0, 1), "stone")
-for q in np.linspace(-.9, .9, 7):  # torn floors and bent iron
-    g.beam(e(z1, q, -1.2), e(z1, q, -1.2) + [0, 0, g_.uniform(.8, 2.4)], 1.6, .5, "roof", CON, bevel=0)
-    for k in range(2):
-        c = e(z1, q + g_.uniform(-.08, .08), -g_.uniform(1, 5))
-        g.tube([c, c + [g_.uniform(-.4, .4), g_.uniform(-.2, .5), 1.4], c + [g_.uniform(-1, 1), g_.uniform(-.9, 1.1), 2.6]], .07, 4, "steel", (.45, .24, .16), cap=False)
-for z in zz:
-    busy.append((float(vc.centre(z)) + float(d["u"](z)), z, 14))
-
-# the broken highway
-d = deck["highway"]
-slab(d, 1.5, strip="snow", side="roof", edge=(.9, .9, .92))
-e = lambda z, q, dy=0.0: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], float(d["y"](z)) + dy, z])
-for z in np.arange(d["z0"] + 26, d["z1"], 6.0):
-    b = min(z + 6, d["z1"])
-    g = props[chunk(z)]
-    for q in (-1, 1):
-        g.beam(e(z, q, .45), e(b, q, .45), .45, 1.0, "roof", CON, bevel=0)
-        turn_to(walls[chunk(z)], [e(z, q, -.2), e(b, q, -.2), e(b, q, .95), e(z, q, .95)], (-q, 0, 0), "stone")
-for k, z in enumerate(np.arange(d["z0"] + 44, d["z1"], 26.0)):
-    c = e(z, 0, -1.5)
-    f = gy(c[0], z)
-    g = props[chunk(z)]
-    if c[1] - f > 1.5:
-        g.beam([c[0], f - 1, z], c - [0, 1.0, 0], 2.6, 1.6, "roof", CON, bevel=0)
-        g.beam(e(z, -.8, -2.1), e(z, .8, -2.1), 1.7, 1.3, "roof", CON, bevel=0)
-    s = -1 if k % 2 else 1  # lamp posts lean over the road
-    p = e(z + 6, s * 1.03, .4)
-    g.tube([p, p + [0, 7, 0], p + [-s * 1.2, 8.2, 0], p + [-s * 3.2, 8.4, 0]], [.16, .12, .1, .1], 6, "steel", STEEL)
-    h = p + [-s * 3.0, 8.28, 0]
-    shine(g, [h + [-.7, 0, -.25], h + [.7, 0, -.25], h + [.7, 0, .25], h + [-.7, 0, .25]], (0, -1, 0))
-    g.soft_slab(h + [0, .1, 0], (1.7, .25, .6), None, (3, 2), .05, seed=k)
-z = d["z1"]
-g = props[chunk(z)]
-for q in np.linspace(-.92, .92, 11):
-    c = e(z, q, -g_.uniform(.4, 1.2))
-    g.tube([c, c + [g_.uniform(-.3, .3), -.2, 1.2], c + [g_.uniform(-.7, .7), -g_.uniform(.5, 1.6), 2.3]], .07, 4, "steel", (.45, .24, .16), cap=False)
-zg = d["z0"] + 34  # the sign over the road
-for q in (-1.05, 1.05):
-    props[chunk(zg)].beam(e(zg, q, -1), e(zg, q, 9.4), .5, .5, "steel", STEEL, bevel=0)
-g = props[chunk(zg)]
-g.beam(e(zg, -1.1, 9.2), e(zg, 1.1, 9.2), .5, .7, "steel", STEEL, bevel=0)
-for a, b in ((-.9, -.08), (.08, .9)):
-    q = [e(zg, a, 6.4) - [0, 0, .4], e(zg, b, 6.4) - [0, 0, .4], e(zg, b, 9.6) - [0, 0, .4], e(zg, a, 9.6) - [0, 0, .4]]
-    turn_to(g, q, (0, 0, -1), "steel", (.05, .30, .62))
-    m = np.mean(q, 0) - [0, 0, .06]
-    for dx, dy, wx in ((-1.4, .7, 4.2), (-.6, -.1, 5.6)):
-        turn_to(g, [m + [dx - wx / 2, dy - .16, 0], m + [dx + wx / 2, dy - .16, 0], m + [dx + wx / 2, dy + .16, 0], m + [dx - wx / 2, dy + .16, 0]], (0, 0, -1), "steel", WHT)
-    g.soft_slab((q[2] + q[3]) / 2 + [0, 0, .2], (6.6, .35, .7), None, (4, 2), .1, seed=int(a * 9))
-
-
 road = {r["id"]: r for r in SR.roads}
-tube_hall(road["metro"], 950, 1130, 9.8, 8.6)
+way = {k: SR.way(k) for k in SR.WAYS}
+AT = lambda z, u, up=0.0: ground(z, u) + [0, up, 0]
+PAINT = ((.78, .10, .08), (.10, .28, .60), (.88, .88, .86), (1.0, .42, .02), (.10, .11, .13), (.18, .42, .30), (.52, .55, .60), (.30, .62, .70))
 
 
-def office(z0, z1, u, half=10.5, high=7.0, rise=26):
-    """A house the way goes through: two rows of pillars, ceilings that step down with the snow, desks thrown about, all windows gone."""
-    n = 3
-    zz = np.linspace(z0, z1, n + 1)
-    X0 = lambda z: float(vc.centre(z)) + u
-    top = gy(X0(z0), z0) + high + rise
-    W = half + 5.5
-    for k in range(n):
+def clear(z, u, r, ways=7.0):
+    """Is this spot off every way, every deck and the metro's trench?"""
+    zz = np.arange(z - r - 4, z + r + 5, 3.0)
+    if min(np.abs(u - f(zz)).min() for f in WAYS) < r + ways:
+        return False
+    if any(d["z0"] - r - 2 < z < d["z1"] + r + 4 and abs(u - float(d["u"](np.clip(z, d["z0"], d["z1"])))) < d["w"] + r + 3.4 for d in SR.DECKS) or any(c[0] - r < z < c[1] + r and abs(u - float(c[2](z))) < c[3] + r for c in CAVES):
+        return False
+    return not vc.in_cut(z, u, r)
+
+
+# ---- roofs to ride ---------------------------------------------------------------
+def snowdeck(d, flank, thick=.0, step=2.6):
+    """The snow a board runs on: smooth, a little higher at its edges, and what slumps down beside it to the height flank(z, side) gives."""
+    zz = np.linspace(d["z0"], d["z1"], int((d["z1"] - d["z0"]) / step) + 2)
+    e = lambda z, q: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], float(d["y"](z)) - d.get("crown", 0) * q * q + float(vc.S.deck_bank(d, q, z)), z])
+    cols, rows = (-1, -.93, -.80, -.5, 0, .5, .80, .93, 1), []
+    for z in zz:
+        r = [e(z, q) for q in cols]
+        for sg, end in ((-1, 0), (1, -1)):
+            y, out = flank(z, sg)
+            p = r[end if end == 0 else len(r) - 1]
+            y = min(y, p[1] - .02)
+            k = min(out, .25 + .9 * (p[1] - y))
+            a, b = p + [sg * k * .35, (y - p[1]) * .42, 0], p + [sg * k, y - p[1], 0]
+            r = [b, a] + r if sg < 0 else r + [a, b]
+        rows.append(r)
+    foot = [np.array([p[0], min(gy(p[0], zz[0] - 2.4) - .18, p[1]), zz[0] - 2.4]) for p in rows[0]]  # it starts under the snow
+    rows[0] = [np.array([p[0], min(p[1], gy(p[0], p[2]) + .16), p[2]]) for p in rows[0]]
+    rows, zz = [foot] + rows, np.concatenate([[zz[0] - 2.4], zz])
+    for i in range(len(zz) - 1):
+        g, w = props[chunk(zz[i])], walls[chunk(zz[i])]
+        sh = sheets_.setdefault((d["id"], chunk(zz[i])), g.chart())
+        for k in range(len(rows[0]) - 1):
+            q = [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]]
+            snowy(g, q, (0, 1, 0), sh, [(p[0], p[2]) for p in q], mass=True)
+            turn_to(w, q, (0, 1, 0), "stone")
+    return e
+
+
+sheets_ = {}
+
+
+def ridden(d, style, tint, trim=CON, seed=0, things=()):
+    """A terrace of three houses stepping down the hill, their roofs drifted into one ramp. Riders leave it over the last cornice."""
+    B_ = d["w"] + 2.9
+    zz = np.linspace(d["z0"] + 5, d["z1"] - .4, 4)
+    tops, H = [], []
+    fl = BAY[style][1]
+    for k in range(3):
         a, b = zz[k], zz[k + 1]
-        g, s = props[chunk(a)], walls[chunk(a)]
+        zm = (a + b) / 2
+        xa, xb = [float(vc.centre(z)) + float(d["u"](z)) for z in (a, b)]
+        yaw = math.degrees(math.atan2(xb - xa, b - a))
+        top = min(float(d["y"](z)) for z in np.linspace(max(a - 1.3, d["z0"]), min(b + 1.3, d["z1"]), 9)) - .62  # under the ramp all along, its cornices too
+        s = House(zm, 0, yaw, (0, 0), seed + k, True, None, (xa + xb) / 2)
+        plan, t = rect(2 * B_, b - a + .05), top - s.y
+        tn = tuple(np.array(tint) * (1, .90, 1.06)[k])
+        s.walls_(plan, None, t, style, tn, blank=())
+        cornice(s, plan, t - .55, .72, trim)
+        s.lid(plan, t - .02, .34, seed=k)
+        for sg in (-1, 1):  # low walls along both sides, a tall one with its chimney where two houses meet
+            E = [q for q in s.edges(plan) if q[3][0] * sg > .5][0]
+            s.slabbox(E[0], E[1], E[3], .2, E[2] - .2, t - .1, t + .62, -.42, -.06, "roof", trim, snow=.22)
+            if k:
+                s.g.box(s.P(sg * (B_ - .75), t + .7, -(b - a) / 2 + .1), (1.4, 2.2, .5), "stone", tn, s.R, .05)
+                s.chimney(sg * (B_ - .95), t + 1.4, -(b - a) / 2 + .1, 1.1, 1.3, 2, tn)
+        H.append((s, plan, t)), tops.append((a, b, top))
+        s.drift([q for q in plan], 1.5, 1.9)
+        for z in (a, zm, b):
+            busy.append((float(vc.centre(z)) + float(d["u"](z)), z, B_ + 1))
+
+    def flank(z, sg):
+        for a, b, t in tops:
+            if a <= z <= b + .5:
+                return t + .30, 2.3
+        x = float(vc.centre(z)) + float(d["u"](z)) + sg * (d["w"] + 1.0)
+        return gy(x, z) - .1, 3.0
+    e = snowdeck(d, flank)
+    s, plan, t = H[-1]
+    z1 = d["z1"]
+    for q in np.linspace(-.86, .86, 7):  # lamps along the last cornice: here the roof ends
+        c = e(z1 + .12, q) + [0, -.42, 0]
+        s.g.lathe([(.05, -.1), (.16, 0), (.16, .22), (.05, .34)], c, 7, "steel", DARK)
+        for n in ((0, 0, 1), (0, 0, -1), (0, 1, 0)):
+            n = np.array(n, float)
+            a, b = (np.array([1.0, 0, 0]), np.array([0, 0, 1.0]) if n[1] else np.array([0, 1.0, 0]))
+            m = c + [0, .11, 0] + n * (.17 if not n[1] else .24)
+            shine(s.g, [m - a * .10 - b * .07, m + a * .10 - b * .07, m + a * .10 + b * .07, m - a * .10 + b * .07], n, REDL)
+    for k, name, *more in things:
+        s, plan, t = H[k]
+        L = np.ptp([q[1] for q in plan])
+        if name == "tank":
+            s.tank(more[0] * (B_ + .2), t - .6, more[1] * L, 1.25, 2.6, 2.6)
+        elif name == "mast":
+            s.mast(more[0] * (B_ - 1.2), t, more[1] * L, 9, False)
+        elif name == "dish":
+            s.dish(more[0] * (B_ - 1.3), t + 1.3, more[1] * L, .8, 20 * more[0])
+        elif name == "escape":
+            E = s.edges(plan)
+            s.fire_escape(plan, [i for i, q in enumerate(E) if q[3][0] * more[0] > .5][0], t, style, .5)
+        elif name == "blade":
+            E = s.edges(plan)
+            s.blade(plan, [i for i, q in enumerate(E) if q[3][0] * more[0] > .5][0], .5, t - 7.2, more[1], 6.4)
+        elif name == "sign":
+            E = s.edges(plan)
+            s.fascia(plan, [i for i, q in enumerate(E) if q[3][1] > .5][0], .5, t - 3.6, more[0], 11)
+    return H
+
+
+ridden = tally("ridden", ridden)
+ridden(deck["roof_a"], BRICK, (.42, .13, .08), seed=11, things=((0, "tank", 1, .1), (1, "dish", -1, .1), (2, "escape", 1), (1, "blade", 1, "v_hotel"), (2, "sign", "bakery")))
+ridden(deck["roof_b"], STONE, (.80, .70, .54), seed=21, things=((0, "dish", 1, 0), (1, "tank", -1, .0), (2, "mast", 1, .1), (2, "sign", "records")))
+ridden(deck["roof_c"], BRICK, (.33, .15, .10), seed=31, things=((0, "tank", 1, .1), (2, "dish", -1, .1), (2, "sign", "noodle")))
+ridden(deck["roof_d"], LOFT, (.74, .70, .60), seed=41, things=((0, "dish", 1, .1), (1, "tank", 1, 0), (2, "sign", "cinema")))
+ridden(deck["roof_e"], STONE, (.72, .52, .40), seed=51, things=((0, "tank", 1, 0), (1, "dish", -1, 0), (2, "sign", "records")))
+
+
+# ---- the toppled tower ----------------------------------------------------------------
+def toppled(d):
+    """It fell down the valley and lies on its back: its glass front is the road, its rooms lie on their sides below."""
+    zz = np.linspace(d["z0"], d["z1"], 13)
+    e = lambda z, q, dy=0.0: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], float(d["y"](z)) + dy, z])
+    bank = lambda z, q: float(vc.S.deck_bank(d, q, z))
+    in_ = .80  # the glass between the swept-up edges
+    o = e(zz[0], 0)
+    for a, b in zip(zz[:-1], zz[1:]):
+        g, w = props[chunk(a)], walls[chunk(a)]
+        q = [e(a, -in_), e(b, -in_), e(b, in_), e(a, in_)]
+        up = unit(e(b, 0) - e(a, 0))
+        n = unit(np.cross(up, (1.0, 0, 0)) if np.cross(up, (1.0, 0, 0))[1] > 0 else np.cross((1.0, 0, 0), up))
+        run = np.linalg.norm(np.diff([e(z, 0) for z in zz[:int(np.argmin(np.abs(zz - a))) + 1]], axis=0), axis=1).sum()
+        front(g, q, n, up, e(a, 0), GLASSY, (.42, .50, .58), 0.0, (900 * 1.5, run + 144), 1.0, .8, True)
+        cols = (-1, -.96, -.88, -in_)
+        for sg in (-1, 1):  # snow the wind has laid along both edges
+            for c0, c1 in zip(cols[:-1], cols[1:]):
+                f = [e(a, c0 * sg, bank(a, c0 * sg)), e(b, c0 * sg, bank(b, c0 * sg)), e(b, c1 * sg, bank(b, c1 * sg) + (.03 if c1 == -in_ else 0)), e(a, c1 * sg, bank(a, c1 * sg) + (.03 if c1 == -in_ else 0))]
+                sh = sheets_.setdefault(("edge", sg, chunk(a)), g.chart())
+                snowy(g, f, (0, 1, 0), sh, [(p[0], p[2]) for p in f], mass=True)
+                turn_to(w, f, (0, 1, 0), "stone")
+        turn_to(w, q, (0, 1, 0), "stone")
+        for sg in (-1, 1):
+            side = [e(a, sg, bank(a, sg)), e(b, sg, bank(b, sg)), e(b, sg * 1.04, -.5), e(a, sg * 1.04, -.5)]
+            snowy(g, side, (sg, .3, 0), g.chart(), [(p[2], p[1]) for p in side])
+            low = [min(gy(p[0], p[2]), p[1] - 1) - 1.2 for p in (e(a, sg), e(b, sg))]
+            f = [e(a, sg) * [1, 0, 1] + [0, low[0], 0], e(b, sg) * [1, 0, 1] + [0, low[1], 0], e(b, sg, -.2), e(a, sg, -.2)]
+            front(g, f, (sg, 0, 0), up, e(a, sg), GLASSY, (.42, .50, .58), 0.1, (600, run + 144), 1.0, .6)
+            turn_to(w, f, (sg, 0, 0), "stone")
+            g.beam(e(a, sg * 1.01, -.25), e(b, sg * 1.01, -.25), .5, .5, "steel", (.62, .66, .70), bevel=0)
+    g, sh = props[chunk(zz[0])], props[chunk(zz[0])].chart()  # the snow runs out over its first panes
+    qs = np.linspace(-1, 1, 15)
+    lip = [[e(zz[0], q) * [1, 0, 0] + [0, y, z] for y, z in ((gy(e(zz[0], q)[0], zz[0] - 3.4) - .2, zz[0] - 3.4), (max(gy(e(zz[0], q)[0], zz[0]), e(zz[0], q, bank(zz[0], q))[1]) + .10, zz[0] - .2), (e(zz[0] + 1.6, q, bank(zz[0] + 1.6, q))[1] + .07, zz[0] + 1.6), (e(zz[0] + 3, q, bank(zz[0] + 3, q))[1] + .015, zz[0] + 2.6 + 1.5 * abs(math.sin(i * 1.9))))] for i, q in enumerate(qs)]
+    for r0, r1 in zip(lip[:-1], lip[1:]):
+        for k in range(3):
+            f = [r0[k], r1[k], r1[k + 1], r0[k + 1]]
+            snowy(g, f, (0, 1, 0), sh, [(p[0], p[2]) for p in f])
+    # steel ribs that still hold the glass
+    for z in np.arange(zz[0] + 9, zz[-1] - 1, 7.2):
+        g = props[chunk(z)]
+        for sg in (-1, 1):
+            g.beam(e(z, sg * in_, .01), e(z, sg * (in_ - .16), .01), .34, .10, "steel", (.62, .66, .70), bevel=0)
+    # its head: a crown of steel that now looks down the valley, the lift house, bent aerials
+    z1 = d["z1"]
+    g, w = props[chunk(z1)], walls[chunk(z1)]
+    U = unit(e(z1, 0) - e(z1 - 4, 0))
+    deep = 13.0
+    c = lambda q, y, out=0.0: e(z1, q, -y) + U * out
+    plain(g, [c(-1, 0), c(1, 0), c(1, deep), c(-1, deep)], (0, 0, 1), "roof", DIRTY, None, True)
+    turn_to(w, [c(-1, 0), c(1, 0), c(1, deep), c(-1, deep)], (0, 0, 1), "stone")
+    for a, b in (((-1.02, -.1), (1.02, -.1)), ((-1.02, 0), (-1.02, deep)), ((1.02, 0), (1.02, deep))):
+        g.beam(c(*a, .5), c(*b, .5), 1.3 if a[1] < 0 else .5, .45 if a[1] < 0 else 1.3, "steel", (.62, .66, .70), (0, 1, 0) if a[1] < 0 else (1, 0, 0), 0)
+    for q in np.linspace(-.9, .9, 7):
+        shine(g, [c(q - .02, -.22, 1.16), c(q + .02, -.22, 1.16), c(q + .02, .0, 1.16), c(q - .02, .0, 1.16)], (0, 0, 1), REDL)
+    for a, b, h, s in ((-.45, 5, 2.6, (5.5, 4.5)), (.42, 7, 1.8, (4, 3))):
+        g.box(c(a, b, h / 2), (s[0], s[1], h), "siding", (.62, .64, .68), frame(U), .06)
+        for k in range(4):
+            m = c(a, b, h + .02)
+            plain(g, [m + [-s[0] * .4, -1.2 + k * .7, 0], m + [s[0] * .4, -1.2 + k * .7, 0], m + [s[0] * .4, -.8 + k * .7, .12], m + [-s[0] * .4, -.8 + k * .7, .12]], (0, .3, 1), "steel", DARK)
+    for q, y in ((-.1, 3), (.12, 9), (.72, 4)):
+        p = c(q, y, 0)
+        g.tube([p, p + U * 3, p + U * 5 + [.5, -.7, 0], p + U * 6.4 + [1.4, -2.0, 0]], [.09, .07, .05, .03], 5, "steel", REDL)
+    lamp(z1 + 6, float(d["u"](z1)), 5, 20, 24, 2)
+    # where it broke off: floors torn open, bent iron, looking out of the snow at its foot
+    z0 = d["z0"]
+    for k in range(9):
+        q = -1.25 + k * .31
+        if abs(q) < 1.12:
+            continue
+        p = AT(z0 + g_.uniform(-3, 8), float(d["u"](z0)) + q * d["w"], .4)
+        g = props[chunk(p[2])]
+        F_ = frame((g_.uniform(-.4, .4), g_.uniform(-.2, .6), 1), (g_.uniform(-.5, .5), 1, 0))
+        g.box(p, (4.4, .45, 5), "roof", CON, F_, .05)
+        g.box(p + F_ @ np.array([0, .9, .6]), (3.8, .35, 4), "roof", DIRTY, F_, .05)
+        for j in range(5):
+            r0 = p + F_ @ np.array([-1.8 + j * .9, .1, 2.4])
+            g.tube([r0, r0 + F_ @ np.array([.1, .3, 1.2]), r0 + F_ @ np.array([.5, .9, 1.7])], .035, 3, "steel", RUST, cap=False)
+        cap(g, p + F_ @ np.array([0, 1.05, .4]), (3.8, .5, 3.6), F_, (4, 4), .15, seed=k)
+    for z in zz:
+        busy.append((float(vc.centre(z)) + float(d["u"](z)), z, 14))
+
+
+toppled = tally("toppled", toppled)
+toppled(deck["tower"])
+
+
+# ---- the broken highway ------------------------------------------------------------------
+def highway(d):
+    e = lambda z, q, dy=0.0: np.array([float(vc.centre(z)) + float(d["u"](z)) + q * d["w"], float(d["y"](z)) + dy, z])
+    snowdeck(d, lambda z, sg: (float(d["y"](z)) - .35, .22))
+    step = 5.2
+    zz = np.linspace(d["z0"] + 3, d["z1"], int((d["z1"] - d["z0"]) / step))
+    sec = [(-1.03, -.30), (-1.03, -.85), (-.62, -1.25), (-.46, -2.7), (.46, -2.7), (.62, -1.25), (1.03, -.85), (1.03, -.30)]  # a hollow box girder with two wings
+    for i, (a, b) in enumerate(zip(zz[:-1], zz[1:])):
+        g, w = props[chunk(a)], walls[chunk(a)]
+        for (q0, y0), (q1, y1) in zip(sec[:-1], sec[1:]):
+            f = [e(a, q0, y0), e(b, q0, y0), e(b, q1, y1), e(a, q1, y1)]
+            plain(g, f, ((y1 - y0) * d["w"] * -np.sign(q1 - q0 or -q0) if q0 == q1 else (q0 + q1), -1 if q0 != q1 else 0, 0), "roof", CON if q0 == q1 else tuple(np.array(CON) * .8), f[1] - f[0], True)
+        turn_to(w, [e(a, -1, -2), e(b, -1, -2), e(b, 1, -2), e(a, 1, -2)], (0, -1, 0), "stone")
+        for sg in (-1, 1):  # the parapet that keeps riders on
+            if float(d["y"](a)) - gy(e(a, sg)[0], a) < .6:
+                continue
+            hi = lambda z: max(1.55, float(vc.S.deck_bank(d, 1.0, z)) + .75)
+            prof = [(0, 0), (0, 1), (.16, 1), (.16, 0)]
+            f = lambda z, k: e(z, sg * 1.03) + [sg * (prof[k][0] - .16), hi(z) if prof[k][1] else -.3, 0]
+            for k, n in ((0, (-sg, 0, 0)), (1, (0, 1, 0)), (2, (sg, 0, 0))):
+                plain(g, [f(a, k), f(b, k), f(b, k + 1), f(a, k + 1)], n, "roof", CON, f(b, k) - f(a, k), k == 2)
+            q = [e(a, sg * 1.03, hi(a)) + [-sg * .20, 0, 0], e(b, sg * 1.03, hi(b)) + [-sg * .20, 0, 0], e(b, sg * 1.03, hi(b) + .23) + [-sg * .08, 0, 0], e(a, sg * 1.03, hi(a) + .23) + [-sg * .08, 0, 0]]
+            snowy(g, q, (-sg, 1, 0), g.chart(), [(p[2], p[1]) for p in q])
+            q = [q[3], q[2], e(b, sg * 1.03, hi(b) - .03) + [sg * .05, 0, 0], e(a, sg * 1.03, hi(a) - .03) + [sg * .05, 0, 0]]
+            snowy(g, q, (sg, 1, 0), g.chart(), [(p[2], p[1]) for p in q])
+            turn_to(w, [e(a, sg, -.2), e(b, sg, -.2), e(b, sg, 1.6), e(a, sg, 1.6)], (-sg, 0, 0), "stone")
+            for h in (.55, .95):  # reflector rail
+                g.beam(e(a, sg * .985, hi(a) - .75 + h * .5), e(b, sg * .985, hi(b) - .75 + h * .5), .05, .10, "steel", (.62, .64, .68), bevel=0)
+    for k, z in enumerate(np.arange(d["z0"] + 34, d["z1"] - 4, 24.0)):
+        c = e(z, 0, -2.6)
+        f, g = gy(c[0], z), props[chunk(z)]
+        if c[1] - f > .4:  # a pier with a hammer head
+            loft(g, (np.array([c[0], f - 1.5, z]), np.eye(3)[:, [0, 2, 1]] * [[1, 1, 1], [1, 1, 1], [1, 1, 1]]), [[(x * w_, y * 1.0, l) for x, y in ((-1, -.6), (-.7, -1), (.7, -1), (1, -.6), (1, .6), (.7, 1), (-.7, 1), (-1, .6))] for l, w_ in ((0, 1.7), (max(.6, c[1] - f - .6), 1.5), (c[1] - f + 1.5, 4.2))], "roof", None, CON)
+            busy.append((c[0], z, 3))
+        s = -1 if k % 2 else 1
+        p = e(z + 7, s * 1.02, 1.4)
+        lamp_post(z + 7, 0, -s, 7.5, (-s * 3, 0), base=p)
+    for z, s, name in ((d["z0"] + 58, -.52, "tenth"), (d["z0"] + 58, .52, "plaza")):  # signs over the road
+        g = props[chunk(z)]
+        w_, h_ = 8.2, 2.05
+        c = e(z, s, 7.2)
+        board(g, [c + [-w_ / 2, 0, -.14], c + [w_ / 2, 0, -.14], c + [w_ / 2, h_, -.14], c + [-w_ / 2, h_, -.14]], (0, 0, -1), name, .22)
+        plain(g, [c + [-w_ / 2, 0, .06], c + [w_ / 2, 0, .06], c + [w_ / 2, h_, .06], c + [-w_ / 2, h_, .06]], (0, 0, 1), "siding", (.55, .57, .60))
+        cap(g, c + [0, h_ - .02, -.04], (w_ + .2, .34, .5), None, (7, 2), .06, seed=int(s * 9))
+        if s < 0:
+            for q in (-1.06, 1.06):
+                g.tube([e(z, q, -.4), e(z, q, 9.7)], .17, 8, "steel", STEEL)
+            for y, o in ((7.6, .3), (8.8, .3), (7.6, .9), (8.8, .9)):
+                g.tube([e(z, -1.06, y) + [0, 0, o], e(z, 1.06, y) + [0, 0, o]], .07, 5, "steel", STEEL)
+            for q in np.linspace(-1, .92, 13):
+                g.tube([e(z, q, 7.6) + [0, 0, .3], e(z, q + .08, 8.8) + [0, 0, .3], e(z, q + .16, 7.6) + [0, 0, .3]], .035, 3, "steel", STEEL, cap=False)
+    for z0, L_, q0, half in ((d["z0"] + 24, 26, -.18, .40), (d["z0"] + 66, 34, .12, .46), (d["z0"] + 112, 30, -.10, .42), (d["z0"] + 152, 24, .05, .50)):
+        n = 34
+        rows = []
+        for k in range(n + 1):
+            t = k / n
+            z = z0 + L_ * t
+            w_ = half * math.sin(math.pi * (.003 + .994 * t)) ** .6 * (1 + .25 * math.sin(k * 2.3 + z0))
+            wl, wr = (w_ * (1 + .17 * math.sin(k * .9 + z0 + sg) + .11 * math.sin(k * 1.9 + sg * 2) + .05 * math.sin(k * 4.3)) for sg in (-1, 1))
+            m = q0 + .10 * math.sin(k * .5 + z0)
+            f = lambda q, o: e(z, q) + [0, float(vc.S.deck_bank(d, q, z)) - d.get("crown", 0) * q * q + o, 0]
+            rows.append((z, m - wl, m + wr, f(m - wl, .015), f(m, .02), f(m + wr, .015)))
+        for kk, (r0, r1) in enumerate(zip(rows[:-1], rows[1:])):
+            g = props[chunk(r0[0])]
+            for i in (3, 4):
+                plain(g, [r0[i], r0[i + 1], r1[i + 1], r1[i]], (0, 1, 0), "steel", (.20, .21, .25), r1[i] - r0[i])
+        for z in np.arange(z0 + 2, z0 + L_ - 4, 6.0):  # its lane lines
+            for q in (-.33, 0, .33):
+                a, b = np.interp(z + 1.4, [r_[0] for r_ in rows], [r_[1] for r_ in rows]), np.interp(z + 1.4, [r_[0] for r_ in rows], [r_[2] for r_ in rows])
+                if a + .05 < q < b - .05:
+                    y_ = lambda z, q: e(z, q) + [0, .05, 0]
+                    plain(props[chunk(z)], [y_(z, q - .009), y_(z, q + .009), y_(z + 2.8, q + .009), y_(z + 2.8, q - .009)], (0, 1, 0), "steel", (1.0, .50, .04) if q == 0 else (.85, .85, .82))
+    z = d["z1"]
+    g = props[chunk(z)]
+    end_ = [e(z, q, y) for q, y in sec]
+    plain(g, end_, (0, 0, 1), "roof", DIRTY)
+    for k in range(9):  # torn edge: lumps of road on bent iron
+        q = -.92 + k * .23
+        c = e(z, q, -.55)
+        g.box(c + [0, 0, g_.uniform(.1, .7)], (1.9, .5, g_.uniform(.8, 2.0)), "roof", DIRTY, frame((g_.uniform(-.2, .2), -g_.uniform(.05, .4), 1)), .05)
+        for j in (-.5, .4):
+            r0 = c + [j, 0, .8]
+            g.tube([r0, r0 + [g_.uniform(-.2, .2), -.2, 1.1], r0 + [g_.uniform(-.7, .7), -g_.uniform(.6, 1.6), 1.9]], .045, 3, "steel", RUST, cap=False)
+    # it goes on across the gap: a second piece lies in the snow further down
+    for z in np.arange(d["z0"], d["z1"], 8):
+        busy.append((float(vc.centre(z)) + float(d["u"](z)), z, 11))
+    for z, q, yaw, t, taxi in ((d["z0"] + 78, .74, 8, 3, True), (d["z0"] + 118, -.76, -12, 1, False), (d["z0"] + 150, .76, 175, 0, False)):
+        car(z, float(d["u"](z)) + q * d["w"], yaw, PAINT[t], .30, (-8, 0), taxi, up=float(d["y"](z)) + .1)
+
+
+highway = tally("highway", highway)
+highway(deck["highway"])
+
+
+# ---- the metro ------------------------------------------------------------------------
+def tiled(g, q, out, tint):
+    """Glazed tiles, a third of a metre each."""
+    q = np.asarray(q, float)
+    a, b = unit(q[1] - q[0]), unit(q[3] - q[0])
+    h = max((p - q[0]) @ b for p in q)
+    put(g, q, out, [(((p - q[0]) @ a + q[0][2]) / 5.3, (1 + .02 + .96 * np.clip((p - q[0]) @ b / max(h, 2.65), 0, 1)) / 8) for p in q], tint)
+
+
+def metro(r, z0, z1):
+    """A station under the snow: coffered vault, tiled walls, a platform on the right, a train standing on the left."""
+    zz = np.linspace(z0, z1, int((z1 - z0) / 5.0) + 1)
+    W, HH = 12.4, 8.4
+    flo = np.array([gy(float(vc.centre(z) + r["u"](z)), z) for z in zz])
+    flo = np.convolve(np.pad(flo, 2, "edge"), np.ones(5) / 5, "valid")
+    F = lambda z: float(np.interp(z, zz, flo))
+    X = lambda z: float(vc.centre(z) + r["u"](z))
+    # its section: skirting, tiles, a band of colour, tiles, then the vault
+    th = np.linspace(.0, np.pi, 11)
+    sec = [(-W, -1.0), (-W, 1.1), (-W, 2.5), (-W, 2.95), (-W, 3.6)] + [(-W * math.cos(t), 3.6 + (HH - 3.6) * math.sin(t)) for t in th[1:-1]] + [(W, 3.6), (W, 2.95), (W, 2.5), (W, 1.1), (W, -1.0)]
+    m = len(sec)
+    P = lambda i, k, o=0.0: np.array([X(zz[i]) + sec[k][0] * (1 + o / W), flo[i] + sec[k][1] + (o if 4 < k < m - 5 else 0), zz[i]])
+    stat = lambda z: z0 + 38 < z < z1 - 44  # the station proper; before and behind it the bare tunnel
+    for i in range(len(zz) - 1):
+        zc = (zz[i] + zz[i + 1]) / 2
+        g, w, S_ = props[chunk(zc)], walls[chunk(zc)], stat(zc)
+        c = np.array([X(zc), F(zc) + 3, zc])
+        for k in range(m - 1):
+            q = [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)]
+            mid = np.mean(q, 0)
+            into = (c - mid) * [1, 1, 0]
+            side = k < 4 or k >= m - 5
+            band = k in (2, m - 4)
+            tint = ((1.0, .44, .04) if band else (.86, .92, .95) if side else (.80, .82, .84)) if S_ else ((.52, .16, .10) if band else (.50, .50, .52))
+            if side:
+                tiled(g, q, into, tint) if S_ and not band else put(g, q, into, [((p[2] - z0) / 4 * 1.0, (5 + .02 + .96 * .5) / 8) for p in q], tint)
+            else:
+                if S_:
+                    tiled(g, q, into, (.88, .92, .94))
+                else:
+                    plain(g, q, into, "roof", tint, q[1] - q[0])
+                if S_ and 5 <= k <= m - 7:  # coffers: a frame round a sunk field that holds a lamp
+                    a0, a1, b1, b0 = [mid + (p - mid) * .70 + unit(-into) * .0 for p in q]
+                    N = unit(into)
+                    r_ = [mid + (p - mid) * .74 + N * .02 for p in q]
+                    d_ = [mid + (p - mid) * .60 + N * .02 for p in q]
+                    for j in range(4):
+                        plain(g, [r_[j], r_[(j + 1) % 4], d_[(j + 1) % 4], d_[j]], N, "roof", (.46, .50, .55))
+                    if k in (7, m - 9) or (k + i) % 4 == 0:
+                        l_ = [mid + (p - mid) * .34 + N * .03 for p in q]
+                        shine(g, l_, N, (.80, .92, 1.0))
+            turn_to(w, q, into, "stone")
+            o = [P(i, k, 1.6), P(i + 1, k, 1.6), P(i + 1, k + 1, 1.6), P(i, k + 1, 1.6)]
+            if min(np.array(o)[:, 1] - [gy(p[0], p[2]) for p in o]) > -2.5 and not side:  # its back, where it shows above the street
+                snowy(g, o, (mid - c) * [1, 1, 0] + [0, .4, 0], sheets_.setdefault(("hump", chunk(zc)), g.chart()), [(p[0], p[2]) for p in o])
+                turn_to(w, o, (0, 1, 0), "stone")
+        if i % (2 if S_ else 1) == 0:  # ribs
+            for k in range(4, m - 5):
+                g.beam(P(i, k, -.12), P(i, k + 1, -.12), .42 if S_ else .3, .34, "roof" if S_ else "steel", (.78, .81, .84) if S_ else (.40, .20, .14), up=(0, 0, 1), bevel=0)
+            for sg, k in ((-1, 0), (1, m - 1)):
+                x = X(zz[i]) + sg * (W - .22)
+                g.beam([x, flo[i] - 1, zz[i]], [x, flo[i] + 3.7, zz[i]], .5, .42, "roof" if S_ else "steel", (.78, .81, .84) if S_ else (.40, .20, .14), up=(0, 0, 1), bevel=0)
+        if not S_:
+            for sg in (-1, 1):  # tunnel lamps in cages, and cables on their brackets
+                a = np.array([X(zc) + sg * (W - .12), F(zc) + 2.7, zc])
+                shine(g, [a + [0, -.12, -.7], a + [0, -.12, .7], a + [0, .12, .7], a + [0, .12, -.7]], (-sg, 0, 0), (1.0, .80, .52))
+                for h in (1.5, 1.75, 2.0):
+                    g.beam([X(zz[i]) + sg * (W - .1), flo[i] + h, zz[i]], [X(zz[i + 1]) + sg * (W - .1), flo[i + 1] + h, zz[i + 1]], .09, .09, "steel", (.06, .06, .08), bevel=0)
+        if i % 4 == 2:
+            LAMPS.append([X(zc), F(zc) + (6.6 if S_ else 4.5), float(zc), 30 if S_ else 15, 30.25, 2])
+    # the platform: an edge with a yellow line, tiles, columns, benches, signs
+    a_, b_ = z0 + 40, z1 - 46
+    pz = np.arange(a_, b_ + .1, 5.0)
+    x_ = lambda z, o: X(z) + o
+    top = lambda z: F(z) + 1.35
+    for a, b in zip(pz[:-1], pz[1:]):
+        g, w = props[chunk(a)], walls[chunk(a)]
+        A = lambda z, o, h: np.array([x_(z, o), top(z) + h, z])
+        for o0, h0, o1, h1, n, st, t in ((7.5, -2.2, 7.5, 0, (-1, 0, 0), "roof", CON), (7.5, 0, 7.95, 0, (0, 1, 0), "steel", (1.0, .50, .03)), (7.95, 0, 12.4, 0, (0, 1, 0), "steel", (.62, .60, .57))):
+            q = [A(a, o0, h0), A(b, o0, h0), A(b, o1, h1), A(a, o1, h1)]
+            plain(g, q, n, st, t, q[1] - q[0])
+            turn_to(w, q, n, "stone")
+    for z, sg in ((pz[0], -1), (pz[-1], 1)):  # it ends in ramps of blown snow, nothing to run into
+        for k in range(1):
+            q = [[x_(z, 7.4), top(z) + .02, z], [x_(z, 12.4), top(z) + .02, z], [x_(z + sg * 7, 12.4), F(z + sg * 7) - .3, z + sg * 7], [x_(z + sg * 7, 7.0), F(z + sg * 7) - .3, z + sg * 7]]
+            g = props[chunk(z)]
+            snowy(g, q, (0, 1, 0), g.chart(), [(p[0], p[2]) for p in q])
+            turn_to(walls[chunk(z)], q, (0, 1, 0), "stone")
+            q = [q[0], q[3], [x_(z, 7.4), F(z) - 1, z]]
+            snowy(g, q, (-1, 0, 0), g.chart(), [(p[2], p[1]) for p in q])
+            turn_to(walls[chunk(z)], q, (-1, 0, 0), "stone")
+    for k, z in enumerate(pz[1:-1:2]):  # columns with a capital, clad in tiles
+        c, g = np.array([x_(z, 9.0), top(z), z]), props[chunk(z)]
+        g.lathe([(.44, 0), (.44, .22), (.34, .26), (.34, 3.1), (.44, 3.3), (.78, 3.9), (.80, 4.1)], c, 10, "steel", (.12, .36, .52) if k % 2 else (.86, .88, .88))
+        yv = F(z) + 3.6 + (HH - 3.6) * math.sqrt(max(0, 1 - (9.0 / W) ** 2))
+        g.lathe([(.30, 4.0), (.30, yv - top(z) + .6)], c, 8, "roof", CON)
+        walls[chunk(z)].lathe([(1.1, -.1), (.45, 1.9), (.45, 4)], c, 6, "stone")
+        g.lathe([(1.22, -.12), (.86, .30), (.58, .85), (.42, 1.45)], c, 8, "snow", SNOW1)  # what riders before threw against it
+        g.lathe([(.36, 2.05), (.37, 2.1), (.37, 2.5), (.36, 2.55)], c, 10, "steel", (1.0, .50, .03))
+        if k % 2 == 0:  # hanging sign with the line's mark
+            for s in (-1, 1):
+                q = [c + [a - 1.6, b + 2.55, s * .09] for a, b in ((-1.0, 0), (1.0, 0), (1.0, .5), (-1.0, .5))]
+                board(g, q if s < 0 else [q[1], q[0], q[3], q[2]], (0, 0, s), "oldtown", .7)
+            g.tube([c + [-2.4, 3.05, 0], c + [-2.4, 4.6, 0]], .03, 3, "steel", DARK, cap=False), g.tube([c + [-.8, 3.05, 0], c + [-.8, 4.2, 0]], .03, 3, "steel", DARK, cap=False)
+    for k, z in enumerate(np.arange(pz[0] + 5, pz[-1] - 2, 5.0)):  # posters and maps in lit frames, benches below
+        g = props[chunk(z)]
+        for sg in (1, -1):
+            x = X(z) + sg * (W - .06)
+            y, dx = (top(z) + .62 if sg > 0 else F(z) + 1.25), (X(z + 1.5) - X(z - 1.5)) / 3
+            Rb, x = frame((dx, 0, 1.0)), x - sg * .10
+            nm = ("fondue", "outside", "map", "cat", "soup", "mittens", "boards", "radio")[(k * 2 + (sg > 0)) % 8]
+            w_, h_ = (1.7, 1.7) if (k * 2 + (sg > 0)) % 8 < 4 else (3.4, 1.7)
+            if sg < 0:
+                y += 1.1
+            f = [np.array([x + a * dx, y + b, z + a]) for a, b in ((-w_ / 2, 0), (w_ / 2, 0), (w_ / 2, h_), (-w_ / 2, h_))]
+            f = f if sg < 0 else [f[1], f[0], f[3], f[2]]
+            board(g, f, (-sg, 0, 0), nm, .75)
+            for a, b, l, h in ((0, -.05, w_ + .2, .1), (0, h_ + .05, w_ + .2, .1), (-w_ / 2 - .05, h_ / 2, .1, h_), (w_ / 2 + .05, h_ / 2, .1, h_)):
+                g.box([x + a * dx - sg * .02, y + b, z + a], (.10, h, l), "steel", DARK, Rb, 0)
+        if k % 2:
+            c = np.array([X(z) + 11.6, top(z), z])
+            B_ = frame((0, top(z + 1) - top(z - 1), 2.0))
+            g.box(c + B_ @ np.array([0, .46, 0]), (.5, .07, 2.4), "steel", (.62, .30, .12), B_, .02), g.box(c + B_ @ np.array([.28, .85, 0]), (.06, .4, 2.4), "steel", (.62, .30, .12), B_, .02)
+            for s in (-.9, .9):
+                g.box(c + B_ @ np.array([0, .20, s]), (.44, .5, .08), "steel", DARK, B_, 0)
+    # the train on the left track: three cars, two of them lit; snow has blown in as far as its first door
+    for k in range(4):
+        z = a_ + 5 + k * 16.4
+        yaw = math.degrees(math.atan2(X(z + 7) - X(z - 7), 14))
+        fall = math.degrees(math.atan2(F(z + 7) - F(z - 7), 14))
+        tram(z, X(z) - float(vc.centre(z)) - 7.6, yaw, (.12, .36, .62), .55, (fall, 0), F(z), 15.6, True, (.88, .90, .90), True, False, False, 1.42, (.92, 1.0, 1.10))
+        if k in (1, 3):
+            LAMPS.append([X(z) - 5.4, F(z) + 2.2, z, 9, 12.5, 2])
+    # both mouths: a concrete portal, the line's sign over it, icicles
+    for i, s in ((0, -1), (len(zz) - 1, 1)):
+        g = props[chunk(zz[i])]
+        for k in range(3, m - 4):
+            g.beam(P(i, k, .5), P(i, k + 1, .5), 1.7, 1.5, "roof", CON, up=(0, 0, 1), bevel=0)
+        for k in (0, m - 2):
+            g.beam(P(i, k, .5), P(i, k + (3 if k == 0 else 1), .5) + [0, (3.0 if k else 0), 0], 1.7, 1.5, "roof", CON, up=(0, 0, 1), bevel=0)
+        for t in np.linspace(.25, .75, 15):
+            ln = g_.uniform(.4, 1.6)
+            a = np.array([X(zz[i]) - W * math.cos(t * np.pi), flo[i] + 3.6 + (HH - 3.6) * math.sin(t * np.pi) - .2, zz[i] + s * .85])
+            g.lathe([(0, -ln), (.05 + ln * .025, -ln * .45), (.09 + ln * .06, .35)], a, 5, "snow", ICICLE)
+        c = np.array([X(zz[i]), flo[i] + HH + 2.6, zz[i] + s * .9])
+        for q in (-1, 1):
+            f = [c + [a * -q, b, q * .16] for a, b in ((-4.4, -1.1), (4.4, -1.1), (4.4, 1.1), (-4.4, 1.1))]
+            board(g, f, (0, 0, q), "oldtown" if s < 0 else "plaza", .8)
+        g.beam(c + [-4.6, -1.2, 0], c + [4.6, -1.2, 0], .4, .2, "steel", DARK, bevel=0), g.beam(c + [-4.6, 1.2, 0], c + [4.6, 1.2, 0], .4, .2, "steel", DARK, bevel=0)
+        for a in (-3.4, 3.4):
+            g.tube([c + [a, -2.6, 0], c + [a, -1.1, 0]], .12, 5, "steel", DARK)
+        cap(g, c + [0, 1.25, 0], (9.0, .45, .7), None, (8, 2), .08, seed=i)
+    CAVES.append((z0, z1, r["u"], W + 1.4))
+
+
+metro = tally("metro", metro)
+metro(road["metro"], 994, 1170)
+
+
+# ---- the office --------------------------------------------------------------------------
+def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
+    """The street goes in through its front and out at its back: open floors between two rows of columns, desks thrown together by the snow, daylight through empty window frames."""
+    n = 3
+    zz, W, fl = np.linspace(z0, z1, n + 1), half + 5.0, BAY[GRID][1]
+    X0 = lambda z: float(vc.centre(z)) + u
+    s = House((z0 + z1) / 2, u, 0, (0, 0), 5, True)
+    base = gy(X0(z0), z0) + high
+    top, plan = base - s.y + storeys * fl, rect(2 * W, z1 - z0)
+    tint, inner = (.74, .70, .62), (.84, .86, .88)
+    big = rect(2 * W + 2.2, z1 - z0 + 2.2)
+    s.walls_(plan, base - s.y - .1, top, GRID, tint)
+    s.piers(plan, base - s.y, top + .4, GRID, .9, .7, tint, head=True)
+    for k in range(1, storeys):
+        s.ring(plan, [(0, top - k * fl - .3), (.55, top - k * fl - .3), (.55, top - k * fl + .3), (0, top - k * fl + .3)], "roof", tint)
+        s.ring(plan, [(.58, top - k * fl + .26), (.45, top - k * fl + .5), (0, top - k * fl + .62)], "snow")
+    cornice(s, plan, top, 1.0, CON)
+    parapet(s, plan, top + .8, .9, tint=tint)
+    s.lid(rect(2 * W - .9, z1 - z0 - .9), top + .8, 1.2, seed=4)
+    s.bill(-3, top + .8, -(z1 - z0) / 2 + 5, "soup", 15, 7.5, 0, 3)
+    s.plant(4, top + .8, 10, 12, 10, 3.4), s.mast(9, top + .8, 0, 13), s.tank(-9, top + .8, 12)
+    up_ = [i for i, e in enumerate(s.edges(plan)) if e[3][1] < -.5][0]
+    s.fascia(big, up_, .5, base - s.y + .8, "cinema", 15)
+    st_ = [i for i, e in enumerate(s.edges(plan)) if e[3][0] < -.5][0]
+    s.blade(plan, st_, .2, base - s.y + 3, "v_arcade", 9), s.blade(plan, st_, .8, base - s.y + 6, "v_bowl", 7.5)
+    for k in range(n):
+        a, b = float(zz[k]), float(zz[k + 1])
+        g, w = props[chunk(a)], walls[chunk(a)]
         y = gy(X0(a), a) + high
         p = lambda z, q, h: np.array([X0(z) + q, h, z])
-        turn_to(g, [p(a, -W, y), p(b, -W, y), p(b, W, y), p(a, W, y)], (0, -1, 0), "roof", CON)
-        turn_to(s, [p(a, -W, y), p(b, -W, y), p(b, W, y), p(a, W, y)], (0, -1, 0), "stone")
+        # ceiling: the slab, beams, and what is left of the hung tiles with their lights
+        f = [p(a, -W, y), p(b, -W, y), p(b, W, y), p(a, W, y)]
+        plain(g, f, (0, -1, 0), "roof", inner), turn_to(w, f, (0, -1, 0), "stone")
+        for z in np.linspace(a + 1, b - 1, 4):
+            g.beam(p(z, -W, y - .22), p(z, W, y - .22), .45, .5, "roof", inner, bevel=0)
+        for i in range(12):
+            for j in range(7):
+                if g_.random() < .42:
+                    continue
+                q0, z_ = -W + 2 + i * 2.35, a + 1.2 + j * 2.35
+                tilt = g_.uniform(-.7, 0) if g_.random() < .10 else 0
+                f = [p(z_, q0, y - .85), p(z_, q0 + 2.2, y - .85 + tilt), p(z_ + 2.2, q0 + 2.2, y - .85 + tilt), p(z_ + 2.2, q0, y - .85)]
+                if (i % 3 == 1 and j % 2) and not tilt:
+                    shine(g, [np.mean(f, 0) + (v - np.mean(f, 0)) * [.9, 1, .45] for v in f], (0, -1, 0), (1.0, .95, .84))
+                else:
+                    plain(g, f, (0, -1, 0), "steel", (.90, .89, .86))
+        g.tube([p(a, -half - 2.2, y - 1.0), p(b, -half - 2.2, y - 1.0)], .38, 8, "siding", (.70, .72, .74))
         for sg in (-1, 1):
-            low = min(gy(X0(a) + sg * W, a), gy(X0(b) + sg * W, b)) - 1.5
-            h = top
-            while h > low:
-                pane(g, [p(a, sg * W, h - 8), p(b, sg * W, h - 8), p(b, sg * W, h), p(a, sg * W, h)], (sg, 0, 0), "concrete", a, a + round(b - a), tint=(.93, .97, 1.0))
-                if h - 8 < y:
-                    pane(g, [p(a, sg * (W - .5), h - 8), p(b, sg * (W - .5), h - 8), p(b, sg * (W - .5), h), p(a, sg * (W - .5), h)], (-sg, 0, 0), "concrete", a, a + round(b - a), tint=(.55, .56, .60))
-                h -= 8
-            turn_to(s, [p(a, sg * W, low), p(b, sg * W, low), p(b, sg * W, top), p(a, sg * W, top)], (sg, 0, 0), "stone")
-            turn_to(s, [p(a, sg * (W - .6), low), p(b, sg * (W - .6), low), p(b, sg * (W - .6), top), p(a, sg * (W - .6), top)], (-sg, 0, 0), "stone")
-            for z in (a + 3, (a + b) / 2, b - 3):
-                f = gy(X0(z) + sg * half, z)
-                g.beam(p(z, sg * half, f - 1), p(z, sg * half, y), 1.0, 1.0, "roof", CON, bevel=0)
-                s.beam(p(z, sg * half, f - 1), p(z, sg * half, y), 1.0, 1.0, "stone", bevel=0)
-                q = p(z + 4, sg * half * .5, y - .12)
-                shine(g, [q + [-1.6, 0, -.4], q + [1.6, 0, -.4], q + [1.6, 0, .4], q + [-1.6, 0, .4]], (0, -1, 0))
-            LAMPS.append([X0(a + 6), y - 1.5, float(a + 6), 18, 26, 2])
-        if k < n - 1:  # the step down to the next ceiling, seen from inside
+            if base - y > .3:  # the storeys between this ceiling and the block above
+                f = [p(a, sg * W, y - .2), p(b, sg * W, y - .2), p(b, sg * W, base + .1), p(a, sg * W, base + .1)]
+                front(g, f, (sg, 0, 0), UPV, p(a, sg * W, base + storeys * fl), GRID, tint, .1, (0, fl * 50), 1.0), turn_to(w, f, (sg, 0, 0), "stone")
+            # outer wall: sill, piers and lintel round open bays; torn glass, snow on every sill
+            for j in range(3):
+                za, zb = a + (b - a) * j / 3, a + (b - a) * (j + 1) / 3
+                ga, gb = gy(X0(za) + sg * W, za), gy(X0(zb) + sg * W, zb)
+                sill = max(ga, gb) + .7
+                head = y - 1.1
+                for zc, wd in ((za, .55), (zb, .55)):
+                    g.box((p(zc, sg * W, 0) * [1, 0, 1]) + [0, (min(ga, gb) - 1 + y) / 2, 0], (.8, y - min(ga, gb) + 1, wd * 2), "roof", tint, None, 0)
+                g.box(p((za + zb) / 2, sg * W, (min(ga, gb) - 1 + sill) / 2), (.6, sill - min(ga, gb) + 1, zb - za), "roof", tint, None, 0)
+                g.box(p((za + zb) / 2, sg * W, (head + y) / 2 + .2), (.7, y - head + .4, zb - za), "roof", tint, None, 0)
+                cap(g, p((za + zb) / 2, sg * W, sill), (.95, .4, zb - za - 1.1), None, (2, 5), .1, seed=int(za + sg))
+                for fz in np.linspace(za + .6, zb - .6, 4)[1:-1]:
+                    g.beam(p(fz, sg * W, sill), p(fz, sg * W, head), .10, .10, "steel", DARK, (0, 0, 1), 0)
+                turn_to(w, [p(za, sg * W, min(ga, gb) - 1), p(zb, sg * W, min(ga, gb) - 1), p(zb, sg * W, y), p(za, sg * W, y)], (-sg, 0, 0), "stone")
+                turn_to(w, [p(za, sg * (W + .4), min(ga, gb) - 1), p(zb, sg * (W + .4), min(ga, gb) - 1), p(zb, sg * (W + .4), y), p(za, sg * (W + .4), y)], (sg, 0, 0), "stone")
+                # blown in through it: a tongue of snow
+                for face in (-1, 1):  # and as much on the other side of the wall: hollow banks a board runs up on
+                  sh = g.chart()
+                  gr = {}
+                  for i0, t in enumerate((0, .12, .42, 1.0)):
+                    for j0, v in enumerate(np.linspace(0, 1, 5)):
+                        x_ = sg * (W + face * (.35 + t * 5.0 * (.8 + .3 * math.sin(v * 3.1))))
+                        z_ = za + (zb - za) * v
+                        h_ = 2.7 * (1.0, .56, .18, 0)[i0] * (.86 + .2 * math.sin(v * math.pi + za))
+                        gr[i0, j0] = np.array([X0(z_) + x_, gy(X0(z_) + x_, z_) + (h_ if t < 1 else -.12), z_])
+                  for i0 in range(3):
+                    for j0 in range(4):
+                        q = [gr[i0, j0], gr[i0 + 1, j0], gr[i0 + 1, j0 + 1], gr[i0, j0 + 1]]
+                        snowy(g, q, (0, 1, 0), sh, [(v[0], v[2]) for v in q])
+                        turn_to(w, q, (0, 1, 0), "stone")
+            for z in (a + 2.5, (a + b) / 2, b - 2.5):  # columns
+                f0 = gy(X0(z) + sg * half, z)
+                c = p(z, sg * half, f0 - .6)
+                g.lathe([(.60, 0), (.56, y - f0 - .3), (.95, y - f0 + .2), (.95, y - f0 + .6)], c, 8, "roof", inner)
+                g.lathe([(.62, 2.6), (.62, 3.0)], c, 8, "steel", (1.0, .42, .04))
+                w.lathe([(.6, 0), (.6, y - f0 + .6)], c, 6, "stone")
+                prow(z - .5, u + sg * half, 1.0, 4.4, 1.9, seed=int(z))  # snow split on it: a board slides off to the side
+            LAMPS.append([X0(a + 7) + sg * 5, y - 1.6, float(a + 7), 24, 24.5, 2])
+        if k < n - 1:  # down to the next storey's ceiling
             y2 = gy(X0(b), b) + high
-            turn_to(g, [p(b, -W, y2), p(b, W, y2), p(b, W, y), p(b, -W, y)], (0, 0, -1), "roof", DIRTY)
-            turn_to(s, [p(b, -W, y2), p(b, W, y2), p(b, W, y), p(b, -W, y)], (0, 0, -1), "stone")
-    for z, sg, y in ((z0, -1, gy(X0(z0), z0) + high), (z1, 1, gy(X0(zz[-2]), zz[-2]) + high)):
+            f = [p(b, -W, y2), p(b, W, y2), p(b, W, y), p(b, -W, y)]
+            plain(g, f, (0, 0, -1), "roof", inner), turn_to(w, f, (0, 0, -1), "stone")
+            g.beam(p(b, -W, y2 - .1), p(b, W, y2 - .1), .9, .8, "roof", tint, bevel=0)
+            for q in (0,):  # exit lamp
+                board(g, [p(b, q + a_, y2 + .9 + b_) - [0, 0, .06] for a_, b_ in ((-1.7, 0), (1.7, 0), (1.7, .8), (-1.7, .8))], (0, 0, -1), "tenth", .9)
+        # what stood in the rooms, pushed to the sides
+        for j in range(5):
+            sg = -1 if j % 2 else 1
+            z, q = a + 1.8 + j * (b - a - 3) / 5, sg * g_.uniform(half + .7, W - 2.0)
+            c = p(z, q, gy(X0(z) + q, z) + g_.uniform(-.15, .2))
+            R = frame((g_.uniform(-.5, .5), g_.uniform(-.35, .2), 1), (g_.uniform(-.4, .4), 1, 0)) @ rot_y(90 * g_.integers(0, 4))
+            v = lambda x_, y_, z_: c + R @ np.array([x_, y_, z_], float)
+            if j % 3 < 2:  # a desk with its screen
+                g.box(v(0, .74, 0), (1.6, .06, .8), "steel", (.70, .46, .26), R, .02)
+                for e_ in (-1, 1):
+                    g.box(v(e_ * .72, .36, 0), (.06, .72, .7), "steel", (.52, .54, .58), R, 0)
+                g.box(v(.45, .42, .05), (.42, .56, .55), "steel", (.70, .71, .73), R, 0)
+                g.box(v(-.1, .82, .15), (.24, .04, .2), "steel", DARK, R, 0), g.box(v(-.1, 1.12, .18), (.72, .46, .05), "steel", DARK, R, 0)
+                shine(g, [v(-.1 + a_ * .33, 1.12 + b_ * .2, .15) for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))], -R[:, 2], (.35, .65, 1.0))
+                cap(g, v(.1, .77, 0), (1.3, .16, .6), R, (3, 2), .05, seed=j + k * 5)
+                o = c + [-sg * 1.5, 0, .4]
+                g.lathe([(.30, .04), (.05, .10), (.05, .42), (.24, .46), (.25, .54), (0, .55)], o, 7, "steel", DARK), g.box(o + [sg * -.2, .85, 0], (.08, .55, .46), "steel", (.75, .22, .10), None, .03)
+            else:  # shelves with files
+                g.box(v(0, 1.0, .2), (1.8, 2.0, .04), "steel", (.50, .52, .55), R, 0)
+                for h in range(5):
+                    g.box(v(0, .05 + h * .48, 0), (1.8, .04, .42), "steel", (.60, .62, .65), R, 0)
+                    if h < 4:
+                        x_ = -.85
+                        while x_ < .7:
+                            w_ = g_.uniform(.06, .22)
+                            tn_ = PAINT[g_.integers(0, 8)]
+                            for q_, n_ in (([(0, 0, -1), (1, 0, -1), (1, 1, -1), (0, 1, -1)], -R[:, 2]), ([(0, 1, -1), (1, 1, -1), (1, 1, 1), (0, 1, 1)], R[:, 1])):
+                                plain(g, [v(x_ + w_ * .9 * e0, .08 + e1 * .34 + h * .48, e2 * .14) for e0, e1, e2 in q_], n_, "steel", tn_)
+                            x_ += w_ + (0 if g_.random() < .8 else .25)
+                for e_ in (-1, 1):
+                    g.box(v(e_ * .9, 1.0, 0), (.04, 2.0, .44), "steel", (.50, .52, .55), R, 0)
+    for z, sg, y in ((z0, -1, gy(X0(z0), z0) + high), (z1, 1, gy(X0(zz[-2]), zz[-2]) + high)):  # the torn front and back
         g = props[chunk(z)]
-        h = top
-        while h > y + .5:
-            lo = max(h - 8, y)
-            pane(g, [np.array([X0(z) - W, lo, z]), np.array([X0(z) + W, lo, z]), np.array([X0(z) + W, h, z]), np.array([X0(z) - W, h, z])], (0, 0, sg), "concrete", 0, round(2 * W), v0=1 - (h - lo) / 8, tint=(.93, .97, 1.0))
-            h -= 8
-        turn_to(walls[chunk(z)], [[X0(z) - W, y, z], [X0(z) + W, y, z], [X0(z) + W, top, z], [X0(z) - W, top, z]], (0, 0, sg), "stone")
-        g.beam([X0(z) - W, y, z], [X0(z) + W, y, z], 1.4, 1.2, "roof", CON, bevel=0)
-        for q in np.arange(-W + 2, W - 1, 1.7):  # torn blinds and icicles over the way in
-            ln = g_.uniform(.4, 1.7)
-            g.lathe([(0, -ln), (.05 + ln * .025, -ln * .45), (.09 + ln * .06, .35)], np.array([X0(z) + q, y - .6, z + sg * .5]), 5, "snow", ICICLE)
-        if sg < 0:
-            c = np.array([X0(z), y + 3.4, z - .6])
-            for q in (-1, 1):  # two boards that say which way
-                show_cell(g, [c + [q * 7 - 3, -2.4, 0], c + [q * 7 + 3, -2.4, 0], c + [q * 7 + 3, 3.2, 0], c + [q * 7 - 3, 3.2, 0]], (0, 0, -1), 0)
-    zm = (z0 + z1) / 2
-    g = props[chunk(zm)]
-    roof_ = [[X0(z0) - W, top, z0], [X0(z1) - W, top, z1], [X0(z1) + W, top, z1], [X0(z0) + W, top, z0]]
-    turn_to(g, roof_, (0, 1, 0), "snow")
-    turn_to(walls[chunk(zm)], roof_, (0, 1, 0), "stone")
-    for k in range(9):  # desks and chairs along the walls
-        z, sg = z0 + 4 + k * (z1 - z0 - 8) / 9, (-1) ** k
-        c = np.array([X0(z) + sg * (half + 2.2), 0, z])
-        c[1] = gy(c[0], z) + .35
-        R = rot_y(g_.uniform(0, 360)) @ frame((g_.uniform(-.3, .3), g_.uniform(-.2, .2), 1))
-        g.box(c + [0, .4, 0], (1.7, .08, .8), "beam", (.9, .8, .7), R, 0)
-        for q in (-1, 1):
-            g.box(c + R @ np.array([q * .75, 0, 0]), (.06, .75, .7), "steel", STEEL, R, 0)
-    CAVES.append((z0, z1, line_u([(z0 - 60, u), (z1 + 60, u)]), W))
+        if sg > 0:
+            f = [[X0(z) - W, y, z], [X0(z) + W, y, z], [X0(z) + W, base + .1, z], [X0(z) - W, base + .1, z]]
+            front(g, f, (0, 0, 1), UPV, np.array([X0(z) - W, base + storeys * fl, z]), GRID, tint, .1, (0, fl * 50), round(2 * W / 4.2) * 4.2 / (2 * W)), turn_to(walls[chunk(z)], f, (0, 0, 1), "stone")
+        for k in range(13):
+            q = -W + 1 + k * (2 * W - 2) / 12
+            c = np.array([X0(z) + q, y, z])
+            g.box(c + [0, -g_.uniform(.1, .5), 0], (2.5, g_.uniform(.6, 1.5), .8), "roof", tint, frame((g_.uniform(-.1, .1), g_.uniform(-.15, .15), 1)), 0)
+            for j in range(2):
+                r0 = c + [g_.uniform(-1, 1), -.5, 0]
+                g.tube([r0, r0 + [g_.uniform(-.2, .2), -.5, sg * .5], r0 + [g_.uniform(-.5, .5), -g_.uniform(.8, 1.7), sg * 1.0]], .035, 3, "steel", RUST, cap=False)
+            ln = g_.uniform(.4, 1.8)
+            g.lathe([(0, -ln), (.05 + ln * .025, -ln * .45), (.09 + ln * .06, .35)], c + [g_.uniform(-.6, .6), -.7, sg * .3], 5, "snow", ICICLE)
+        for q in (-W, W):
+            g.box([X0(z) + q, (gy(X0(z) + q, z) - 1.5 + base) / 2, z], (1.5, base - gy(X0(z) + q, z) + 1.5, 1.5), "roof", tint, None, .08)
+    CAVES.append((z0, z1, line_u([(z0 - 60, u), (z1 + 60, u)]), W + .4))
     for z in np.arange(z0, z1 + 1, 8):
         busy.append((X0(z), z, W + 3))
 
 
-def show_cell(g, q, out, cell, tint=(1, 1, 1)):
-    show(g, q, out, cell, tint)
-
-
-office(384, 432, 33)
-
-# ---- the city round it ----------------------------------------------------------------
-tints = ((1, .95, .88), (.95, .76, .64), (.86, .93, 1), (1, .88, .70), (.82, .84, .88), (1, 1, 1))
-count = 0
-for sg in (-1, 1):
-    for row, (off, high, step) in enumerate(((13, (13, 34), 27), (44, (30, 62), 34), (84, (44, 92), 44))):
-        z = 318.0 + row * 9
-        while z < 1590:
-            L, W = g_.uniform(17, 25) + row * 3, g_.uniform(16, 23) + row * 3
-            u = sg * (float(vc.floor_w(z)) + off + g_.uniform(-3, 5) + W / 2 - 6)
-            if clear(z, u, max(L, W) * .55):
-                f = "glass" if g_.random() < (.3 if row == 0 else .5) else "concrete"
-                hit = g_.random() < (.34, .22, .10)[row]  # the avalanche pushed it: down the valley and off its feet
-                block(z, u, L, W, g_.uniform(*high), g_.uniform(-26, 26) if hit else g_.uniform(-14, 14), f, (g_.uniform(6, 15), g_.uniform(-3, 9) * sg) if hit else (g_.normal(0, 1.6), g_.normal(0, 1.8)), tints[g_.integers(0, 6)] if f == "concrete" else (1, 1, 1), seed=count, ledge=row < 2)
-                count += 1
-            z += L + step - 17 + g_.uniform(0, 8)
-# towers in the middle that part the ways, and two that lean over them
-for z, u, L, W, top, yaw, f, lean, t in ((412, -9.5, 15, 8, 0, 0, "glass", (0, 0), 0), (596, -4, 16, 9, 26, 3, "glass", (1, 2), 5), (872, 44, 24, 22, 62, 8, "glass", (3, 13), 5), (604, 52, 22, 20, 58, -6, "concrete", (-2, 14), 1), (1112, -54, 24, 20, 50, 6, "concrete", (0, -11), 3)):
-    if top:
-        block(z, u, L, W, top, yaw, f, lean, tints[t], seed=900 + int(z))
-
-# what the avalanche left: heaps of broken snow against the houses, thinning out down the valley
-lumps = 0
-for z in np.arange(300, 1560, 7.5):
-    for sg in (-1, 1):
-        if g_.random() > .85 - (z - 300) / 2400:
-            continue
-        u0 = sg * (float(vc.floor_w(z)) + g_.uniform(-2, 7))
-        for k in range(g_.integers(3, 7)):
-            zz, u = z + g_.normal(0, 3.2), u0 + g_.normal(0, 2.6)
-            if min(abs(u - float(f_(zz))) for f_ in WAYS) < 7 or float(vc.pit(float(vc.centre(zz)) + u, zz)) > .1 or vc.in_cut(zz, u, 3):
-                continue
-            x, r = float(vc.centre(zz)) + u, g_.uniform(.7, 2.1) * (1.5 if k == 0 else 1)
-            R = frame((g_.uniform(-1, 1), g_.uniform(-.5, .5), 1), (g_.uniform(-.5, .5), 1, 0))
-            props[chunk(zz)].box((x, gy(x, zz) + r * .12, zz), (r * g_.uniform(.9, 1.5), r, r * g_.uniform(.9, 1.6)), "snow", (.93, .96, 1.0), R, r * .22)
-            lumps += 1
-say("lumps", lumps)
-
-# the clock tower on the plaza
-def clock_tower(z, u, top=44, w=9.0, lean=(2, 5)):
-    x = float(vc.centre(z)) + u
-    o = np.array([x, gy(x, z) - 2, z])
-    a, b = math.radians(lean[0]), math.radians(lean[1])
-    R = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]) @ np.array([[math.cos(b), math.sin(b), 0], [-math.sin(b), math.cos(b), 0], [0, 0, 1.0]])
-    g = props[chunk(z)]
-    for s_, hw, y0, y1 in ((0, w, 0, top - 13), (1, w + 1.6, top - 13, top)):
-        g.box(o + R @ np.array([0, (y0 + y1) / 2, 0]), (hw, y1 - y0, hw), "stone", (1.12, 1.05, .95), R, .2)
-    walls[chunk(z)].box(o + R @ np.array([0, top / 2, 0]), (w + 1.6, top, w + 1.6), "stone", (1, 1, 1), R, 0)
-    h = (w + 1.6) / 2
-    for k in range(4):
-        M = R @ rot_y(90 * k)
-        c = o + M @ np.array([0, top - 6.5, h + .12])
-        show(g, [c + M @ np.array(p) for p in ((-4.4, -4.4, 0), (4.4, -4.4, 0), (4.4, 4.4, 0), (-4.4, 4.4, 0))], M[:, 2], 1)
-        for y in (top - 13, top):
-            g.box(o + M @ np.array([0, y, h + .1]), (w + 3, .9, .9), "roof", CON, M, 0)
-        for y in (10, 20):
-            for s in (-1, 1):
-                c2 = o + M @ np.array([s * 1.7, y, w / 2 + .06])
-                shine(g, [c2 + M @ np.array(p) for p in ((-.6, -2, 0), (.6, -2, 0), (.6, 2, 0), (-.6, 2, 0))], M[:, 2])
-    k = [o + R @ np.array(p) for p in ((-h - .7, top + .4, -h - .7), (h + .7, top + .4, -h - .7), (h + .7, top + .4, h + .7), (-h - .7, top + .4, h + .7), (0, top + 15, 0))]
-    for e_ in range(4):
-        q = [k[e_], k[(e_ + 1) % 4], k[4]]
-        m = np.mean(q, 0) - (o + R @ np.array([0, top, 0]))
-        turn_to(g, q, m, "snow" if e_ != 2 else "steel", (1, 1, 1) if e_ != 2 else (.20, .42, .36))
-    g.tube([k[4] - R[:, 1], k[4] + R[:, 1] * 4], .16, 5, "steel", YEL)
-    busy.append((x, z, 12))
-
-
-clock_tower(1392, 34)
-
-
-# ---- small things that say how big everything is ------------------------------------------
-def car(z, u, yaw, tint, bus=False, sink=.55, up=None):
-    """A car or a bus, most of it under the snow."""
-    x = float(vc.centre(z)) + u
-    y = gy(x, z) if up is None else up
-    R = frame((math.sin(math.radians(yaw)), g_.uniform(-.12, .05), math.cos(math.radians(yaw))), (g_.uniform(-.12, .12), 1, 0))
-    g = props[chunk(z)]
-    L, W = (11.5, 2.5) if bus else (4.3, 1.8)
-    side = [(-1, .3), (1, .3), (1, 2.95), (.96, 3.15), (-.97, 3.15), (-1, 2.9)] if bus else [(-1, .35), (1, .35), (1, .8), (.52, .98), (.22, 1.45), (-.5, 1.48), (-.84, 1.0), (-1, .92)]
-    o = np.array([x, y - (1.6 if bus else sink), z])
-    p = lambda a, h, s: o + R @ np.array([s * (W / 2 - (max(0, h - (2.0 if bus else .95)) * (.06 if bus else .32))), h, a * L / 2])
-    for s in (-1, 1):
-        turn_to(g, [p(a, h, s) for a, h in side], R[:, 0] * s, "steel", tint)
-        if bus:
-            for k in range(6):
-                a0 = -.92 + k * .31
-                turn_to(g, [p(a0, 1.55, s) + R[:, 0] * s * .03, p(a0 + .27, 1.55, s) + R[:, 0] * s * .03, p(a0 + .27, 2.6, s) + R[:, 0] * s * .03, p(a0, 2.6, s) + R[:, 0] * s * .03], R[:, 0] * s, "steel", (.07, .10, .14))
-        else:
-            turn_to(g, [p(-.74, 1.02, s) + R[:, 0] * s * .03, p(.42, 1.02, s) + R[:, 0] * s * .03, p(.18, 1.38, s) + R[:, 0] * s * .03, p(-.48, 1.40, s) + R[:, 0] * s * .03], R[:, 0] * s, "steel", (.06, .08, .11))
-    for (a0, h0), (a1, h1) in zip(side[1:], side[2:] + side[:1]):
-        q = [p(a0, h0, -1), p(a0, h0, 1), p(a1, h1, 1), p(a1, h1, -1)]
-        glass = not bus and (abs(h0 - h1) > .3 and h1 != side[0][1] and h0 != side[0][1])
-        turn_to(g, q, np.mean(q, 0) - (o + R[:, 1] * (1.6 if bus else .8)), "steel", (.06, .08, .11) if glass else tint)
-    top = 3.12 if bus else 1.44
-    g.soft_slab(o + R @ np.array([0, top, 0 if bus else -.3]), (W * (.96 if bus else .8), .3, L * (.97 if bus else .36)), R, (3, 4), .12, seed=int(z))
-    if not bus and g_.random() < .4:  # its hazard lights are still blinking away
-        for s in (-1, 1):
-            c = p(-1, .72, s * .75) - R[:, 2] * .03
-            shine(g, [c + R @ np.array(q) for q in ((-.16, -.08, 0), (.16, -.08, 0), (.16, .08, 0), (-.16, .08, 0))], -R[:, 2], (1, .35, .05))
-
-
-paint = ((.85, .12, .10), (.10, .30, .62), (.92, .92, .92), (.95, .66, .08), (.12, .13, .15), (.20, .46, .32), (.55, .58, .62))
-spots = [(z, s) for z in np.arange(306, 1600, 15) for s in (-1, 1)]
-for z, s in spots:
-    z, u = z + g_.uniform(-5, 5), s * g_.uniform(8, float(vc.floor_w(z)) - 3)
-    if min(abs(u - float(f(z))) for f in WAYS) < 6.5 or not all(not (dd["z0"] - 4 < z < dd["z1"] + 4 and abs(u - float(dd["u"](z))) < dd["w"] + 3) for dd in SR.DECKS) or float(vc.pit(float(vc.centre(z)) + u, z)) > .1 or vc.in_cut(z, u, 3) or any(c[0] - 2 < z < c[1] + 2 and abs(u - float(c[2](z))) < c[3] + 2 for c in CAVES) or any(math.hypot(float(vc.centre(z)) + u - b[0], z - b[1]) < b[2] * .8 for b in busy):
-        continue
-    k = g_.random()
-    if k < .16:
-        car(z, u, g_.uniform(-40, 40), ((.86, .14, .10), (.95, .72, .10))[int(z) % 2], bus=True)
-    elif k < .62:
-        car(z, u, g_.uniform(0, 360), paint[g_.integers(0, 7)], sink=g_.uniform(.35, .75))
-    elif k < .86:  # a street lamp, only its head out
-        x = float(vc.centre(z)) + u
-        p, sg = np.array([x, gy(x, z) - .5, z]), -np.sign(u)
-        h = g_.uniform(2.6, 5)
-        g = props[chunk(z)]
-        g.tube([p, p + [0, h, 0], p + [sg * .7, h + .8, 0], p + [sg * 1.9, h + .9, 0]], [.12, .1, .08, .08], 5, "steel", STEEL)
-        c = p + [sg * 1.8, h + .8, 0]
-        shine(g, [c + [-.5, 0, -.2], c + [.5, 0, -.2], c + [.5, 0, .2], c + [-.5, 0, .2]], (0, -1, 0))
-        g.soft_slab(c + [0, .1, 0], (1.3, .22, .5), None, (3, 2), .05, seed=int(z))
-    else:  # traffic lights, still at work
-        x = float(vc.centre(z)) + u
-        p = np.array([x, gy(x, z) - .5, z])
-        g = props[chunk(z)]
-        g.tube([p, p + [0, 3.0, 0]], .09, 5, "steel", STEEL)
-        g.box(p + [0, 3.5, 0], (.5, 1.4, .4), "steel", (.08, .08, .09), None, 0)
-        for e_, t in ((.45, REDL), (0, (1, .55, .06)), (-.45, (.1, 1, .3))):
-            c = p + [0, 3.5 + e_, -.23]
-            if e_ > .3 or g_.random() < .3:
-                shine(g, [c + [-.15, -.15, 0], c + [.15, -.15, 0], c + [.15, .15, 0], c + [-.15, .15, 0]], (0, 0, -1), t)
-        g.soft_slab(p + [0, 4.2, 0], (.6, .2, .5), None, (2, 2), .05, seed=int(z))
-
-for z, u, yaw, s in ((336, -14, 0, 9), (640, -30, 14, 11), (806, 36, -16, 12), (1200, -26, 12, 12), (1480, 30, -14, 12)):  # billboards
-    x = float(vc.centre(z)) + u
-    if clear(z, u, 5):
-        g, M = props[chunk(z)], rot_y(yaw)
-        o = np.array([x, gy(x, z), z])
-        for q in (-1, 1):
-            g.beam(o + M @ np.array([q * s * .32, -1, .5]), o + M @ np.array([q * s * .32, 4.5, .5]), .5, .5, "steel", STEEL, bevel=0)
-        g.box(o + M @ np.array([0, 4 + s / 2, .35]), (s + .8, s + .8, .5), "steel", (.10, .10, .12), M, 0)
-        show(g, [o + M @ np.array(p) for p in ((-s / 2, 4, .06), (s / 2, 4, .06), (s / 2, 4 + s, .06), (-s / 2, 4 + s, .06))], -M[:, 2], 0)
-        g.soft_slab(o + M @ np.array([0, 4.4 + s, .35]), (s + 1.1, .5, 1.0), M, (6, 2), .2, seed=int(z))
-        busy.append((x, z, 7))
-
-
-def crane(z, u, high, yaw, tip=16):
-    """A building crane that leans over the street."""
-    x = float(vc.centre(z)) + u
-    o = np.array([x, gy(x, z) - 2, z])
-    R = rot_y(yaw) @ frame((0, math.sin(math.radians(tip)) * .4, 1), (math.sin(math.radians(tip)), 1, 0))
-    g = props[chunk(z)]
-
-    def lattice(a, b, w):
-        d_ = (b - a) / np.linalg.norm(b - a)
-        M = frame(d_, R[:, 1] if abs(d_ @ R[:, 1]) < .9 else R[:, 0])
-        n = max(2, int(np.linalg.norm(b - a) / (w * 1.5)))
-        c = [[a + (b - a) * k / n + M[:, 0] * sx * w / 2 + M[:, 1] * sy * w / 2 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k in range(n + 1)]
-        for e_ in range(4):
-            g.beam(c[0][e_], c[n][e_], .24, .24, "steel", YEL, bevel=0)
-            for k in range(n):
-                g.beam(c[k][e_], c[k + 1][(e_ + 1) % 4], .12, .12, "steel", YEL, bevel=0)
-    top = o + R[:, 1] * high
-    lattice(o, top, 2.0)
-    lattice(top - R[:, 0] * 12, top + R[:, 0] * 40, 1.6)
-    g.box(top - R[:, 0] * 11 - R[:, 1] * 1.6, (3, 3, 2.4), "roof", DIRTY, R, 0)
-    g.box(top + R @ np.array([1.6, -1.8, 0]), (2, 2.2, 2), "steel", WHT, R, 0)
-    peak = top + R[:, 1] * 7
-    g.beam(top, peak, .5, .5, "steel", YEL, bevel=0)
-    for e_ in (-11, 22, 38):
-        g.tube([peak, top + R[:, 0] * e_], .06, 4, "steel", STEEL, cap=False)
-    h = top + R[:, 0] * 30
-    g.tube([h, h - [0, high * .35, 0]], .05, 4, "steel", STEEL, cap=False)
-    g.box(h - [0, high * .35 + .8, 0], (3.0, 1.4, 1.4), "roof", CON, None, 0)
-    busy.append((x, z, 5))
-
-
-for z, u, h, yaw in ((566, 58, 46, 176), (1016, -60, 48, -8), (1330, 62, 44, 170)):
-    crane(z, u, h, yaw)
-for a, b, h in (((452, -52), (462, 52), 24), ((700, -56), (690, 54), 22), ((1180, -52), (1196, 56), 22), ((1500, -54), (1490, 56), 20)):  # lamps on wires across the street
-    p, q = X3(*a, h), X3(*b, h + 2)
-    t = np.linspace(0, 1, 25)[:, None]
-    ln = p + (q - p) * t - [0, 1, 0] * (4 * t * (1 - t) * 8)
-    for i in range(0, 24, 6):
-        props[chunk(ln[i][2])].tube(ln[i:i + 7], .05, 3, "steel", DRK, cap=False)
-    for k in range(2, 23, 2):
-        g, c = props[chunk(ln[k][2])], ln[k] - [0, .5, 0]
-        g.lathe([(0, -.32), (.26, -.12), (.26, .14), (.05, .36)], c, 6, "steel", STEEL)
-        for s in (-1, 1):
-            shine(g, [c + [-.2, -.2, s * .28], c + [.2, -.2, s * .28], c + [.2, .16, s * .28], c + [-.2, .16, s * .28]], (0, 0, s))
-
-# the rescue camp at the end: tents, a big screen, search lights
-F = vc.FINISH
-for k, (z, u, yw) in enumerate(((F + 24, -44, 60), (F + 40, -34, 30), (F + 24, 44, -60), (F + 40, 34, -30), (F + 60, -14, 8), (F + 60, 14, -8))):
-    x = float(vc.centre(z)) + u
-    o, M, g = np.array([x, gy(x, z) - .3, z]), rot_y(yw), props[chunk(z)]
-    n = 9
-    th = np.linspace(0, np.pi, n)
-    p = lambda i, a: o + M @ np.array([-math.cos(th[i]) * 5.0, math.sin(th[i]) * 4.6, a])
-    for i in range(n - 1):
-        for a in range(3):
-            q = [p(i, -6 + a * 4), p(i, -2 + a * 4), p(i + 1, -2 + a * 4), p(i + 1, -6 + a * 4)]
-            turn_to(g, q, np.mean(q, 0) - o, "snow" if a == 1 or 2 < i < 5 else "steel", WHT if a == 1 or 2 < i < 5 else (1.0, .30, .08))
-    for a, s in ((-6, -1), (6, 1)):
-        turn_to(g, [p(i, a) for i in range(n)], M[:, 2] * s, "steel", (1.0, .30, .08))
-        c = o + M @ np.array([0, 0, a + s * .05])
-        shine(g, [c + M @ np.array(q) for q in ((-1.1, 0, 0), (1.1, 0, 0), (1.1, 2.6, 0), (-1.1, 2.6, 0))], M[:, 2] * s)
-    walls[chunk(z)].box(o + [0, 2.2, 0], (8.6, 4.4, 12), "stone", (1, 1, 1), M, 0)
-    busy.append((x, z, 9))
-z = F + 92
-x = float(vc.centre(z))
-g, o = props[chunk(z)], np.array([x, gy(x, z), z])
-for q in (-9, 9):
-    g.beam(o + [q, -1, .6], o + [q, 21, .6], .9, .9, "steel", STEEL, bevel=0)
-g.box(o + [0, 13, .4], (18.6, 16.6, .6), "steel", (.07, .07, .09), None, 0)
-show(g, [o + p for p in ((-8.8, 5, .05), (8.8, 5, .05), (8.8, 21, .05), (-8.8, 21, .05))], (0, 0, -1), 0)
-g.soft_slab(o + [0, 21.4, .4], (19.4, .7, 1.4), None, (8, 2), .3, seed=3)
-busy.append((x, z, 14))
-
-for k, c in enumerate(vc.CRACKS):  # the street has fallen into the ground
-    abyss(c, .35, 30, seed=70 + 5 * k)
-    near, far = walk(c, 40)
-    for line, s in ((near, -1), (far, 1)):
-        for k2 in range(4, len(line) - 4, 3):  # broken pipes and slabs of the street
-            p = line[k2]
-            into = (far[min(k2, len(far) - 1)] - near[min(k2, len(near) - 1)]) * [1, 0, 1]
-            into = into / (np.linalg.norm(into) + 1e-6) * -s
-            g = props[chunk(p[2])]
-            g.box(p + into * .5 - [0, 1.6 + g_.uniform(0, .4), 0], (3.6, .5, 2.6), "roof", DIRTY, frame(into + [0, g_.uniform(-.3, .1), 0]), 0)
-            if g_.random() < .5:
-                q = p - [0, g_.uniform(3.5, 7), 0]
-                g.tube([q - into * 1.5, q + into * g_.uniform(1.2, 2.8)], g_.uniform(.25, .6), 8, "steel", (.5, .30, .20))
-
-# a rescue helicopter goes round and round over the avenue
-heli = Geo()
-FX_ = np.array([[0, 0, 1.0], [0, 1, 0], [1, 0, 0]])
-turn = np.array([[0, 1.0, 0], [-1, 0, 0], [0, 0, 1]])
-heli.lathe([(0, 0), (.7, .25), (1.25, 1.2), (1.35, 2.6), (1.1, 4.2), (.5, 5.6), (.28, 7), (.2, 10.6), (0, 10.8)], (0, 0, 0), 10, "steel", (.92, .18, .08), turn)
-heli.box((-10.4, 1.0, 0), (.16, 2.2, 1.3), "steel", WHT, FX_, 0)
-for a in range(4):
-    t = a * math.pi / 2 + .4
-    heli.beam((-2.4, 1.85, 0), (-2.4 + 6.4 * math.cos(t), 1.75, 6.4 * math.sin(t)), .4, .06, "steel", DRK, bevel=0)
-heli.tube([(-2.4, 1.0, 0), (-2.4, 1.95, 0)], .16, 5, "steel", DRK)
-for s in (-1, 1):
-    heli.tube([(-.4, -1.75, s * 1.1), (-4.6, -1.75, s * 1.1)], .08, 4, "steel", DRK)
-    for x_ in (-1.4, -3.6):
-        heli.beam((x_, -1.7, s * 1.1), (x_, -.8, s * .7), .08, .08, "steel", DRK, bevel=0)
-shine(heli, [(.2, -.45, -.4), (.2, -.45, .4), (.05, .25, .4), (.05, .25, -.4)], (1, 0, 0))
-c0 = X3(1010, 0, 58)
-runs("Helicopter", heli, c0, float(vc.yaw(1000)) - 62, -330, 330, 12, 34, 60)
-
-
-def ground_colour(x, z, u, col, ice):
-    """City snow: tracks and grit where the streets are."""
-    k = smooth(300, 380, z) * (1 - smooth(1560, 1620, z)) * np.clip(.35 + noise(x, z, 9, 80) * .5 + noise(x, z, 2.3, 81) * .35, 0, 1) * smooth(4, 26, np.abs(u))
-    return col * (1 - .22 * k[..., None]) + np.array([.52, .50, .50]) * .22 * k[..., None]
-
-
-done()
-say("houses", count)
+office = tally("office", office)
+office(420, 474, 33)
+exec(compile((ROOT / "tools/slopes/whiteout_city_town.py").read_text(encoding="utf-8"), "whiteout_city_town.py", "exec"))
