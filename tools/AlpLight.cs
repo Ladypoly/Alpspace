@@ -19,7 +19,7 @@ public static class AlpLight {
     public static string Setup(bool final) {
         AlpStage.Shop(); // alone: Bakery takes the light and the folder of every open scene
         int size = final ? 1024 : 512; var signs = File.ReadAllText(V + "signs.json"); // boards need a map of their own to be lit cleanly
-        Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; int n = 0;
+        Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; Apart(v, false); int n = 0;
         foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt" }) if (v.Find(kind)) foreach (Transform t in v.Find(kind)) {
             var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, t.GetComponent<MeshFilter>().sharedMesh.vertexCount > 9000 ? size : size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
         }
@@ -31,7 +31,7 @@ public static class AlpLight {
         var sky = new GameObject("Sky").AddComponent<BakerySkyLight>(); sky.transform.SetParent(root); sky.color = (dusk ? new Color(.36f, .34f, .78f) : new Color(.36f, .52f, .95f)).gamma; sky.intensity = dusk ? .42f : .46f; sky.samples = final ? 64 : 12; sky.hemispherical = false;
         if (v.Find("Lava")) foreach (Transform t in v.Find("Lava")) Glow(t.gameObject, root, final);
         if (File.Exists(S.Dir + "lamps.json")) foreach (var q in Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(S.Dir + "lamps.json"))) { // daylight that soaks through a roof of ice, and lava in a cave: Bakery drops large light sheets
-            var o = new GameObject("Soak").AddComponent<BakeryPointLight>(); o.transform.SetParent(root); o.transform.position = v.position + new Vector3((float)q[0], (float)q[1], (float)q[2]); o.color = ((int)q[5] == 1 ? new Color(1, .20f, .045f) : new Color(.24f, .62f, 1)).gamma; o.intensity = (float)q[3]; o.cutoff = (float)q[4]; o.shadowSpread = 2.5f; o.realisticFalloff = false; o.samples = final ? 32 : 8; o.indirectIntensity = 1;
+            var o = new GameObject("Soak").AddComponent<BakeryPointLight>(); o.transform.SetParent(root); o.transform.position = v.position + new Vector3((float)q[0], (float)q[1], (float)q[2]); o.color = ((int)q[5] == 1 ? new Color(1, .20f, .045f) : (int)q[5] == 2 ? new Color(1, .74f, .46f) : new Color(.24f, .62f, 1)).gamma; o.intensity = (float)q[3]; o.cutoff = (float)q[4]; o.shadowSpread = 2.5f; o.realisticFalloff = false; o.samples = final ? 32 : 8; o.indirectIntensity = 1;
         }
         PrefabUtility.ApplyPrefabInstance(v.gameObject, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); BakerySettingsGuard.Final = final; return (final ? "final" : "draft") + " ready to bake, renderers " + n;
     }
@@ -68,8 +68,16 @@ public static class AlpLight {
         }
         return new Picture { w = w, h = h, c = o };
     }
+    // What nobody can see from the hut (tools/AlpSeen.cs) stands under one object that the page switches off up there; before any work on it, everything goes home.
+    static int Apart(Transform v, bool apart) {
+        if (PrefabUtility.IsPartOfPrefabInstance(v)) PrefabUtility.UnpackPrefabInstance(v.gameObject, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        string Home(string n) => n.StartsWith("Far") ? "Far/Section_" + n.Substring(n.Length - 2) : n.Substring(0, n.IndexOf('_')); var box = v.Find("AL_OutOfSight");
+        if (!apart) { if (box) { foreach (var t in box.Cast<Transform>().ToArray()) t.SetParent(v.Find(Home(t.name)), true); UnityEngine.Object.DestroyImmediate(box.gameObject); } return 0; }
+        if (!File.Exists(S.Dir + "unseen.txt")) return 0; AlpBuild.Here(v, "AL_OutOfSight"); box = v.Find("AL_OutOfSight"); int c = 0;
+        foreach (var n in File.ReadAllLines(S.Dir + "unseen.txt").Where(n => n.Length > 0)) { var t = v.Find(Home(n) + "/" + n); if (t) { t.SetParent(box, true); c++; } } return c;
+    }
     public static string Finish() {
-        var v = Village; var maps = LightmapSettings.lightmaps; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
+        var v = Village; Apart(v, false); var maps = LightmapSettings.lightmaps; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
         var glow = GameObject.Find("Light"); if (glow) foreach (var r in glow.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
         for (int i = 0; i < S.N; i++) {
             var id = i.ToString("00"); var ground = v.Find("Terrain/Terrain_" + id).GetComponent<MeshRenderer>(); var sec = v.Find("Far/Section_" + id);
@@ -94,6 +102,6 @@ public static class AlpLight {
             }
         }
         foreach (var r in v.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off; var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-        PrefabUtility.ApplyPrefabInstance(v.gameObject, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); return "far meshes lit " + lit + ", mean " + sum / Mathf.Max(1, cnt) + ", lightmaps " + maps.Length + log;
+        log += ", out of the hut's sight " + Apart(v, true); PrefabUtility.SaveAsPrefabAssetAndConnect(v.gameObject, S.Prefab, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); return "far meshes lit " + lit + ", mean " + sum / Mathf.Max(1, cnt) + ", lightmaps " + maps.Length + log;
     }
 }

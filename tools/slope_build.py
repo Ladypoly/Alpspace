@@ -373,13 +373,14 @@ for sgn in (-1, 1):
         z += rng.uniform(34, 58)
 ARCH_TIPS = []
 for q, (z, icy) in enumerate(vc.ARCHES):  # they stand on the banks, square to the way down
+    wide = 1 if icy else getattr(vc, "ARCH_WIDE", 1)
     x = float(vc.centre(z)) + vc.best_u(z)
     yw = float(vc.yaw(z))
-    side = np.array([math.cos(math.radians(yw)), -math.sin(math.radians(yw))]) * (22 if icy else 19.5)
+    side = np.array([math.cos(math.radians(yw)), -math.sin(math.radians(yw))]) * (22 if icy else 19.5 * wide)
     y0 = ground(x, z)
     y = float(np.clip(min(ground(x + s * side[0], z + s * side[1]) for s in (-1, 1)) - .4, y0 + (.5 if icy else -1.0), y0 + 5.5))
     name = ("ice_a", "ice_b")[q % 2] if icy else "rock_arch"
-    place = put_rock(name, x, y, z, yw + 180 * (q // 2 % 2), 1.0)
+    place = put_rock(name, x, y, z, yw + 180 * (q // 2 % 2), (wide, 1 + (wide - 1) * .55, 1 + (wide - 1) * .4))
     v, f = PIECE[name + "_v"], PIECE[name + "_f"]
     n = -np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
@@ -420,6 +421,22 @@ def pylon(g, foot, top, tint=DRK, w=.16):
     g.lathe([(.0, -.1), (.26, -.1), (.30, .02), (.22, .12), (0, .14)], top + [0, -.06, 0], 10, "steel", YEL)
 
 
+ALL_WAYS = [vc.way(k) for k in vc.WAYS]
+
+
+def mast_side(x, y, z):
+    """How far beside its cable a mast has to stand so that no way down leads through it; None: nowhere near."""
+    u = x - float(vc.centre(z))
+    ways = [float(w(z)) for w in ALL_WAYS]
+    pipes = [(float(g["u"](z)), g["w"] + 1.5) for g in vc.GULLIES if g["w"] >= 14 and g["z0"] - 8 < z < g["z1"] + 8]
+    for d in (0, 6.2, 9, 12.5, 16, 20):
+        for s in (1, -1) if u >= 0 else (-1, 1):
+            m = u + s * d
+            if all(abs(w - m) > 4.6 for w in ways) and all(abs(c - m) > r for c, r in pipes) and y - gy(x + s * d, z) > 1.5:
+                return s * d
+    return None
+
+
 def cable(r):
     p = np.array(r["points"])
     tint = {"cable": RED, "steel": YEL}.get(r["kind"], RED)
@@ -438,6 +455,19 @@ def cable(r):
         f = [p[j][0], gy(p[j][0], p[j][2]), p[j][2]]
         if p[j][1] - f[1] > 14:
             continue
+        if p[j][1] - f[1] > 3:  # not in the riders' way: the mast stands beside it and holds the cable on an arm
+            side = mast_side(*p[j])
+            if side is None:
+                continue  # the cable simply spans a little further
+            if side:
+                sg = math.copysign(1, side)
+                q = np.array([p[j][0] + side, p[j][1] + .9, p[j][2]])
+                g = props[cz[j]]
+                pylon(g, [q[0], gy(q[0], q[2]) - .2, q[2]], q)
+                g.beam(q + [sg * .5, -.1, 0], [p[j][0] - sg * .4, q[1] - .1, q[2]], .2, .24 + abs(side) * .012, "steel", DRK)
+                g.beam(q + [0, -min(2.0, .25 * abs(side)), 0], p[j] + [side * .3, .8, 0], .12, .12, "steel", DRK)
+                g.beam([p[j][0], q[1] - .1, q[2]], p[j], .1, .1, "steel", YEL)
+                continue
         pylon(props[cz[j]], f, p[j] - [0, .1, 0])
     for e, s in ((0, -1), (-1, 1)):  # curled ends, so nobody meets a spike
         q, dr = p[e], p[e] - p[1 if e == 0 else -2]
@@ -785,7 +815,7 @@ def write_png(path, rgba):
     bpy.data.images.remove(im)
 
 
-ICE_TINT, PAINT = np.array([.26, .80, .86]), np.array([1.0, .16, .46])
+ICE_TINT, PAINT = np.array([.24, .47, .62]), np.array([1.0, .16, .46])
 # terrain colour: ice and paint on white, ice mask in alpha
 def terrain_colour(i):
     n = SIZE

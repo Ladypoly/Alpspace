@@ -15,6 +15,7 @@ export interface TravelWiring {
     tell(message: string, value: number): unknown; // to the board's own graph
     teleport(at: P, yaw: number): Promise<unknown>;
     carry(move: () => Promise<void>): Promise<unknown>; // eyes shut, moved, eyes open
+    distant(on: boolean): unknown; // the parts of the first mountain that nobody can see from the hut
     wait(ms: number): Promise<void>;
     tips: readonly string[];
 }
@@ -22,6 +23,7 @@ export type Where = keyof typeof NAMES;
 
 export function makeTravel(w: TravelWiring, aboard = true) {
     const clear = (where: Where) => { for (const other of APART[where]) w.maps[other].drop(); };
+    let up = true; // at the hut, where they stay off
     let trips = 0, inside = aboard, tip = Math.floor(Math.random() * w.tips.length);
     // the board, until the place stands or has failed
     async function ride(place: Place, where: Where, name: string) {
@@ -40,6 +42,7 @@ export function makeTravel(w: TravelWiring, aboard = true) {
     }
     // true once it stands. The player may then still be where they were, or in the cabin: the caller takes them on.
     async function to(where: Where, leave?: () => Promise<void>, name: string = NAMES[where]): Promise<boolean> {
+        if (where !== "hut") { up = false; void w.distant(true); }
         const place = w.maps[where]; if (place.ready()) return true;
         trips++;
         try {
@@ -59,8 +62,8 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         trips++;
         try {
             let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, 0); await w.tell("World:slope", 0); }); inside = false; clear("hut");
-            void w.maps.village.load(); // the view from the terrace, and the slope most will ride next
+            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, 0); await w.tell("World:slope", 0); }); inside = false; up = true; clear("hut"); void w.distant(false);
+            void w.maps.village.load().then(ok => { if (ok && up) void w.distant(false); }); // the view from the terrace, and the slope most will ride next
         } finally { trips--; }
     }
     return { to, home, busy: () => trips > 0, out() { inside = false; } };

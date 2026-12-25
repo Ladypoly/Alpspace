@@ -14,8 +14,9 @@ function world(needs: { hut: number; village: number; ember?: number }, fails: R
     const went: string[] = [], said: string[] = [], told: [string, number][] = [];
     const name = (at: unknown) => (at === SEAT ? "cabin" : at === HOME ? "home" : at === ARRIVAL ? "arrival" : "?");
     const maps = { hut: place("hut"), village: place("village"), ember: place("ember") };
-    const wiring = { maps, wait, tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
-    return { maps, wiring, run, went, said, told, clock: () => clock };
+    const far: boolean[] = [];
+    const wiring = { maps, wait, distant: (on: boolean) => void far.push(on), tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
+    return { maps, wiring, run, went, said, told, far, clock: () => clock };
 }
 test("arriving: the cabin waits for the hut, the board climbs to the end, and one veil later you are there", async () => {
     const w = world({ hut: 30_000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(ARRIVAL));
@@ -44,4 +45,9 @@ test("the second mountain comes when the first and the hut have gone, and the ot
     const w = world({ hut: 0, village: 0, ember: 300 }), t = makeTravel(w.wiring, false); assert.equal(await w.run(t.to("ember")), true); assert.equal(w.went.join(" "), "( cabin )");
     assert.deepEqual([w.maps.hut.ready(), w.maps.village.ready(), w.maps.ember.ready()], [false, false, true]); t.out();
     await w.run(t.home()); assert.deepEqual([w.maps.hut.ready(), w.maps.ember.ready()], [true, false]); assert.equal(w.told.filter(m => m[0] === "World:slope").at(-1)?.[1], 0);
+});
+test("what the hut cannot see is off up there and on for every ride", async () => {
+    const w = world({ hut: 0, village: 9000 }), t = makeTravel(w.wiring); await w.run(t.home(ARRIVAL)); await w.run(w.wiring.wait(10_000)); assert.equal(w.far.at(-1), false);
+    await w.run(t.to("village")); assert.equal(w.far.at(-1), true); t.out(); await w.run(t.home()); assert.equal(w.far.at(-1), false);
+    const q = world({ hut: 0, village: 9000 }), r = makeTravel(q.wiring); await q.run(r.home(ARRIVAL)); await q.run(r.to("village")); await q.run(q.wiring.wait(10_000)); assert.equal(q.far.at(-1), true); // boarded before the mountain had come
 });

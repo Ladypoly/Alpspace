@@ -1,4 +1,5 @@
 """What only the Village Run has: chalets to jump over, the mill chute, its signs. Run by slope_build.py inside its own names."""
+exec(compile((ROOT / "tools/slope_caves.py").read_text(encoding="utf-8"), "slope_caves.py", "exec"))
 for k, q in enumerate(vc.ROOFS):
     fall = float(vc.level(q["z"] - 12, q["u"]) - vc.level(q["z"] + 12, q["u"])) / 24 * .8
     chalet("barn", q["z"], q["u"], q["length"], q["width"], q["up"], .22, 0, fall, seed=k)
@@ -53,4 +54,13 @@ for c in vc.CUTS:
     banner_arch(c["z0"] + 26, 8.5, 6.0, 4, YEL, title="SHORTCUT", u=float(c["u"](c["z0"] + 26)))
 for q in vc.ISLANDS:
     banner_arch(q["a"] + 62, 9.0, 6.6, 4, (1.0, .27, .60), title="HIGH LINE", u=q["hi"] * 31.0)
-WAYS = [vc.way(k) for k in vc.WAYS]
+exec(compile((ROOT / "tools/village_sets.py").read_text(encoding="utf-8"), "village_sets.py", "exec"))
+
+
+def ground_colour(x, z, u, col, ice):
+    """Wind draws long soft streaks over the open snow, and it is bluer inside the mine."""
+    a = noise(x + z * .24, z * .16, 8, 21) * .55 + noise(x + z * .18, z * .22, 3.2, 22) * .30 + noise(x, z, 55, 23) * .45
+    k = smooth(-.05, .42, a) * (1 - ice) * .9
+    col = col * (1 - k[..., None] * np.array([.17, .10, .015]))
+    inside = np.max([smooth(c[0] - 4, c[0] + 8, z) * (1 - smooth(c[1] - 8, c[1] + 4, z)) * smooth(c[3] + 3, c[3] - 2, np.abs(u - c[2](z))) for c in CAVES], 0)
+    return col * (1 - (inside * (1 - ice))[..., None] * np.array([.30, .24, .16]))

@@ -64,8 +64,10 @@ async function boot() {
     const maps = makeMaps(), words = await scene.IsVR?.().catch(() => true) === false ? KEYS : CONTROLLER;
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
+    // a mountain that is not here has none; one that has only just come shows all of itself
+    const distant = async (on: boolean) => { if (maps.village.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
-    const travel = makeTravel({ maps, tell, say: world.say, tips: tips(words), teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
     void travel.home(ARRIVAL);
 
     const gearPath = (i: number) => `alp.gear.${i}`;

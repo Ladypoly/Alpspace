@@ -33,7 +33,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
         const mounts = { ride(slot: number) { later(60 + i * 7, () => { if (riders[slot] === null && !away) { riders[slot] = i; later(60, () => { mine = slot; }); } }); }, dismount: () => { const was = mine; mine = null; if (was !== null) { later(120, () => { riders[was] = null; }); void game.left(); } }, steer: (s: typeof still) => void steered.push(s), riding: () => mine, view: (slot: number) => ({ mount: slot, ride: 0, rider: riders[slot] === null ? null : `u${riders[slot]}`, riderName: null, mine: riders[slot] === i, asking: false }) };
         const wait = (ms: number) => new Promise<void>(done => later(ms, done));
         const veil = { carry: async (_: unknown, move: () => Promise<void>) => { await wait(200); await move(); await wait(200); } };
-        const travel = makeTravel({ maps, tell() {}, say: world.say, tips: ["A tip"], teleport: async () => {}, wait, carry: move => veil.carry(null, move) }, false);
+        const travel = makeTravel({ maps, distant() {}, tell() {}, say: world.say, tips: ["A tip"], teleport: async () => {}, wait, carry: move => veil.carry(null, move) }, false);
         const saved = new Map<string, unknown>(), told: [string, number][] = [];
         const game: ReturnType<typeof makeGame> = makeGame({
             world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),

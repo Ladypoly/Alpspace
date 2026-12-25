@@ -29,6 +29,9 @@ The shared contract for everyone (person or agent) who builds a part of the worl
   the chosen one, or to the one where friends are already waiting. Records, cowbells and the leaderboard are kept per mountain (`page/src/slopes.ts`).
 - **One mountain in memory at a time.** The hut belongs to the Village Run; for Ember both go, behind the cable car's snowstorm (`APART` in `page/src/travel.ts`).
 - **Sky:** one number for every shader, `_AlpMood` (0 day, 1 ember). The `World` graph sets it on the page's message `World:slope`.
+- **Set pieces of the Village Run:** `tools/village_sets.py`: old mine (Wolf Cut), viaduct with a train, frozen falls, balloons. What moves does so in
+  the vertex shader `Alpspace/Mover`. Cave walls for both mountains: `tools/slope_caves.py`.
+- **Red lines on the hut map** come from each mountain's `course.json` (`draw_run` in `tools/table_map.py`): run it again after moving a line.
 - **Buildings:** `tools/chalet_build.py` makes five kinds; `barn` roofs are ridden, so their slope must stay as it is.
 - Lava is never a punishment: riding on it gives speed and pays as a trick (`lava` in `course.json`).
 
@@ -57,9 +60,11 @@ Colour never carries meaning alone: every mode also has its icon and its word.
 100 draw calls and 200k triangles including avatars, so the hub gets 60k triangles, 12 materials and 25 draw calls, and
 the mountain 120k visible triangles. Textures at most 2048, except the one atlas all rock and ice share (4096). All light is baked by Bakery; no realtime lights.
 Every 100 m of mountain switches to a light version 260 m away, loses its trees at 1.1 km, and is gone in the haze before
-the 1500 m draw limit. Measured with `tools/AlpCost.cs` on 2026-12-24 (what the
-camera could see, nothing hidden counted off): riding at most 162k triangles and 71 draw calls, the hut at most 188k and 97.
-Slope file 106 MB, hut file 65 MB for both platforms together; each player loads one platform's part (the PC one is the larger). Not yet measured on a headset.
+the 1500 m draw limit. Measured with `tools/AlpCost.cs` on 2026-12-25 (what the camera could see, nothing hidden counted off): riding the
+Village Run at most 192k triangles and 103 draw calls, Ember 210k and 132 (from its start), the hut at most 183k and 121.
+What nobody can see from the hut (119 pieces, found by `tools/AlpSeen.cs`, listed in `Village/unseen.txt`) stands under `AL_OutOfSight`;
+the page switches it off up there and on for every ride (`distant` in `page/src/travel.ts`). Run AlpSeen again after changing the mountain.
+Slope file 124 MB, hut file 68 MB for both platforms together; each player loads one platform's part (the PC one is the larger). Not yet measured on a headset.
 
 ## Two scenes, and what loads when
 

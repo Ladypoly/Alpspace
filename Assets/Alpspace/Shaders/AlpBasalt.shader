@@ -25,7 +25,7 @@ SubShader {
             half2 g = t.ba * 2 - 1; half3 q = m.y > .75 ? half3(g.x, 0, g.y) : m.x > m.z ? half3(0, g.y, g.x) : half3(g.x, g.y, 0);
             half3 f = normalize(n + q * .9), v = normalize(half3(_WorldSpaceCameraPos - i.ws)), baked = AlpBakedLight(i.light);
             half snowy = smoothstep(.55, .85, f.y + (t.g - .5) * .35 + i.col.g * .75 * step(.02, n.y + .3));
-            half3 stone = lerp(half3(.060, .054, .060), half3(.165, .140, .140), t.r) * (.8 + .4 * i.col.r) * (.35 + t.g * .9);
+            half3 stone = lerp(AlpMix(half3(.115, .105, .110), half3(.060, .054, .060)), AlpMix(half3(.330, .295, .275), half3(.165, .140, .140)), t.r) * (.8 + .4 * i.col.r) * (.35 + t.g * .9);
             half3 c = lerp(stone, half3(.86, .88, .93), snowy) * baked * (.62 + .75 * saturate(dot(f, half3(-.35, .75, .55)) * .5 + .5));
             half rim = 1 - saturate(dot(f, v)); rim *= rim; // glassy stone takes the sky along its edges
             c += (1 - snowy) * rim * rim * t.g * lerp(baked, AlpSky(reflect(-v, f)), .5) * .22;

@@ -17,6 +17,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import ember_table as ET  # noqa: E402
 import hub_tex as HT  # noqa: E402
+import village_course as VC  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Assets/Alpspace/Hub/Textures"
 WORK = ROOT / "output/hub/map"
@@ -123,15 +124,13 @@ def flag(x, y, there):
 course = json.loads((ROOT / "Assets/Alpspace/Village/course.json").read_text(encoding="utf-8"))
 sc, top = float(z["scale"]), float(z["top"])
 spot = lambda wx, wz: (-wx / sc, top - wz / sc)  # noqa: E731
-house(*spot(0, 0), 0, .036)
+house(*spot(0, -38), 0, .026)  # behind the start's yellow dot
 for q in course["houses"][:12]:
-    c = min(course["line"], key=lambda p: abs(p[2] - q[0]))
-    house(*spot(c[0] + q[1], q[0]), q[2], .017)
+    house(*spot(float(VC.centre(q[0])) + q[1], q[0]), q[2], .0125)  # beside the red line, as on the mountain
 for q in course["gates"][::2]:
     flag(*spot(q["position"][0], q["position"][2]), 0)
-for s in np.linspace(.12, 1, 5):
-    a_, r_ = ET.RUN(s)
-    flag(r_ * np.cos(a_) * MR / ET.R, r_ * np.sin(a_) * MR / ET.R, 1)
+for q in ET.COURSE["gates"][::2]:
+    flag(*ET.SPOT(q["position"][0], q["position"][2]), 1)
 V, F = np.array(V, np.float32), np.array(F, np.int32)
 (WORK / "TableMap.bin").write_bytes(struct.pack("<2i", len(V), len(F)) + V.tobytes() + F.tobytes())
 print("whole mesh", V.shape, F.shape, "highest", V[:, 1].max(), V[:, 8].max())
@@ -143,6 +142,24 @@ left = (np.clip(HT.enc(np.clip(left * light(village)[::-1, :, None] ** 1.6, 0, 1
 pic, lava = ET.paint()
 right = cv2.resize(pic[::-1], (S, S), interpolation=cv2.INTER_AREA)
 glow = (cv2.resize(lava[::-1].astype(np.float32), (S, S), interpolation=cv2.INTER_AREA) * 255).astype(np.uint8)
+
+
+def draw_run(img, xs, ys):
+    """The way down, straight from the course: a red line edged in white, a yellow start and a white finish."""
+    big = cv2.resize(img, (S * 2, S * 2), interpolation=cv2.INTER_CUBIC)
+    p = np.int32(np.round(np.stack([(xs + MR) / (2 * MR), (MR - ys) / (2 * MR)], 1) * S * 2 * 16))
+    for col, wide in (((255, 255, 255), 15), ((222, 24, 30), 9)):
+        cv2.polylines(big, [p.reshape(-1, 1, 2)], False, col, wide, cv2.LINE_AA, 4)
+    for q, col in ((p[0], (255, 200, 30)), (p[-1], (255, 255, 255))):
+        cv2.circle(big, tuple(int(v) for v in q), 15 * 16, (60, 14, 16), -1, cv2.LINE_AA, 4)
+        cv2.circle(big, tuple(int(v) for v in q), 11 * 16, col, -1, cv2.LINE_AA, 4)
+    return cv2.resize(big, (S, S), interpolation=cv2.INTER_AREA)
+
+
+run = np.array(course["line"])
+run = run[(run[:, 2] >= course["start"]) & (run[:, 2] <= course["finish"])]
+left = draw_run(left, *spot(run[:, 0], run[:, 2]))
+right = draw_run(np.ascontiguousarray(right), *ET.SPOT(*ET.LINE.T))
 for k, (u, v) in SWATCH.items():
     x0, x1, y0, y1 = (int(q * S) for q in (u - .014, u + .014, 1 - v - .014, 1 - v + .014))
     left[max(y0, 0):y1, max(x0, 0):x1] = right[max(y0, 0):y1, max(x0, 0):x1] = COL[k]

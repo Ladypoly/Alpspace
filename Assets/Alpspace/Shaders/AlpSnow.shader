@@ -50,7 +50,14 @@ SubShader {
             snow = lerp(snow, stone, bare);
             // ice: cracks, depth and the sky in it
             half f = 1 - saturate(dot(n, v)); f = f * f;
-            half3 ice = b.rgb * (.30 + d.g * .62 + e.g * .42) + i.sky * (.05 + f * .55) * (.35 + lum * .5);
+            half3 ice = 0;
+            UNITY_BRANCH if (b.a > .02) { // cracks lie at two depths and slide past each other as you move; snow has blown over it in patches
+                float2 deep = v.xz / max(v.y, .35);
+                half g1 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, (p - deep * .5) * .13 + .17).g, g2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, (p - deep * 1.8) * .055 + .61).g;
+                half veins = smoothstep(.52, .86, d.g) * .55 + smoothstep(.50, .82, g1) * .45 + smoothstep(.50, .80, g2) * .30;
+                ice = b.rgb * (.34 + g2 * .5) + lit * half3(.34, .52, .60) * veins * .62 + i.sky * (.04 + f * .62) * (.35 + lum * .5);
+                half drift = smoothstep(.50, .74, e.r * .75 + d.r * .35 - .02); ice = lerp(ice, lit * half3(.80, .88, .97), drift * .75);
+            }
             half3 h = normalize(v + ALP_SUN);
             ice += half3(1, .70, .40) * pow(saturate(dot(normalize(n + (d.ggg - .5) * half3(.35, 0, .35)), h)), 90) * lum * .8;
             half3 c = lerp(snow, ice, b.a);
