@@ -26,6 +26,32 @@ const near = (a: P, b: P, q: P) => {
     return Math.hypot(a.x + d.x * t - q.x, a.y + d.y * t - q.y, a.z + d.z * t - q.z);
 };
 
+// Wedged under a wave or between rocks a rider still slides to and fro, so speed alone does not tell. Whoever is within
+// eight metres of one spot for this long is going nowhere.
+export class Spot {
+    private at: P = { x: 0, y: 0, z: 0 };
+    private since = 0;
+    leave(now: number) { this.since = now + 2; this.at = { x: 1e9, y: 0, z: 0 }; } // a start or a rescue takes two seconds to get going
+    held(at: P, now: number, still: boolean, patience: number): boolean {
+        if (!still && Math.hypot(at.x - this.at.x, at.z - this.at.z) < 8) return now - this.since > patience;
+        this.at = at; this.since = Math.max(this.since, now); return false;
+    }
+}
+
+// Going round in circles, or up a wall: twelve metres further down the hill are the least to make in this long. A big jump
+// off a side wall and back is no such thing, so time in full flight does not count.
+export class Headway {
+    private z = 0;
+    private since = 0;
+    private last = 0;
+    leave(z: number, now: number) { this.z = z; this.since = this.last = now; }
+    lost(z: number, now: number, flying: boolean, patience: number): boolean {
+        const passed = Math.max(0, now - this.last); this.last = Math.max(this.last, now);
+        if (z > this.z + 12) { this.z = z; this.since = now; } else if (flying) this.since += passed;
+        return now - this.since > patience;
+    }
+}
+
 export class Run {
     gate = 0;
     missed = 0;

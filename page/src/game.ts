@@ -1,7 +1,7 @@
 // One player's run: pick a mode, be carried to a board, count down, ride, land tricks, see the result, go again.
 import type { ControlIntents, Mounts, TravelVeil } from "altspacevr-kit/features";
 import type { DeviceStorage } from "altspacevr-kit/sdk";
-import { GATE_PENALTY, Run, type P } from "./run.ts";
+import { GATE_PENALTY, Headway, Run, Spot, type P } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { type Call, countdown, leads, party } from "./start.ts";
 import { makeCoach } from "./coach.ts";
@@ -66,7 +66,7 @@ export function makeGame(w: Wiring) {
     let grabs: string[] = [], grabAt = 0, grabbed = 0, grabHand = -1, asked: { hand: number; at: number } | null = null;
     let rolled = 0, leaned: Stick = "none", stillAt = 0; const grips = new Set<number>();
     let special: { move: Special; until: number; whole: boolean } | null = null;
-    let railTurn = 0, exitAt = -1e9, exitSince = 0, lent = 0, invited = "", picked = false, steered = 0, shown = 0, far = { z: 0, at: 0 };
+    let railTurn = 0, exitAt = -1e9, exitSince = 0, lent = 0, invited = "", picked = false, steered = 0, shown = 0; const spot = new Spot(), headway = new Headway();
 
     const now = () => performance.now();
     const secs = () => now() / 1000;
@@ -192,7 +192,7 @@ export function makeGame(w: Wiring) {
     }
     function go() {
         if (mode !== 2) { hud.free(); if (mode === 0) hud.top(""); else hud.top("0"); }
-        phase = "ride"; startAt = now(); far = { z: 0, at: secs() }; void toRide("hold", 0); world.sound("go"); hud.count("GO!"); setTimeout(() => hud.count(""), 900); world.buzz(.7, .15);
+        phase = "ride"; startAt = now(); headway.leave(0, secs()); spot.leave(secs()); void toRide("hold", 0); world.sound("go"); hud.count("GO!"); setTimeout(() => hud.count(""), 900); world.buzz(.7, .15);
         if (mode === 0) ghosts(2);
     }
 
@@ -312,7 +312,7 @@ export function makeGame(w: Wiring) {
     let rescued = -99, rescues = 0;
     function carryBack() {
         rescues = secs() - rescued < 15 ? rescues + 1 : 0; rescued = secs();
-        const c = run.rescue(rescues); far = { z: c.position.z, at: secs() + 2 }; hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
+        const c = run.rescue(rescues); headway.leave(c.position.z, secs() + 2); spot.leave(secs()); hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
     }
     function put(c: { position: P; yaw: number }) {
         carried = true; lifted = 0;
@@ -344,8 +344,9 @@ export function makeGame(w: Wiring) {
         if (phase !== "ride") { run.last = at; if (phase === "done" && !busy && !carried && run.over(at)) put(run.home()); return; } // finished high on the wall and slid on, off the end of the snow
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
         if (!carried && run.lost(at)) carryBack();
-        if (at.z > far.z + 12 || stick.y < -.4 || mode === 2) far = { z: Math.max(at.z, mode === 2 ? at.z : far.z), at: secs() };
-        else if (!carried && secs() - far.at > 4) carryBack(); // going round in circles, or up a wall: four seconds of that are enough
+        if (stick.y < -.4 || mode === 2) headway.leave(at.z, secs());
+        else if (headway.lost(at.z, secs(), st === 1 && speed > 10, 4) && !carried) carryBack();
+        if (spot.held(at, secs(), carried || stick.y < -.4, mode === 2 ? 4 : 3.3)) carryBack(); // rocking in a pocket under a wave
         const wind = carried || st > 1 ? 0 : run.short(at, lifted > 0), up = wind === 2 && st === 0 ? 0 : wind; if (up !== lifted) { lifted = up; void toRide("lift", up); if (up) world.buzz(.3, .15); }
         const ice = st === 0 && run.onIce(at); if (ice !== icy) { icy = ice; void toRide("ice", ice ? 1 : 0); }
         if (st === 0 && run.onLava(at)) { // the crust carries whoever is quick: it is the fast way, and it pays

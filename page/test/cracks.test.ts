@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Run, type Course } from "../src/run.ts";
+import { Run, type Course, Spot, Headway } from "../src/run.ts";
 
 const line = Array.from({ length: 80 }, (_, i) => [0, -i * 5 * .4, i * 5]);
 const course: Course = { start: 0, finish: 390, gates: [], checkpoints: [{ position: { x: 0, y: -100, z: 250 }, yaw: 0 }], bells: [], line, cracks: [[[100, 0, 60, -40], [120, 0, 60, -48]]] };
@@ -28,4 +28,21 @@ test("the wind helps only over a crevasse and only whoever comes up short", () =
     assert.equal(long(20).short({ x: 0, y: -64, z: 170 }), 0, "not for a hop on the snow beside it");
     assert.equal(long(20).short({ x: 0, y: -64, z: 170 }, true), 2, "but once lifted, all the way up");
     assert.equal(run.short({ x: 0, y: -43, z: 102 }), 1, "dropped straight in at the near edge");
+});
+
+test("rocking in a pocket is noticed, riding, braking and starting are not", () => {
+    const run = (path: (t: number) => { x: number; z: number }, still = false) => { const spot = new Spot(); spot.leave(0); for (let t = 0; t < 12; t += .1) if (spot.held({ ...path(t), y: 0 }, t, still, 2.5)) return t; return -1; };
+    const when = run(t => (t < 5 ? { x: 0, z: t * 15 } : { x: 0, z: 75 + 5 * Math.sin(t * 3) }));
+    assert.ok(when > 7 && when < 9, String(when));
+    assert.equal(run(t => ({ x: 0, z: 1.2 * t * t })), -1, "a slow start");
+    assert.equal(run(t => ({ x: 20 * Math.sin(t), z: t * 2 })), -1, "wide turns");
+    assert.equal(run(() => ({ x: 0, z: 0 }), true), -1, "standing on the brake");
+});
+
+test("a big jump off a side wall is no reason for a rescue, circling is", () => {
+    const run = (z: (t: number) => number, flying: (t: number) => boolean) => { const h = new Headway(); h.leave(0, 0); for (let t = 0; t < 12; t += .1) if (h.lost(z(t), t, flying(t), 4)) return t; return -1; };
+    const circling = run(t => 5 * Math.sin(t), () => false);
+    assert.ok(circling > 3.9 && circling < 4.3, String(circling));
+    assert.equal(run(t => (t < 7 ? t : 7 + (t - 7) * 15), t => t > 1 && t < 6), -1, "five seconds in the air");
+    assert.equal(run(t => t * 6, () => false), -1, "slowly down");
 });
