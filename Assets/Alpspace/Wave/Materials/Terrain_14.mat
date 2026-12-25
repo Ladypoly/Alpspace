@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Terrain_14
-  m_Shader: {fileID: 4800000, guid: 56780d95f63c28f4c8fd05297fd44e49, type: 3}
+  m_Shader: {fileID: 4800000, guid: 596ff6d634e14b348b76fbf89136ab09, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,8 +23,16 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Crack:
+        m_Texture: {fileID: 2800000, guid: ac99ad3e39a19494aadf79894ec6659c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Detail:
         m_Texture: {fileID: 2800000, guid: 6a46e67867c72754cbc655589ab30a1e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Face:
+        m_Texture: {fileID: 2800000, guid: 49d7372bc5e93d04985f1bd07dbb439f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
