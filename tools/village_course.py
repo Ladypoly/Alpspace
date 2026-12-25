@@ -145,6 +145,8 @@ ICE_BOX = [(1446, 1536, 5.5)]  # the mill chute's worn middle: z, z, half width 
 SPINES = [  # snow ridges to jump off either side
     dict(path=[(452, 16), (500, 20)], w=5.5, h=3.6), dict(path=[(1040, -26), (1084, -20)], w=6, h=3.4), dict(path=[(2240, 0), (2300, 0)], w=8, h=2.6),
 ]
+# Snow blown full between two houses: who falls off the first roof rides up onto the second, not into its front wall
+DRIFTS = [dict(a=1156, b=1167, ua=-34, ub=-24, h=4.6)]
 # High shelves on the canyon walls: a third storey over the high road
 SHELVES = [dict(id="ice_ledge", a=1664, b=1850, off=-66, half=6.5, up=30)]
 FLUME = (1392.0, 1566.0)  # the old mill's timber and steel chute
@@ -193,6 +195,17 @@ def in_cut(z, u, room=4.0):
     return any(c["z0"] - 12 < z < c["z1"] + 12 and abs(u - float(c["u"](z))) < c["w"] + room for c in CUTS)
 
 
+_LZ = np.arange(-60, 2600.0)
+_LEAN = np.clip(-26 * (centre(_LZ + 9) - 2 * centre(_LZ) + centre(_LZ - 9)) / 81, -.24, .24)
+_K = np.exp(-.5 * (np.arange(-48, 49) / 16.0) ** 2)
+_LEAN = np.convolve(np.pad(_LEAN, 48, mode="edge"), _K / _K.sum(), mode="valid")
+
+
+def lean(z):
+    """How far the floor tips into the bend. Eased over some 40 m: changed at once, it threw up walls across the run."""
+    return np.interp(z, _LZ, _LEAN)
+
+
 def terrain(x, z):
     """Snow height. Buildings, rocks, the flume rails and cables are separate meshes."""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
@@ -211,7 +224,7 @@ def terrain(x, z):
         rise = np.where(near, rise, (s["d"] + s["kick"]) * (1 - smooth(0, 1.6, d)))
         y += rise * mask(u, s["a"], s["b"], 5)
     # bends lean inwards, so a fast line round the outside holds
-    y += np.clip(-26 * (centre(z + 9) - 2 * centre(z) + centre(z - 9)) / 81, -.24, .24) * np.clip(u, -w, w) * smooth(120, 200, z) * (1 - smooth(1960, 2020, z))
+    y += lean(z) * np.clip(u, -w, w) * smooth(120, 200, z) * (1 - smooth(1960, 2020, z))
     y += road(z, u)
     for q in BUMPS:
         m = mask(z, q["a"], q["b"], 12) * mask(u, q["ua"], q["ub"], 4)
@@ -222,6 +235,8 @@ def terrain(x, z):
         k = smooth(g["z0"], g["z0"] + 22, z) * (1 - smooth(g["z1"] - 16, g["z1"], z))
         y -= k * g["depth"] * np.clip(1 - d ** g["flat"], 0, 1)
         y += k * .9 * np.exp(-((d - 1.16) / .2) ** 2)
+    for q in DRIFTS:
+        y += q["h"] * mask(z, q["a"], q["b"], 5) * mask(u, q["ua"], q["ub"], 4)
     for r in SPINES:
         d = (u - r["u"](z)) / r["w"]
         y += r["h"] * np.exp(-d * d) * smooth(r["z0"], r["z0"] + 26, z) * (1 - smooth(r["z1"] - 3, r["z1"], z))
@@ -296,7 +311,7 @@ CABLES = [
     dict(id="bridge_1", kind="cable", pts=[(338, 30, 11.5), (372, 18, 21), (400, 2, 21.5), (436, -14, 15), (484, -22, 7)]),
     dict(id="red_2", kind="cable", pts=[(498, -22, 2.2), (536, -14, 9), (572, 0, 8), (612, -16, 9.5), (652, -30, 11)]),
     dict(id="bridge_2", kind="cable", pts=[(668, -30, 10), (706, -20, 18), (744, 0, 19.5), (784, 14, 11), (830, 16, 4)]),
-    dict(id="pipe_wire", kind="cable", pts=[(840, -20, 2.5), (885, -4, 3), (940, 10, 3), (990, 6, 10.5), (1040, -2, 8)]),
+    dict(id="pipe_wire", kind="cable", pts=[(858, -14, 2.5), (885, -4, 3), (940, 10, 3), (990, 6, 10.5), (1040, -2, 8)]),
     dict(id="market_wire", kind="cable", pts=[(1052, -4, 7), (1104, 12, 11), (1165, 28, 7), (1228, 10, 12), (1290, -10, 12), (1346, -10, 4)]),
     dict(id="mill_wire", kind="cable", pts=[(1586, -10, 2), (1640, -22, 12), (1704, -26, 19), (1748, -16, 23), (1796, 2, 23), (1842, 20, 14), (1892, 24, 6)]),
     dict(id="finish_l", kind="steel", pts=[(2312, -14, 1.2), (2345, -14, 1.3), (2385, -10, 1.2)]),
@@ -312,11 +327,11 @@ ROOFS = [
     dict(id="roof_a", z=1140, u=-29, length=30, width=12, up=5.2), dict(id="roof_b", z=1180, u=-29, length=26, width=11, up=5.0),
     dict(id="roof_c", z=1224, u=-29, length=28, width=12, up=5.2), dict(id="roof_d", z=1294, u=-30, length=26, width=12, up=5.0),
 ]
-HOUSES = [(1094, 0, 9), (1132, -1, -8), (1172, 1, 12), (1212, 0, -6), (1252, -1, 8), (1290, 0, -10), (1066, 52, -12), (1120, 54, 14), (1170, 54, -8), (1232, 53, 10), (1284, 53, -14), (1076, -53, 12)]
+HOUSES = [(1094, 0, 9), (1132, -1, -8), (1172, 1, 12), (1212, 0, -6), (1252, -1, 8), (1290, 0, -10), (1066, 52, -12), (1120, 54, 14), (1170, 54, -8), (1232, 53, 10), (1284, 66, -14), (1076, -53, 12)]
 TOWERS = [  # rock spires, most of them on the islands: z, u, radius, height
     (298, 2, 5, 17), (332, 3, 6, 26), (364, 1, 5, 18), (398, 3, 6, 24), (548, -33, 7, 34), (644, 0, 5, 18), (676, -1, 6, 28), (712, 1, 5, 17), (756, 0, 6, 25),
-    (1016, 50, 5, 20), (1376, 29, 6, 26), (1376, -29, 6, 24), (1668, 0, 6, 26), (1702, 1, 5, 18), (1752, -1, 7, 34), (1800, 1, 5, 20), (1846, 0, 4.4, 19), (1950, -27, 7, 36), (1950, 28, 7, 40)]
-ARCHES = [(846, 1), (890, 1), (934, 1), (974, 1), (1990, 0), (2044, 0)]  # ice ribs over the pipe, a rock arch pair before The Launch
+    (1016, 50, 5, 20), (1376, 29, 6, 26), (1376, -29, 6, 24), (1668, 0, 6, 26), (1702, 1, 5, 18), (1752, -1, 7, 34), (1800, 1, 5, 20), (1846, 0, 4.4, 19), (1950, -36, 7, 36), (1950, 37, 7, 40)]
+ARCHES = [(846, 1), (890, 1), (934, 1), (974, 1)]  # ice ribs over the pipe. No arch between 1960 and 2060: the jump at 1946 flies through there up to 20 m high and lands on its feet
 ARCH_WIDE = 1.5  # the rock pair: everyone lands in front of it
 GATES = [120, 226, 462, 528, 584, 826, 906, 975, 1020, 1350, 1480, 1605, 1928, 2030, 2300]  # only where every road has met again
 CHECKPOINTS = [30, 140, 240, 330, 450, 520, 590, 720, 820, 1010, 1120, 1215, 1380, 1590, 1640, 1770, 1925, 2140]

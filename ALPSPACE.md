@@ -91,6 +91,7 @@ Slope file 124 MB, hut file 68 MB for both platforms together; each player loads
 - **Hut:** `tools/HutBuild.cs`: `Import`, `Place`, then `Bake ["in"|"out", false]`, `Render ["in"|"out"]`, `Baked`, `Light`, `Cube`. The hut is lit
   in two scenes of its own (`BakeIn`, `BakeOut`); `Light` puts the maps on the hut in the workshop, `Cube` takes what metal and glass mirror.
   Lamps come from `hub_lights.json`. Bake the hut first and the slope last: reopening the workshop drops lightmaps set by script.
+  `AlpLight.Finish` hands the slope its stored maps out again first, so it can be run alone, without a new bake.
 - Textures hold colour only. The second UV set of every mesh is its lightmap. Distant versions carry the same light in their
   vertex colours (`AlpLight.Finish`).
 
@@ -123,6 +124,8 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
   player and sends that turn to everyone else. The ride is flown back on track, never teleported.
 - **Jump:** tap A for a small jump, hold A and let go for a strong one (full after 0.6 s). A bump never fires it.
 - **Lean to steer** is off by default (menu switch). The head is read in LateUpdate; any earlier it is off by half a metre.
+- **Walls:** brushing along one costs a little speed and is no crash; only going straight into one is. A rider who stalls falls back to the
+  slope's fall line, and one who is stuck for half a second is pushed off sideways.
 - The snow is felt by four rays and soft legs, never by one triangle's tilt.
 - **Grip** held in the air lets the rider flip and roll freely; gravity turns with the board, so the app tilts the view (its
   Gravity Tilting comfort setting still decides). Without grip the view stays level.
@@ -159,10 +162,14 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
    In Unity choose the mountain first, `AlpSlope.Use ["village"|"ember"]`, then from `output/LightAll.cs`: `AlpBuild.Import`, `AlpBuild.Place`.
 2. Light, from `output/LightAll.cs` (`sh tools/light.sh`), with the workshop open: `AlpLight.Setup [false]`, `AlpLight.Bake`,
    wait until `AlpLight.State` is no longer busy, `AlpLight.Finish`, then `AlpBundle.Make ["slope"]`, or `["ember"]` (watch
-   `output/bundle_state.txt`).
+   `output/bundle_state.txt`). After a change of shape run `AlpSeen.Run` between the two (needs `AlpStage.Both`), then `AlpStage.Shop` and
+   `AlpLight.Finish` once more: it lists what the hut can't see, and a stale list leaves holes in the view from the terrace.
 3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]` (Ember: `["mid", 240, false, "output/ride_ember.csv"]`), and `RideMany.Go ["hands,wild1,wild2"]`
    for riders who do nothing or anything, and `new1` to `new8` for beginners (know the way, but late, oversteering, jumping at random).
-   State on 2026-12-25, rescues: Village 3 over 16 riders (was 37), Ember none for the eight beginners (1 for `hands`, 3 for `wild1` to `wild4`); then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
+   `pro1` to `pro8` know the best line and drift up to 7 m off it. `output/way_<name>.json` gives any rider a line of its own.
+   State on 2026-12-25, rescues: Village none for eight beginners and eight good riders, 3 for the rest (all `wild1`, `wild2`); Ember none for
+   the beginners, 1 for `hands` (rock at 1641 m, 35 m left), 1 for `wild4`. Village times: good riders 117 s, beginners 169 s on average.
+   Then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
 4. The hut: see Light, then `AlpBundle.Make ["hut"]` (it calls `HutBuild.Light` itself). `npm run build` in `page/` for the page.
 
 ## Files

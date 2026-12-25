@@ -33,7 +33,7 @@ public static class AlpLight {
         if (File.Exists(S.Dir + "lamps.json")) foreach (var q in Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(S.Dir + "lamps.json"))) { // daylight that soaks through a roof of ice, and lava in a cave: Bakery drops large light sheets
             var o = new GameObject("Soak").AddComponent<BakeryPointLight>(); o.transform.SetParent(root); o.transform.position = v.position + new Vector3((float)q[0], (float)q[1], (float)q[2]); o.color = ((int)q[5] == 1 ? new Color(1, .20f, .045f) : (int)q[5] == 2 ? new Color(1, .74f, .46f) : new Color(.24f, .62f, 1)).gamma; o.intensity = (float)q[3]; o.cutoff = (float)q[4]; o.shadowSpread = 2.5f; o.realisticFalloff = false; o.samples = final ? 32 : 8; o.indirectIntensity = 1;
         }
-        PrefabUtility.ApplyPrefabInstance(v.gameObject, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); BakerySettingsGuard.Final = final; return (final ? "final" : "draft") + " ready to bake, renderers " + n;
+        PrefabUtility.SaveAsPrefabAssetAndConnect(v.gameObject, S.Prefab, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene()); BakerySettingsGuard.Final = final; return (final ? "final" : "draft") + " ready to bake, renderers " + n;
     }
     // what glows lights what stands round it: lava red, spring water green. A lighter copy of the mesh, only for the bake
     static void Glow(GameObject lava, Transform root, bool final) {
@@ -77,7 +77,8 @@ public static class AlpLight {
         foreach (var n in File.ReadAllLines(S.Dir + "unseen.txt").Where(n => n.Length > 0)) { var t = v.Find(Home(n) + "/" + n); if (t) { t.SetParent(box, true); c++; } } return c;
     }
     public static string Finish() {
-        var v = Village; Apart(v, false); var maps = LightmapSettings.lightmaps; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
+        var v = Village; Apart(v, false); ftLightmaps.RefreshFull(); /* a workshop opened again shows no light until Bakery hands its maps out */ var maps = LightmapSettings.lightmaps;
+        if (v.Find("Terrain/Terrain_00").GetComponent<MeshRenderer>().lightmapIndex is < 0 or > 60000) return "NOT finished: the ground holds no light, bake first"; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
         var glow = GameObject.Find("Light"); if (glow) foreach (var r in glow.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
         for (int i = 0; i < S.N; i++) {
             var id = i.ToString("00"); var ground = v.Find("Terrain/Terrain_" + id).GetComponent<MeshRenderer>(); var sec = v.Find("Far/Section_" + id);
