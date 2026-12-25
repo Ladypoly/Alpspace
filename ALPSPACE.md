@@ -168,7 +168,7 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
    for riders who do nothing or anything, and `new1` to `new8` for beginners (know the way, but late, oversteering, jumping at random).
    `pro1` to `pro8` know the best line and drift up to 7 m off it. `output/way_<name>.json` gives any rider a line of its own.
    State on 2026-12-25, rescues: Village none for eight beginners and eight good riders, 3 for the rest (all `wild1`, `wild2`); Ember none for
-   the beginners, 1 for `hands` (rock at 1641 m, 35 m left), 1 for `wild4`. Village times: good riders 117 s, beginners 169 s on average.
+   the beginners and for `hands` (nothing solid stands in the bottom of a gully any more: the snow leads riders there), 1 for `wild4`. Village times: good riders 117 s, beginners 169 s on average.
    Then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
 4. The hut: see Light, then `AlpBundle.Make ["hut"]` (it calls `HutBuild.Light` itself). `npm run build` in `page/` for the page.
 

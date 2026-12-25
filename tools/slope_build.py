@@ -615,6 +615,8 @@ while count < want and tries < 60000:
     y = gy(x, z)
     if abs(gy(x + 1, z) - y) > 1.5 or abs(gy(x, z + 1) - y) > 1.6 or z > CFG["clear"] and abs(u) < wide:
         continue
+    if any(min(gy(x - d, z), gy(x + d, z)) - y > .07 * d for d in (5, 8)):  # the bottom of a gully: the snow leads every rider right through here
+        continue
     h = (rng.uniform(9, 18) if rng.random() < .68 else rng.uniform(4, 8)) * (1 if abs(u) > wide else .8)
     trees[chunk(z)].append((x, y - .35, z, h, int(rng.integers(0, 4)), rng.uniform(0, 180), lit((x, y + h * .6, z)), rng.uniform(.88, 1.08), abs(u) < wide + 14))
     busy.append((x, z, 1.4 + h * .08))
