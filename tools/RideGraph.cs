@@ -92,7 +92,7 @@ public static class RideGraph {
     public const string Path = "Assets/Alpspace/Ride/Ride.asset"; public const int RailLayer = 7, RideLayer = 13, SlopeLayer = 14, Ground = 1 | 1 << SlopeLayer; public const float Hip = .9f, Park = 12.6f, Line = 27f; // boards wait just outside the gates and roll up to the line
     public static readonly Dictionary<string, object> Vars = new Dictionary<string, object> {
         // who and what the page wants
-        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["TWas"] = Vector3.zero, ["Drawn"] = 0f, ["Way"] = Vector3.forward, ["Turn"] = 0f, ["Kick"] = 0f, ["Flew"] = 0f, ["Heap"] = 0f, ["Sunny"] = 1f, ["Dug"] = 0f, ["Down"] = 0f,
+        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["TWas"] = Vector3.zero, ["Drawn"] = 0f, ["Way"] = Vector3.forward, ["Wall"] = Vector3.zero, ["Shoved"] = 0f, ["Turn"] = 0f, ["Kick"] = 0f, ["Flew"] = 0f, ["Heap"] = 0f, ["Sunny"] = 1f, ["Dug"] = 0f, ["Down"] = 0f,
         // the ride's own state. St: 0 on snow, 1 in the air, 2 on a rail, 3 carried to a checkpoint
         ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .15f, ["Fire"] = 0f, ["Roll"] = 0f, ["RollAt"] = 0f, ["RollV"] = 0f, ["PRoll"] = 0f, ["Tilted"] = 0f, ["Blind"] = 0f, ["NoTilt"] = 0f, ["Probe"] = 0f, ["UpSet"] = Vector3.up, ["FS"] = Vector3.forward, ["DFlip"] = 0f, ["DRoll"] = 0f, ["VUp"] = Vector3.up, ["VF"] = Vector3.forward, ["VT"] = 0f, ["QWas"] = Quaternion.identity, ["Nudge"] = 0f, ["Rest"] = Quaternion.identity, ["Behind"] = 0f, ["Charge"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
         ["NoGround"] = 0f, ["RailCool"] = 0f, ["Spin"] = 0f, ["SpinAt"] = 0f, ["FlipAt"] = 0f, ["SpinV"] = 0f, ["Flip"] = 0f, ["FlipV"] = 0f, ["Bank"] = 0f, ["Down"] = 0f, ["Rep"] = 0f, ["RailT"] = 0f, ["Slip"] = 0f, ["SpSpin"] = 0f, ["SpFlip"] = 0f,
@@ -186,6 +186,10 @@ public static class RideGraph {
                     () => { g.Set("Vel", g.VMul(g.Norm(way), g.Clamp(far * 3f, 2f, 55f))); });
             }, () => {
                 var bump = g.Let(g.Len(g.VSub(V("Vel"), was)));
+                // leaning on a rock or in a corner: remember which way is out, and after half a second push off that way. Only if that fails does the page carry the rider on
+                g.If((bump > .4f) & (bump < 12.1f) & (V("St") < 1.5f), () => g.Set("Wall", g.Norm(g.Flat(g.VAdd(g.VMul(V("Wall"), .7f), g.VMul(g.Norm(g.VSub(V("Vel"), was)), .3f)), Vector3.up))));
+                g.Set("Shoved", V("Shoved") - dt);
+                g.If((V("Stuck") > .5f) & (V("Shoved") < 0f) & (V("Lean") > -.4f), () => { g.Set("Shoved", 1.2f); var away = g.Let(g.Norm(g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.Pick(g.Get(V("Wall"), V3, "x") > 0f, 1f, -1f), 0f, g.F(typeof(Mathf), "Max", new[] { F1, F1 }, g.Get(V("Wall"), V3, "z"), .35f)))); /* to the free side, never back up the hill */ g.Set("Vel", g.VAdd(g.VMul(away, 7.5f), new Vector3(0, 5.5f, 0))); g.Set("F", away); g.Set("St", 1f); g.Set("NoGround", .16f); Zero("Air", "Jumped", "Down"); });
                 g.If((bump > 12f) & (V("Down") < 0f) & (V("St") < 1.5f), () => { var off = g.Let(g.Norm(g.VSub(V("Vel"), was)));
                     // pushed up by the snow: a fast landing, or a dip taken at speed. Never a crash: slide on along the ground and keep most of the speed
                     g.If(g.Get(off, V3, "y") > .25f, () => { var slide = g.Let(g.Flat(was, off)); g.Set("Vel", g.VMul(g.Norm(slide), g.Lerp(g.Len(slide), g.Len(was), .4f))); g.Call(V("Burst"), Ps, "Emit", new[] { typeof(int) }, new X((object)14)); }, () => {
@@ -251,7 +255,11 @@ public static class RideGraph {
                         var rate = steer * g.Lerp(1.9f, 1.0f, s0 / 42f) * (1f + brake * .5f);
                         var f1 = g.VAdd(V("F"), g.VMul(g.Cross(hn, V("F")), rate * dt));
                         var f2 = g.Pick(s0 > 2.5f, g.Turn(f1, g.Norm(v0), g.Pick(V("Down") > 0f, 6f, (1f - g.Abs(steer)) * 1.8f) * dt), f1);
-                        g.Set("F", g.Norm(g.Flat(f2, hn)));
+                        // every run goes down z: the board may cross it, but swings back down by itself, so nobody lands sideways and rides up the hill. Braking switches that off
+                        var f3 = g.Let(f2); var homing = g.Clamp((.45f - g.Get(f3, V3, "z")) * 2.2f, 0f, 1f) * (1f - brake) * 2.6f;
+                        // slow on a wall: the nose falls off towards the bottom before the board stands still
+                        var fall = g.Norm(g.VAdd(g.VMul(g.Flat(Vector3.down, hn), 2f), new Vector3(0, 0, .5f))); var stall = g.Clamp((9f - s0) * .25f, 0f, 1f) * g.Clamp(g.Get(f3, V3, "y") * 6f, 0f, 1f) * (1f - brake) * 3.4f;
+                        g.Set("F", g.Norm(g.Flat(g.Turn(g.Turn(f3, Vector3.forward, homing * dt), fall, stall * dt), hn)));
                         g.Set("Slip", g.F(V3, "Angle", new[] { V3, V3 }, v0, V("F")));
                         var v1 = g.VAdd(g.Turn(g.VMul(g.Norm(v0), V("Keep")), g.VMul(V("F"), V("Keep") + .01f), g.Lerp(3.2f, 1.25f, V("Ice")) * dt), g.VMul(g.Flat(new Vector3(0, -9.8f, 0), hn), dt)); var v2 = g.Let(v1); var s1 = g.Let(g.Len(v2));
                         var drag = g.Lerp(.35f, .12f, V("Ice")) + s1 * s1 * (.0050f - tuck * .0014f) + g.Clamp(V("Slip") / 90f, 0f, 1f) * 6f + brake * 9f;
@@ -274,7 +282,7 @@ public static class RideGraph {
                         Charge(() => { });
                     }, () => {
                         g.If(V("St") < .5f, () => { g.Set("St", 1f); Zero("Air", "SpinV", "FlipV", "RollV", "Fire"); Off(); g.Put(V("Carve"), Au, "volume", 0f); });
-                        g.Set("Air", V("Air") + dt); g.Set("Vel", g.VAdd(V("Vel"), g.VMul(new Vector3(0, -8.9f, 0), dt)));
+                        g.Set("Air", V("Air") + dt); g.Set("Vel", g.VAdd(V("Vel"), g.VMul(new Vector3(0, -8.9f, 0), dt), g.VMul(Vector3.forward, g.Clamp((3f - g.Get(V("Vel"), V3, "z")) * 3f, 0f, 12f) * dt))); // thrown back up the hill by a knock: the air brings them round
                         // only letting go jumps, never a bump: the button still works for a quarter second past an edge, and a tap just before landing is kept
                         g.If((V("JumpIn") > .5f) | (V("BJump") > .5f), () => g.If(V("Air") < .3f, () => g.Set("Charge", g.Mv(V("Charge"), 1f, dt * 1.6f))), () => g.If(V("Charge") > .01f, () =>
                             g.If((V("Air") < .25f) & (V("Jumped") < .5f), () => { g.Tell(g.Text("jump:{0}", g.Int(V("Charge") * 100f))); Leap(); }, () => g.Set("Charge", g.Mv(g.F(typeof(Mathf), "Min", new[] { F1, F1 }, V("Charge"), .02f), 0f, dt * .13f)))));
@@ -479,7 +487,7 @@ public static class RideTest {
     public static string Run(string lane, float seconds, bool tricks, string dump) {
         var sb = new System.Text.StringBuilder(); var course = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(AlpSlope.Now.Dir + "course.json")); var hub = new Vector3(0, 560, -1250) + AlpSlope.Now.At; float goal = (float)course["finish"] + 5;
         var line = course["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
-        if (course["ways"][lane] != null) line = course["ways"][lane].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray(); float side = 0; bool hands = lane == "hands", wild = lane.StartsWith("wild"); float seed = wild ? float.Parse(lane.Substring(4)) * 7.3f : 0, sp0 = 9, crawl = 0, bestZ = 0, bestT = 0; int carried = 0;
+        if (course["ways"][lane] != null) line = course["ways"][lane].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray(); float side = 0; bool hands = lane == "hands", wild = lane.StartsWith("wild"), fresh = lane.StartsWith("new"); var late = new Queue<float>(); float seed = wild ? float.Parse(lane.Substring(4)) * 7.3f : fresh ? float.Parse(lane.Substring(3)) * 11.7f : 0, sp0 = 9, crawl = 0, bestZ = 0, bestT = 0; int carried = 0;
         var go = RideGraph.Frame("RideTest"); var mode = Physics.simulationMode; var trace = new List<string>();
         try {
             var au = go.AddComponent<AudioSource>(); var ps = go.AddComponent<ParticleSystem>(); var home = new GameObject("h"); home.transform.SetParent(go.transform, false);
@@ -501,11 +509,16 @@ public static class RideTest {
                 gv.Set("JumpIn", lip && !now ? 1f : 0f); gv.Set("BoostIn", 1f); gv.Set("Grip", tricks && a > .3f ? 1f : 0f);
                 if (hands) { gv.Set("Steer", 0f); gv.Set("Lean", 0f); gv.Set("JumpIn", 0f); gv.Set("BoostIn", 0f); } // a beginner who touches nothing
                 if (wild) { gv.Set("Steer", Mathf.PerlinNoise(t * .7f, seed) * 3f - 1.5f); gv.Set("Lean", 0f); gv.Set("JumpIn", 0f); gv.Set("BoostIn", 0f); } // one who steers any way at all
+                if (fresh) { // someone's first run: knows where to go, but looks too close, reacts four tenths of a second late, steers too much, dreams a little, and jumps and boosts whenever they like
+                    float N(float speed, float row) => Mathf.PerlinNoise(t * speed, seed + row); int near = Array.FindIndex(line, q => q.z > p.z + 8 + rb.linearVelocity.magnitude * .35f); if (near < 0) near = line.Length - 1;
+                    var to = line[near] + new Vector3((N(.12f, 0) - .5f) * 28f, 0, 0) - p; to.y = 0; late.Enqueue(Vector3.SignedAngle(new Vector3(f.x, 0, f.z), to, Vector3.up)); float seen = late.Count > 20 ? late.Dequeue() : 0;
+                    gv.Set("Steer", N(.35f, 40) > .66f ? 0f : Mathf.Clamp(seen / 11f, -1, 1)); gv.Set("Lean", 0f); gv.Set("Grip", 0f); gv.Set("JumpIn", N(.5f, 80) > .68f ? 1f : 0f); gv.Set("BoostIn", N(.2f, 120) > .55f ? 1f : 0f);
+                }
                 if (sp0 < 7f && st < 2.5f) crawl += dt; sp0 = rb.linearVelocity.magnitude;
                 sw.Restart(); fixedU.Trigger(reference, default); costs.Add(sw.Elapsed.TotalMilliseconds); Physics.Simulate(dt);
                 if (st < .5f && Convert.ToSingle(Get(gv, "St")) < .5f) { var j = (rb.linearVelocity.y - vWas.y) / dt / 9.8f; jolts.Add(Mathf.Abs(j)); if (j * jWas < 0 && Mathf.Abs(j) > .5f && Mathf.Abs(jWas) > .5f) flips++; jWas = j; } vWas = rb.linearVelocity; float sp = rb.linearVelocity.magnitude; top = Mathf.Max(top, sp); if (st > .5f) air += dt; big = Mathf.Max(big, a);
-                if (sp < 1.5f) stuck++; var msg = (string)Get(gv, "Msg"); if (p.z > bestZ + 12) { bestZ = p.z; bestT = t; } if (msg.Contains("stuck") || t - bestT > 5) { carried++; bestT = t; int ci = Array.FindIndex(line, q => q.z > p.z + 15); while (ci >= 0 && ci + 6 < line.Length && !(line[ci].y > line[ci + 6].y && line[ci].y - line[ci + 6].y < (line[ci + 6].z - line[ci].z) * 1.1f)) ci++; if (ci < 0 || ci + 6 >= line.Length) ci = line.Length - 7; var cw = line[ci + 6] - line[ci]; cw.y = 0; gv.Set("To", hub + line[ci] + Vector3.up * 1.6f); gv.Set("ToW", cw.normalized); gv.Set("St", 3f); rb.detectCollisions = false; }
-                foreach (var q in msg.Split('|')) if (q != "" && q[0] != 'p' && q[0] != 's') trace.Add($"{t:0.0}s z{p.z:0} {sp:0}m/s {q}"); gv.Set("Msg", "");
+                if (sp < 1.5f) stuck++; var msg = (string)Get(gv, "Msg"); if (p.z > bestZ + 12) { bestZ = p.z; bestT = t; } if (msg.Contains("stuck") || t - bestT > 5) { carried++; trace.Add($"{t:0.0}s z{p.z:0} x{p.x:0} carry:{(msg.Contains("stuck") ? "stuck" : "no way on")}"); bestT = t; int ci = Array.FindIndex(line, q => q.z > p.z + 15); while (ci >= 0 && ci + 6 < line.Length && !(line[ci].y > line[ci + 6].y && line[ci].y - line[ci + 6].y < (line[ci + 6].z - line[ci].z) * 1.1f)) ci++; if (ci < 0 || ci + 6 >= line.Length) ci = line.Length - 7; var cw = line[ci + 6] - line[ci]; cw.y = 0; gv.Set("To", hub + line[ci] + Vector3.up * 1.6f); gv.Set("ToW", cw.normalized); gv.Set("St", 3f); rb.detectCollisions = false; }
+                foreach (var q in msg.Split('|')) if (q != "" && q[0] != 'p' && q[0] != 's') trace.Add($"{t:0.0}s z{p.z:0} x{p.x:0} {sp:0}m/s {q}"); gv.Set("Msg", "");
                 if (k % 10 == 0) { var nn = (Vector3)Get(gv, "N"); sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0:0.00},{1:0.00},{2:0.00},{3:0.00},{4:0.0},{5},{6:0.000},{7:0.000},{8:0.000},{9:0.000},{10:0.000},{11:0.000},{12:0}", t, p.x, p.y, p.z, sp, st, f.x, f.y, f.z, nn.x, nn.y, nn.z, Convert.ToSingle(Get(gv, "Bank")))); } t0 = t; if (p.z > goal || float.IsNaN(p.x) || p.y < -900) break;
             }
             Time.fixedDeltaTime = old; File.WriteAllText(dump, sb.ToString()); File.WriteAllLines(dump + ".log", trace);
