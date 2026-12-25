@@ -40,6 +40,7 @@ SubShader {
             float2 edge = min(xz - FIELD, FIELD + FIELD_SIZE - xz); o.v.w = saturate(min(edge.x, edge.y) / 220); // 0: far land only
             return o;
         }
+        half3 Knee(half3 c, half k, half r) { return min(c, k + r * (1 - exp(-max(c - k, 0) / r))); } // bright light bends over softly instead of burning out
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float2 xz = i.p.xz; float dist = length(i.v.xyz); half3 v = i.v.xyz / dist;
@@ -62,8 +63,8 @@ SubShader {
                 half warm = smoothstep(-700, -1180, i.p.y); // spring has got this far up
                 // the picture is a height: a step towards the sun tells which side of a ripple is lit
                 half2 to = normalize(ALP_SUN.xz); half r0 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, xz * .21 + to * .018).r, r1_ = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, xz * .061 + .13).r, r2_ = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, xz * .061 + .13 + to * .016).r;
-                half slope_ = ((d.r - r0) * lerp(.75, .45, warm) * near + (r1_ - r2_) * .50) * (.25 + lum); half g = saturate(.72 + slope_ + (e.r - .5) * .12);
-                half3 snow = lit * lerp(half3(.74, .815, .94), half3(1.05, 1.035, 1.01), g);
+                half slope_ = ((d.r - r0) * lerp(.75, .45, warm) * near + (r1_ - r2_) * .50) * (.4 + lum) * 1.15; half g = saturate(.62 + slope_ + (e.r - .5) * .70 + (r1_ - .5) * .20);
+                half3 snow = Knee(lit, .46, .44) * lerp(half3(.56, .68, .88), half3(1.06, 1.04, 1.0), g);
                 snow *= 1 - warm * saturate((w.a - .45) * .20 + (s.a - .5) * .08); // old spring snow is a little grey, dimpled by the sun
                 half glint = frac(d.a * 7.0 + dot(v, half3(31, 17, 23))), spark = d.a * smoothstep(.86, 1, glint) * lum * near;
                 snow += half3(1, .97, .90) * spark * lerp(1.7, .8, warm);

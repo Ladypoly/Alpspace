@@ -21,12 +21,13 @@ SubShader {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             o.ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(o.ws); o.uv = float4(i.uv, AlpLightUV(i.light)); o.n = TransformObjectToWorldNormal(i.normal); o.fog = WaveFog(o.ws); return o;
         }
+        half3 Knee(half3 c, half k, half r) { return min(c, k + r * (1 - exp(-max(c - k, 0) / r))); } // bright light bends over softly instead of burning out
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             half4 b = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv.xy); half3 lit = AlpBakedLight(i.uv.zw), n = normalize(i.n);
             float2 p = n.y > .6 ? i.ws.xz : n.x * n.x > n.z * n.z ? i.ws.zy : i.ws.xy;
             half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21), e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .037 + .31);
-            half3 v = normalize(_WorldSpaceCameraPos - i.ws), slit = WaveSnowLight(lit); half ice01 = smoothstep(.34, .56, b.a + (d.r - .5) * .45); // a clean edge: snow or ice, no dirty in between
+            half3 v = normalize(_WorldSpaceCameraPos - i.ws), slit = Knee(WaveSnowLight(lit), .42, .36); half ice01 = smoothstep(.34, .56, b.a + (d.r - .5) * .45); // a clean edge: snow or ice, no dirty in between
             half3 white = b.a > .55 ? half3(.90, .94, .95) : saturate((b.rgb - half3(.030, .125, .135) * b.a) / (1 - b.a)); half lum0 = dot(lit, half3(.3, .5, .2));
             half3 a = white * slit; half lum = dot(a, half3(.3, .5, .2));
             half g = saturate(.62 + ((d.r - .5) * .95 + (e.r - .5) * .30) * (.45 + lum * .6));

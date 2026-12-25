@@ -39,8 +39,8 @@ SubShader {
             // close up the ripples the wind has drawn across the way; long drifts lie in the picture
             half ripple = 0;
             float2 wq = float2(p.x * .31 + p.y * .95, p.x * .95 - p.y * .31) * float2(.46, .075); half close = saturate(1.3 - dist / 26); UNITY_BRANCH if (close > .01) ripple = (SAMPLE_TEXTURE2D_LOD(_Detail, sampler_Detail, wq, 0).r - SAMPLE_TEXTURE2D_LOD(_Detail, sampler_Detail, wq + float2(.030, 0), 0).r) * 1.5 * close;
-            half slope_ = ((d.r - r0) * .55 * near + (r1 - r2) * .42 + ripple) * calm * (.3 + .7 * seen), g = saturate(.72 + slope_ + (e.r - .5) * .12);
-            half3 light = lit * lerp(half3(.80, .86, .97), half3(1.05, 1.03, 1.0), g);
+            half slope_ = ((d.r - r0) * .75 * near + (r1 - r2) * .70 + ripple * 1.1) * calm * (.45 + .55 * seen), g = saturate(.62 + slope_ + ((e.r - .5) * .80 + (r1 - .5) * .25) * calm);
+            half3 light = lit * lerp(half3(.44, .56, .84), half3(1.05, .99, .91), g);
             // tracks of those who rode here before: a board's single line and pairs of skis, they come and go
             half old = saturate(1.25 - dist / 60) * smoothstep(.72, .84, n.y) * (1 - saturate(b.a * 9)); float2 way = i.ws.xz;
             UNITY_BRANCH if (old > .01) {
