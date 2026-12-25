@@ -68,6 +68,15 @@ export class Run {
     }
     // seven metres below the edge nobody climbs out again
     private fell(at: P): boolean { return this.within(this.course.cracks, at, 7); }
+    // over a crevasse and about to miss its far edge: the wind out of it lends a hand. 1: up and on down the hill, 2: a long one, up and across.
+    // The far rim is ragged and stands up to two metres above the line between the edges. Nobody is lifted off the near edge they stand on
+    short(at: P, lifted = false): 0 | 1 | 2 {
+        for (const c of this.course.cracks ?? []) {
+            const long = c.at(-1)![0] - c[0][0] >= 60; const lip = at.z < c[0][0] + 4;
+            if (this.within([c], at, lip ? 1.5 : long && !lifted ? .5 : -3)) return long ? 2 : 1;
+        }
+        return 0;
+    }
     private within(patches: number[][][] | undefined, at: P, below?: number): boolean {
         return (patches ?? []).some(patch => patch.some(([z, x, half, edge], i) => {
             const b = patch[i + 1]; if (!b || at.z < z || at.z >= b[0]) return false;

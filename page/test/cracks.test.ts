@@ -17,3 +17,15 @@ test("the rescue is past the crack, also for one who fell in before it", () => {
     const run = new Run(course);
     for (const z of [84, 101, 112]) { run.move({ x: 0, y: -40, z }); assert.ok(run.rescue().position.z >= 120, String(z)); }
 });
+
+test("the wind helps only over a crevasse and only whoever comes up short", () => {
+    const run = new Run(course);
+    assert.equal(run.short({ x: 0, y: -44, z: 110 }), 1, "level with the edges");
+    assert.equal(run.short({ x: 0, y: -40, z: 110 }), 0, "well above: a good jump is left alone");
+    for (const p of [{ x: 0, y: -44, z: 90 }, { x: 0, y: -40, z: 102 }, { x: 0, y: -60, z: 125 }, { x: 70, y: -44, z: 110 }]) assert.equal(run.short(p), 0, "never beside it, or on its near edge");
+    const long = (half: number) => new Run({ ...course, cracks: [[[100, 0, half, -40], [240, 0, half, -90]]] });
+    assert.equal(long(20).short({ x: 0, y: -70, z: 170 }), 2, "a long narrow one: across");
+    assert.equal(long(20).short({ x: 0, y: -64, z: 170 }), 0, "not for a hop on the snow beside it");
+    assert.equal(long(20).short({ x: 0, y: -64, z: 170 }, true), 2, "but once lifted, all the way up");
+    assert.equal(run.short({ x: 0, y: -43, z: 102 }), 1, "dropped straight in at the near edge");
+});

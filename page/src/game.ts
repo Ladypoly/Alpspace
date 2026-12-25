@@ -61,7 +61,7 @@ export function makeGame(w: Wiring) {
     const seen = (p: P): P => ({ x: p.x + slope.at.x, y: p.y + slope.at.y, z: p.z + slope.at.z }); // as seen from the hut
     let phase: Phase = "hut", mode: Mode = 0, slot = -1, busy = false, switching = false;
     let run = new Run(course), scorer = new Scorer(), startAt = 0, goAt = 0, countShown = -1, hint = 0, doneAt = 0;
-    let boost = 0, st = 0, speed = 0, launched = 0, carried = false, icy = false, soft = 0, topSpeed = 0;
+    let boost = 0, st = 0, speed = 0, launched = 0, carried = false, icy = false, lifted = 0, soft = 0, topSpeed = 0;
     let stick = { x: 0, y: 0 }, held: ControlIntents | null = null;
     let grabs: string[] = [], grabAt = 0, grabbed = 0, grabHand = -1, asked: { hand: number; at: number } | null = null;
     let rolled = 0, leaned: Stick = "none", stillAt = 0; const grips = new Set<number>();
@@ -166,7 +166,7 @@ export function makeGame(w: Wiring) {
     async function ashore() { heats.leave(); phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false); await w.travel.home(); hut(); world.say("Welcome", "All boards were taken.\nTry the gate again."); }
     // everything a fresh run starts from
     function line() {
-        stand = null; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (soft) { soft = 0; void toRide("soft", 0); } topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
+        stand = null; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } if (soft) { soft = 0; void toRide("soft", 0); } topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
         phase = "count"; hud.wipe(); world.show("HudMeter", true); world.show("Hud", true); if (mode === 1) hud.top("0");
         if (bellsOn !== slope.id) { bellsOn = slope.id; course.bells.forEach((b, i) => { if (world.has(`Bell${i}`)) void world.place(`Bell${i}`, seen(b), 0); }); }
         for (let i = 0; i < 16; i++) world.show(`Bell${i}`, i < course.bells.length && !best().bells.includes(i));
@@ -315,7 +315,7 @@ export function makeGame(w: Wiring) {
         const c = run.rescue(rescues); far = { z: c.position.z, at: secs() + 2 }; hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
     }
     function put(c: { position: P; yaw: number }) {
-        carried = true;
+        carried = true; lifted = 0;
         for (const [k, v] of [["yaw", c.yaw], ["x", seen(c.position).x + HUB.x], ["y", seen(c.position).y + HUB.y + 1.6], ["z", seen(c.position).z + HUB.z], ["goto", 1]] as const) void toRide(k, v);
     }
     function hear(text: string) {
@@ -345,7 +345,8 @@ export function makeGame(w: Wiring) {
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
         if (!carried && run.lost(at)) carryBack();
         if (at.z > far.z + 12 || stick.y < -.4 || mode === 2) far = { z: Math.max(at.z, mode === 2 ? at.z : far.z), at: secs() };
-        else if (!carried && secs() - far.at > 5) carryBack(); // going round in circles, or up a wall: five seconds of that are enough
+        else if (!carried && secs() - far.at > 4) carryBack(); // going round in circles, or up a wall: four seconds of that are enough
+        const wind = carried || st > 1 ? 0 : run.short(at, lifted > 0), up = wind === 2 && st === 0 ? 0 : wind; if (up !== lifted) { lifted = up; void toRide("lift", up); if (up) world.buzz(.3, .15); }
         const ice = st === 0 && run.onIce(at); if (ice !== icy) { icy = ice; void toRide("ice", ice ? 1 : 0); }
         if (st === 0 && run.onLava(at)) { // the crust carries whoever is quick: it is the fast way, and it pays
             if (!hot) { hot = secs(); world.sound("boost"); hud.pop("HOT! HOT! HOT!", "", 1.2, 2); }
