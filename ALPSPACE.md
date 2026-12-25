@@ -162,7 +162,7 @@ unlock one after another by career points. The numbers live in `page/src/tricks.
    `output/bundle_state.txt`).
 3. `RideTest.Run ["low", 200, false, "output/ride_mid.csv"]` (Ember: `["mid", 240, false, "output/ride_ember.csv"]`), and `RideMany.Go ["hands,wild1,wild2"]`
    for riders who do nothing or anything, and `new1` to `new8` for beginners (know the way, but late, oversteering, jumping at random).
-   State on 2026-12-25, rescues: Village 3 over 16 riders (was 27), Ember none for the eight beginners; then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
+   State on 2026-12-25, rescues: Village 3 over 16 riders (was 37), Ember none for the eight beginners (1 for `hands`, 3 for `wild1` to `wild4`); then `RideBuild.All [false]` from `output/RideAll.cs`. For a change to the riding alone, `RideBuild.Graphs` is enough.
 4. The hut: see Light, then `AlpBundle.Make ["hut"]` (it calls `HutBuild.Light` itself). `npm run build` in `page/` for the page.
 
 ## Files
