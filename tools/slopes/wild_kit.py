@@ -1,6 +1,6 @@
 """What the wild tracks share: the torn walls of an abyss, ridden slabs, straight-running trains, lamps. Run by their *_dress.py after slope_caves.py, in slope_build.py's own names."""
 LAMP_UV = (.2535, .8765)  # a spot of plain warm light on the trim sheet: the corner of the second picture
-MOVERS, LAMPS, MOVING = [], [], {}  # movers.json, lamps only for the bake (x, y, z, strength, reach, 0 ice 1 lava 2 lantern), geometry of what moves
+MOVERS, LAMPS, MOVING = [], [], {}  # movers.json, lamps only for the bake (x, y, z, strength (a tenth of it reaches the bake), reach, 0 ice 1 lava 2 lantern), geometry of what moves
 
 
 def X3(z, u, up=0.0):
@@ -196,7 +196,7 @@ def movers():
 def done():
     """Last line of a dress: writes what Unity reads beside the meshes."""
     (OUT / "movers.json").write_text(json.dumps(MOVERS), encoding="utf-8")
-    (OUT / "lamps.json").write_text(json.dumps(LAMPS), encoding="utf-8")
+    (OUT / "lamps.json").write_text(json.dumps([[*l[:3], round(l[3] * (.075 if l[5] == 2 else .10), 2), *l[4:]] for l in LAMPS]), encoding="utf-8")
     if not MOVERS:
         globals().pop("movers", None)
 

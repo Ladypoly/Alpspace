@@ -289,13 +289,31 @@ for sg in (-1, 1):
             u = sg * (float(vc.floor_w(z)) + off + g_.uniform(-3, 5) + W / 2 - 6)
             if clear(z, u, max(L, W) * .55):
                 f = "glass" if g_.random() < (.3 if row == 0 else .5) else "concrete"
-                block(z, u, L, W, g_.uniform(*high), g_.uniform(-14, 14), f, (g_.normal(0, 1.6), g_.normal(0, 1.8)), tints[g_.integers(0, 6)] if f == "concrete" else (1, 1, 1), seed=count, ledge=row < 2)
+                hit = g_.random() < (.34, .22, .10)[row]  # the avalanche pushed it: down the valley and off its feet
+                block(z, u, L, W, g_.uniform(*high), g_.uniform(-26, 26) if hit else g_.uniform(-14, 14), f, (g_.uniform(6, 15), g_.uniform(-3, 9) * sg) if hit else (g_.normal(0, 1.6), g_.normal(0, 1.8)), tints[g_.integers(0, 6)] if f == "concrete" else (1, 1, 1), seed=count, ledge=row < 2)
                 count += 1
             z += L + step - 17 + g_.uniform(0, 8)
 # towers in the middle that part the ways, and two that lean over them
 for z, u, L, W, top, yaw, f, lean, t in ((412, -9.5, 15, 8, 0, 0, "glass", (0, 0), 0), (596, -4, 16, 9, 26, 3, "glass", (1, 2), 5), (872, 44, 24, 22, 62, 8, "glass", (3, 13), 5), (604, 52, 22, 20, 58, -6, "concrete", (-2, 14), 1), (1112, -54, 24, 20, 50, 6, "concrete", (0, -11), 3)):
     if top:
         block(z, u, L, W, top, yaw, f, lean, tints[t], seed=900 + int(z))
+
+# what the avalanche left: heaps of broken snow against the houses, thinning out down the valley
+lumps = 0
+for z in np.arange(300, 1560, 7.5):
+    for sg in (-1, 1):
+        if g_.random() > .85 - (z - 300) / 2400:
+            continue
+        u0 = sg * (float(vc.floor_w(z)) + g_.uniform(-2, 7))
+        for k in range(g_.integers(3, 7)):
+            zz, u = z + g_.normal(0, 3.2), u0 + g_.normal(0, 2.6)
+            if min(abs(u - float(f_(zz))) for f_ in WAYS) < 7 or float(vc.pit(float(vc.centre(zz)) + u, zz)) > .1 or vc.in_cut(zz, u, 3):
+                continue
+            x, r = float(vc.centre(zz)) + u, g_.uniform(.7, 2.1) * (1.5 if k == 0 else 1)
+            R = frame((g_.uniform(-1, 1), g_.uniform(-.5, .5), 1), (g_.uniform(-.5, .5), 1, 0))
+            props[chunk(zz)].box((x, gy(x, zz) + r * .12, zz), (r * g_.uniform(.9, 1.5), r, r * g_.uniform(.9, 1.6)), "snow", (.93, .96, 1.0), R, r * .22)
+            lumps += 1
+say("lumps", lumps)
 
 # the clock tower on the plaza
 def clock_tower(z, u, top=44, w=9.0, lean=(2, 5)):

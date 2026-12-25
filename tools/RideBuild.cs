@@ -69,7 +69,7 @@ public static partial class RideBuild {
     }
     static Vector4 Tilt(Slope at) {
         var map = at.Dir + "Tilt.png";
-        Physics.SyncTransforms(); var parts = GameObject.Find(at.Name).transform.Find("Terrain").GetComponentsInChildren<MeshCollider>(); var b = parts[0].bounds; foreach (var p in parts) b.Encapsulate(p.bounds);
+        Physics.SyncTransforms(); var parts = AlpSlope.Root(at).transform.Find("Terrain").GetComponentsInChildren<MeshCollider>(); var b = parts[0].bounds; foreach (var p in parts) b.Encapsulate(p.bounds);
         int w = Mathf.Min(1024, Mathf.CeilToInt(b.size.x / 4) * 4), h = Mathf.Min(2048, Mathf.CeilToInt(b.size.z / 4) * 4); var px = new Color32[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             var n = Vector3.up; float top = float.MinValue; foreach (var q in Physics.RaycastAll(new Vector3(b.min.x + (x + .5f) / w * b.size.x, b.max.y + 5, b.min.z + (y + .5f) / h * b.size.z), Vector3.down, b.size.y + 10, RideGraph.Ground)) if (q.point.y > top && q.collider.name.StartsWith("Terrain")) { top = q.point.y; n = q.normal; }

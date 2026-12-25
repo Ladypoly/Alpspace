@@ -35,6 +35,9 @@ def curl(z0, z1, u, W, H, reach, foot, side=1, cell=2.4, seed=0, ice=1.0, hard=T
     drop = edge ** 2 * Hz[:, None] * .10  # the lip already falls
     P = lambda r, th: np.stack([ax[:, None] - side * np.cos(A2) * (Wz[:, None] + th) * r, flo[:, None] + np.sin(A2) * (Hz[:, None] + th) * r - drop, Q + 0], -1)
     out_r = 1 + .06 * fbm(arc, Q, max(7, cell * 5), seed + 40)
+    least = .75 * np.minimum(1, Hz[:, None] / 14)  # the two skins never cross, or the bake goes black where one pokes through
+    for X in (Wz[:, None], Hz[:, None]):
+        out_r = np.maximum(out_r, (inn_r * X + least) / (X + thick))
     I, O = P(inn_r, 0), P(out_r, thick)
     V = np.concatenate([I.reshape(-1, 3), O.reshape(-1, 3)])
     nm = n * m

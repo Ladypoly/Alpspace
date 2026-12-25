@@ -6,7 +6,7 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // The hut stands in the bake as a shadow caster only; it brings its own light in its own prefab.
 public static class AlpLight {
     static Slope S => AlpSlope.Now; static string V => S.Dir; static string L => S.Dir + "Light/"; static string Log => "output/" + S.Id + "/bake_state.txt";
-    static Transform Village => GameObject.Find(S.Name).transform;
+    static Transform Village => AlpSlope.Root(S).transform;
     static BakeryLightmapGroup Group(string name, int size, BakeryLightmapGroup.ftLMGroupMode mode) {
         var p = L + "Groups/" + name + ".asset"; var g = AssetDatabase.LoadAssetAtPath<BakeryLightmapGroup>(p); if (!g) { g = ScriptableObject.CreateInstance<BakeryLightmapGroup>(); AssetDatabase.CreateAsset(g, p); }
         g.resolution = size; g.mode = mode; g.bitmask = 1; g.renderDirMode = BakeryLightmapGroup.RenderDirMode.Auto; g.renderMode = BakeryLightmapGroup.RenderMode.Auto; EditorUtility.SetDirty(g); return g;
