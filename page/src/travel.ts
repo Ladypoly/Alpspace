@@ -6,9 +6,9 @@ import type { P } from "./run.ts";
 export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
 export const HOME: P = { x: 0, y: .05, z: 4.5 }, ARRIVAL: P = { x: 0, y: .05, z: -12.2 };
 const SOON = 1200, STAY = 2600, LOOK = 200, TIP = 5500, AGAIN = 4000;
-const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL" } as const;
+const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW" } as const;
 // one mountain in memory at a time, and the hut belongs to the first one
-const APART: Record<keyof typeof NAMES, (keyof typeof NAMES)[]> = { hut: ["ember"], village: ["ember"], ember: ["hut", "village"] };
+const APART: Record<keyof typeof NAMES, (keyof typeof NAMES)[]> = { hut: ["ember", "thaw"], village: ["ember", "thaw"], ember: ["hut", "village", "thaw"], thaw: ["hut", "village", "ember"] };
 export interface TravelWiring {
     maps: Maps;
     say(name: string, text: string): void;
@@ -47,7 +47,7 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         trips++;
         try {
             if (!inside) {
-                if (where !== "ember" && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
+                if (!APART[where].includes("hut") && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
                 w.say("Trip", name); void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
                 await w.carry(async () => { await leave?.(); await w.teleport(SEAT, 0); await w.tell("World:slope", 0); }); inside = true; clear(where);
             }

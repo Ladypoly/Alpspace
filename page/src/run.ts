@@ -11,6 +11,9 @@ export interface Course {
     ice?: number[][][]; // each patch as [z, x, half width] points down the hill
     lava?: number[][][]; // the same for lava
     cracks?: number[][][]; // the same for bottomless gaps, with the height of their edge
+    open?: { wide: number; low: number }; // a mountain to ride all over: how far from the line, to the side and below, is still on it
+    slow?: { x: number; z: number; cell: number; rows: string[] }; // squares of bare ground, "1", from this corner on
+    lake?: number; // how high its water stands
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
@@ -57,6 +60,12 @@ export class Run {
     // on bare ice? Judged by where the rider is, as the snow has no other way to say it
     onIce(at: P): boolean { return this.within(this.course.ice, at); }
     onLava(at: P): boolean { return this.within(this.course.lava, at); }
+    // what is under the board where the snow has gone: 1 grass, 2 the lake, which carries whoever comes with speed
+    soft(at: P): 0 | 1 | 2 {
+        const { slow, lake } = this.course; if (!slow) return 0;
+        if (lake !== undefined && at.y < lake + .9 && at.z > this.course.finish - 40) return 2;
+        return slow.rows[Math.floor((at.z - slow.z) / slow.cell)]?.[Math.floor((at.x - slow.x) / slow.cell)] === "1" ? 1 : 0;
+    }
     // seven metres below the edge nobody climbs out again
     private fell(at: P): boolean { return this.within(this.course.cracks, at, 7); }
     private within(patches: number[][][] | undefined, at: P, below?: number): boolean {
@@ -69,10 +78,11 @@ export class Run {
     lost(at: P): boolean {
         const { line } = this.course;
         const [x, y] = line.reduce((best, p) => (Math.abs(p[2] - at.z) < Math.abs(best[2] - at.z) ? p : best), line[0]);
-        return this.fell(at) || at.y < y - 70 || Math.abs(at.x - x) > 320 || at.z < -120;
+        const { wide, low } = this.course.open ?? { wide: 320, low: 70 };
+        return this.fell(at) || at.y < y - low || Math.abs(at.x - x) > wide || at.z < -120;
     }
     // past the finish the snow ends soon: sliding on over its edge, or through it
-    over(at: P): boolean { return at.z > this.course.line.at(-1)![2] - 25 || this.lost(at); }
+    over(at: P): boolean { return at.z > this.course.line.at(-1)![2] + (this.course.lake === undefined ? -25 : 600) || this.lost(at); } // a lake carries on
     // the middle of the finish area, where a finished rider can stand
     home(): { position: P; yaw: number } {
         const { line, finish } = this.course, [x, y, z] = line.find(p => p[2] >= finish + 20) ?? line.at(-1)!;

@@ -137,10 +137,10 @@ export const raceMedal = (seconds: number, times: readonly [number, number, numb
 export const trickMedal = (score: number): Medal => (score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0);
 
 export interface Best { race: number; trick: number; bells: number[] }
-export interface Progress extends Best { career: number; gear: number; learned: string[]; ember: Best; slope: number; feats: Feat[]; skins: number[] } // skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
-export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ember: { race: 0, trick: 0, bells: [] }, slope: 0, feats: [], skins: [0] };
+export interface Progress extends Best { career: number; gear: number; learned: string[]; ember: Best; thaw: Best; slope: number; feats: Feat[]; skins: number[] } // skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
+export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ember: { race: 0, trick: 0, bells: [] }, thaw: { race: 0, trick: 0, bells: [] }, slope: 0, feats: [], skins: [0] };
 // what a rider has done once and for all, for the skins no record can tell of
-export const FEATS = ["word", "win", "down:village", "down:ember"] as const;
+export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw"] as const;
 export type Feat = typeof FEATS[number];
 // Every design comes as a board and as skis, and both open together. Only the first is there from the start.
 // A gear number is one of the two in one design: 0-3 boards, 4-7 skis, then 8-15 boards, 16-23 skis (the first eight keep the numbers players have saved).
@@ -154,16 +154,16 @@ export const DESIGNS: readonly Design[] = [
     { name: "Yeti", need: "Bronze in Tricks", open: p => both(medals(p).trick, 1) > 0 },
     { name: "Phoenix", need: "Gold in Race and Tricks", open: p => both(medals(p).race, 3) > 0 && both(medals(p).trick, 3) > 0, far: p => `${Math.min(1, both(medals(p).race, 3)) + Math.min(1, both(medals(p).trick, 3))} / 2` },
     { name: "Dragon", need: "Bronze in Race", open: p => both(medals(p).race, 1) > 0 },
-    { name: "Marmot", need: "Finish on both mountains", open: p => downs(p) === 2, far: p => `${downs(p)} / 2` },
+    { name: "Marmot", need: "Ride down two mountains", open: p => downs(p) > 1, far: p => `${downs(p)} / 2` },
     { name: "Bella", need: "All cowbells of a mountain", open: p => rung(p)[0] === BELLS.village || rung(p)[1] === BELLS.ember, far: p => (rung(p)[0] / BELLS.village > rung(p)[1] / BELLS.ember ? `${rung(p)[0]} / ${BELLS.village}` : `${rung(p)[1]} / ${BELLS.ember}`) },
     { name: "Star Whale", need: "Spell ALPSPACE in one run", open: p => p.feats.includes("word") },
     { name: "Moon Wolf", need: "Win against a friend", open: p => p.feats.includes("win") },
     { name: "Lava Koi", need: "Gold in Race, Ember Bowl", open: p => medals(p).race[1] === 3 },
     { name: "Thunder Ibex", need: "500 000 career points", open: p => p.career >= IBEX, far: p => big(Math.min(IBEX, p.career)) },
-    { name: "Frost Fox", need: "Cowbells of both mountains", open: p => rung(p)[0] + rung(p)[1] === BELLS.village + BELLS.ember, far: p => `${rung(p)[0] + rung(p)[1]} / ${BELLS.village + BELLS.ember}` },
+    { name: "Frost Fox", need: "Every single cowbell", open: p => rung(p)[0] + rung(p)[1] === BELLS.village + BELLS.ember, far: p => `${rung(p)[0] + rung(p)[1]} / ${BELLS.village + BELLS.ember}` },
     { name: "Aurora", need: "All four gold medals", open: p => golds(p) === 4, far: p => `${golds(p)} / 4` },
 ];
-const downs = (p: Progress) => Number(p.feats.includes("down:village") || p.race > 0 || p.trick > 0) + Number(p.feats.includes("down:ember") || p.ember.race > 0 || p.ember.trick > 0);
+const downs = (p: Progress) => Number(p.feats.includes("down:village") || p.race > 0 || p.trick > 0) + Number(p.feats.includes("down:ember") || p.ember.race > 0 || p.ember.trick > 0) + Number(p.feats.includes("down:thaw"));
 const golds = (p: Progress) => both(medals(p).race, 3) + both(medals(p).trick, 3);
 export const GEARS = DESIGNS.length * 2, SPOTS = 8, RACKS = GEARS / SPOTS; // the rack in the hut has four places for boards and four for skis
 export const kindOf = (gear: number): Gear => (gear > 15 || (gear > 3 && gear < 8) ? "skis" : "board");
@@ -177,7 +177,8 @@ export function readProgress(raw: unknown): Progress {
     const r = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>;
     const n = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(hi, v) : 0);
     const best = (o: Record<string, unknown>): Best => ({ race: n(o.race, 3600), trick: n(o.trick, 1e9), bells: Array.isArray(o.bells) ? [...new Set(o.bells.filter((b): b is number => Number.isInteger(b) && b >= 0 && b < 64))] : [] });
-    const p: Progress = { career: n(r.career, 1e9), ...best(r), ember: best((typeof r.ember === "object" && r.ember ? r.ember : {}) as Record<string, unknown>), slope: n(r.slope, 1) === 1 ? 1 : 0, gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
+    const other = (o: unknown) => best((typeof o === "object" && o ? o : {}) as Record<string, unknown>);
+    const p: Progress = { career: n(r.career, 1e9), ...best(r), ember: other(r.ember), thaw: other(r.thaw), slope: Math.floor(n(r.slope, 2)), gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
     p.skins = DESIGNS.flatMap((_, i) => (skinOpen(p, i) ? [i] : []));
     if (!gearOpen(p, p.gear)) p.gear = 0;
     return p;

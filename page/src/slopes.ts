@@ -2,7 +2,7 @@
 // They stand 3 km apart, so riders on different ones never meet; positions in a course are seen from that mountain's own start.
 import type { Course, P } from "./run.ts";
 
-export type SlopeId = "village" | "ember";
+export type SlopeId = "village" | "ember" | "thaw";
 export interface Slope {
     id: SlopeId;
     index: number; // what the scene's graphs and the other pages know it by
@@ -13,15 +13,17 @@ export interface Slope {
     times: readonly [number, number, number]; // bronze, silver, gold
     homes: number[][]; // where each board waits
     ghosts: string; // its pace riders' graph
+    free?: boolean; // no track, no gates, no clock: every gate in the hut leads to a free ride
 }
 interface CourseFile {
     start: number; finish: number; at?: number[]; line: number[][]; ice?: number[][][]; lava?: number[][][]; cracks?: number[][][]; bells: number[][];
     gates: { position: number[]; half: number; yaw: number }[]; checkpoints: { position: number[]; yaw: number }[]; lips: { position: number[] }[];
+    open?: { wide: number; low: number }; slow?: { x: number; z: number; cell: number; rows: string[] }; lake?: number;
 }
 const point = ([x, y, z]: number[]): P => ({ x, y, z });
 export const readCourse = (f: CourseFile): Course => ({
     start: f.start, finish: f.finish, line: f.line, ice: f.ice, lava: f.lava, cracks: f.cracks,
     gates: f.gates.map(g => ({ ...g, position: point(g.position) })), checkpoints: f.checkpoints.map(c => ({ ...c, position: point(c.position) })),
-    bells: f.bells.map(point), lips: f.lips.map(l => point(l.position)),
+    bells: f.bells.map(point), lips: f.lips.map(l => point(l.position)), open: f.open, slow: f.slow, lake: f.lake,
 });
 export const placeOf = (f: { at?: number[] }): P => point(f.at ?? [0, 0, 0]);

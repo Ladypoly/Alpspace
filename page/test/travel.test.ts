@@ -4,16 +4,16 @@ import type { Place } from "../src/maps.ts";
 import { ARRIVAL, HOME, makeTravel, SEAT } from "../src/travel.ts";
 
 // time only moves when everyone waits, so a minute's download is over at once
-function world(needs: { hut: number; village: number; ember?: number }, fails: Record<string, number> = { hut: 0, village: 0, ember: 0 }) {
+function world(needs: { hut: number; village: number; ember?: number; thaw?: number }, fails: Record<string, number> = { hut: 0, village: 0, ember: 0, thaw: 0 }) {
     let clock = 0; const due: { at: number; go: () => void }[] = [];
     const wait = (ms: number) => new Promise<void>(go => { due.push({ at: clock + ms, go }); });
     const run = async <T>(job: Promise<T>) => { let over = false; void job.finally(() => { over = true; }); while (!over) { for (let i = 0; i < 12; i++) await Promise.resolve(); await new Promise(d => setImmediate(d)); if (over) break; due.sort((a, b) => a.at - b.at); const next = due.shift(); if (next) { clock = Math.max(clock, next.at); next.go(); } } return job; };
-    const place = (which: "hut" | "village" | "ember"): Place => { const need = needs[which] ?? 30_000; let up = need === 0, since = -1, on: Promise<boolean> | null = null;
+    const place = (which: "hut" | "village" | "ember" | "thaw"): Place => { const need = needs[which] ?? 30_000; let up = need === 0, since = -1, on: Promise<boolean> | null = null;
         return { ready: () => up, drop() { up = false; }, progress: () => (up ? 1 : since < 0 ? 0 : Math.min(1, (clock - since) / need)),
             load() { if (up) return Promise.resolve(true); if (!on) { since = clock; on = wait(need).then(() => { on = null; if (fails[which]-- > 0) return false; up = true; return true; }); } return on; } }; };
     const went: string[] = [], said: string[] = [], told: [string, number][] = [];
     const name = (at: unknown) => (at === SEAT ? "cabin" : at === HOME ? "home" : at === ARRIVAL ? "arrival" : "?");
-    const maps = { hut: place("hut"), village: place("village"), ember: place("ember") };
+    const maps = { hut: place("hut"), village: place("village"), ember: place("ember"), thaw: place("thaw") };
     const far: boolean[] = [];
     const wiring = { maps, wait, distant: (on: boolean) => void far.push(on), tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
     return { maps, wiring, run, went, said, told, far, clock: () => clock };

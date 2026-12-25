@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import first_thaw as ft
 from first_thaw import CELL, LAKE, OUT, ROOT, SUN, X0, Z0, noise, path_dist, sample, smooth
 from numba import njit
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, maximum_filter
 from thaw_scatter_io import PIECE, blob, rot, wound
 
 TREE, TX0, TZ0, TW, TH = 10.0, -1100.0, 2300.0, 220, 310
@@ -49,7 +49,8 @@ def rock(name, x, z, yaw, s, sink=.3, hard=True, wall=False):
     v = PIECE[name + "_v"]
     foot = v[v[:, 1] < v[:, 1].min() + .2 * np.ptp(v[:, 1])] * s @ rot(yaw).T
     ground = at(h, foot[:, 0] + x, foot[:, 2] + z)
-    y = float(np.percentile(ground - foot[:, 1], 22)) - sink * s[1]
+    deep = 2 if name in ("tower", "spire") else 22  # what stands free on a slope goes in up to its lowest side, or it shows its underside
+    y = float(np.percentile(ground - foot[:, 1], deep)) - sink * s[1]
     if wall:  # these are cut out of a mountain: their flat backs must stay inside it
         d, w = np.array([math.sin(math.radians(yaw)), math.cos(math.radians(yaw))]), np.linspace(-.8, .8, 7) * np.abs(v[:, 0]).max() * s[0]
         behind = min(float(at(h, x - d[0] * q + d[1] * w, z - d[1] * q - d[0] * w).min()) for q in (5 * s[2], 8 * s[2]))
@@ -99,13 +100,16 @@ for i, (cx, cz, half, high) in enumerate(ft.DROPS):  # each drop is a real cliff
         busy.append((x, z, 9 * k))
         n += 1
 # towers and spires crown the rock band and the shoulders
-iz, ix = np.nonzero((g["mass"] > .9) & (g["Z"] > 1210) & (g["Z"] < 1560) & (np.abs(g["u"]) < 640))
-for q in rng.permutation(len(iz))[:900]:
+calm = maximum_filter(slope, 7)  # they stand on tops and shoulders; on a wall they would hang there as if stuck on
+iz, ix = np.nonzero((g["mass"] > .5) & (g["Z"] > 1160) & (g["Z"] < 1620) & (np.abs(g["u"]) < 700) & (calm < 44) & (slope < 30))
+print("places for towers", len(iz))
+for q in rng.permutation(len(iz))[:4000]:
     x, z = float(g["X"][iz[q], ix[q]]), float(g["Z"][iz[q], ix[q]])
     k = float(rng.uniform(1.0, 2.4))
     top = h[iz[q], ix[q]] >= h[max(0, iz[q] - 4):iz[q] + 5, max(0, ix[q] - 4):ix[q] + 5].mean()
     if top and all((x - a) ** 2 + (z - b) ** 2 > (8 * k + 12) ** 2 for a, b, c in busy[-60:]) and sum(1 for r in rocks if r[0] in ("tower", "spire")) < 46:
-        rock(("tower", "spire")[rng.integers(0, 2)], x, z, rng.uniform(0, 360), (k, k * rng.uniform(.9, 1.5), k), sink=1.6)
+        turn, wide, deep = rng.uniform(0, 360), rng.uniform(1.0, 1.45), rng.uniform(1.0, 1.45)  # only the stout ones: thin spires look like stones piled up
+        rock("tower", x, z, turn, (k * wide, k * rng.uniform(.8, 1.35), k * deep), sink=1.6)
 crag = len(rocks)
 # single rocks in the snow, blocks below every wall, stones in the meadow
 want = [(260, 80, 2450, .5, 2.6), (420, 2450, 3350, .5, 2.4), (420, 3250, 4230, .35, 1.9), (150, 4150, 4800, .3, 1.6), (190, 1560, 1900, .8, 2.8)]

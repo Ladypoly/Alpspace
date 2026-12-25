@@ -56,11 +56,12 @@ export function makeGame(w: Wiring) {
     const progress = readProgress(w.storage.read(SAVE));
     let stand: { place: number; names: string[] } | null = null; // the step on the podium the last race earned
     let slope = w.slopes[progress.slope] ?? w.slopes[0], course = slope.course, bellsOn = "";
-    const best = () => (slope.id === "ember" ? progress.ember : progress);
+    const best = () => (slope.id === "village" ? progress : progress[slope.id]);
+    const ghosts = (v: number) => { if (slope.ghosts) void w.tell(`${slope.ghosts}:go`, v); };
     const seen = (p: P): P => ({ x: p.x + slope.at.x, y: p.y + slope.at.y, z: p.z + slope.at.z }); // as seen from the hut
     let phase: Phase = "hut", mode: Mode = 0, slot = -1, busy = false, switching = false;
     let run = new Run(course), scorer = new Scorer(), startAt = 0, goAt = 0, countShown = -1, hint = 0, doneAt = 0;
-    let boost = 0, st = 0, speed = 0, launched = 0, carried = false, icy = false;
+    let boost = 0, st = 0, speed = 0, launched = 0, carried = false, icy = false, soft = 0, topSpeed = 0;
     let stick = { x: 0, y: 0 }, held: ControlIntents | null = null;
     let grabs: string[] = [], grabAt = 0, grabbed = 0, grabHand = -1, asked: { hand: number; at: number } | null = null;
     let rolled = 0, leaned: Stick = "none", stillAt = 0; const grips = new Set<number>();
@@ -82,6 +83,7 @@ export function makeGame(w: Wiring) {
         const mine = best(), r = raceMedal(mine.race || 1e9, slope.times), t = trickMedal(mine.trick);
         best3 = [mine.race ? `Best ${clock(mine.race)}  ${MEDALS[r]}` : `Bronze: ${clock(slope.times[0]).slice(0, -3)}`,
             mine.trick ? `Best ${big(mine.trick)}  ${MEDALS[t]}` : `Bronze: ${big(TRICK_MEDALS[0])}`, `Cowbells ${mine.bells.length} / ${course.bells.length}`];
+        if (slope.free) best3 = ["No track, no clock: just ride", "No track, no clock: just ride", mine.trick ? `Best ${big(mine.trick)} trick points` : "4 km down to the lake"]; // all three lead to the same free ride
         signs(heats.calling());
         const next = nextUnlock(progress.career);
         world.say("Specials", "<size=128%>" + SPECIALS.map(s => (progress.career >= s.unlock ? `<color=#FFD640>${s.name}</color>  ${s.way}` : `<color=#FFFFFF66>${s.name}  ${big(s.unlock)}</color>`)).join("\n") + `\n<size=80%>Career ${big(progress.career)}${next ? "" : "  ALL YOURS"}</size></size>`);
@@ -143,7 +145,7 @@ export function makeGame(w: Wiring) {
         if (freeSlot(next) < 0) { world.sound("miss"); world.say("Welcome", "All eight boards are out.\nOne is back in a minute."); return; }
         busy = true; mode = next; world.sound("click");
         const to = leads(next, slope.index, picked, heats.calling()), course = join && to.other ? to.other.course : to.course; if (course !== slope.index) pickSlope(course, true); // exactly what the sign over the gate says
-        phase = "boarding"; if (mode !== 2) heats.enter(mode as HeatMode, w.idle(), slope.index); // friends see at once that someone is coming
+        if (slope.free) mode = 2; phase = "boarding"; if (mode !== 2) heats.enter(mode as HeatMode, w.idle(), slope.index); // friends see at once that someone is coming
         const here = w.maps[slope.id].ready();
         if (!await w.travel.to(slope.id)) { heats.leave(); phase = "hut"; await w.travel.home(); busy = false; world.say("Welcome", "The slope did not arrive.\nPlease try the gate again."); return; }
         const on = await seat(here ? BLINK : CARRY);
@@ -164,13 +166,13 @@ export function makeGame(w: Wiring) {
     async function ashore() { heats.leave(); phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false); await w.travel.home(); hut(); world.say("Welcome", "All boards were taken.\nTry the gate again."); }
     // everything a fresh run starts from
     function line() {
-        stand = null; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
+        stand = null; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (soft) { soft = 0; void toRide("soft", 0); } topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
         phase = "count"; hud.wipe(); world.show("HudMeter", true); world.show("Hud", true); if (mode === 1) hud.top("0");
         if (bellsOn !== slope.id) { bellsOn = slope.id; course.bells.forEach((b, i) => { if (world.has(`Bell${i}`)) void world.place(`Bell${i}`, seen(b), 0); }); }
         for (let i = 0; i < 16; i++) world.show(`Bell${i}`, i < course.bells.length && !best().bells.includes(i));
         world.show("Next", mode === 0);
         if (mode === 0) nextGate();
-        void w.tell(`${slope.ghosts}:go`, mode === 0 ? 1 : 0);
+        ghosts(mode === 0 ? 1 : 0);
         goAt = now() + ALONE; if (mode !== 2) heats.seated();
         hint = (hint + 1) % HINTS.length; lent = 0; exitSince = 0; coach.fresh();
         hud.pop(MODE_NAMES[mode], HINTS[hint][0], 2.4, 2);
@@ -191,7 +193,7 @@ export function makeGame(w: Wiring) {
     function go() {
         if (mode !== 2) { hud.free(); if (mode === 0) hud.top(""); else hud.top("0"); }
         phase = "ride"; startAt = now(); far = { z: 0, at: secs() }; void toRide("hold", 0); world.sound("go"); hud.count("GO!"); setTimeout(() => hud.count(""), 900); world.buzz(.7, .15);
-        if (mode === 0) void w.tell(`${slope.ghosts}:go`, 2);
+        if (mode === 0) ghosts(2);
     }
 
     // --- the end of a run ---
@@ -209,7 +211,8 @@ export function makeGame(w: Wiring) {
     function earned(change: () => void) { const before = progress.career, gear = openNow(); change(); save(); unlocks(before, gear); }
     function finish() {
         phase = "done"; doneAt = now(); void w.maps.hut.load(); // back in place by the time anyone asks for it
-        void toRide("hold", 1); void toRide("spspin", 0); void toRide("spflip", 0); special = null;
+        if (slope.free) setTimeout(() => { if (phase === "done") void toRide("hold", 1); }, 2600); else void toRide("hold", 1); // out onto the lake first
+        void toRide("spspin", 0); void toRide("spflip", 0); special = null;
         const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1000 + run.missed * GATE_PENALTY;
         scorer.settle(secs(), true); progress.career += scorer.score; feat(`down:${slope.id}`);
         let medal: Medal = 0, line = "", sub = "";
@@ -220,6 +223,9 @@ export function makeGame(w: Wiring) {
         } else if (mode === 1) {
             medal = trickMedal(scorer.score); const mine = best(), record = scorer.score > mine.trick; if (record) mine.trick = scorer.score;
             line = medal ? `${MEDALS[medal]} MEDAL` : big(scorer.score); sub = `${big(scorer.score)} points${record && scorer.score ? "  NEW BEST" : ""}${scorer.best.points ? `    Best: ${scorer.best.name}` : ""}`; if (medal < 3) sub += `    ${big(TRICK_MEDALS[medal as 0 | 1 | 2] - scorer.score)} to ${MEDALS[medal + 1]}`; w.ranked("trick", slope.index);
+        } else if (slope.free) {
+            const mine = best(), record = scorer.score > mine.trick; if (record) mine.trick = scorer.score;
+            line = "DOWN AT THE LAKE"; sub = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}    ${topSpeed} km/h    ${big(scorer.score)} points${record && scorer.score ? "  NEW BEST" : ""}`; w.ranked("trick", slope.index);
         } else { line = "DOWN THE MOUNTAIN"; sub = `Cowbells ${best().bells.length} / ${course.bells.length}    ${big(scorer.score)} trick points`; }
         save(); hut(); world.sound(medal ? "medal" : "go"); if (mode === 1) hud.top(big(scorer.score)); hud.pop(line, sub, 3, 4); hud.rest(line, sub);
         if (mode !== 2) heats.finish(seconds, scorer.score); results(); world.buzz(.6, .3); unlocks(before, gear);
@@ -229,7 +235,7 @@ export function makeGame(w: Wiring) {
     // from the top: after a run, or in the middle of one
     async function again() {
         if (busy) return;
-        busy = true; switching = true; exitSince = 0; if (phase === "ride") { bank(); world.show("Next", false); void w.tell(`${slope.ghosts}:go`, 0); }
+        busy = true; switching = true; exitSince = 0; if (phase === "ride") { bank(); world.show("Next", false); ghosts(0); }
         if (mode !== 2) { const mates = heats.group().filter(r => r.uid !== w.me() && r.phase !== "out").length; heats.enter(mode as HeatMode, Math.max(w.idle(), mates), slope.index); } // whoever just rode along is asked again
         const off = async () => { mounts.dismount(); phase = "boarding"; for (let i = 0; i < 40 && slot >= 0 && mounts.view(slot).mine; i++) await wait(100); };
         if (slope.id === "village") await w.travel.to("hut", async () => { world.show("Hud", false); await off(); }, "BACK TO THE TOP"); // the first mountain's start is at the hut's door
@@ -243,7 +249,7 @@ export function makeGame(w: Wiring) {
         if (phase === "ride") bank();
         const won = stand, step = won && w.podium?.spot(won.place); stand = null;
         heats.leave(); phase = "hut"; picked = false; busy = true; const was = slot; hud.wipe();
-        void w.tell(`${slope.ghosts}:go`, 0); world.show("Next", false);
+        ghosts(0); world.show("Next", false);
         await w.travel.home(step || undefined, async () => { world.show("Hud", false); const h = w.slopes[0].homes[was]; if (h && slope.index) await world.place(`Home${was}`, { x: h[0], y: h[1], z: h[2] }, 0); void w.tell(`Ride${was}:home`, 1); }, step?.yaw);
         slot = -1; busy = false; hut(); if (won) w.podium?.show(won.names); // everyone who comes back sets off the cheer once more
     }
@@ -317,7 +323,7 @@ export function makeGame(w: Wiring) {
         if (n.some(v => !Number.isFinite(v)) || phase === "hut") return;
         if (what === "p") return moved({ x: n[0] / 10 - HUB.x - slope.at.x, y: n[1] / 10 - HUB.y - slope.at.y, z: n[2] / 10 - HUB.z - slope.at.z });
         if (what === "s") {
-            speed = n[0] / 10; boost = n[1] / 100; const was = st; st = n[2];
+            speed = n[0] / 10; if (phase === "ride") topSpeed = Math.max(topSpeed, Math.round(speed * 3.6)); boost = n[1] / 100; const was = st; st = n[2];
             if (st === 1 && was !== 1) launched = secs();
             if (phase === "ride") hud.boost(boost >= .95);
         } else if (what === "roll") rolled = n[0];
@@ -334,6 +340,7 @@ export function makeGame(w: Wiring) {
         }
     }
     function moved(at: P) {
+        const under = phase === "ride" || phase === "done" ? run.soft(at) : 0; if (under !== soft) { soft = under; void toRide("soft", under); } // grass brakes, water a little more, and neither takes a track
         if (phase !== "ride") { run.last = at; if (phase === "done" && !busy && !carried && run.over(at)) put(run.home()); return; } // finished high on the wall and slid on, off the end of the snow
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
         if (!carried && run.lost(at)) carryBack();

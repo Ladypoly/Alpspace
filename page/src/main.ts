@@ -5,6 +5,7 @@ import { radialMenu } from "altspacevr-kit/ui";
 import emberCourse from "../../Assets/Alpspace/Ember/course.json" with { type: "json" };
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
+import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
 import { wireBoard } from "./board.ts";
@@ -32,6 +33,7 @@ const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A ri
 const slopes: Slope[] = [
     { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
     { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
+    { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
 ];
 
 // the SDK arrives after this script, and the scene's objects after the SDK
@@ -93,7 +95,7 @@ async function boot() {
     for (let i = 0; i < SLOTS; i++) { store.watch(gearPath(i), v => { if (i !== game.slot()) wear(i, v); }); wear(i, await store.read(gearPath(i), "Boards")); }
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
-    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "ember" ? game.progress.ember : game.progress)[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name));
+    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name, s.free));
 
     // --- hands on things ---
     for (let i = 0; i < SPOTS; i++) world.get(`Gear${i}`).On("click", () => game.pickGear(i));

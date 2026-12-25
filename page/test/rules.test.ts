@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, gearAt, gearOn, gearOpen, GEARS, kindOf, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
 import { Run, type Course } from "../src/run.ts";
+import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 
 test("tricks are named by what was done", () => {
@@ -76,7 +77,7 @@ test("one plain skin to start with, every other one is earned, by a way of its o
     assert.deepEqual([file("Village"), file("Ember")], [BELLS.village, BELLS.ember]);
     const some = (n: number) => Array.from({ length: n }, (_, i) => i), have = (p: Partial<Progress>) => DESIGNS.filter(d => d.open({ ...FRESH, ...p })).map(d => d.name).slice(1), em = (b: Partial<Progress["ember"]>) => ({ ember: { ...FRESH.ember, ...b } });
     assert.deepEqual(have({ race: 160 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(12) }), []); assert.deepEqual(have({ bells: some(13) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
-    assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
+    assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ feats: ["down:ember", "down:thaw"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
     assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]);
     assert.equal(have({ race: 100, trick: 3e5, bells: some(13), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(9) } }).length, DESIGNS.length - 1);
 });
@@ -117,6 +118,11 @@ test("a finished rider stands in the finish area, and one who slides on over the
     assert.ok(!run.over({ x: home.x + 60, y: home.y + 30, z: c.finish + 40 }), "rolling out softly is left alone");
     assert.ok(run.over({ x: 80, y: end[1] + 30, z: end[2] - 5 }), "about to leave the snow");
     assert.ok(run.over({ x: home.x, y: home.y - 80, z: home.z }), "through the snow");
+});
+test("on First Thaw a rider may go anywhere: far to the side is still the mountain, and so is the lake", () => {
+    const thaw = readCourse(JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Thaw/course.json", import.meta.url), "utf8"))), run = new Run(thaw);
+    for (const [x, y, z] of thaw.line) for (const [dx, dy, gone] of [[0, 0, false], [650, 60, false], [-650, -25, false], [0, -200, true], [900, 0, true]] as const) assert.equal(run.lost({ x: x + dx, y: y + dy, z }), gone, `z ${z}, ${dx} to the side`);
+    const [x, y, z] = thaw.line.at(-1)!; assert.equal(run.over({ x, y, z: z + 300 }), false); assert.equal(run.over({ x, y, z: z + 700 }), true); assert.equal(run.soft({ x, y, z: z + 60 }), 2); assert.equal(run.soft({ x: 0, y: 0, z: 100 }), 0);
 });
 test("a rider who fell through the world is carried back, one in a big jump is not", () => {
     const point = ([x, y, z]: number[]) => ({ x, y, z });

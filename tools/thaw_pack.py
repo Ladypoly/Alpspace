@@ -67,9 +67,10 @@ for level, (size, tag) in levels.items():
         around = np.minimum(at(ao, w[:, 0] + n[:, 0] * 2.5, w[:, 2] + n[:, 2] * 2.5) + .1, 1)
         up = np.clip((w[:, 1] - ground) / 2.2, 0, 1)
         white = at(snow, w[:, 0] + n[:, 0] * 2, w[:, 2] + n[:, 2] * 2)
+        white = white * smooth(-1300, -1250, np.array([y]))  # no snow on the stones of the meadow
         light = (np.clip(n @ SUN, 0, 1) * lit)[:, None] * SUNLIGHT + ((.62 + .38 * n[:, 1]) * around * (.55 + .45 * up))[:, None] * SKYLIGHT * 1.25
         light = light + (lit * .20 * white * (.5 - .5 * n[:, 1]) + lit * .05)[:, None] * SUNLIGHT  # sunny snow throws light back up
-        drift = np.clip(np.maximum(1 - (w[:, 1] - ground) / .55, smooth(.70, .97, n[:, 1]) * .8 * (float(smooth(-1130, -1030, np.array([y]))[0]))), 0, 1) * smooth(.3, .7, white) if not r["n"].startswith("ice") else np.zeros(len(w))
+        drift = np.clip(np.maximum(1 - (w[:, 1] - ground) / (2.6 if r["n"] in ("tower", "spire") else .55), smooth(.70, .97, n[:, 1]) * .8 * (float(smooth(-1130, -1030, np.array([y]))[0]))), 0, 1) * smooth(.3, .7, white) if not r["n"].startswith("ice") else np.zeros(len(w))
         c, sn = math.cos(math.radians(r["yaw"])), math.sin(math.radians(r["yaw"]))
         cells.setdefault((int(x // size), int(z // size)), []).append((w, n, uv, np.concatenate([np.clip(light / FAR, 0, 1), drift[:, None]], 1), np.tile([c, sn, 1.0 if small else 0.0, 0], (len(w), 1)), np.tile([x, z], (len(w), 1)), f))
     head, arrays = [], []
@@ -179,7 +180,7 @@ lips += [dict(position=[float(x), round(sample(h, x, z), 2), float(z)], side=1) 
 sides = [[float(z), round(float(ft.centre(np.array([z]))[0]), 1), 760.0] for z in range(-120, 5100, 60)]
 # grass, gravel and shallow water as [z, x, half width] is too coarse here: rows of cells instead, 24 m each, 1 = slow
 soft = [[int(at(snow, [x], [z])[0] < .4 and sample(h, x, z) < -1080 and at(m["rock"], [x], [z])[0] < .5) for x in np.arange(-756, 757, 24)] for z in np.arange(3000, 4860, 24)]
-course = dict(id="first_thaw", name="First Thaw", hub=[0, 560, -1250], at=[-12000, 900, 0], start=ft.START, finish=ft.FINISH, line=ways["middle"], ways=ways, ice=[], halfWidth=[round(float(q), 1) for q in ft.width(np.array(line)[:, 2])], cracks=[],
+course = dict(id="first_thaw", name="First Thaw", hub=[0, 560, -1250], at=[-3000, 900, 0], start=ft.START, finish=ft.FINISH, line=ways["middle"], ways=ways, ice=[], halfWidth=[round(float(q), 1) for q in ft.width(np.array(line)[:, 2])], cracks=[],
               gates=[], checkpoints=[dict(position=place(i, .6), yaw=yaw(i)) for i in marks], bells=[], towers=[], houses=[], arches=[], rails=[], decks=[], lips=sorted(lips, key=lambda q: q["position"][2]),
               sections=[dict(name=n, start=a, end=b) for n, a, b in (("Summit", 22, 700), ("Hanging Glacier", 700, 1130), ("The Towers", 1130, 1640), ("Sun Bowl", 1640, 2500), ("Larch Woods", 2500, 3300), ("Snowmelt", 3300, 4080), ("Lake", 4080, 4256))],
               open=dict(wide=780, low=170, sides=sides), slow=dict(x=-768, z=2988, cell=24, rows=["".join(map(str, r)) for r in soft]), lake=LAKE)

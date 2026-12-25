@@ -19,11 +19,12 @@ export function merged(kind: Kind, list: readonly Entry[], mine: Entry): Entry[]
     const next = [...list.filter(e => e.uid !== mine.uid), mine].sort(better(kind)).slice(0, ROWS);
     return next.some(e => e.uid === mine.uid) ? next : null;
 }
-export async function wireBoard(store: Store, me: () => Entry | null, best: (kind: Kind) => number, show: (text: string) => void, slope = "", title = "") {
+export async function wireBoard(store: Store, me: () => Entry | null, best: (kind: Kind) => number, show: (text: string) => void, slope = "", title = "", free = false) {
     const lists: Record<Kind, Entry[]> = { race: [], trick: [] };
     const draw = () => {
         const rows = (kind: Kind, form: (n: number) => string) => lists[kind].length ? lists[kind].map((e, i) => `${i + 1}  ${e.name}  <color=#FFD640>${form(e.best)}</color>`).join("\n") : "Nobody yet. Be the first!";
         // as large as the board can hold: twelve lines at 100 %
+        if (free) { const lines = 2 + Math.max(1, lists.trick.length); show(`<size=${Math.min(170, Math.floor(1200 / lines))}%><b>${title}</b>\n<color=#FFC21A>MOST TRICK POINTS ON THE WAY DOWN</color>\n${rows("trick", big)}</size>`); return; }
         const lines = 2 + (title ? 1 : 0) + Math.max(1, lists.race.length) + Math.max(1, lists.trick.length);
         show(`<size=${Math.min(170, Math.floor(1200 / lines))}%>${title ? `<b>${title}</b>\n` : ""}<color=#FF5A4A>RACE</color>\n${rows("race", clock)}\n<color=#FFC21A>TRICKS</color>\n${rows("trick", big)}</size>`);
     };
@@ -35,7 +36,7 @@ export async function wireBoard(store: Store, me: () => Entry | null, best: (kin
         lists[kind] = next; draw();
         void store.share(`alp.best.${slope}${kind}`, next, "Leaderboard");
     };
-    for (const kind of ["race", "trick"] as const) {
+    for (const kind of free ? ["trick"] as const : ["race", "trick"] as const) {
         lists[kind] = readEntries(await store.read(`alp.best.${slope}${kind}`, "Leaderboard"));
         store.watch(`alp.best.${slope}${kind}`, raw => { lists[kind] = readEntries(raw); draw(); setTimeout(() => offer(kind), 1500 + Math.random() * 2500); });
         offer(kind);

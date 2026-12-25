@@ -3,9 +3,9 @@
 import files from "../../Assets/Alpspace/bundles.json" with { type: "json" };
 
 export interface Place { load(): Promise<boolean>; drop(): void; ready(): boolean; progress(): number }
-type Files = { host: string; hut: string; slope: string; ember: string };
+type Files = { host: string; hut: string; slope: string; ember: string; thaw: string };
 interface Tag { setAttribute(name: string, value: string): void; getAttribute(name: string): string | null; remove(): void }
-export interface Yard { make(): Tag; add(tag: Tag): void; there(marker: string): Promise<boolean>; ended(tag: Tag): boolean; progress(tag: Tag): number; wait(ms: number): Promise<void>; warn(text: string): void }
+export interface Yard { make(): Tag; add(tag: Tag): void; there(marker: string): Promise<boolean>; forget(names: string[]): void; ended(tag: Tag): boolean; progress(tag: Tag): number; wait(ms: number): Promise<void>; warn(text: string): void }
 
 const TRIES = 3, STEP = 100, PATIENCE = 240_000, GRACE = 5_000; // the slope is 100 MB: four minutes lets a 4 Mbit/s line finish
 type Part = { componentType: unknown; isLoaded?: boolean; On?(event: string, then: (e: { detail?: { progress?: number } }) => void): void };
@@ -19,6 +19,8 @@ const page: Yard = {
     make: () => document.createElement("bs-snippet"),
     add: tag => void document.body.appendChild(tag as unknown as Node),
     there: async marker => !!await (BS.Scene.GetInstance() as { Find(name: string): Promise<unknown> }).Find(marker),
+    // the SDK keeps unloaded objects in its list and finds those first when the same bundle comes back
+    forget(names) { const { objects } = BS.Scene.GetInstance() as unknown as { objects: Record<string, { name?: string }> }; for (const id of Object.keys(objects)) if (names.includes(objects[id]?.name ?? "")) delete objects[id]; },
     ended: tag => partsOf(tag).some(c => c.componentType === kinds().KitItem && c.isLoaded),
     progress(tag) { // the bundle's own component tells how much has come down
         const part = far.has(tag) ? null : partsOf(tag).find(c => c.componentType === kinds().AssetBundle);
@@ -34,7 +36,7 @@ export const addressOf = (file: string, host: string, local: string | null) => (
 
 // marker: an object inside the bundle. The SDK says "mounted" as soon as the download starts, and its item says "loaded" for a file
 // that failed too: so once the item has ended, the marker decides.
-export function place(name: string, asset: string, marker: string, yard: Yard = page): Place {
+export function place(name: string, asset: string, marker: string, yard: Yard = page, parts: string[] = []): Place {
     let tag: Tag | null = null, loading: Promise<boolean> | null = null, up = !asset, come = 0; // no file named: it stands in the scene already
     const mount = async () => {
         for (let i = 0; i < TRIES; i++) {
@@ -59,12 +61,12 @@ export function place(name: string, asset: string, marker: string, yard: Yard = 
         ready: () => up,
         progress: () => (up ? 1 : come),
         load() { if (up) return Promise.resolve(true); come = loading ? come : 0; return loading ??= mount().finally(() => { loading = null; }); },
-        drop() { if (!asset || !tag) return; tag.remove(); tag = null; up = false; },
+        drop() { if (!asset || !tag) return; tag.remove(); tag = null; up = false; yard.forget([marker, ...parts]); },
     };
 }
 export function makeMaps() {
-    const { host, hut, slope, ember } = files as Files;
+    const { host, hut, slope, ember, thaw } = files as Files;
     const local = location.hostname === "localhost" ? "http://localhost:42170/" : null;
-    return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere"), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere") };
+    return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere", page, ["AL_OutOfSight"]), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere"), thaw: place("alpspace-thaw", addressOf(thaw, host, local), "AL_ThawHere") };
 }
 export type Maps = ReturnType<typeof makeMaps>;
