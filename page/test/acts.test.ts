@@ -5,7 +5,7 @@ import { ACTS, REST, makeActs, readAct, through } from "../src/acts.ts";
 import type { P } from "../src/run.ts";
 import type { SlopeId } from "../src/slopes.ts";
 
-const DIRS: Partial<Record<SlopeId, string>> = { village: "Village", ember: "Ember", city: "City", rails: "Rails", wave: "Wave", abyss: "Abyss" };
+const DIRS: Partial<Record<SlopeId, string>> = { village: "Village", ember: "Ember", city: "City", rails: "Rails", wave: "Wave", abyss: "Abyss", fair: "Fair", dragon: "Dragon", moon: "Moon" };
 const course = (dir: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${dir}/course.json`, import.meta.url), "utf8")) as { line: number[][]; start: number; finish: number };
 const near = (p: P, dx: number, dy: number, dz: number): P => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz });
 function room(n: number) { // pages that hear each other, one clock
@@ -18,7 +18,7 @@ function room(n: number) { // pages that hear each other, one clock
 }
 
 test("every mountain but the one with the lake has its act, each with a number of its own, beside the racing line", () => {
-    assert.deepEqual(Object.keys(ACTS).sort(), ["abyss", "city", "ember", "rails", "village", "wave"]);
+    assert.deepEqual(Object.keys(ACTS).sort(), ["abyss", "city", "dragon", "ember", "fair", "moon", "rails", "village", "wave"]);
     const ids = Object.values(ACTS).flat().map(a => a.id); assert.equal(new Set(ids).size, ids.length);
     for (const [slope, dir] of Object.entries(DIRS)) for (const a of ACTS[slope as SlopeId]!) {
         const c = course(dir!), k = c.line.findIndex(p => p[2] > a.at.z), p = c.line[k], q = c.line[k - 1], f = (a.at.z - q[2]) / (p[2] - q[2]), x = q[0] + (p[0] - q[0]) * f, y = q[1] + (p[1] - q[1]) * f;

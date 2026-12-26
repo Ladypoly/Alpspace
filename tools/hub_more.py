@@ -36,12 +36,13 @@ def oldskis(x, y, z):
         put(p(to(lathe([(.0125, 0), (.0145, .02), (.0135, .11), (.017, .122), (.012, .132), (0, .134)], 9.0).mv(0, 0, .70), 'felt_red', 'window', s, ang=60).tint(.45, .7, .5))); I(p(lathe([(.009, 0), (.004, -.03), (0, -.055)][::-1], 7.0).mv(0, 0, -.82)), s, 1.0, reg='metal')
         put(p(to(tube([(.062 * math.cos(t), .012 * math.sin(t), -.735 + .010 * math.sin(t)) for t in [2 * math.pi * j / 16 for j in range(16)]], .0048, 5.0, closed=True, up=(0, 1, 0)), 'plank', 'window', s, ang=80).tint(1.2, .95, .55))); [put(p(to(tube([(-.06 * a, 0, -.735), (.06 * a, .004, -.728)], .0028, 4.0, (False, False), up=(0, 1, 0)), 'felt_red', 'window', a).tint(.4, .6, .45))) for a in (-1, 1)]
 def pictures():
-    """The seven mountains, each in a frame of its own (hub_tex.py tracks())."""
-    at = ((-8.42, 2.13, .60), (-7.70, 2.19, .56), (-8.36, 1.66, .56), (-7.66, 1.70, .60), (-5.50, 2.30, .56), (-5.46, 1.90, .60), (-5.52, 1.49, .56)); TT = (.62, .40, .85, .55, .72, .45, .95)
+    """The ten mountains, each in a frame of its own (hub_tex.py tracks())."""
+    # the night pictures hang right under the lamps
+    at = ((-8.40, 2.27, .58), (-7.65, 1.97, .56), (-8.36, 1.94, .60), (-7.69, 1.64, .60), (-5.46, 2.00, .60), (-5.52, 1.67, .58), (-5.47, 1.34, .56), (-7.68, 2.30, .60), (-8.42, 1.61, .56), (-5.50, 2.33, .56)); TT = (.62, .40, .85, .55, .72, .45, .95, .50, .78, .60)
     for i, (x, z, w) in enumerate(at): framed(i, x, z, w, TT[i])
 @fine
 def framed(i, x, z, w, T):
-    h = w * SH.R['track0']['h'] / SH.R['track0']['w']; roll = (-.5, .4, .3, -.6, .5, -.3, .4)[i]; y = -14.562 + (.006, 0, .003, .008, 0, .005, .002)[i]; k = lambda P: P.rot('Y', roll).rot('X', 1.6).mv(x, y, z); b = .034; W_, H_ = w / 2, h / 2
+    h = w * SH.R['track0']['h'] / SH.R['track0']['w']; roll = (-.5, .4, .3, -.6, .5, -.3, .4, .5, -.4, -.5)[i]; y = -14.562 + (.006, 0, .003, .008, 0, .005, .002, .004, .001, .006)[i]; k = lambda P: P.rot('Y', roll).rot('X', 1.6).mv(x, y, z); b = .034; W_, H_ = w / 2, h / 2
     q0 = K.quad([(W_, 0, -H_), (-W_, 0, -H_), (-W_, 0, H_), (W_, 0, H_)]); q = P3(q0.v, q0.f, q0.uv, sheet='HutProps', ang=5, ld=1.4); q.t = [[win(f'track{i}', *u) for u in ((0, 0), (1, 0), (1, 1), (0, 1))]]; q.c = [[(.5, .5, .5, .72)] * 4]; put(k(q))
     pr = [(0, -.012), (0, .004), (.004, .011), (.010, .013), (.021, .010), (.027, .016), (b - .003, .016), (b, .012), (b, -.018)]; c = [(W_, -H_), (-W_, -H_), (-W_, H_), (W_, H_)]; P = Part(); n = len(pr)      # moulding with a step, mitred corners
     for s in range(4):
@@ -60,6 +61,13 @@ def piclamp(x):
         P = Part([V(x + sx * w, y + a * r, z + b * r) for sx in (-1, 1) for a, b in pr], [[j, n + j, n + j + 1, j + 1][::-s] for j in range(n - 1)]); P.uv = [[(.34 * (q // n), .011 * (q % n)) for q in f] for f in P.f]; put(W.metal(P, 1.0, 1, ang=80) if T is None else W.glaze(P, T, 1))
     for sx in (-1, 1): I(Part([V(x + sx * w, y + a, z + b) for a, b in pr], [list(range(n))[::sx]], [[(a, b) for a, b in pr][::sx]]), 2, 1.0, reg='brass')
     q = to(tube([(x - .12, y, z + .004), (x + .12, y, z + .004)], .011, 8.0), 'bulb', 'window', 3, ld=.4, ang=80); q.new = True; put(q, 'Bulbs', 'All')
+@fine
+def caselamp(z, y):
+    """Brass strip under a board of the trophy cabinet: a channel with a lip to the room, a warm glass rod in it."""
+    w = .74; pr = [(.017, .012), (.017, -.012), (.014, -.012), (.014, .008), (-.014, .008), (-.014, -.004), (-.017, -.004), (-.017, .012)]; n = len(pr); P = Part([V(sx * w, y + a, z + b) for sx in (-1, 1) for a, b in pr], [[j, n + j, n + (j + 1) % n, (j + 1) % n] for j in range(n)] + [list(range(n))[::-1], [n + j for j in range(n)]]); P.uv = [[(P.v[i].x, P.v[i].y + P.v[i].z) for i in f] for f in P.f]
+    c = sum(((P.v[f[1]] - P.v[f[0]]).cross(P.v[f[2]] - P.v[f[0]]).dot(P.v[f[0]] - V(0, y, z)) for f in P.f[:1]), 0.0)
+    if c < 0: P.f = [f[::-1] for f in P.f]; P.uv = [f[::-1] for f in P.uv]
+    I(P, 1, 1.0, reg='brass', ang=30); q = to(tube([(-w + .02, y, z - .001), (w - .02, y, z - .001)], .0065, 8.0), 'bulb', 'window', 3, ld=.4, ang=80); q.new = True; put(q, 'Bulbs', 'All')
 CK = (-4.78, -14.56, 1.98)      # cuckoo clock: middle of the dial on the wall; the bird, its door and the pendulum move (tools/hub_play.py)
 def boxat(w, d, h, x, y, z, r=.003): return rbox(w, d, h, r).mv(x, y, z)
 @fine
@@ -142,13 +150,55 @@ def melt(x, y, rx, ry_, h, s, n=16, m=5):
     P.f = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [[1 + k * n + i, 1 + (k + 1) * n + i, 1 + (k + 1) * n + (i + 1) % n, 1 + k * n + (i + 1) % n] for k in range(m - 1) for i in range(n)]; P.uv = [[(P.v[i].x, P.v[i].y) for i in f] for f in P.f]; return E(P, SNOW, s, .12, ang=85, k=2)
 @fine
 def doorsnow():
-    """Somebody just came in: lumps by the threshold, and the pattern of two boot soles that gets fainter towards the table."""
+    """Somebody just came in: lumps of snow by the threshold. The wet prints: wet(), once the baked floor is there."""
     for a in ((-1.36, -1.66, .26, .13, .055, 'a'), (-1.02, -1.74, .10, .07, .022, 'b'), (1.40, -1.68, .22, .12, .045, 'c'), (1.16, -1.86, .08, .06, .018, 'd'), (-.42, -1.60, .30, .06, .016, 'e'), (.55, -1.62, .16, .05, .012, 'f')): melt(*a)
-    R = rnd('sole'); bars = [(-.128, .030, .012), (-.106, .036, .012), (-.084, .034, .010), (-.030, .032, .009), (-.004, .038, .011), (.022, .042, .012), (.048, .044, .012), (.074, .042, .012), (.100, .034, .011), (.122, .020, .008)]
+def wet(floor):
+    """Wet boot prints from the door towards the table, and the damp rim round the melting lumps: the floor's own boards once more, dark, 1.5 mm higher and fading into the dry wood. floor: the baked mesh; the spots use its own places in the lightmap, so they must stay out of every bake."""
+    T = []; box = (-1.9, 2.1, -5.3, -1.6); out = []
+    me = floor.data; me.calc_loop_triangles(); uv, lm, col = me.uv_layers['tex'].data, me.uv_layers['lm'].data, me.color_attributes['tint'].data
+    for t in me.loop_triangles:
+        P = [floor.matrix_world @ me.vertices[i].co for i in t.vertices]
+        if max(abs(p.z) for p in P) > .02 or (P[1] - P[0]).cross(P[2] - P[0]).z <= 1e-9 or max(p.x for p in P) < box[0] or min(p.x for p in P) > box[1] or max(p.y for p in P) < box[2] or min(p.y for p in P) > box[3]: continue
+        T.append((P, [tuple(uv[l].uv) + tuple(lm[l].uv) for l in t.loops], [tuple(col[l].color) for l in t.loops]))
+    def bary(p, a, b, c): d = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y); u = ((p[0] - a.x) * (c.y - a.y) - (c.x - a.x) * (p[1] - a.y)) / d; v = ((b.x - a.x) * (p[1] - a.y) - (p[0] - a.x) * (b.y - a.y)) / d; return 1 - u - v, u, v
+    def clip(S_, C):
+        for i in range(3):
+            a, b = C[i], C[(i + 1) % 3]; side = lambda p: (b.x - a.x) * (p[1] - a.y) - (b.y - a.y) * (p[0] - a.x); O = []
+            for k in range(len(S_)):
+                p, q = S_[k], S_[(k + 1) % len(S_)]; s, t = side(p), side(q)
+                if s >= 0: O.append(p)
+                if (s > 0 > t) or (s < 0 < t): f = s / (s - t); O.append(tuple(x + (y - x) * f for x, y in zip(p, q)))
+            S_ = O
+            if len(S_) < 3: return []
+        return S_
+    def blot(x, y, a, cx, cy, rx, ry, k, s, n=12, core=.80, rag=.05, bars=0):
+        """An oval that is dark to core and dry at its rim; corners carry (x, y, darkness)."""
+        c, d = math.cos(math.radians(a)), math.sin(math.radians(a)); R = rnd(('wet', s).__repr__()); q = P3(sheet='HutBoards', ang=30, ld=1); at = lambda u, v, w: (x + (cx + u) * c - (cy + v) * d, y + (cx + u) * d + (cy + v) * c, w); g = [R.uniform(1 - rag, 1 + rag) for _ in range(n)]
+        ring = lambda f, w: [at(rx * f * g[i] * math.cos(2 * math.pi * i / n), ry * f * g[i] * math.sin(2 * math.pi * i / n), w) for i in range(n)]; A, B = ring(core, k), ring(1, 0); F_ = [A] if not bars else []
+        for b in range(bars):      # the sole's pattern: every other bar has pressed less water into the wood
+            lo, hi = (-1 + 2 * b / bars) * ry, (-1 + 2 * (b + 1) / bars) * ry; f = [((p[0] - x) * -d + (p[1] - y) * c - cy, p) for p in A]
+            for lim, sg in ((lo, 1), (hi, -1)):
+                O = []
+                for (u, p), (w, r) in zip(f, f[1:] + f[:1]):
+                    g0, g1 = sg * (u - lim), sg * (w - lim)
+                    if g0 >= 0: O.append((u, p))
+                    if g0 * g1 < 0: h = g0 / (g0 - g1); O.append((u + (w - u) * h, tuple(e + (o - e) * h for e, o in zip(p, r))))
+                f = O
+            if len(f) > 2: F_.append([(p[0], p[1], k * (1 if b % 2 == 0 else .55)) for u, p in f])
+        F_ += [[A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]] for i in range(n)]
+        for f in F_:
+            for P, U, C in T:
+                z = clip(f, P)
+                if len(z) < 3 or abs(sum(z[i][0] * z[(i + 1) % len(z)][1] - z[(i + 1) % len(z)][0] * z[i][1] for i in range(len(z)))) < 2e-7: continue
+                b = len(q.v); q.f.append(list(range(b, b + len(z)))); t, e = [], []
+                for p in z:
+                    w = bary(p, *P); q.v.append(V(p[0], p[1], sum(i * r.z for i, r in zip(w, P)) + .0015)); t.append(tuple(sum(i * r[j] for i, r in zip(w, U)) for j in range(4))); h = [sum(i * r[j] for i, r in zip(w, C)) for j in range(4)]; e.append(tuple(h[j] * (1 - p[2] * (.66, .64, .60)[j]) for j in range(3)) + (h[3] + (.5 - h[3]) * min(1, p[2] * 1.4) if h[3] < .5 else h[3],))
+                q.t.append([a[:2] for a in t]); q.uv.append([a[2:] for a in t]); q.c.append(e)
+        if q.f: out.append(q)
     for i, (x, y, a) in enumerate(((1.18, -2.02, 184), (1.44, -2.44, 190), (1.25, -2.92, 183), (1.52, -3.38, 191), (1.36, -3.88, 184), (1.66, -4.34, 192), (1.52, -4.86, 185))):
-        for yy, hw, d in bars:
-            if R.random() < .03 + .07 * i: continue
-            k = 1 - .07 * i; sk = R.uniform(-.004, .004); w0, w1 = hw * k * R.uniform(.75, 1), hw * k * R.uniform(.75, 1); P = Part([V(-w0, yy - d * k / 2 + sk, 0), V(w1, yy - d * k / 2 - sk, 0), V(w1 * .9, yy + d * k / 2 - sk, 0), V(-w0 * .9, yy + d * k / 2 + sk, 0), V(-w0 * .9, yy - d * k * .25, .0035), V(w1 * .9, yy - d * k * .25, .0035), V(w1 * .8, yy + d * k * .25, .0035), V(-w0 * .8, yy + d * k * .25, .0035)], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]); P.uv = [[(P.v[j].x, P.v[j].y + P.v[j].z) for j in f] for f in P.f]; E(P.rot('Z', a).mv(x, y, .007), tuple(c * (1 - .05 * i) for c in SNOW), (i, yy), .15, ld=1.6, ang=70)
+        k = 1 - .115 * i; m = 1 if i % 2 else -1; blot(x, y, a, .004 * m, .052, .050, .092, k, (i, 0), bars=9); blot(x, y, a, 0, -.104, .038, .045, k, (i, 1), 10, bars=5)
+    for i, (x, y, rx, ry) in enumerate(((1.40, -1.76, .31, .17), (1.15, -1.92, .15, .12), (-1.38, -1.75, .33, .17))): blot(x, y, 0, 0, 0, rx, ry, .85, ('lump', i), 18, .78, .13)
+    print('FINE wet', len(out), 'spots', sum(p.tris() for p in out), 'triangles on', len(T), 'of the floor'); return out
 @fine
 def skirt():
     """Board along the foot of the front wall; it closes the dark gap behind the floor."""
@@ -203,5 +253,5 @@ def jacket(y, z, w, h, nc, T, s, lining=(.16, .15, .15), fur=False):
         for i in range(30): t = 2 * math.pi * i / 30; p = rim(t); d = (p - c); d.x = -.035; RM.twig(p, d, .042, (s, 'f', i), w=1.1, T=(.95, .84, .66), n=2)
     I(tube(W.path([(8.985, y, z + .055), (8.915, y, z + .035), (8.895, y, z + .075)], 7), .007, 7.0), 1, 1.0, ang=70); put(W.glaze(tube([(8.915, y - .010, z - .004), (8.906, y - .006, z + .040), (8.906, y + .006, z + .040), (8.915, y + .010, z - .004)], .003, 4.0), BLK, 1))
 def build():
-    RM.CELL[0] = 'Corner'; oldskis(-6.56, -14.560, 1.80); pictures(); [piclamp(x) for x in L.PIC_X]; clock(); yeti(161, 2.80, .452, 6); hoodinside()
+    RM.CELL[0] = 'Corner'; oldskis(-6.56, -14.560, 1.80); pictures(); [piclamp(x) for x in L.PIC_X]; [caselamp(*q) for q in L.CASE_LAMPS]; clock(); yeti(161, 2.80, .452, 6); hoodinside()
     RM.CELL[0] = 'Room'; doorsnow(); skirt(); sillsnow(); sprig(-5.05, -1.49, .612, .070, .12, 'p1'); sprig(-8.35, -1.50, .612, .062, .11, 'p2', (.30, .42, .56)); RM.CELL[0] = 'Bar'; sprig(3.02, -1.49, .612, .070, .12, 'p3'); sprig(2.66, -1.50, .612, .055, .095, 'p4', (.86, .82, .72))

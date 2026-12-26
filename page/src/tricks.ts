@@ -137,25 +137,28 @@ export const CITY_MEDALS = [100, 75, 55] as const;
 export const RAILS_MEDALS = [100, 78, 62] as const;
 export const WAVE_MEDALS = [92, 74, 60] as const;
 export const ABYSS_MEDALS = [92, 74, 60] as const;
+export const FAIR_MEDALS = [90, 70, 56] as const;
+export const DRAGON_MEDALS = [94, 75, 61] as const;
+export const MOON_MEDALS = [110, 82, 62] as const;
 export const TRICK_MEDALS = [20000, 100000, 250000] as const;
 export const raceMedal = (seconds: number, times: readonly [number, number, number] = RACE_MEDALS): Medal => (seconds <= times[2] ? 3 : seconds <= times[1] ? 2 : seconds <= times[0] ? 1 : 0);
 export const trickMedal = (score: number): Medal => (score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0);
 
 export interface Best { race: number; trick: number; bells: number[] }
 // the mountains after the first, by the names their records are kept under
-export const LATER = ["ember", "thaw", "city", "rails", "wave", "abyss"] as const;
+export const LATER = ["ember", "thaw", "city", "rails", "wave", "abyss", "fair", "dragon", "moon"] as const;
 export type Later = typeof LATER[number];
 const perMountain = (of: (id: Later) => Best) => Object.fromEntries(LATER.map(id => [id, of(id)])) as Record<Later, Best>;
 export interface Progress extends Best, Record<Later, Best> { career: number; gear: number; learned: string[]; slope: number; feats: Feat[]; skins: number[] } // skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
 export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ...perMountain(() => ({ race: 0, trick: 0, bells: [] })), slope: 0, feats: [], skins: [0] };
 // what a rider has done once and for all, for the skins no record can tell of
-export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", "down:city", "down:rails", "down:wave", "down:abyss"] as const;
+export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", "down:city", "down:rails", "down:wave", "down:abyss", "down:fair", "down:dragon", "down:moon"] as const;
 export type Feat = typeof FEATS[number];
 // Every design comes as a board and as skis, and both open together. Only the first is there from the start.
 // A gear number is one of the two in one design: 0-3 boards, 4-7 skis, then 8-15 boards, 16-23 skis (the first eight keep the numbers players have saved).
-export const BELLS = { village: 13, ember: 9, city: 9, rails: 9, wave: 10, abyss: 9 } as const, IBEX = 500000; // the tests hold these against the courses
+export const BELLS = { village: 13, ember: 9, city: 9, rails: 9, wave: 10, abyss: 9, fair: 11, dragon: 11, moon: 11 } as const, IBEX = 500000; // the tests hold these against the courses
 // the mountains with gates and bells; a new one makes every skin easier to earn, never harder
-const TRACKS = [{ id: "village", times: RACE_MEDALS }, { id: "ember", times: EMBER_MEDALS }, { id: "city", times: CITY_MEDALS }, { id: "rails", times: RAILS_MEDALS }, { id: "wave", times: WAVE_MEDALS }, { id: "abyss", times: ABYSS_MEDALS }] as const;
+const TRACKS = [{ id: "village", times: RACE_MEDALS }, { id: "ember", times: EMBER_MEDALS }, { id: "city", times: CITY_MEDALS }, { id: "rails", times: RAILS_MEDALS }, { id: "wave", times: WAVE_MEDALS }, { id: "abyss", times: ABYSS_MEDALS }, { id: "fair", times: FAIR_MEDALS }, { id: "dragon", times: DRAGON_MEDALS }, { id: "moon", times: MOON_MEDALS }] as const;
 const bestOn = (p: Progress, id: typeof TRACKS[number]["id"]): Best => (id === "village" ? p : p[id]);
 const rung = (p: Progress) => TRACKS.map(t => ({ got: Math.min(BELLS[t.id], bestOn(p, t.id).bells.length), of: BELLS[t.id] })).sort((a, b) => b.got / b.of - a.got / a.of); // the fullest first
 const allRung = (p: Progress) => rung(p).filter(r => r.got === r.of).length;

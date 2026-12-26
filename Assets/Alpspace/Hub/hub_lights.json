@@ -610,7 +610,7 @@
    "type": "point",
    "position": [-8.03, 2.548, -14.36],
    "color": [1, 0.8, 0.55],
-   "strength": 0.9,
+   "strength": 1.25,
    "radius": 0.05
   },
   {
@@ -618,8 +618,80 @@
    "type": "point",
    "position": [-5.5, 2.548, -14.36],
    "color": [1, 0.8, 0.55],
-   "strength": 0.9,
+   "strength": 1.25,
    "radius": 0.05
+  },
+  {
+   "name": "Cabinet00",
+   "type": "point",
+   "position": [-0.52, 2.315, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet01",
+   "type": "point",
+   "position": [0.0, 2.315, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet02",
+   "type": "point",
+   "position": [0.52, 2.315, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet10",
+   "type": "point",
+   "position": [-0.52, 1.902, -14.345],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet11",
+   "type": "point",
+   "position": [0.0, 1.902, -14.345],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet12",
+   "type": "point",
+   "position": [0.52, 1.902, -14.345],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet20",
+   "type": "point",
+   "position": [-0.52, 1.483, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet21",
+   "type": "point",
+   "position": [0.0, 1.483, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
+  },
+  {
+   "name": "Cabinet22",
+   "type": "point",
+   "position": [0.52, 1.483, -14.335],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.2,
+   "radius": 0.02
   },
   {
    "name": "Long0",

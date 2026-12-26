@@ -3,7 +3,7 @@
 import files from "../../Assets/Alpspace/bundles.json" with { type: "json" };
 
 export interface Place { load(): Promise<boolean>; drop(): void; ready(): boolean; progress(): number }
-type Files = { host: string; hut: string; slope: string; ember: string; thaw: string; city: string; rails: string; wave: string; abyss: string };
+type Files = { host: string; hut: string; slope: string; ember: string; thaw: string; city: string; rails: string; wave: string; abyss: string; fair: string; dragon: string; moon: string };
 interface Tag { setAttribute(name: string, value: string): void; getAttribute(name: string): string | null; remove(): void }
 export interface Yard { make(): Tag; add(tag: Tag): void; there(marker: string): Promise<boolean>; forget(names: string[]): void; ended(tag: Tag): boolean; progress(tag: Tag): number; wait(ms: number): Promise<void>; warn(text: string): void }
 
@@ -65,8 +65,8 @@ export function place(name: string, asset: string, marker: string, yard: Yard = 
     };
 }
 export function makeMaps() {
-    const { host, hut, slope, ember, thaw, city, rails, wave, abyss } = files as Files;
+    const { host, hut, slope, ember, thaw, city, rails, wave, abyss, fair, dragon, moon } = files as Files;
     const local = location.hostname === "localhost" ? "http://localhost:42170/" : null;
-    return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere", page, ["AL_OutOfSight"]), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere"), thaw: place("alpspace-thaw", addressOf(thaw, host, local), "AL_ThawHere"), city: place("alpspace-city", addressOf(city, host, local), "AL_CityHere"), rails: place("alpspace-rails", addressOf(rails, host, local), "AL_RailsHere"), wave: place("alpspace-wave", addressOf(wave, host, local), "AL_WaveHere"), abyss: place("alpspace-abyss", addressOf(abyss, host, local), "AL_AbyssHere") };
+    return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere", page, ["AL_OutOfSight"]), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere"), thaw: place("alpspace-thaw", addressOf(thaw, host, local), "AL_ThawHere"), city: place("alpspace-city", addressOf(city, host, local), "AL_CityHere"), rails: place("alpspace-rails", addressOf(rails, host, local), "AL_RailsHere"), wave: place("alpspace-wave", addressOf(wave, host, local), "AL_WaveHere"), abyss: place("alpspace-abyss", addressOf(abyss, host, local), "AL_AbyssHere"), fair: place("alpspace-fair", addressOf(fair, host, local), "AL_FairHere"), dragon: place("alpspace-dragon", addressOf(dragon, host, local), "AL_DragonHere"), moon: place("alpspace-moon", addressOf(moon, host, local), "AL_MoonHere") };
 }
 export type Maps = ReturnType<typeof makeMaps>;

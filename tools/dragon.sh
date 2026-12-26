@@ -1,0 +1,3 @@
+#!/bin/sh
+# joins what builds Dragon's Rest into the one file that script run takes; 19 pieces of ground, and the far bones read the light sheets with AlpLight's reader
+cd "$(dirname "$0")/.." && F="tools/AlpSlope.cs tools/AlpBuild.cs tools/AlpLight.cs tools/AlpBundle.cs tools/HutBuild.cs tools/AlpLog.cs tools/DragonBuild.cs" && { grep -hE '^using ' $F | tr ';' '\n' | sed 's/^ *//;s/\r//' | grep -E '^using ' | sort -u | sed 's/$/;/'; for f in $F; do grep -vE '^using ' "$f"; done; } | sed -e '/Id = "dragon_rest"/s/N = 20/N = 19/' -e 's/^    class Picture/    public class Picture/' -e 's/^    static Picture Read/    public static Picture Read/' > output/dragon/DragonAll.cs

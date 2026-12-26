@@ -74,7 +74,7 @@ test("medals and gear", () => {
 test("one plain skin to start with, every other one is earned, by a way of its own", () => {
     assert.deepEqual(DESIGNS.filter(d => d.open(FRESH)).map(d => d.name), ["Glacier"]); assert.equal(new Set(DESIGNS.map(d => d.need)).size, DESIGNS.length);
     const file = (n: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${n}/course.json`, import.meta.url), "utf8")).bells.length;
-    assert.deepEqual(["Village", "Ember", "City", "Rails", "Wave", "Abyss"].map(file), [BELLS.village, BELLS.ember, BELLS.city, BELLS.rails, BELLS.wave, BELLS.abyss]);
+    assert.deepEqual(["Village", "Ember", "City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon"].map(file), [BELLS.village, BELLS.ember, BELLS.city, BELLS.rails, BELLS.wave, BELLS.abyss, BELLS.fair, BELLS.dragon, BELLS.moon]);
     const some = (n: number) => Array.from({ length: n }, (_, i) => i), have = (p: Partial<Progress>) => DESIGNS.filter(d => d.open({ ...FRESH, ...p })).map(d => d.name).slice(1), em = (b: Partial<Progress["ember"]>) => ({ ember: { ...FRESH.ember, ...b } });
     assert.deepEqual(have({ race: 160 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(12) }), []); assert.deepEqual(have({ bells: some(13) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
     assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ feats: ["down:ember", "down:thaw"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
@@ -128,4 +128,11 @@ test("a rider who fell through the world is carried back, one in a big jump is n
     const point = ([x, y, z]: number[]) => ({ x, y, z });
     const run = new Run({ start: course.start, finish: course.finish, gates: [], bells: [], line: course.line, checkpoints: course.checkpoints.map(c => ({ ...c, position: point(Object.values(c.position)) })) });
     for (const [x, y, z] of course.line) { const at = { x, y, z }; run.move(at); assert.equal(run.lost(at), false, `on the line at z ${z}`); assert.equal(run.lost({ x, y: y + 30, z }), false); assert.equal(run.lost({ x, y: y - 260, z }), true); }
+});
+
+test("the board's graph listens to every message the page sends it", () => {
+    const at = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+    const sent = new Set([...at("src/game.ts").matchAll(/toRide\("([a-z]+)"/g)].map(m => m[1])), heard = at("../tools/RideGraph.cs").replace(/\/\/.*$/gm, ""); // what a comment swallowed is not heard
+    assert.ok(sent.size > 15);
+    for (const m of sent) assert.ok(heard.includes(`g.Hear(id + ":${m}"`), m);
 });

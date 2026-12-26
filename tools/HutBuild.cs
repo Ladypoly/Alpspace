@@ -107,12 +107,14 @@ public static class HutBuild {
     }
     // What never gets coarser joins both copies of a zone that is nearly always in view, so it needs no draw call of its own.
     static void Ride(LODGroup zone, IEnumerable<MeshRenderer> always) {
+        var mid = zone.localReferencePoint; float size = zone.size; // SetLODs measures both anew
         foreach (var r in always.ToArray()) {
             var l = zone.GetLODs(); var a = l[0].renderers.OfType<MeshRenderer>().FirstOrDefault(q => q.sharedMaterial == r.sharedMaterial); var b = l[1].renderers.OfType<MeshRenderer>().FirstOrDefault(q => q.sharedMaterial == r.sharedMaterial); MeshRenderer x = r, y = r; var name = a ? a.name : r.name;
             if (a) { x = y = Weld(zone.transform, name, a, r); if (b && b != a) y = Weld(zone.transform, name + "_Far", b, r); } else r.transform.SetParent(zone.transform, true);
             l[0].renderers = l[0].renderers.Where(q => q != a).Append(x).ToArray(); l[1].renderers = l[1].renderers.Where(q => q != b && q != a).Append(y).ToArray(); zone.SetLODs(l); foreach (var w in new[] { x, y }) Still(w);
             foreach (var q in new[] { a, b, a ? r : null }.Where(q => q).Distinct().ToArray()) UnityEngine.Object.DestroyImmediate(q.gameObject);
         }
+        zone.localReferencePoint = mid; zone.size = size;
     }
     // Zones with their coarse copies, then as few draw calls as the look allows. After the meshes stand, before Hole().
     static void Join(Transform root) {

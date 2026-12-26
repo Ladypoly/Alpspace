@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Village'; begin(); snow = Snow(NAME)
-O = np.array([-70., float(snow(-70., 2240.)), 2240.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
+O = np.array([-76., float(snow(-76., 2300.)), 2300.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
 TRIG = np.array([-21., 2030.]); STAND = np.array([-30.5, float(snow(-30.5, 2033)), 2033]); YAW = -28.
 Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
 

@@ -37,7 +37,7 @@ def arrow():
     q = []; w = .032
     for i in range(3): x = .115 + .10 * i; q += flat([[(x, -w), (x + .05, 0), (x, w), (x + .042, w), (x + .092, 0), (x + .042, -w)][::-1]], .0015, .005, .001)
     q += flat([[(.42, -.052), (.52, 0), (.42, .052)]], .0015, .005, .001); return [E_(p, (1.30, .92, .16), 1, .3, 30) for p in q]
-CK = X.CK; GLOBE = K.pol(2.02, 101) + V(-.055, .105, .462)      # the snow globe stands on the round side table, within reach of the sofa's end
+CK = X.CK; GLOBE = K.pol(2.02, 101) + V(.075, .075, .462)      # the snow globe stands on the round side table on the side of the room, the mugs behind it
 def globe():
     """Turned foot with a brass band, snow inside round a small hut and three firs."""
     b = [W.wood(lathe([(.050, 0), (.054, .004), (.054, .012), (.048, .017), (.044, .026), (.047, .032), (.047, .037), (.036, .040), (0, .040)], 28.0), .55, 1), W.metal(lathe([(.0475, .0325), (.0492, .0335), (.0492, .0365), (.0475, .0375)], 28.0), 1.0)]

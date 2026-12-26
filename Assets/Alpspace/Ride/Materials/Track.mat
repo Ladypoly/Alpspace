@@ -44,7 +44,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TiltD:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: c9e7e68726c9c6e41a359138197d8548, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TiltE:
@@ -52,11 +52,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TiltF:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 4126693c398cacd4ba21bc9ad0c05843, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TiltM:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: a19ffbaf79d1f6e44b17b9c850ea7044, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TiltR:
@@ -79,10 +79,10 @@ Material:
     - _Area: {r: -668.3156, g: -1257.2117, b: 0.0010454218, a: 0.0004424524}
     - _AreaA: {r: -9443.607, g: -1337.4333, b: 0.0013060891, a: 0.00059265847}
     - _AreaC: {r: 5610.7676, g: -1340.063, b: 0.0014717021, a: 0.00057467}
-    - _AreaD: {r: 0, g: 0, b: 1, a: 1}
+    - _AreaD: {r: -3193.8843, g: -6844.0527, b: 0.0017059814, a: 0.00056124304}
     - _AreaE: {r: 2430.017, g: -1345.1326, b: 0.0013090562, a: 0.00044480088}
-    - _AreaF: {r: 0, g: 0, b: 1, a: 1}
-    - _AreaM: {r: 0, g: 0, b: 1, a: 1}
+    - _AreaF: {r: 2807.3457, g: -6855.9355, b: 0.0014107948, a: 0.0005579407}
+    - _AreaM: {r: -193.71591, g: -6843.092, b: 0.000995728, a: 0.0005513157}
     - _AreaR: {r: -6228.8096, g: -1337.5093, b: 0.0012491987, a: 0.0005397282}
     - _AreaT: {r: -3792, g: -1298, b: 0.00063131313, a: 0.00022956841}
     - _AreaW: {r: 8578.475, g: -1341.2874, b: 0.0014180704, a: 0.0006025543}

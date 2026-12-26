@@ -8,7 +8,7 @@ import hub_layout as L, hub_sheets as SH
 A = dict(a.split('=') for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a) if '--' in sys.argv else {}
 DO = A.get('do', 'bake,cube,view').split(','); RES = int(A.get('res', 2048)); SPP = int(A.get('spp', 128)); W = int(A.get('w', 1280)); D = os.path.join(L.WORK, 'corner'); LM = os.path.join(D, 'lm'); os.makedirs(LM, exist_ok=True)
 UNI = 'unity' in A      # unity=1: the light and the pictures the game has now
-HUB = os.path.join(L.ROOT, 'Assets', 'Alpspace', 'Hub') if UNI else os.path.join(L.WORK, 'deliver', 'Assets', 'Alpspace', 'Hub'); TX = os.path.join(HUB, 'Textures'); J = json.load(open(A.get('lights') or os.path.join(HUB, 'hub_lights.json')))
+HUB = os.path.join(L.ROOT, 'Assets', 'Alpspace', 'Hub') if UNI else os.path.join(L.WORK, 'deliver', 'Assets', 'Alpspace', 'Hub'); TX = A.get('tx') or os.path.join(HUB, 'Textures'); J = json.load(open(A.get('lights') or os.path.join(HUB, 'hub_lights.json')))
 UB = lambda p: Vector((p[0], p[2], p[1])); CUBE_P = Vector((-3.2, -8.1, 1.7)); BMIN, BMAX = Vector((-9.0, -14.6, 0)), Vector((9.0, -1.5, 5.6))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(D, A.get('blend', 'hut.blend'))); sc = bpy.context.scene
 free = int(subprocess.run(['nvidia-smi', '--query-gpu=memory.free', '--format=csv,noheader,nounits'], capture_output=True, text=True).stdout.split()[0])
@@ -16,6 +16,7 @@ sc.render.engine = 'CYCLES'; c = sc.cycles; c.use_adaptive_sampling = False; c.u
 if free > 5000: p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; c.device = 'GPU'
 print('device', c.device, 'free MB', free)
 CELL = {}
+if A.get('do') == 'bake': [bpy.data.objects.remove(o) for o in [o for o in sc.objects if o.name.endswith('_Wet')]]      # wet spots share the floor's place in the lightmap
 FX_SRC = next((o for o in sc.objects if o.name.endswith('_Fx')), None)
 if FX_SRC: FX_SRC.hide_render = True
 for o in sc.objects: o.hide_render = o.hide_render or o.name.endswith('_Far')      # the coarse copies of hub_fine.py

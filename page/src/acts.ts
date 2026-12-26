@@ -7,6 +7,9 @@ import ember from "../../Assets/Alpspace/Ember/acts.json" with { type: "json" };
 import rails from "../../Assets/Alpspace/Rails/acts.json" with { type: "json" };
 import village from "../../Assets/Alpspace/Village/acts.json" with { type: "json" };
 import wave from "../../Assets/Alpspace/Wave/acts.json" with { type: "json" };
+import fair from "../../Assets/Alpspace/Fair/acts.json" with { type: "json" };
+import dragon from "../../Assets/Alpspace/Dragon/acts.json" with { type: "json" };
+import moon from "../../Assets/Alpspace/Moon/acts.json" with { type: "json" };
 import type { P } from "./run.ts";
 import type { SlopeId } from "./slopes.ts";
 
@@ -16,7 +19,7 @@ export const REST = 25, POINTS = 1500, BOOST = .25; // seconds until it is ready
 const TOGETHER = 2, TALL = 10, KNOWN = 20; // seconds in which a second rider earns it too; how high above the ring still counts; how soon others may set it off again, as clocks differ a little
 // numbered by mountain (its index in main.ts, times ten): the graph on each knows its own number
 const read = (index: number, f: ActFile): Act[] => f.acts.map((a, i) => ({ id: index * 10 + i, at: { x: a.at[0], y: a.at[1], z: a.at[2] }, radius: a.radius, word: a.word, sub: a.sub }));
-export const ACTS: Partial<Record<SlopeId, readonly Act[]>> = { village: read(0, village), ember: read(1, ember), city: read(3, city), rails: read(4, rails), wave: read(5, wave), abyss: read(6, abyss) };
+export const ACTS: Partial<Record<SlopeId, readonly Act[]>> = { village: read(0, village), ember: read(1, ember), city: read(3, city), rails: read(4, rails), wave: read(5, wave), abyss: read(6, abyss), fair: read(7, fair), dragon: read(8, dragon), moon: read(9, moon) };
 const IDS = new Set(Object.values(ACTS).flat().map(a => a.id));
 
 export interface ActCall { tag: "alp:act"; id: number }

@@ -444,7 +444,7 @@ def lived():
     C = 'Corner'; I = lambda P, s, T=1.2, k=1.0, reg='iron', a=1.0, **kw: add(C, to(P, reg, 'window', s, k=k, **kw).tint(T, a=a)); R = rnd('lived')
     # trunk slice as a side table at the open end of the sofa
     p = pol(2.02, 101); lg = roundlog((p.x, p.y, .0), (p.x + .012, p.y, .425), .205, 'bark', 'st', 16, .2, caps=(False, False), taper=.95, wob=.05, up=(0, 1, 0)); add(C, lg); roundtop(p.x, p.y, .415, .047, .222, 4, 'side', 35)
-    cup((p.x + .09, p.y + .06, .462), 40, (.98, .97, .95)); cup((p.x - .10, p.y - .055, .462), 200, (.98, .24, .20)); cup(pol(1.02, 152, .513), 250, (.30, .52, .95))
+    cup((p.x + .035, p.y - .125, .462), 40, (.98, .97, .95)); cup((p.x - .125, p.y - .015, .462), 200, (.98, .24, .20)); cup(pol(1.02, 152, .513), 250, (.30, .52, .95))
     b = Part([V(-.085, -.06, 0), V(.085, -.06, 0), V(.085, .06, 0), V(-.085, .06, 0)]);
     def book(x, y, z, a, w, d, h, T):
         M = rbox(w, d, h, .003); q = to(M, 'paper', 'window', a, k=1).tint(.95); lo = P3(M.v, M.f, M.uv, sheet='HutProps', ang=30); lo.t = q.t; lo.c = q.c

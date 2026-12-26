@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { makeBend } from "../src/bend.ts";
 
-const maps = ["Village", "Ember", "City", "Rails", "Wave", "Abyss"].map(name => ({ name, bend: makeBend(JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${name}/bend.json`, import.meta.url), "utf8"))) }));
+const maps = ["Village", "Ember", "City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon"].map(name => ({ name, bend: makeBend(JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${name}/bend.json`, import.meta.url), "utf8"))) }));
 
 test("a place in the scene leads back to the same straight metres, wherever anyone rides", () => {
     for (const { name, bend } of maps) for (let z = -20; z < 2300; z += 37) for (const x of [-60, -31, -8, 0, 15, 44, 60]) {

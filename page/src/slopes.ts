@@ -3,7 +3,7 @@
 import type { Bend } from "./bend.ts";
 import type { Course, P } from "./run.ts";
 
-export type SlopeId = "village" | "ember" | "thaw" | "city" | "rails" | "wave" | "abyss";
+export type SlopeId = "village" | "ember" | "thaw" | "city" | "rails" | "wave" | "abyss" | "fair" | "dragon" | "moon";
 export interface Slope {
     id: SlopeId;
     index: number; // what the scene's graphs and the other pages know it by

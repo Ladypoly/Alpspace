@@ -13,7 +13,7 @@ import hub_layout as L, hub_seen
 N = {'HutTimber': 'Timber', 'HutBoards': 'Boards', 'HutStone': 'Stone', 'HutSoft': 'Soft', 'HutProps': 'Props', 'Fur': 'Fur'}
 TABLE = Vector((0, -7.6)), 1.1      # the map on the table has an owner of its own
 # groups with a coarser copy for the eye further off (LODGroup in tools/HutBuild.cs); what is in none of them is always the same
-ZONE = dict(Yard=lambda x, y: y > .5, Back=lambda x, y: -1.4 < x < 1.4 and y < -14, Corner=lambda x, y: x < -1.6 and y < -5.6, Bar=lambda x, y: x > 3.6 and y < -8.9, Right=lambda x, y: x > 8.2 and y > -8.9, Nook=lambda x, y: x < -5 and y > -5.6, Front=lambda x, y: y > -2.6)
+ZONE = dict(Yard=lambda x, y: y > .5, Back=lambda x, y: -1.4 < x < 1.4 and y < -14, Corner=lambda x, y: x < -1.6 and y < -5.6, Bar=lambda x, y: x > 3.6 and y < -8.9, Right=lambda x, y: x > 8.2 and y > -8.9 or x >= 0 and y > -2.6, Nook=lambda x, y: x < -5 and y > -5.6 or y > -2.6)      # what stands along the front belongs to the side it is on
 FAR = {'HutSoft': .34, 'HutStone': .20, 'HutTimber': .5, 'HutBoards': .4}
 YARD = {'Props': .40, 'Boards': .5, 'Timber': .5, 'Snow': .42}      # the terrace as it is seen from inside the room
 def zone(c): return next((z for z, t in ZONE.items() if t(c.x, c.y)), 'Rest')
@@ -25,7 +25,7 @@ def arrays(o):
 def ao(obs, size=1024):
     """How much each spot of the new pieces is closed in by what is within 20 cm: Cycles, the whole hut stands around them."""
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in p.devices]; sc.cycles.device = 'GPU'; sc.cycles.samples = 128; w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = .20
-    img = bpy.data.images.new('ao', size, size, float_buffer=True); img.generated_color = (1, 1, 1, 1); hid = [o for o in bpy.data.objects if o.name.endswith('_Far') or o.get('cell') in ('Skin',) or o.name in ('HutAll_Fx', 'HutAll_Glass')]; [setattr(o, 'hide_render', True) for o in hid]; ms = set()
+    img = bpy.data.images.new('ao', size, size, float_buffer=True); img.generated_color = (1, 1, 1, 1); hid = [o for o in bpy.data.objects if o.name.endswith(('_Far', '_Wet')) or o.get('cell') in ('Skin',) or o.name in ('HutAll_Fx', 'HutAll_Glass')]; [setattr(o, 'hide_render', True) for o in hid]; ms = set()
     for o in obs: o.data.uv_layers.active = o.data.uv_layers['lm']; o.data.uv_layers['lm'].active_render = True; ms |= set(o.data.materials)
     for m in ms: m.use_nodes = True; t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.name = 'aobake'; t.image = img; m.node_tree.nodes.active = t; t.select = True
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.bake(type='AO', margin=0, use_clear=True); a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a); np.save(os.path.join(L.WORK, 'corner', 'fine_ao.npy'), a.reshape(size, size, 4)[..., 0]); print('FINE ao mean', a[a > 0].mean())
@@ -76,13 +76,14 @@ def run(G, base, pack, finish_, mat, toys={}):
     for o in bpy.data.objects:
         if o.type == 'MESH' and o.get('cell') not in ('Skin',) and o.name not in ('HutAll_Fx', 'HutAll_Glass', 'HutAll_Bulbs') and not o.name.endswith(('Sway', 'Fur')):
             q = P3([o.matrix_world @ v.co for v in o.data.vertices], [list(f.vertices) for f in o.data.polygons]); q.keep = True; G2.setdefault(('Base', o.name), []).append(q)
+    import hub_more; floor = bpy.data.objects['HutRoom_Boards']; wet = finish_('HutRoom_Wet', hub_more.wet(floor), bpy.context.scene.collection, floor.data.materials[0]); wet['cell'] = 'Room'; wet['space'] = floor.get('space', 'Room')
     n0 = sum(p.tris() for ps in fine.values() for p in ps); hub_seen.trim(G2); b = [p for (c, n), ps in G2.items() if c == 'Fine' for p in ps if hasattr(p, 'behind')]; print('FINE triangles', n0, 'candidates behind', more, 'needed', sum(len(p.f) for p in b))
     coll = bpy.context.scene.collection; obs = []; Z = {}; at = {}
     for (c, n), ps in G2.items():
         for p in ps if c == 'Fine' else []: at.setdefault(getattr(p, 'item', '') or id(p), []).extend(p.v)
     for (c, n), ps in G2.items():
         for p in ps if c == 'Fine' else []:
-            P = at[getattr(p, 'item', '') or id(p)] if not getattr(p, 'item', '').startswith(('cushions', 'bar', '?')) else p.v; z = 'Right' if getattr(p, 'item', '').startswith(('rack', 'showframe')) else 'Rest' if getattr(p, 'item', '').startswith('backrest') else zone(sum(P, Vector()) / len(P)); Z.setdefault((z, 'HutSoft' if n == 'Floor' else n), []).append(p)
+            P = at[getattr(p, 'item', '') or id(p)] if not getattr(p, 'item', '').startswith(('cushions', 'bar', '?')) else p.v; P = p.v if max(v.x for v in P) - min(v.x for v in P) > 5 else P; z = 'Rest' if n in ('Fur', 'HutProps') else 'Right' if getattr(p, 'item', '').startswith(('rack', 'showframe')) else 'Rest' if getattr(p, 'item', '').startswith('backrest') else zone(sum(P, Vector()) / len(P)); Z.setdefault((z, 'HutSoft' if n == 'Floor' else n), []).append(p)
     for (z, n), ps in list(Z.items()):      # a handful of faces is not worth a draw call of its own
         if z != 'Rest' and n not in ('Fur', 'HutProps') and sum(p.tris() for p in ps) < 280: Z.setdefault(('Rest', n), []).extend(Z.pop((z, n)))
     for (z, n), ps in sorted(Z.items()):
@@ -100,7 +101,7 @@ def run(G, base, pack, finish_, mat, toys={}):
         if z == 'Rest' or not r or len(o.data.polygons) < 60: continue
         coarse(o, r, coll)
     far_yard(coll)
-    np.savez(os.path.join(L.WORK, 'corner', 'fine_light.npz'), **{o.name + '|' + k: v for o in bpy.data.objects if o.type == 'MESH' and o.get('cell') in ('Fine', 'Corner', 'Room') and not o.name.endswith('_Far') for k, v in arrays(o).items()})
+    np.savez(os.path.join(L.WORK, 'corner', 'fine_light.npz'), **{o.name + '|' + k: v for o in bpy.data.objects if o.type == 'MESH' and o.get('cell') in ('Fine', 'Corner', 'Room') and not o.name.endswith(('_Far', '_Wet')) for k, v in arrays(o).items()})
     ao(obs); tot = 0
     for o in bpy.data.objects:
         if o.type == 'MESH' and o.get('cell') != 'Skin': o.data.calc_loop_triangles(); tot += len(o.data.loop_triangles)

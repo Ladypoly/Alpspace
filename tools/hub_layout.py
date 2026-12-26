@@ -104,6 +104,7 @@ RACK_Z = (-6.93, -4.45, -1.97); LEDGE = .12      # posts of the rack; top of the
 GEAR_X = 8.72
 GEAR = [(f'gear{k}', 1.12, round((-2.235 if k < 6 else -4.715) - .39 * (k % 6), 3), .32, 1.78, .39) for k in range(12)]
 PIC_X = (-8.03, -5.50); PIC_LAMP = (-14.36, 2.56)      # picture lamps on the back wall: x, then depth and height
+CASE_LAMPS = ((2.335, -14.335), (1.922, -14.345), (1.503, -14.335)); CASE_X = (-.52, 0, .52)      # lamp strips under the boards of the trophy cabinet: height and depth, then the places of the light
 RACK_LAMPS = (-5.69, -4.45, -3.21)      # along the rack
 def RACK_LAMP(z): return (7.97, z, 2.64)      # middle of a shade's mouth (x, z, height)
 # show frame left of the rack: like a small carved lift gate, a board turns between its posts

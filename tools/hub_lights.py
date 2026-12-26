@@ -16,7 +16,9 @@ def lights():
     for k in range(6): t = math.radians(k * 60 + 15); pt(f'Chandelier{k}', (L.TABLE[0] + .82 * math.cos(t), 2.80, L.TABLE[1] + .82 * math.sin(t)), [1, .76, .48], .5, .06)
     for i, z in enumerate((-12.9, -11.1, -9.3)): pt(f'Bar{i}', (7.6, 2.55, z), [1, .78, .5], .95, .12)
     for i, z in enumerate(L.RACK_LAMPS): pt(f'Rack{i}', (7.965, 2.665, z), [1, .80, .55], 2.0, .05)
-    for i, x in enumerate(L.PIC_X): pt(f'Picture{i}', (x, L.PIC_LAMP[1] - .012, L.PIC_LAMP[0]), [1, .80, .55], .9, .05)
+    for i, x in enumerate(L.PIC_X): pt(f'Picture{i}', (x, L.PIC_LAMP[1] - .012, L.PIC_LAMP[0]), [1, .80, .55], 1.25, .05)
+    for i, (z, y) in enumerate(L.CASE_LAMPS):
+        for j, x in enumerate(L.CASE_X): pt(f'Cabinet{i}{j}', (x, z - .02, y), [1, .80, .55], .20, .02)
     for i, x in enumerate((3.75, 5.65)): pt(f'Long{i}', (x, 1.96, -6.9), [1, .77, .49], .30, .10)
     pt('Jukebox', (-8.25, 1.15, -2.66), [1, .66, .34], .12, .16); pt('NookLantern', (-6.8, 1.06, -3.73), [1, .60, .28], .03, .03); pt('ShelfLantern', (8.80, 2.13, -9.62), [1, .60, .28], .03, .03)
     pt('Lantern', (-8.96, .99 + .16, -10.7), [1, .52, .18], .035, .03)

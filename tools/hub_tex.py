@@ -198,9 +198,11 @@ def trailmap():
     q = lin(np.asarray(im.resize((r['w'], r['h']), Image.LANCZOS)).astype(np.float32) / 255); 
     for x in range(r['w'] // 4, r['w'] - 5, r['w'] // 4): q[:, x - 1:x + 1] *= .90
     put('map', q, .2)
-TRACKS = (('Village Run', 'bend/village1.jpg', 2, 3, .42), ('Ember Bowl', 'bend/ember1.jpg', 1, 5, .55), ('Whiteout City', 'bend/city1.jpg', 1, 4, .40), ('Runaway Express', 'bend/rails1.jpg', 1, 1, .45), ('Frozen Wave', 'bend/wave1.jpg', 0, 1, .30), ('Black Abyss', 'bend/abyss1.jpg', 0, 2, .45), ('First Thaw', 'thaw_play2/14.jpg', (0, .20, .425, .62), 0, .5))
+TRACKS = (('Village Run', 'bend/village1.jpg', 2, 3, .42), ('Ember Bowl', 'bend/ember1.jpg', 1, 5, .55), ('Whiteout City', 'bend/city1.jpg', 1, 4, .40), ('Runaway Express', 'bend/rails1.jpg', 1, 1, .45), ('Frozen Wave', 'bend/wave1.jpg', 0, 1, .30), ('Black Abyss', 'bend/abyss1.jpg', 0, 2, .45), ('First Thaw', 'thaw_play2/14.jpg', (0, .20, .425, .62), 0, .5),
+    # a better shot of one of these: change file and crop (left, top, right, bottom of the picture), then python tools/hub_tex.py tracks
+    ('Midnight Fair', 'fair/u3/09wheel.jpg', (.12, .24, .88, .76), 0, .45), ("Dragon's Rest", 'dragon/r4/s19_1200.jpg', (.10, 0, .92, .62), 0, .10), ('Moon Drop', 'moon/r3/05crater.jpg', (.26, 0, 1, .60), 0, .10))
 def tracks():
-    """Pictures of the seven mountains for the wall: our own views of the game (tools/bend.py writes them), printed with a white edge and the name."""
+    """Pictures of the ten mountains for the wall: our own views of the game (tools/bend.py writes them), printed with a white edge and the name."""
     from PIL import Image, ImageDraw, ImageFont
     for i, (name, f, c, r_, k) in enumerate(TRACKS):
         a = load(ROOT + '/output/' + f); H, W = a.shape[:2]; r = R[f'track{i}']
@@ -210,7 +212,7 @@ def tracks():
         dk = cv2.GaussianBlur(cv2.dilate(m, np.ones((9, 9))), (0, 0), 7)[..., None]; a = np.asarray(im).astype(np.float32) / 255; a = a * (1 - .72 * np.clip(dk, 0, 1)); a = a * (1 - m[..., None]) + np.array([1, .97, .90]) * m[..., None]; b = 12; e = np.full_like(a, .93); e[b:-b, b:-b] = a[b:-b, b:-b]
         c_ = lin(sharp(size(e, r['w'], r['h']), .8, .5)); put(f'track{i}', np.clip(c_ * .92 + .006, 0, 1), .72)
 def patch_tracks():
-    """Only the seven pictures, into the sheet that is there."""
+    """Only the mountains' pictures, into the sheet that is there."""
     tracks(); p = OUT + 'HutProps.png'; a = cv2.imread(p, cv2.IMREAD_UNCHANGED); s = SH['HutProps']; k = s.sum(2) > 0; q = (np.clip(s[..., [2, 1, 0, 3]], 0, 1) * 255 + .5).astype(np.uint8); a[1248:1884, 0:632] = a[1248:1884, 0:632] * 0; a[k] = q[k]; cv2.imwrite(p, a); print('HutProps', int(k.sum()), 'pixels new')
 def mount():
     """The table's mountain: the real slope (hub_table_scan.py) at 1:1575 set into a mountain of its own; colour from height, steepness and rock."""

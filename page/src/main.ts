@@ -22,6 +22,15 @@ import wavePace from "../../Assets/Alpspace/Ride/pace_frozen_wave.json" with { t
 import railsPace from "../../Assets/Alpspace/Ride/pace_runaway_express.json" with { type: "json" };
 import cityPace from "../../Assets/Alpspace/Ride/pace_whiteout_city.json" with { type: "json" };
 import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
+import fairCourse from "../../Assets/Alpspace/Fair/course.json" with { type: "json" };
+import fairBend from "../../Assets/Alpspace/Fair/bend.json" with { type: "json" };
+import fairPace from "../../Assets/Alpspace/Ride/pace_midnight_fair.json" with { type: "json" };
+import dragonCourse from "../../Assets/Alpspace/Dragon/course.json" with { type: "json" };
+import dragonBend from "../../Assets/Alpspace/Dragon/bend.json" with { type: "json" };
+import dragonPace from "../../Assets/Alpspace/Ride/pace_dragon_rest.json" with { type: "json" };
+import moonCourse from "../../Assets/Alpspace/Moon/course.json" with { type: "json" };
+import moonBend from "../../Assets/Alpspace/Moon/bend.json" with { type: "json" };
+import moonPace from "../../Assets/Alpspace/Ride/pace_moon_drop.json" with { type: "json" };
 import { STRAIGHT, makeBend } from "./bend.ts";
 import { wireBoard } from "./board.ts";
 import { wireCurling } from "./curlplay.ts";
@@ -37,7 +46,7 @@ import { wireToys } from "./toys.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, EMBER_MEDALS, GEARS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -55,6 +64,9 @@ const slopes: Slope[] = [
     { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse), bend: makeBend(railsBend), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
     { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse), bend: makeBend(waveBend), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
     { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse), bend: makeBend(abyssBend), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
+    { id: "fair", index: 7, name: "MIDNIGHT FAIR", at: placeOf(fairCourse), course: readCourse(fairCourse), bend: makeBend(fairBend), pace: fairPace, times: FAIR_MEDALS, homes: homes.fair, ghosts: "PaceF" },
+    { id: "dragon", index: 8, name: "DRAGON'S REST", at: placeOf(dragonCourse), course: readCourse(dragonCourse), bend: makeBend(dragonBend), pace: dragonPace, times: DRAGON_MEDALS, homes: homes.dragon, ghosts: "PaceD" },
+    { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
 ];
 
 // the SDK arrives after this script, and the scene's objects after the SDK

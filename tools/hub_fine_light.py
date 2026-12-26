@@ -17,4 +17,5 @@ def save(n, a): cv2.imwrite(os.path.join(LI, n + '_final.hdr'), np.maximum(0, a)
 for c in ('Corner', 'Room'):
     o = rd(os.path.join(BASE, f'Hut{c}_final.hdr')); b, a = (np.maximum(0, rd(os.path.join(LM, f'{t}_{c}.exr'))) * K for t in ('cb', 'ca')); la, lb = (cv2.GaussianBlur(x.sum(-1), (0, 0), 1.0) for x in (a, b)); w = np.clip((np.abs(la - lb) / (.5 * (la + lb) + .03) - .06) / .30, 0, 1)
     w = cv2.GaussianBlur(cv2.dilate(w, np.ones((3, 3))), (0, 0), .8)[..., None]; w[(la + lb) <= 1e-5] = 0; print(c, 'texels changed %.1f %%' % (100 * (w > .3).mean())); save('Hut' + c, (o + (a - b) * (w > .02)) * (1 - w) + a * w)
-f = fill(np.maximum(0, rd(os.path.join(LM, 'ca_Fine.exr'))) * K); save('HutFine', cv2.resize(f, (1024, 1024), interpolation=cv2.INTER_AREA))
+f = fill(np.maximum(0, rd(os.path.join(LM, 'ca_Fine.exr'))) * K); f = np.minimum(f, 8)      # the brass right beside a bulb would shine into its neighbours
+save('HutFine', cv2.resize(f, (1024, 1024), interpolation=cv2.INTER_AREA))
