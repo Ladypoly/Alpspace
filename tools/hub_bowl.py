@@ -247,6 +247,7 @@ def main():
         for v in yard[n].data.vertices:
             if v.co.y > 21.9 and abs(v.co.x) < 10.05 and v.co.z < 0: v.co.z = -.72
     import hub_terrace; hub_terrace.terrace(yard)      # the old left rail opens onto the new terrace
+    import hub_flow; hub_flow.flow(yard)      # gates, podium, bell and gong to where they stand now
     for o in yard.values(): shut(o, True)
     B.export_fbx(sorted(yard.values(), key=lambda o: o.name), os.path.join(os.environ.get('HUB_OUT') or HUB, 'HutYard.fbx'))
 

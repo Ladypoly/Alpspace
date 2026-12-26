@@ -9,6 +9,7 @@ type Extra = { SendHapticImpulse?(amp: number, seconds: number, side: unknown): 
 export type Scene = BS.Scene & Extra;
 type Words = { text: string };
 type Pinned = { Attach(uid: string): Promise<void> };
+type Chair = { Stand(): unknown };
 type Loop = BS.AudioSource & { volume: number };
 
 export async function readScene(scene: Scene) {
@@ -24,6 +25,8 @@ export async function readScene(scene: Scene) {
     const write = (name: string, text: string) => { const words = all.has(name) ? part<Words>(name, "Text") : null; if (words) words.text = faint.has(name) && text ? thin(text) : text; };
     const sounds = part<BS.AudioSource>("Sounds", "AudioSource");
     const vec = (p: P) => new BS.Vector3(p.x, p.y, p.z);
+    // the seats of the hut and the gondola (tools/SeatBuild.cs): the last one clicked on
+    let sat: Chair | null = null; for (const [name, o] of all) if (/^Sit\d/.test(name)) o.On("click", () => { sat = part<Chair>(name, "Seat"); });
     return {
         get, has: (name: string) => all.has(name),
         say(name: string, text: string) {
@@ -39,7 +42,8 @@ export async function readScene(scene: Scene) {
             await o.SetPosition(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }));
             await o.SetRotation(new BS.Quaternion(0, Math.sin(h), 0, Math.cos(h)));
         },
-        teleport: (at: P, yaw: number) => scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true),
+        // whoever sits gets up first, or the seat would hold on to them
+        async teleport(at: P, yaw: number) { if (sat) { sat.Stand(); sat = null; } return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
         async pinHands() { for (const h of ["HandL", "HandR"]) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
         music(volume: number) { const m = part<Loop>("Music", "AudioSource"); if (m) m.volume = volume; },
         buzz(amp: number, seconds: number, hand?: number) {

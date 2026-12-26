@@ -268,8 +268,8 @@ public static partial class RideBuild {
         var h = G(root, "Hut", Vector3.zero); var ink = new Color(1, .96f, .86f);
         Rack(h); // boards and skis: tools/RackBuild.cs
         // the jukebox and everything else to play with: tools/HutPlay.cs
-        int k = 0; foreach (var n in new[] { "gateRace", "gateTricks", "gateFreeride" }) { var g = hubj[n]; if (g == null) { k++; continue; } var p = P(g["position"]); var t = G(h, "AL_Mode" + k, p + Vector3.up * 1.3f, 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(2.7f, 2.6f, .3f);
-            var pad = G(h, "AL_Pad" + k, p + Vector3.up); Page<BSColliderEvents>(pad); var d = pad.gameObject.AddComponent<BoxCollider>(); d.isTrigger = true; d.size = new Vector3(1.9f, 1.8f, 1.0f); Words(h, "AL_ModeInfo" + k, p + new Vector3(0, 2.02f, -.1f), 2.7f, ink, new Vector2(2.6f, .5f));
+        int k = 0; foreach (var n in new[] { "gateRace", "gateTricks", "gateFreeride" }) { var g = hubj[n]; if (g == null) { k++; continue; } var p = P(g["position"]); var turn = Quaternion.Euler(0, (float)g["yaw"], 0); var t = G(h, "AL_Mode" + k, p + Vector3.up * 1.3f, 5); t.localRotation = turn; Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(2.7f, 2.6f, .3f);
+            var pad = G(h, "AL_Pad" + k, p + Vector3.up); pad.localRotation = turn; Page<BSColliderEvents>(pad); var d = pad.gameObject.AddComponent<BoxCollider>(); d.isTrigger = true; d.size = new Vector3(1.9f, 1.8f, 1.0f); Words(h, "AL_ModeInfo" + k, p + turn * new Vector3(0, 2.02f, -.1f), 2.7f, ink, new Vector2(2.6f, .5f)).localRotation = turn;
             k++; }
         // walking out past the gates, or off the summit anywhere else, leads to the big free ride
         var outside = G(h, "AL_PadOut", Vector3.zero); Page<BSColliderEvents>(outside);

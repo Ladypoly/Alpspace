@@ -4,6 +4,7 @@ import type { DeviceStorage } from "altspacevr-kit/sdk";
 import { Astray, GATE_PENALTY, Headway, Run, Spot, type P, type Shove } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { BOOST as ACT_BOOST, POINTS as ACT_POINTS, makeActs } from "./acts.ts";
+import { DEEP, makeHazards, type Met } from "./hazard.ts";
 import { party, sign } from "./start.ts";
 import { makeCoach } from "./coach.ts";
 import { GROUP, type Beacon, type HeatMode, makeHeats, type News, type Rider } from "./heat.ts";
@@ -78,6 +79,7 @@ export function makeGame(w: Wiring) {
     let coach = teach(), hot = 0;
     const did = (skill: Parameters<typeof coach.did>[0]) => { if (phase === "ride" && mode !== 1 && coach.did(skill)) hud.pop("GOT IT!", "", 1, 2); else if (phase === "ride") coach.did(skill); };
     const acts = makeActs({ tell: w.tell, shout: w.shout, now: () => secs() });
+    let hazards = makeHazards(course), deep = 0; // until when this rider ploughs through deep snow
     const toRide = (message: string, value: number) => w.tell(`Ride${slot}:${message}`, value);
 
     // --- the hut's words ---
@@ -197,7 +199,7 @@ export function makeGame(w: Wiring) {
     async function ashore() { heats.leave(); phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false); await homeward(); indoors(); hut(); world.say("Welcome", "All boards were taken.\nPlease try again."); }
     // everything a fresh run starts from
     function line() {
-        stand = null; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } if (soft) { soft = 0; void toRide("soft", 0); } topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
+        stand = null; hazards = makeHazards(course); deep = 0; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } if (soft) { soft = 0; void toRide("soft", 0); } topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
         phase = "count"; hud.wipe(); world.show("Hud", true); if (mode === 1) hud.top("0");
         if (bellsOn !== slope.id) { bellsOn = slope.id; course.bells.forEach((b, i) => { if (world.has(`Bell${i}`)) void world.place(`Bell${i}`, seen(b), 0); }); }
         for (let i = 0; i < 16; i++) world.show(`Bell${i}`, i < course.bells.length && !best().bells.includes(i));
@@ -393,7 +395,7 @@ export function makeGame(w: Wiring) {
     function moved(at: P) {
         // which way down the hill is, a third of a second further on: the board swings back to that by itself
         const way = slope.bend.yaw({ ...at, z: at.z + speed * .35 }); if (Math.abs(way - hill) > 3) { hill = way; void toRide("hill", way); }
-        const under = phase === "ride" || phase === "done" ? run.soft(at) : 0; if (under !== soft) { soft = under; void toRide("soft", under); } // grass brakes, water a little more, and neither takes a track
+        const under = phase === "ride" || phase === "done" ? run.soft(at) || (phase === "ride" && secs() < deep ? DEEP : 0) : 0; if (under !== soft) { soft = under; void toRide("soft", under); } // grass brakes, water a little more, and neither takes a track
         if (phase !== "ride") { run.last = at; if (phase === "done" && !busy && !carried && run.over(at)) put(run.home()); return; } // finished high on the wall and slid on, off the end of the snow
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
         if (!carried && run.lost(at)) carryBack();
@@ -416,6 +418,7 @@ export function makeGame(w: Wiring) {
             const paid = scorer.act(act.word, ACT_POINTS, secs()); void toRide("boost", ACT_BOOST); world.sound("special"); world.buzz(.6, .25);
             hud.pop(act.word, `${act.sub}   ${big(paid.points)}${paid.mult > 1 ? `  x${paid.mult}` : ""}`, 2.8, 4);
         }
+        const met = hazards.judge(acts.loose(slope.id), at, secs(), { speed, carried }); if (met) meet(met, way);
         for (const pass of run.move(at, carried)) {
             if (pass.kind === "finish") { finish(); return; }
             if (pass.kind === "bell") {
@@ -427,6 +430,14 @@ export function makeGame(w: Wiring) {
                 if (pass.hit) void toRide("boost", .015); else hud.pop("GATE MISSED", `+${GATE_PENALTY} seconds`, 1.6, 3);
             }
         }
+    }
+
+    // something an act set loose: it got this rider, or only just didn't
+    function meet(m: Met, way: number) {
+        if (m.kind === "close") { const paid = scorer.act("Close Call", 300, secs()); void toRide("boost", .06); world.sound("trick1"); world.buzz(.45, .12); hud.pop("CLOSE CALL!", `+${big(paid.points)}`, 1.1, 2); return; }
+        const a = way * Math.PI / 180, { x, z, hit } = m; void toRide("px", x * Math.cos(a) + z * Math.sin(a)); void toRide("pz", z * Math.cos(a) - x * Math.sin(a)); void toRide("blow", 1);
+        if (hit.deep) deep = secs() + hit.deep; if (hit.drain) void toRide("boost", -hit.drain);
+        world.sound("crash"); world.buzz(1, .25); hud.pop(hit.say, "", 1.3, 3);
     }
 
     // --- grabs and specials ---
@@ -503,12 +514,13 @@ export function makeGame(w: Wiring) {
     hut(); world.show("Hud", false); world.show("Next", false); world.show("DockLeave", false); world.show("DockArrow", false); void w.tell("Map:show", slope.index);
     return {
         gate, boarded, steppedOut, stepIn, goNow, offCar: () => offCar(), aboard: () => aboard, pickGear, pickKind, pickSlope: (i: number) => pickSlope(i), wander, nextSlope: (by: number) => { let i = slope.index; do i = (i + by + w.slopes.length) % w.slopes.length; while (w.slopes[i].free); pickSlope(i); }, slope: () => slope.index, hear, grip, intents, tick, left, hut,
-        phase: () => phase, progress,
+        phase: () => phase, mode: () => mode, progress,
         slot: () => slot,
         friend(uid: string, name: string, b: Beacon) { heats.hear(uid, name, b); },
         // believed only from the one who rides that board; the graph then checks that somebody is close by
         shoved(uid: string, s: Shove) { if (phase !== "ride" || carried || s.to !== slot || mounts.view(s.by).rider !== uid) return; void toRide("px", s.x); void toRide("pz", s.z); void toRide("push", s.by); },
-        acted(id: number) { acts.heard(id); }, // another rider set something off
+        // another rider set something off: whoever comes down towards it is told what is coming
+        acted(id: number) { const a = acts.heard(id), ahead = a && run.last && acts.loose(slope.id).some(l => l.id === id) ? a.at.z - run.last.z : NaN; if (a && phase === "ride" && ahead > -250 && ahead < 400) { hud.pop("LOOK OUT!", a.word, 1.8, 3); world.sound("beep"); world.buzz(.5, .2); } },
         heats,
         note(line: string, sub: string) { if (phase === "hut" || phase === "boarding") world.say("Welcome", `<b>${line}</b>\n${sub}`); else hud.pop(line, sub, 2.6, 5); },
         settings() { if (phase === "hut") return; const s = w.settings(); void toRide("comfort", s.steady ? 1 : 0); void toRide("body", s.body); },

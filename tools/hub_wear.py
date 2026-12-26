@@ -1,6 +1,7 @@
-"""What people hang up and put down in the hut: jackets on hangers on a coat rail, scarves over a rail, ski helmets. All modelled here.
+"""What people hang up and put down in the hut: jackets on hangers on a coat rail, scarves over a rail, ski helmets, boots. All modelled here.
 hub_snug.py calls wear() for HutRoom and HutFine after the hut was made smaller: the old jackets, scarves and helmets leave, the new ones join the meshes
 HutFineRight_* and HutFineNook_Soft, their far copies too. On the light map 'Fine' they take free places; nothing else moves there.
+hub_flow.py calls boots() for HutFine: the pairs under the coat bench.
 Axes as in the other hub scripts: x, y = Unity z, z = height."""
 import math
 import numpy as np, bpy, bmesh
@@ -312,6 +313,160 @@ def helmet(T, T2=None, goggles=None, strap='over', seed=0, gloss=.55, reach=.004
     return out
 
 
+# ------------------------------------------------------------------------------------------------------------------ boots
+# A left boot, toe towards -y, its outer side +x, sole on z = 0; the right one is its mirror image. Angles run round the leg: 0 in front, 180 behind.
+AROUND = [0, 20, 40, 60, 82, 108, 138, 180, 222, 252, 278, 300, 320, 340, 360]
+
+
+def table(rows, z):
+    """Row of a table (first column z) at height z, in between straight."""
+    if z <= rows[0][0]: return rows[0][1:]
+    for a, b in zip(rows, rows[1:]):
+        if z <= b[0]: return [lerp(p, q, (z - a[0]) / (b[0] - a[0])) for p, q in zip(a[1:], b[1:])]
+    return rows[-1][1:]
+
+
+def plan(deg, f, b, w, m, e, r=0.0):
+    """Outline seen from above: f, b its front and back, w half its width, m where it is widest, e how round the front is (1 an ellipse, less: squarer); behind, the longer it is the squarer."""
+    s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg)); k = e if c > 0 else clamp(.96 * w / (b - m), .28, .9); x, y = math.copysign(abs(s) ** k, s) if abs(s) > 1e-6 else 0, abs(c) ** k if abs(c) > 1e-6 else 0
+    return (w + r) * x, m - (m - f + r) * y if c > 0 else m + (b - m + r) * y
+
+
+def only(P, keep):
+    """Leaves out the faces nobody can see."""
+    k = [i for i, q in enumerate(P.ij) if keep(*q)]; P.f, P.uv, P.ij = [[l[i] for i in k] for l in (P.f, P.uv, P.ij)]; return P
+
+
+def used(P):
+    """Without the points no face uses."""
+    ix = {i: n for n, i in enumerate(sorted({i for f in P.f for i in f}))}; P.v = [P.v[i] for i in ix]; P.f = [[ix[i] for i in f] for f in P.f]; return P
+
+
+def sole(side, top, T, a, arch=.010, lug=(-.096, .036)):
+    """Thick sole: a flat block under toe and heel, the arch between them off the ground. side: half outline from the toe back; top: how high at y."""
+    o = side + [(-x, y) for x, y in side[::-1]]; n = len(o); low = lambda y: arch if lug[0] + .012 < y < lug[1] - .010 else 0; mid = (side[0][1] + side[-1][1]) / 2
+    def at(i, k):
+        x, y = o[i % n]; s = V(-x, mid - y, 0).normalized(); d = (0, 0, .0028, .030)[k]; return V(x, y, (low(y), top(y) - .0028, top(y), top(y) + .0002)[k]) + V(s.x * d, s.y * d, 0)
+    P = facing(grid(at, range(n + 1), range(4), wrap=True), lambda p: (0, clamp(p.y, side[0][1] + .03, side[-1][1] - .03), p.z), (0, 1)); return W.glaze(used(P), T, 1, a, k=60, ang=38)
+
+
+def ribbon(hits, spec, caps=(True, True)):
+    """A raised piece that lies on a surface. hits: (point, normal); spec: (half width, height) at each; its underside is sunk in, so it has none."""
+    P = Part(); n = len(hits); L = 0
+    for i, ((p, m), (w, h)) in enumerate(zip(hits, spec)):
+        d = (hits[min(i + 1, n - 1)][0] - hits[max(i - 1, 0)][0]).normalized(); s = d.cross(m).normalized(); P.v += [p - s * w - m * .003, p - s * w * .86 + m * h, p + s * w * .86 + m * h, p + s * w - m * .003]
+    P.ij = []
+    for i in range(n - 1):
+        l = (hits[i + 1][0] - hits[i][0]).length
+        for j in range(3):
+            v = (0, .006, .020, .026); P.f.append([i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j + 4]); P.uv.append([(L, v[j]), (L, v[j + 1]), (L + l, v[j + 1]), (L + l, v[j])]); P.ij.append((i, j))
+        L += l
+    for i, on in ((0, caps[0]), (n - 1, caps[1])):
+        if on: q = [i * 4 + j for j in range(4)]; P.f.append(q if i else q[::-1]); P.uv.append([(1 + i + .006 * (j in (1, 2)), .007 * j) for j in (range(4) if i else range(3, -1, -1))]); P.ij.append((i, 9))
+    k = (n - 1) // 2; a, b, c = [P.v[i] for i in P.f[k * 3 + 1][:3]]
+    return turn_over(P) if (b - a).cross(c - a).dot(hits[k][1]) < 0 else P
+
+
+def cast(T, o, d, far=.3):
+    """Where a surface is, seen from o in direction d, and which way it looks."""
+    d = Vector(d).normalized(); p, n, _, _ = T.ray_cast(Vector(o) + d * far, -d); return p, (n * .5 + d * .5).normalized()
+
+
+def solid(P): return BVHTree.FromPolygons(P.v, P.f)
+
+
+FOOT = [(.0215, -.128, .106, .0440, -.045, .50), (.0310, -.138, .113, .0485, -.045, .54), (.053, -.135, .114, .0490, -.042, .60), (.0655, -.120, .113, .0470, -.036, .68), (.0735, -.094, .112, .0445, -.022, .78),
+    (.091, -.065, .110, .0425, -.004, .88), (.113, -.043, .108, .0410, .015, .94), (.150, -.020, .104, .0410, .030, .94)]      # hard lower shell: z, front, back, half width, widest at, squareness of the toe
+CUFF = [(.075, -.030, .1205, .0500, .044, .84), (.125, -.0350, .1090, .0505, .034, .86), (.200, -.0540, .0880, .0520, .010, .88), (.232, -.0610, .0790, .0525, .000, .88)]      # it leans forward
+
+
+def skiboot(T, T2, seed=0, trim=(.80, .79, .76)):
+    """Alpine ski boot: sole with toe and heel lugs, hard lower shell with an overlap, hinged cuff on two pivots, four buckles, power strap, liner with its tongue. T: shell, T2: cuff."""
+    out = []; add = out.append; A = AROUND; n = len(A) - 1; side = lambda d: abs((d + 180) % 360 - 180)
+    low = lambda d: table([(0, .122), (22, .120), (45, .106), (75, .083), (108, .079), (142, .094), (180, .100)], side(d))[0]; high = lambda d: table([(0, .196), (45, .198), (100, .205), (142, .222), (180, .228)], side(d))[0]
+    cuff = lambda d, z, r=0.0: V(*plan(d, *table(CUFF, z), r), z)
+    block = [(.0305, -.149), (.0380, -.1420), (.0385, -.099), (.0435, -.080), (.0450, -.045), (.0400, .010), (.0370, .034), (.0370, .115), (.0300, .122)]; add(sole(block, lambda y: .0235, BLACK, .30))
+
+    real = {}
+
+    def shell_(i, j):      # under the cuff it stays inside it
+        z = FOOT[j][0]; x, y = plan(A[i], *FOOT[j][1:]); x -= .005 * clamp((-.03 - y) / .10); w = table([(b, a) for a, b in block], y)[0] - .0035; x = clamp(x, -w, w) if j == 0 else x; d = math.degrees(math.atan2(x, table(CUFF, z)[3] - y)); real[i, j] = d
+        if z > low(d) - .014: q = cuff(d, max(z, .075), -.0040); k = min(1, math.hypot(q.x, q.y - table(CUFF, z)[3]) / max(1e-6, math.hypot(x, y - table(CUFF, z)[3]))); x *= k; y = lerp(table(CUFF, z)[3], y, k)
+        return V(x, y, z)
+    P = facing(grid(shell_, range(n + 1), range(len(FOOT)), wrap=True), lambda p: (0, clamp(p.y, -.08, .06), min(p.z, .045))); foot = solid(P); P = used(only(P, lambda i, j: FOOT[j][0] < max(low(real[i, j]), low(real[i + 1, j])) + (.016 if 28 < side((A[i] + A[i + 1]) / 2) < 100 else .004))); near = [low(math.degrees(math.atan2(p.x, .03 - p.y))) - p.z for p in P.v]
+    add(hollow(W.glaze(P, T, seed, .55, k=80, ang=66), lambda i: .55 + .45 * ss(-.004, .016, near[i])))
+
+    def wall(i, k):
+        d = A[i]; a, b = low(d), high(d); z = (a + .006, a, b, b + .0006)[k]; return cuff(d, z, (-.0075, 0, 0, -.0120)[k])
+    P = facing(grid(wall, range(n + 1), range(4), wrap=True), lambda p: (0, table(CUFF, p.z)[3], p.z), (1,)); leg = solid(P); add(W.glaze(used(only(P, lambda i, k: k != 2 or 90 < side((A[i] + A[i + 1]) / 2))), T2, seed + 1, .55, k=80, ang=66))
+    # liner: soft, dark, its tongue stands up in front
+    B = [0, 20, 40, 82, 138, 180, 222, 278, 320, 340, 360]; rise = lambda d: table([(0, .031), (20, .028), (40, .016), (82, .019), (180, .018)], side(d))[0]
+
+    def sock(i, k):
+        d = B[i]; h = high(d); z = (h - .008, h + rise(d) * .72, h + rise(d), h - .045)[k]; p = cuff(d, z, (-.0055, -.0055, -.0120, -.0200)[k]); return p + V(0, -.004 * (side(d) < 30) * (k in (1, 2)), 0)
+    P = facing(grid(sock, range(len(B)), range(4), wrap=True), lambda p: (0, table(CUFF, p.z)[3], p.z), (0,)); m = len(B) - 1; P.f.append([i * 4 + 3 for i in range(m)]); P.uv.append([(3 + P.v[i * 4 + 3].x, P.v[i * 4 + 3].y) for i in range(m)]); a, b, c = [P.v[i] for i in P.f[-1][:3]]
+    if (b - a).cross(c - a).z < 0: P.f[-1].reverse(); P.uv[-1].reverse()
+    add(hollow(to(P, 'tweed', 'window', seed, ang=75, k=1).tint(.42, .43, .47, a=.05), lambda i: (.6, 1.1, 1.2, .30)[i % 4]))
+    # power strap round the front, over the edge of the cuff
+    S = [-112, -80, -46, -19, 0, 19, 46, 80, 112]; mid = lambda d: high(d) + .001
+
+    def belt(i, k): d = S[i]; e = i in (0, 8); return cuff(d, mid(d) + (-.0135, -.0145, .0135, .0050)[k], (-.001, .0040 - .003 * e, .0040 - .003 * e, -.0120)[k])
+    P = facing(grid(belt, range(len(S)), range(4)), lambda p: (0, table(CUFF, p.z)[3], p.z), (1,)); ij = P.ij + [(9, 9)] * 2
+    for i in (0, 8): q = [i * 4 + k for k in range(4)]; P.f.append(q[::-1] if i else q); P.uv.append([(4 + i + .005 * (k in (0, 3)), .009 * k) for k in (range(3, -1, -1) if i else range(4))])
+    add(paint(W.glaze(P, BLACK, 1, .16, ang=50), lambda f: ratio(trim, BLACK) if ij[f] in ((3, 1), (4, 1)) else None))
+    # overlap of the shell along the instep
+    over = [cast(foot, (.013, y, .05), (0, -.25 if y > -.10 else -.5, 1)) for y in (-.100, -.082, -.060, -.036)]; add(W.glaze(ribbon(over, [(.0030, .0026), (.0042, .0030), (.0045, .0030), (.0045, .0030)], (True, True)), tuple(c * .62 for c in T), seed, .5, k=80, ang=50))
+    # buckles: ladder on the inner side, a bail across, the lever on the outer side
+    for o, u, t in (((0, -.070, .040), (0, -.22, 1), foot), ((0, -.012, .064), (0, -.72, 1), foot), ((0, .030, .140), (0, -1, -.05), leg), ((0, .018, .171), (0, -1, -.05), leg)):
+        u = Vector(u).normalized(); B_ = [(-62, .0062, .0020), (-44, .0072, .0068), (-24, .0030, .0052), (12, .0030, .0060), (17, .0078, .0072), (43, .0074, .0080), (68, .0040, .0036)]
+        q = W.metal(ribbon([cast(t, o, u * math.cos(math.radians(a)) + V(math.sin(math.radians(a)), 0, 0)) for a, _, _ in B_], [b[1:] for b in B_]), (1.25, 1.25, 1.28), seed, 'metal', ang=45); add(paint(q, lambda f: (.42, .42, .44) if f < 3 else None))
+    p, m = cast(leg, (0, .045, .101), (1, 0, 0)); add(paint(W.metal(lathe([(.0125, -.003), (.0112, .0036), (.0050, .0040), (0, .0026)], 8.0).rot('Y', 90).mv(p.x, p.y, p.z), (1.25, 1.25, 1.28), 1, 'metal', ang=40), lambda f: (.25, .25, .27) if f >= 16 else None))
+    return out
+
+
+def pairs():
+    """Under the coat bench, toes to the room: two pairs of ski boots, one of soft snowboard boots."""
+    o = []
+    for k, (y, make) in enumerate(((-7.885, lambda: skiboot((.70, .085, .06), (.62, .07, .05), 1)), (-7.575, lambda: skiboot((.86, .84, .78), (.05, .19, .27), 4, (.98, .46, .10))), (-7.265, lambda: snowboot((.17, .20, .17), (.72, .50, .28), 7)))):
+        for sg in (1, -1): o += [q.x(turned(7.464, y - sg * .0575, .1452, 270 + sg * (1.5 - k)) @ Matrix.Diagonal((sg, 1, 1, 1))) for q in make()]
+    return o
+
+
+SOFT = [(.020, -.138, .116, .0445, -.045, .66), (.044, -.142, .120, .0508, -.043, .69), (.074, -.116, .117, .0490, -.028, .80), (.090, -.084, .113, .0465, -.008, .88), (.113, -.055, .109, .0460, .014, .92),
+    (.146, -.047, .106, .0500, .026, .90), (.190, -.052, .101, .0530, .022, .88), (.216, -.060, .101, .0560, .018, .88), (.232, -.058, .097, .0530, .018, .88), (.230, -.040, .080, .0370, .018, .90), (.165, -.020, .070, .0310, .022, .95)]
+
+
+def snowboot(T, T2, seed=0):
+    """Soft snowboard boot: rubber sole and toe cap, padded upper with a tongue between two lace stays, crossed laces with a bow, a loop behind. T: upper, T2: laces and trim."""
+    out = []; add = out.append; A = [0, 25, 44, 64, 86, 110, 140, 180, 220, 250, 274, 296, 316, 335, 360]; n = len(A) - 1; side = lambda d: abs((d + 180) % 360 - 180); m = len(SOFT)
+    rim = [(.0200, -.148), (.0375, -.137), (.0480, -.100), (.0500, -.050), (.0470, .005), (.0450, .040), (.0430, .090), (.0320, .115), (.0160, .124)]; add(sole(rim, lambda y: .0235 + .0035 * ss(-.09, -.14, y), (.50, .47, .40), .12, .005))
+
+    def upper(i, j):
+        z, *q = SOFT[j]; d = A[i]; r = -.0010 * (d % 360 == 0 and 3 <= j < 8); x, y = plan(d, *q, r); w = table([(b, a) for a, b in rim], y)[0] - .0035; x = clamp(x, -w, w) if j == 0 else x; return V(x - .006 * clamp((-.03 - y) / .10), y, z + .012 * (side(d) < 30) * (j in (7, 8, 9)) - .010 * ss(110, 180, side(d)) * (j == 4))
+    P = facing(grid(upper, range(n + 1), range(m), wrap=True), lambda p: (0, clamp(p.y, -.08, .03), min(p.z, .05) if p.z < .1 else p.z), range(7)); skin = solid(P); P.f.append([i * m + m - 1 for i in range(n)]); P.uv.append([(3 + P.v[i * m + m - 1].x, P.v[i * m + m - 1].y) for i in range(n)]); P.ij.append((0, 99)); a, b, c = [P.v[i] for i in P.f[-1][:3]]
+    if (b - a).cross(c - a).z < 0: P.f[-1].reverse(); P.uv[-1].reverse()
+    ij = P.ij; mids = [side((A[i] + A[i + 1]) / 2) for i in range(n)]
+
+    def part(f):
+        i, j = ij[f]; d = mids[i]
+        if j < 2 and d < 60 or j < 1: return ratio((.075, .075, .08), T)      # toe cap and rand
+        if d < 20 and j < 8: return ratio((.10, .10, .11), T)      # tongue
+        if j >= 7: return ratio((.42, .39, .34), T)      # lining
+        if d > 120 and j < 4 or j == 6: return ratio(tuple(c * .55 for c in T), T)      # heel cup, padded collar
+    add(hollow(paint(W.glaze(P, T, seed, .16, k=40, ang=80), part), lambda i: (.75, 1, .95, .92, .84, .95, 1.05, .95, 1, .7, .3)[i % m]))
+    eyes = [(-.070, .045, 62), (-.047, .060, 54), (-.020, .085, 38), (0, .125, 12), (0, .152, 0), (0, .178, 0), (0, .204, 0)]      # rows of the lacing: from where in the boot, how steeply up
+
+    def f(k, a): (y, z, up), q = eyes[int(k)], eyes[min(int(k) + 1, 6)]; t = k % 1; y, z, u, a = lerp(y, q[0], t), lerp(z, q[1], t), math.radians(lerp(up, q[2], t)), math.radians(a); return cast(skin, (0, y, z), (math.sin(a), -math.cos(a) * math.cos(u), math.cos(a) * math.sin(u)))
+    for k in range(6):
+        for sg in (-1, 1): add(W.glaze(ribbon([f(k, sg * 31), f(k + .5, 0), f(k + 1, -sg * 31)], [(.0027, .0042), (.0027, .0040 if sg > 0 else .0062), (.0027, .0042)]), T2, seed, .12, ang=60))
+    p, _ = f(6, 0); p = p + V(0, -.004, 0)
+    for sg in (-1, 1):
+        add(W.glaze(tube(W.path([p, p + V(sg * .018, -.010, .006), p + V(sg * .036, -.009, -.006), p + V(sg * .026, -.008, -.018), p + V(0, -.002, -.002)], 6), .0021, 3.0, (False, False), up=(0, 1, 0)), T2, seed, .12, ang=130))
+        add(W.glaze(tube(W.path([p, p + V(sg * .010, -.009, -.014), p + V(sg * .016, -.004, -.045)], 4), .0021, 3.0, (False, True), up=(0, 1, 0)), T2, seed, .12, ang=130))
+    add(W.glaze(rbox(.012, .008, .008, .002).mv(p.x, p.y - .002, p.z - .004), T2, seed, .12, ang=60))
+    return out
+
+
 # ----------------------------------------------------------------------------------------------------- everything in its place
 def place(qs, M): return [q.x(M) for q in qs]
 
@@ -429,7 +584,12 @@ def wear(objs, f):
     coll = bpy.context.scene.collection; new = {}; by = {}
     for z, q in [('Right', q) for q in right()] + [('Nook', q) for q in nook()]: by.setdefault((z, q.sheet), []).append(q)
     for (z, sh), ps in by.items(): new[f'HutFine{z}_{sh[3:]}'] = finish('new_' + z + sh, ps, coll, bpy.data.materials.new('x'))
-    M = np.zeros((SIZE, SIZE), bool)
+    bring(objs, new)
+
+
+def bring(objs, new):
+    """The new meshes get free places on the light map and join their objects, thinned out for the far copies."""
+    coll = bpy.context.scene.collection; M = np.zeros((SIZE, SIZE), bool)
     for n, o in objs.items():
         if not n.endswith('_Far'): o.data.calc_loop_triangles(); fill(M, o.data.uv_layers['lm'].data, [tuple(t.loops) for t in o.data.loop_triangles])
     settle(list(new.values()), M)
@@ -439,3 +599,25 @@ def wear(objs, f):
             c = w.copy(); c.data = w.data.copy(); coll.objects.link(c); m = c.modifiers.new('d', 'DECIMATE'); m.ratio = .26; m.use_collapse_triangulate = True; dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(c.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); c.modifiers.clear(); c.data = me; me.calc_loop_triangles(); print('[wear]', n, k, 'far', len(me.loop_triangles)); join(fo, c)
         else: print('[wear]', n, k)
         join(objs[n], w)
+
+
+def crisp(w, parts):
+    """Normals weighted by the size of the faces: broad faces stay calm, narrow edges take the turn. Parts with normals of their own keep them."""
+    m = w.modifiers.new('n', 'WEIGHTED_NORMAL'); m.mode = 'FACE_AREA'; m.weight = 50; m.keep_sharp = True; dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(w.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); n = [tuple(c.vector) for c in me.corner_normals]
+    k = 0
+    for p in parts:
+        for f in p.f:
+            for i in f:
+                if p.n: n[k] = tuple(p.n[i])
+                k += 1
+    w.modifiers.clear(); w.data.normals_split_custom_set(n); bpy.data.meshes.remove(me)
+
+
+def boots(objs):
+    """HutFine, in hut coordinates: the old boots under the coat bench leave, the new pairs come. hub_flow.py calls it."""
+    for n in ('Stone', 'Soft'):
+        for far in ('', '_Far'): print('[wear] old boots out of', n + far, drop(objs[f'HutFineRight_{n}{far}'], lambda x, y, z: 7.25 < x < 7.58 and -8.03 < y < -7.18 and .14 < z < .42))
+    by = {}; new = {}
+    for q in pairs(): by.setdefault(q.sheet, []).append(q)
+    for sh, ps in by.items(): w = new[f'HutFineRight_{sh[3:]}'] = finish('new_boots' + sh, ps, bpy.context.scene.collection, bpy.data.materials.new('x')); crisp(w, ps)
+    bring(objs, new)

@@ -6,7 +6,7 @@ Eight songs: one per mountain, two for the hut. The same files play while riding
 
 1. Suno → Create → **Custom**. Paste *Style* into the style box. Switch **Instrumental** on, or paste *Lyrics*.
 2. Make three or four, keep the one that grips within five seconds.
-3. Export mp3 (128 kbit/s is plenty), name it as given here, put it into `Assets/WebRoot`.
+3. Export the wav, then `sh tools/song.sh "<file.wav>" "<Title>" <name>` makes the mp3. It goes onto the GitHub release `world-files` and gets a line in `page/src/songs.ts`; nothing of it lies in the world itself.
 
 Use a paid Suno plan if the world may ever earn money: songs made on the free plan are for non-commercial use only.
 Instrumental is the safer choice for riding: voices fight with friends talking. The three chant songs have very few words.

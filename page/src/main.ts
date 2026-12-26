@@ -45,7 +45,7 @@ import { readShove } from "./run.ts";
 import { START, makeJukebox } from "./jukebox.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
-import { SONGS } from "./songs.ts";
+import { SONGS, urlOf } from "./songs.ts";
 import { wireToys } from "./toys.ts";
 import { makeTravel } from "./travel.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
@@ -190,9 +190,9 @@ async function boot() {
 
     // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
-    const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: new URL(s.file, location.href).href }] : []));
+    const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: urlOf(s.file) }] : []));
     const jukebox = await makeJukebox({
-        store, storage, isHost: room.isHost, first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        store, storage, riding: () => (["count", "ride", "done"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck" }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);

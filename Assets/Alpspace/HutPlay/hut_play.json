@@ -81,8 +81,8 @@
    "outdoors": true,
    "places": [
     {
-     "position": [-3.05, 2.005, 10.05],
-     "rotY": 0
+     "position": [9.15, 2.005, 9.3],
+     "rotY": 90
     }
    ]
   },
@@ -91,8 +91,8 @@
    "outdoors": true,
    "places": [
     {
-     "position": [-3.05, 1.7, 10.05],
-     "rotY": 0
+     "position": [9.15, 1.7, 9.3],
+     "rotY": 90
     }
    ]
   },
@@ -101,8 +101,8 @@
    "outdoors": true,
    "places": [
     {
-     "position": [3.05, 1.905, 10.05],
-     "rotY": 0
+     "position": [-2.75, 1.905, 9.3],
+     "rotY": -20
     }
    ]
   },

@@ -16,3 +16,7 @@ Every third-party source used in Alpspace. Licences checked on 2026-12-24.
 | Z-Image Turbo (image model, run on this PC) | Tongyi-MAI | https://huggingface.co/Tongyi-MAI/Z-Image-Turbo | Apache-2.0 | Generated pictures for the distant mountains, trees, gear prints and the hut's wood, stone, metal, cloth and flames |
 
 Models, sounds, music, shaders and the course are made for this project by the scripts in `tools/`.
+
+## Songs
+
+Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill. Streamed from the release `world-files`.

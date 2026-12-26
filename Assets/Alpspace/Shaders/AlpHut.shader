@@ -41,6 +41,7 @@ SubShader {
         #pragma shader_feature_local_fragment _ALPHATEST_ON
         #pragma shader_feature_local_fragment _GLOW
         #include "Alp.hlsl"
+        #include "AlpShine.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); TEXTURE2D(_Detail); SAMPLER(sampler_Detail); TEXTURECUBE(_Cube); SAMPLER(sampler_Cube);
         CBUFFER_START(UnityPerMaterial)
         half4 _DetailMask, _Cube_HDR; float4 _CubePos, _BoxMin, _BoxMax; float _DetailTile; half _DetailAmount, _MetalDetail, _Cutoff, _GlowAll, _GlowStrength;
@@ -74,18 +75,17 @@ SubShader {
             half3 c = alb * light;
             #if defined(_SHINE)
             half gloss = t.a * saturate(i.col.a * 2) * lerp(1, .6 + .8 * d, _DetailAmount);
-            float3 r = reflect(-v, n); half rough = 1 - gloss;
+            float3 r = reflect(-v, n); half polish, rough = AlpRough(gloss, polish), lit = dot(light, half3(.3, .59, .11));
             #if defined(_SKY)
             half3 room = lerp(lerp(half3(.55, .56, .62), AlpSky(r), saturate(r.y * 8 + .5)), half3(.52, .56, .66), rough * rough); // snow below, sky above
+            half3 sun = AlpSunOn(r, alb, metal, rough, smoothstep(.35, .9, lit) * gloss);
             #else
-            float3 k = max((_BoxMax.xyz - i.ws) / r, (_BoxMin.xyz - i.ws) / r);
+            half3 sun = AlpLampOn(r, i.ws, _BoxMin.xyz, _BoxMax.xyz, alb, metal, rough, smoothstep(.02, .25, lit) * gloss); float3 k = max((_BoxMax.xyz - i.ws) / r, (_BoxMin.xyz - i.ws) / r);
             r = i.ws + r * min(k.x, min(k.y, k.z)) - _CubePos.xyz;
-            half3 room = DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Cube, sampler_Cube, r, rough * (1.7 - .7 * rough) * 6), _Cube_HDR);
+            half3 room = DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Cube, sampler_Cube, r, rough * (1.7 - .7 * rough) * 6), _Cube_HDR); room = AlpRoomFor(room, metal);
             #endif
-            half3 f0 = lerp(half3(.04, .04, .04), alb, metal);
-            half g = 1 - ndv; g = g * g * g * g * g * gloss * gloss;
             // what the lightmap says is dark can't mirror a bright room
-            c = c * (1 - metal) + room * lerp(f0, half3(1, 1, 1), g) * saturate(.15 + dot(light, half3(.3, .59, .11)) * 1.6);
+            c = AlpBody(alb, light, metal) + AlpShineOn(alb, metal, gloss, polish, ndv, room) * saturate(.15 + lit * 1.6) + sun;
             #endif
             #if defined(_CLOTH)
             half rim = 1 - ndv; c += alb * light * (rim * rim * rim * .55);

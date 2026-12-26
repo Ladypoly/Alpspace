@@ -21,6 +21,7 @@ SubShader {
         #pragma multi_compile_instancing
         #pragma shader_feature_local_fragment _SKY
         #include "Alp.hlsl"
+        #include "AlpShine.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); TEXTURECUBE(_Cube); SAMPLER(sampler_Cube);
         half4 _Cube_HDR, _LightUp, _LightDown; float4 _CubePos, _BoxMin, _BoxMax;
         struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half4 col : TEXCOORD1; half4 fog : TEXCOORD2; float3 ws : TEXCOORD3; half3 n : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
@@ -35,16 +36,21 @@ SubShader {
             half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
             half3 alb = t.rgb * i.col.rgb * 2, n = normalize(i.n), v = normalize(_WorldSpaceCameraPos - i.ws);
             half3 light = lerp(_LightDown.rgb, _LightUp.rgb, n.y * .5 + .5);
-            half metal = saturate(i.col.a * 2 - 1), gloss = t.a * saturate(i.col.a * 2), rough = 1 - gloss; float3 r = reflect(-v, n);
+            half metal = saturate(i.col.a * 2 - 1), gloss = t.a * saturate(i.col.a * 2), polish, rough = AlpRough(gloss, polish), lit = dot(light, half3(.3, .59, .11)); float3 r = reflect(-v, n);
             #if defined(_SKY)
             half3 room = lerp(lerp(half3(.55, .56, .62), AlpSky(r), saturate(r.y * 8 + .5)), half3(.52, .56, .66), rough * rough); // snow below, sky above
             #else
             float3 k = max((_BoxMax.xyz - i.ws) / r, (_BoxMin.xyz - i.ws) / r);
+            half3 sun = AlpLampOn(r, i.ws, _BoxMin.xyz, _BoxMax.xyz, alb, metal, rough, gloss);
             r = i.ws + r * min(k.x, min(k.y, k.z)) - _CubePos.xyz;
-            half3 room = DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Cube, sampler_Cube, r, rough * (1.7 - .7 * rough) * 6), _Cube_HDR);
+            half3 room = DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Cube, sampler_Cube, r, rough * (1.7 - .7 * rough) * 6), _Cube_HDR); room = AlpRoomFor(room, metal);
             #endif
-            half g = 1 - saturate(dot(n, v)); g = g * g * g * g * g * gloss * gloss;
-            half3 c = alb * light * (1 - metal) + room * lerp(lerp(half3(.04, .04, .04), alb, metal), half3(1, 1, 1), g) * saturate(.15 + dot(light, half3(.3, .59, .11)) * 1.6);
+            half3 c = AlpBody(alb, light, metal) + AlpShineOn(alb, metal, gloss, polish, saturate(dot(n, v)), room) * saturate(.15 + lit * 1.6);
+            #if defined(_SKY)
+            c += AlpSunOn(r, alb, metal, rough, gloss);
+            #else
+            c += sun;
+            #endif
             c = Shoulder(c);
             return half4(lerp(c, i.fog.rgb, i.fog.a), 1);
         }

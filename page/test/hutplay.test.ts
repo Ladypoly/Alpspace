@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import test from "node:test";
 import * as C from "../src/curling.ts";
 import { rack, wireCurling } from "../src/curlplay.ts";
 import { LOUD, PATH, START, makeJukebox, readLevel } from "../src/jukebox.ts";
 import { PLACES, makePodium, readNames } from "../src/podium.ts";
-import { SONGS, after, idOf, songOf, type Song } from "../src/songs.ts";
+import { SONGS, after, forMode, idOf, songOf, urlOf, type Song } from "../src/songs.ts";
 import { readStage, wireToys } from "../src/toys.ts";
 
 const none = () => Array<C.Spot | null>(C.STONES).fill(null);
@@ -19,30 +18,32 @@ function shared() { // two pages looking at one room
     return { page, kept };
 }
 
-test("songs: every file is in Assets/WebRoot, in small letters, and no song is listed twice", () => {
+test("songs: names in small letters, no song twice, one for every way to ride", () => {
     assert.ok(SONGS.length); assert.equal(new Set(SONGS.map(idOf)).size, SONGS.length);
-    for (const s of SONGS) { assert.ok(s.title); if (s.file) { assert.match(s.file, /^[a-z0-9-]+\.mp3$/); assert.ok(existsSync(new URL(`../../Assets/WebRoot/${s.file}`, import.meta.url)), `${s.file} is missing`); } }
-    assert.equal(songOf("nothing"), null); assert.equal(after("nothing"), SONGS[0]);
+    for (const s of SONGS) { assert.ok(s.title); if (s.file) { assert.match(s.file, /^[a-z0-9-]+\.mp3$/); assert.match(urlOf(s.file), /^https:\/\/.+\.mp3$/); } }
+    for (const m of [0, 1, 2]) assert.ok(forMode(m)?.file); assert.equal(forMode(null), null); assert.equal(songOf("nothing"), null); assert.equal(after("nothing"), SONGS[0]);
 });
 
-const three: Song[] = [{ title: "A" }, { title: "B", file: "b.mp3" }, { title: "C", file: "c.mp3" }];
-function box(store: ReturnType<ReturnType<typeof shared>["page"]>, host = false) {
-    const log = { text: "", built: -1, playing: "", pressed: [] as string[], level: 0 }; let clock = 0, tick = () => {}, track = "b.mp3", wanted = false;
+const three: Song[] = [{ title: "A" }, { title: "B", file: "b.mp3" }, { title: "C", file: "c.mp3", mode: 0 }];
+function box(store: ReturnType<ReturnType<typeof shared>["page"]>) {
+    const log = { riding: null as number | null, text: "", built: -1, playing: "", pressed: [] as string[], level: 0 }; let clock = 0, tick = () => {}, track = "b.mp3", wanted = false;
     const player = { play: () => { wanted = true; log.playing = track; }, pause: () => { wanted = false; log.playing = ""; }, choose: (id: string) => { track = id; return true; }, volume: (v: number) => { log.level = v; }, update: async () => {}, next() {}, previous() {}, dispose: async () => {},
         view: () => ({ wanted, playing: wanted, loading: false, track: { id: track, url: "" } }) };
     const kept = new Map<string, unknown>();
     return { log, runsOut() { track = track === "b.mp3" ? "c.mp3" : "b.mp3"; tick(); }, tick: () => tick(), wait(ms: number) { clock += ms; },
-        made: makeJukebox({ store, isHost: () => host, say: t => { log.text = t; }, press: b => log.pressed.push(b), built: g => { log.built = g; }, streams: Promise.resolve(player), storage: { read: k => kept.get(k), write: (k, v) => kept.set(k, v) }, first: START, songs: three, now: () => clock, every: run => { tick = run; } }) };
+        made: makeJukebox({ store, riding: () => log.riding, say: t => { log.text = t; }, press: b => log.pressed.push(b), built: g => { log.built = g; }, streams: Promise.resolve(player), storage: { read: k => kept.get(k), write: (k, v) => kept.set(k, v) }, first: START, songs: three, now: () => clock, every: run => { tick = run; } }) };
 }
 test("jukebox: next is for everybody, loudness for oneself, and a joiner hears the running song", async () => {
-    const room = shared(), a = box(room.page(), true), b = box(room.page()), A = await a.made, B = await b.made; await Promise.resolve();
+    const room = shared(), a = box(room.page()), b = box(room.page()), A = await a.made, B = await b.made; await Promise.resolve();
     assert.equal(a.log.built, LOUD[START]); a.wait(9000); A.next();
     assert.equal(B.song().title, "B"); assert.equal(b.log.playing, "b.mp3"); assert.equal(b.log.built, 0);
     A.next(); assert.equal(B.song().title, "B", "a second press right after is not another song");
     B.louder(); assert.equal(B.level(), START + 1); assert.equal(A.level(), START);
     for (let i = 0; i < 9; i++) B.quieter(); assert.equal(B.level(), 0); assert.equal(b.log.playing, ""); assert.match(b.log.text, /MUTED/);
     const late = box(room.page()); assert.equal((await late.made).song().title, "B");
-    a.tick(); a.runsOut(); assert.equal(B.song().title, "C", "the host takes everyone to the next song"); a.runsOut(); assert.equal(B.song().title, "A", "and past the last file back to the first song"); assert.equal(room.kept.get(PATH), "world");
+    a.tick(); a.runsOut(); assert.equal(B.song().title, "C", "whoever hears the end takes everyone to the next song"); a.runsOut(); assert.equal(B.song().title, "B", "and past the last file back to the first"); assert.equal(room.kept.get(PATH), "b.mp3");
+    a.log.riding = 0; a.tick(); assert.equal(a.log.playing, "c.mp3", "a race has its own song"); assert.equal(A.song().title, "B", "the hut keeps its own"); a.tick(); a.runsOut(); assert.equal(A.song().title, "B", "a ride never changes the song in the hut");
+    a.log.riding = null; a.tick(); assert.equal(a.log.playing, "b.mp3", "back in the hut, its song again");
     assert.equal(readLevel(99, 3), 3); assert.equal(readLevel("2", 3), 3);
 });
 

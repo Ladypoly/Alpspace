@@ -1,6 +1,8 @@
 """Alpspace hub: the one place for positions and sizes. Unity hub-local metres (x right, y up, z forward).
 Pure Python. Run as a script it writes Assets/Alpspace/Hub/hub_layout.json."""
-import json, math, os
+import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hub_flow as FL
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(ROOT, 'Assets', 'Alpspace', 'Hub'); WORK = os.path.join(ROOT, 'output', 'hub')
 
@@ -14,7 +16,7 @@ EAVE_X, ROOF_Z0, ROOF_Z1 = 9.2, -14.6, 0.9
 DX, DZ0, DZ1 = 10.0, -1.2, 11.0          # terrace deck half width, back, front
 FIRE = (-4.1, -9.1)      # room made smaller by hub_snug.py: it moves the models, the numbers here are where they stand since
 TABLE = (0.0, -7.2); TABLE_R, TABLE_H = 1.25, 0.82
-GATES = {'gateRace': -6.0, 'gateTricks': 0.0, 'gateFreeride': 6.0}; GATE_Z = 8.6
+GATES = {'gateRace': -6.0, 'gateTricks': 0.0, 'gateFreeride': 6.0}; GATE_Z = 8.6      # as hub_yard.py models them, like PODIUM below; where they stand now: hub_flow.py
 BOWL = (-6.9, 3.0); CABLE = (12.1, 2.6); DOCK, DOCK_Y = (13.6, 13.4), .12      # CABLE: where hub_yard.py models the station; DOCK: where it stands since the hut lies on its cliff (hub_bowl.py moves it), middle of the walk-in gondola, its door to -x
 CAP = (0.0, -2.0, 24.0)
 
@@ -80,7 +82,7 @@ def solids():
     t = -math.degrees(math.atan2(SHOW_R[1], SHOW_R[0])); s += [box(show(r, 0)[0], show(r, 0)[2], .13, .13, 0, 2.62, t, 'show_post') for r in (-SHOW_POST, SHOW_POST)] + [box(*SHOW, .55, .55, 0, .16, a, 'show_drum') for a in (0, 45)]
     for k, x in GATES.items():
         o = {'gateRace': 1.85, 'gateTricks': 1.85, 'gateFreeride': 2.0}[k]
-        s += [box(x + sg * o, GATE_Z, .6, .7, 0, 3.0, 0, k + '_leg') for sg in (-1, 1)]
+        s += [box(*FL.at(k, sg * o), .6, .7, 0, 3.0, FL.MOVES[k][2], k + '_leg') for sg in (-1, 1)]
     # terrace rails, open at the gondola and along the whole front
     import hub_terrace      # its rail, seats and lookout, and the old left rail with the way out to it
     s += hub_terrace.solids() + [box(9.9, .2, .16, 2.6, 0, 1.05, 0, 'rail'), box(9.9, 7.3, .16, 7.2, 0, 1.05, 0, 'rail')]
@@ -97,7 +99,8 @@ def solids():
     s += [box(-11.9, 14.2, 1.1, 1.1, -.6, 1.3, 0, 'snowman')]
     # what the second hut brought: long table and its benches, jukebox, drying rack, benches, trough, bell and gong
     for x, z, sx, sz, y1, n in ((4.1, -5.9, 3.4, .7, .8, 'long_table'), (4.1, -6.6, 3.1, .32, .45, 'long_bench'), (4.1, -5.2, 3.1, .32, .45, 'long_bench'), (-7.42, -2.66, .5, .9, 1.56, 'jukebox'), (-3.15, -1.98, 1.75, .5, 1.52, 'drying_rack'),
-                                (4.37, -1.98, 2.1, .46, .45, 'window_bench'), (7.46, -7.575, .38, 1.1, .45, 'coat_bench'), (3.05, 5.5, .6, 1.7, .64, 'snow_trough'), (-3.05, 10.05, 1.1, .3, 2.1, 'bell_frame'), (3.05, 10.05, 1.2, .3, 2.0, 'gong_frame')): s.append(box(x, z, sx, sz, 0, y1, 0, n))
+                                (4.37, -1.98, 2.1, .46, .45, 'window_bench'), (7.46, -7.575, .38, 1.1, .45, 'coat_bench'), ): s.append(box(x, z, sx, sz, 0, y1, 0, n))
+    s += [box(*FL.at(k), sx, sz, 0, y1, FL.MOVES[k][2], n) for k, sx, sz, y1, n in (('trough', .6, 1.7, .64, 'snow_trough'), ('bell', 1.1, .3, 2.1, 'bell_frame'), ('gong', 1.2, .3, 2.0, 'gong_frame'))]
     f = fence_path()
     for a, b in zip(f, f[1:]):
         if a[0] + b[0] < -20 and a[1] > -20 or a[1] > 17 and a[0] < 0: continue      # over the cliff the way is free: whoever jumps lands on a board (AL_PadOut)
@@ -123,12 +126,13 @@ PODIUM = (8.05, 5.0); POD_D = .94
 POD_STEPS = ((1, 0.0, .98, .62), (2, -.97, .94, .42), (3, .97, .94, .28))
 POD_LOGS = ((4, -2.02, .02, .15), (5, 2.02, .02, .13), (6, -2.72, -.42, .11))      # (place, sideways, forward, height) of the three stumps beside it
 def podium_spots():
-    x, z = PODIUM; out = [(p, x, h, z - s) for p, s, w, h in POD_STEPS] + [(p, x - f, h + .015, z - s) for p, s, f, h in POD_LOGS]
-    return sorted(out)
+    out = [(p, 0, h, -s) for p, s, w, h in POD_STEPS] + [(p, -f, h + .015, -s) for p, s, f, h in POD_LOGS]
+    return sorted((p, q[0], h, q[1]) for p, dx, h, dz in out for q in [FL.at('podium', dx, dz)])
 
 def layout():
     V = lambda *a: [round(float(v), 3) for v in a]
     FW, BK, LT, RT = V(0, 0, 1), V(0, 0, -1), V(-1, 0, 0), V(1, 0, 0)
+    def facing(x, z, k): q = FL.turn(x, z, FL.MOVES[k][2]); return V(q[0], 0, q[1])
     bulbs = lambda S: [dict(start=V(*a), end=V(*b), sag=s, bulbs=[V(*p) for p in catenary(a, b, s, n + 2)[1:-1]]) for a, b, s, n in S]
     L = {
         'about': 'Alpspace hub sockets. Unity hub-local metres, Y up, +Z out of the door towards the slope. Written by tools/hub_layout.py.',
@@ -151,9 +155,9 @@ def layout():
         'slopeStart': dict(position=V(0, -.6, 22), forward=FW, width=17.0),
         'stringLights': bulbs(STRINGS_IN) + bulbs(STRINGS_OUT),
         'summitFrontEdge': [V(x, snow_y(x, 22), 22) for x in range(-22, 23, 2)],
-        'podium': [dict(place=p, position=V(x, y, z), forward=LT) for p, x, y, z in podium_spots()],
+        'podium': [dict(place=p, position=V(x, y, z), forward=facing(-1, 0, 'podium')) for p, x, y, z in podium_spots()],
         'solids': solids()}
-    for k, x in GATES.items(): L[k] = dict(position=V(x, 0, GATE_Z), forward=BK, padSize=V(2.6, 2.4), clearWidth=2.7, clearHeight=2.6, mode=k[4:].lower())
+    for k, x in GATES.items(): L[k] = dict(position=V(FL.at(k)[0], 0, FL.at(k)[1]), yaw=FL.MOVES[k][2], forward=facing(0, -1, k), padSize=V(2.6, 2.4), clearWidth=2.7, clearHeight=2.6, mode=k[4:].lower())
     return L
 
 if __name__ == '__main__':

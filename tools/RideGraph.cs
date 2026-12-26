@@ -122,7 +122,7 @@ public static class RideGraph {
             g.Set("Skis", g.Pick(((v > 3.5f) & (v < 7.5f)) | (v > 15.5f), 1f, 0f)); for (int i = 0; i < 2; i++) g.Call(g.Get(g.Fn(V("HudBar"), T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, i == 0 ? V("Skis") < .5f : V("Skis") > .5f); // 0-3 and 8-15 boards, 4-7 and 16-23 skis: the first eight keep the numbers players have saved
             g.If(V("Riding") < .5f, () => { g.Set("Seat", g.Pick(V("Skis") > .5f, V("SeatS"), V("SeatB"))); g.Set("SeatT", g.Pick(V("Skis") > .5f, V("SeatST"), V("SeatBT"))); });
         });
-        g.Hear(id + ":px", v => g.Set("PushX", v)); g.Hear(id + ":pz", v => g.Set("PushZ", v)); g.Hear(id + ":push", v => g.Set("Pushed", 1f)); /* a friend ran into this rider, on their own screen */ g.Hear(id + ":top", v => g.Set("Top", v)); g.Hear(id + ":spspin", v => g.Set("SpSpin", v)); g.Hear(id + ":spflip", v => g.Set("SpFlip", v));
+        g.Hear(id + ":px", v => g.Set("PushX", v)); g.Hear(id + ":pz", v => g.Set("PushZ", v)); g.Hear(id + ":push", v => g.Set("Pushed", 1f)); /* a friend ran into this rider, on their own screen */ g.Hear(id + ":blow", v => g.Set("Pushed", 2f)); /* something big an act set loose did (page: hazard.ts): px and pz say which way, whether or not anybody is near */ g.Hear(id + ":top", v => g.Set("Top", v)); g.Hear(id + ":spspin", v => g.Set("SpSpin", v)); g.Hear(id + ":spflip", v => g.Set("SpFlip", v));
         g.Hear(id + ":boost", v => g.Set("Boost", g.Clamp(V("Boost") + v, 0f, 1f)));
         g.Hear(id + ":x", v => g.Set("ToX", v)); g.Hear(id + ":y", v => g.Set("ToY", v)); g.Hear(id + ":z", v => g.Set("ToZ", v));
         g.Hear(id + ":yaw", v => { var a = g.Let(v * Mathf.Deg2Rad); g.Set("ToW", g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.F(typeof(Mathf), "Sin", new[] { F1 }, a), 0f, g.F(typeof(Mathf), "Cos", new[] { F1 }, a))); }); // which way it goes on from there
@@ -206,7 +206,7 @@ public static class RideGraph {
                         on = g.Let(g.VAdd(on, g.VMul(V("Hill"), g.F(typeof(Mathf), "Max", new[] { F1, F1 }, .3f - g.Dot(on, V("Hill")), 0f)))); /* nobody is sent back up the hill */ g.Set("Vel", g.VMul(g.Norm(on), g.Clamp(g.Len(was) * g.Lerp(.4f, .9f, V("Brush")), 8f, 30f))); g.Set("F", g.Norm(V("Vel"))); g.Set("Down", .45f);
                     }, () => { g.Set("Brush", 0f); g.Set("Down", 1.0f); g.Set("Vel", g.VAdd(g.VMul(V("Vel"), .6f), g.VMul(g.VSub(V("Vel"), was), .3f))); });
                     g.If(V("Brush") < .7f, () => g.Tell(g.Text("hit:{0}", g.Int(bump)))); g.Call(V("Burst"), Ps, "Emit", new[] { typeof(int) }, new X((object)40)); }); });
-                if (own >= 0) Others(g, V, body, pos, dt, own, Off);
+                g.Set("Bumped", V("Bumped") - dt); g.Set("Knock", Vector3.zero); if (own >= 0) Others(g, V, body, pos, dt, own); Struck(g, V, Off);
                 g.Set("StickS", g.Mv(V("StickS"), V("Steer") * g.Lerp(.45f, 1f, g.Abs(V("Steer"))), dt * g.Pick(g.Abs(V("Steer")) < .1f, 7f, 4.5f)));
                 var ground = g.Let(V("St") < .5f); var steer = g.Let(g.Pick(V("Down") > 0f, 0f, g.Pick(ground, g.Clamp(V("StickS") + V("BSteer") + V("ASteer"), -1f, 1f), g.Pick((g.Abs(V("Steer")) < .1f) & (V("Air") > .35f) & (g.Abs(V("ASteer")) > .6f), V("ASteer"), V("Steer"))))); var lean = g.Let(g.Pick(V("Down") > 0f, 0f, g.Pick(ground & (g.Abs(V("Lean")) < .1f), g.F(typeof(Mathf), "Max", new[] { F1, F1 }, V("BLean"), V("ATuck")), V("Lean")))); // leaning and crouching steer on the snow; the stick turns tricks, and so do arms held clearly aslant
                 // the snow under the board, felt at nose, tail and both edges: one triangle's own tilt would shake everything that stands on it
@@ -562,10 +562,9 @@ public static class RideGraph {
     // their half of it and sends the other half over (shove:<board>:<x>:<z>, in centimetres a second); the page hands it to the other rider's graph. A copy runs
     // a tenth to a quarter of a second behind, which is metres at speed: it is thought ahead (Behind at most), and the room a rider takes up is longer than wide, more so when fast.
     const float Wide = 1.15f, High = 1.7f, Behind = .18f;
-    static void Others(G g, Func<string, X> V, X body, X pos, X dt, int own, Action Off) {
+    static void Others(G g, Func<string, X> V, X body, X pos, X dt, int own) {
         var game = g.Let(g.Get(g.Get(V("Rig"), T3, "parent"), T3, "parent")); // the eight boards are its first eight children (RideBuild.BoardsFirst)
         X At(X i) => g.Get(g.Fn(game, T3, "GetChild", new[] { typeof(int) }, g.Int(i)), T3, "position");
-        g.Set("Bumped", V("Bumped") - dt); g.Set("Knock", Vector3.zero);
         // one board is looked at in every step, so all of them six times a second; the nearest is then followed closely
         g.Set("Scan", g.Pick(V("Scan") > 6.5f, 0f, V("Scan") + 1f)); var seen = g.Let(At(V("Scan"))); var off = g.Let(g.Len(g.VSub(pos, seen)));
         g.If((g.Abs(V("Scan") - (float)own) > .5f) & (g.Abs(V("Scan") - V("Near")) > .5f) & (off < 16f) & (off < V("NearD") - .5f), () => { g.Set("Near", V("Scan")); g.Set("NearP", seen); g.Set("NearV", V("Vel")); g.Set("NearD", off); g.Set("NearT", 0f); });
@@ -590,6 +589,10 @@ public static class RideGraph {
                 g.If((V("Bumped") < 0f) | (more > 3f), () => g.Set("Knock", g.VMul(g.Norm(push), more))); });
             g.If(V("NearD") > 18f, () => { g.Set("Near", -1f); g.Set("NearD", 99f); });
         });
+    }
+    // the push of this step, whoever it came from. An act's (Pushed 2) stays below what counts as a crash: it moves the board, never the way it steers or the view
+    static void Struck(G g, Func<string, X> V, Action Off) {
+        g.If((V("Pushed") > 1.5f) & (V("Hold") < .5f) & (V("St") < 2.5f), () => g.Set("Knock", g.F(V3, "ClampMagnitude", new[] { V3, F1 }, g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("PushX"), 0f, V("PushZ")), 9f)));
         g.Set("Pushed", 0f);
         var hard = g.Let(g.Len(V("Knock")));
         g.If(hard > .1f, () => {

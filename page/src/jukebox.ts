@@ -1,14 +1,14 @@
-// The jukebox: everybody hears the same song, everybody sets their own loudness. It goes on while riding.
-// The kit's music player streams the mp3 files; the song built into the world is an ordinary sound in the scene.
+// The jukebox: everybody in the hut hears the same song, everybody sets their own loudness. On the way down it is the song of the race, the tricks or the free ride.
+// The kit's music player streams the mp3 files; the song built into the world is an ordinary sound in the scene and stands in when nothing can be streamed.
 import type { MusicPlayer } from "altspacevr-kit/features";
 import type { Store } from "altspacevr-kit/sdk";
-import { SONGS, after, idOf, songOf, type Song } from "./songs.ts";
+import { SONGS, after, forMode, idOf, songOf, type Song } from "./songs.ts";
 
 export const PATH = "alp.song", LOUD = [0, .1, .2, .32, .5, .75] as const, START = 3;
-const NEXT_EVERY = 1500, POLL = 700;
+const NEXT_EVERY = 1500, POLL = 700, PATIENCE = 12_000; // ms without a sound from a stream until the built-in song stands in
 export interface JukeboxWiring {
     store: Pick<Store, "share" | "watch" | "read">;
-    isHost(): boolean;
+    riding?(): number | null; // the mode this player is riding in, null in the hut
     say(text: string): void;
     press(button: "Next" | "Louder" | "Quieter"): void; // the button goes in, with its click
     built(gain: number): void; // loudness of the song built into the world
@@ -23,12 +23,12 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
-    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], pressed = -Infinity, streams: MusicPlayer | null = null, heard = "";
+    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false;
     const draw = () => w.say(`${song.title}\n<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`);
     function apply() {
-        const file = song.file && streams; // without streaming the built-in song stands in, so the hut is never silent by accident
-        w.built(file ? 0 : LOUD[level]);
-        if (streams) { streams.volume(LOUD[level]); if (file && level) { streams.choose(song.file!); streams.play(); } else streams.pause(); }
+        const file = (ride ?? song).file;
+        w.built(file && !stand && (streams || !settled) ? 0 : LOUD[level]); // never silent by accident, and no snatch of the built-in song while the first stream starts
+        if (streams) { streams.volume(LOUD[level]); if (file && level) { streams.choose(file); streams.play(); } else streams.pause(); }
         draw();
     }
     const take = (raw: unknown) => { const s = songOf(raw, songs); if (s && s !== song) { song = s; apply(); } };
@@ -37,12 +37,15 @@ export async function makeJukebox(w: JukeboxWiring) {
     const share = (s: Song) => { song = s; apply(); void w.store.share(PATH, idOf(s), "Jukebox"); };
     const louder = (by: number) => { level = Math.max(0, Math.min(LOUD.length - 1, level + by)); w.storage.write("alpspace.loud", level); w.press(by > 0 ? "Louder" : "Quieter"); apply(); };
     apply();
-    void w.streams.then(s => { streams = s; if (s) apply(); }, () => undefined);
-    // a song has run out: the player went on to the next by itself, and the room's host says so to everyone
+    void w.streams.then(s => { streams = s; }, () => undefined).then(() => { settled = true; silent = now(); apply(); });
     (w.every ?? setInterval)(() => {
+        const to = forMode(w.riding?.() ?? null, songs); if (to !== ride) { ride = to; silent = now(); stand = false; apply(); }
         if (!streams) return;
         void streams.update(now()); const v = streams.view(), id = v.track?.id ?? "";
-        if (song.file && v.wanted && v.playing && id !== heard) { heard = id; if (id !== song.file && w.isHost()) { const s = after(song.file, songs); share(s); } }
+        const file = (ride ?? song).file; if (!file) return;
+        if (v.playing || !level) { silent = now(); if (stand) { stand = false; apply(); } } else if (!stand && now() - silent > PATIENCE) { stand = true; apply(); }
+        // a song has run out: the player went on to the next by itself. In the hut whoever hears it first says so to everyone; on the way down it starts again
+        if (v.wanted && v.playing && id !== heard) { heard = id; if (id !== file) { if (ride) { streams.choose(file); heard = file; } else { const s = songOf(id, songs); if (s) share(s); } } }
     }, POLL);
     return {
         next() { const t = now(); if (t - pressed < NEXT_EVERY) return; pressed = t; w.press("Next"); share(after(idOf(song), songs)); },
