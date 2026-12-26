@@ -31,6 +31,7 @@ half3 AlpSky(float3 d)
 }
 half3 AlpHaze(float3 d) { d.y = d.y * .35 + .015; return AlpSky(normalize(d)) * AlpMix(half3(.94, .96, 1.0), half3(.80, .80, .92)); }
 
+#include "Assets/Alpspace/Shaders/AlpView.hlsl"
 // rgb haze colour, a amount
 half4 AlpFog(float3 ws)
 {
@@ -38,7 +39,7 @@ half4 AlpFog(float3 ws)
     float l = length(v);
     half a = 1 - exp((-l * .00045 - l * l * 3.6e-7) * (1 - .85 * AlpSpring()));
     // gone in the haze before the headset stops drawing at 1500 m, so nothing pops
-    return half4(AlpHaze(v / max(l, .01)), lerp(a * .93, 1, smoothstep(950, 1450, l)));
+    return half4(AlpHaze(v / max(l, .01)), lerp(a * .93, 1, smoothstep(950, 1450, l / AlpShort())));
 }
 // The baked light. uv: the lightmap UV after AlpLightUV. Before a bake everything stands in even daylight.
 float2 AlpLightUV(float2 uv) { return uv * unity_LightmapST.xy + unity_LightmapST.zw; }

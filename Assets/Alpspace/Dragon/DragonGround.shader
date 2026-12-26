@@ -25,7 +25,7 @@ SubShader {
             half3 white = b.a > .55 ? half3(.95, .95, .97) : saturate((b.rgb - half3(.055, .150, .200) * b.a) / (1 - b.a)); 
             float2 s2 = normalize(DR_SUN.xz); half dl = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21 + s2 * .035).r, el = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .037 + .31 + s2 * .022).r; // the low sun finds every ridge the wind left
             half plain = saturate(dot(n, DR_SUN)), seen = DragonSeen(lit, plain), near = saturate(1.15 - i.dist * .028), ridge = (d.r - dl) * .22 * near + (e.r - el) * .95; ridge = ridge / (1 + abs(ridge) * 3.0); ridge *= smoothstep(.5, .7, n.y); half3 snowlit = lit * (1 + ridge * .45 * (1 - seen)) + DR_SUNLIGHT * ((ridge * .58 + .06) * seen);
-            d.r = lerp(.5, d.r, .25 + .75 * near); half3 c = DragonSnow(white * snowlit, d, e, v);
+            d.r = lerp(.5, d.r, .25 + .75 * near); d.a *= near; half3 c = DragonSnow(white * snowlit, d, e, v);
             UNITY_BRANCH if (ice01 > .004) {
                 float2 deep = v.xz / max(v.y, .30); half4 k = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, (i.ws.xz - deep * .5) * .13 + .4);
                 half3 ice = lerp(half3(.05, .17, .27), half3(.22, .55, .64), smoothstep(.3, .75, e.g * .5 + k.g * .5)) * (lit * 1.35 + .05) + lit * half3(.30, .50, .55) * (smoothstep(.60, .95, d.g) * .35);

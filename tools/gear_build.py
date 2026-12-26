@@ -52,7 +52,7 @@ class M:
             y = np.cross(f, x)
             a = np.arange(sides) / sides * 2 * math.pi
             rings.append(p[i] + np.outer(np.cos(a) * r[i], x) + np.outer(np.sin(a) * r[i] * flat, y))
-        self.grid(rings, uv, col, wrap=True, flip=True)
+        self.grid(rings, uv, col, wrap=True)
         self.cap(rings[0], uv, col, True)
         self.cap(rings[-1], uv, col)
 
@@ -117,14 +117,14 @@ def deck(m, length, tip, waist, tipz, rise, thick, u0, u1, x0=0.0, rows=26, cols
     top = np.array([[(x0 + s[j] * w[i] / 2 * .985, lift[i] + thick + .002 * (1 - s[j] ** 2), z[i]) for j in range(cols + 1)] for i in range(rows + 1)])
     low = np.array([[(x0 + s[j] * w[i] / 2, lift[i], z[i]) for j in range(cols + 1)] for i in range(rows + 1)])
     art = lambda i, j: (u0 + (u1 - u0) * (s[j] * .5 + .5), .2515 + (t[i] * .5 + .5) * .747)
-    m.grid(top, art, (1, 1, 1, .55), flip=False)
-    m.grid(low, art, (.8, .8, .8, .8), flip=True)
+    m.grid(top, art, (1, 1, 1, .55), flip=True)
+    m.grid(low, art, (.8, .8, .8, .8), flip=False)
     for j, fl in ((0, True), (cols, False)):
         mid = low[:, j] * .45 + top[:, j] * .55
         out = np.sign(s[j]) * .0015
         mid = mid + np.array([out, 0, 0])
-        m.grid(np.stack([low[:, j], mid], 1), METAL, (.95, .97, 1, 1), flip=not fl)
-        m.grid(np.stack([mid, top[:, j]], 1), WHITE, (.62, .36, .16, .3), flip=not fl)
+        m.grid(np.stack([low[:, j], mid], 1), METAL, (.95, .97, 1, 1), flip=fl)
+        m.grid(np.stack([mid, top[:, j]], 1), WHITE, (.62, .36, .16, .3), flip=fl)
     return lambda q: float(np.interp(q, z, lift)) + thick
 
 
@@ -259,7 +259,7 @@ def sign(k, name):
         e = 1 - (abs(q) / .92) ** 6
         h = .05 + .13 * e * (1 + .25 * math.sin(q * 5 + k * 2))
         snow.append([(q, 2.43, -.14 * (.4 + .6 * e)), (q, 2.43 + h * .75, -.12 * (.4 + .6 * e)), (q, 2.43 + h, 0), (q, 2.43 + h * .75, .12 * (.4 + .6 * e)), (q, 2.43, .14 * (.4 + .6 * e))])
-    m.grid(snow, WHITE, (.97, .98, 1, .1), wrap=True, flip=True)
+    m.grid(snow, WHITE, (.97, .98, 1, .1), wrap=True, flip=False)
     return [face, m.make("SignPost_" + name)]
 
 

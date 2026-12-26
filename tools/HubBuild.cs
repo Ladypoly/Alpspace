@@ -13,7 +13,7 @@ public static class HubBuild {
         // Play mode serves the page on 42068 for every project, so with two editors playing the second gets the first one's page. Ours has its own; the builder strips this object.
         Once<BSStarterUpper>("BSStarterUpper", g => { var ora = g.AddComponent(AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("OraManager") ?? a.GetTypes0("OraManager")).First(t => t != null)); Put(ora, "staticPort", p => p.intValue = 42168); });
         Once<BSSpawn>("Spawn", g => { g.transform.position = RideBuild.Cabin + new Vector3(0, .05f, -.35f); Put(g.GetComponent<BSSpawn>(), "radius", p => p.floatValue = .45f); /* everyone arrives in the cable car; the page takes them on to the hut */ });
-        Once<BSSettings>("Settings", g => { var c = g.GetComponent<BSSettings>(); Put(c, "clippingPlane", p => p.vector2Value = new Vector2(.05f, 1500)); Put(c, "safetyNetHeight", p => p.floatValue = -340); Put(c, "enableSpiderMan", p => p.boolValue = false); Put(c, "enableBirdFlight", p => p.boolValue = false); });
+        Once<BSSettings>("Settings", g => { var c = g.GetComponent<BSSettings>(); Put(c, "clippingPlane", p => p.vector2Value = new Vector2(.05f, 40000)); Put(c, "safetyNetHeight", p => p.floatValue = -340); Put(c, "enableSpiderMan", p => p.boolValue = false); Put(c, "enableBirdFlight", p => p.boolValue = false); });
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s, AlpBuild.ScenePath); return "ground placed, " + n + " parts";
     }
 }

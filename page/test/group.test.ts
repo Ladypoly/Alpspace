@@ -106,11 +106,12 @@ test("a mountain picked at the table is where the gate leads, whoever calls; the
     r.all[0].game.pickSlope(1); void r.all[0].game.start(0); await r.run(4000); assert.match(r.all[1].text.get("ModeInfo0")!, /VILLAGE RUN/); assert.match(r.all[1].text.get("Welcome")!, /JOIN/);
     void r.all[1].game.start(0); void r.all[2].game.start(0, true); await r.run(3000); assert.deepEqual(r.all.map(p => p.game.slope()), [1, 0, 1]);
 }));
-test("First Thaw is a free ride through every gate: no race opens, grass is felt, and the lake ends it", () => together(2, async r => {
-    r.all[0].game.pickSlope(2); assert.match(r.all[0].text.get("ModeInfo0")!, /FIRST THAW[^]*just ride/); void r.all[0].game.start(0); await r.run(9000); assert.deepEqual(r.phases(), ["ride", "hut"]); assert.doesNotMatch(r.all[1].text.get("Welcome") ?? "", /RACE/);
+test("walking out of the hut is a free ride on First Thaw: no race opens, grass is felt, the lake ends it, and the table keeps its mountain", () => together(2, async r => {
+    r.all[0].game.pickSlope(1); r.all[0].game.nextSlope(1); assert.equal(r.all[0].game.slope(), 3, "not on the table"); void r.all[0].game.wander(); await r.run(9000); assert.deepEqual(r.phases(), ["ride", "hut"]); assert.doesNotMatch(r.all[1].text.get("Welcome") ?? "", /RACE/);
     await r.run(200_000, r.down([30, 0])); assert.deepEqual(r.phases(), ["done", "hut"]); const { told, log, game } = r.all[0]; const [x, y, z] = thaw.at; game.hear(`p:${Math.round((x + HUB.x) * 10)}:${Math.round((y - 1344.4 + HUB.y) * 10)}:${Math.round((z + 4300 + HUB.z) * 10)}`); // sliding on over the water
     assert.ok(told.some(([m, v]) => m === "World:slope" && v === 2)); assert.ok(told.some(([m, v]) => /:soft$/.test(m) && v === 1)); assert.ok(told.some(([m, v]) => /:soft$/.test(m) && v === 2)); assert.ok(!told.some(([m]) => m === ":go"));
     assert.ok(log.some(l => l.includes("AT THE LAKE"))); assert.ok(!log.some(l => /MEDAL|MISSED|BACK ON TRACK|Cowbells 0/.test(l) && !l.startsWith("ModeInfo"))); assert.deepEqual(game.progress.feats, ["down:thaw"]); assert.equal(game.progress.race, 0);
+    r.all[0].drop(); await r.run(3000); assert.deepEqual(r.phases(), ["hut", "hut"]); assert.equal(game.slope(), 3); assert.equal(game.progress.slope, 3); assert.match(r.all[0].text.get("ModeInfo0")!, /WHITEOUT CITY/);
 }));
 for (const { id, index, name, ghosts } of slopes.slice(3)) test(`${name} is raced like the others: friends meet there, and its medals and light are its own`, () => together(2, async r => {
     r.all[0].game.pickSlope(index); void r.all[0].game.start(0); await r.run(4000); assert.ok((r.all[1].text.get("Welcome") ?? "").includes(name)); void r.all[1].game.start(0); await r.run(30_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "ride"));

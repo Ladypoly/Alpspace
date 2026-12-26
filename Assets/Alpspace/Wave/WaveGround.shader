@@ -32,7 +32,7 @@ SubShader {
             half3 a = white * slit; half lum = dot(a, half3(.3, .5, .2));
             half g = saturate(.62 + ((d.r - .5) * .95 + (e.r - .5) * .30) * (.45 + lum * .6));
             half3 snow = a * lerp(half3(.70, .81, .93), half3(1.10, 1.08, 1.04), g);
-            half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); snow += half3(1, .90, .70) * (d.a * smoothstep(.86, 1, glint) * lum * 2.0);
+            half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); snow += half3(1, .90, .70) * (d.a * smoothstep(.86, 1, glint) * saturate(1.3 - length(_WorldSpaceCameraPos - i.ws) * .025) * lum * 2.0);
             half back = saturate(dot(-v, WAVE_SUN)); back *= back; back *= back; snow += half3(1, .74, .42) * back * lum * .14;
             half3 c = snow;
             UNITY_BRANCH if (ice01 > .004) { // black ice one can look into: cracks at its skin, more of them and strings of bubbles further down

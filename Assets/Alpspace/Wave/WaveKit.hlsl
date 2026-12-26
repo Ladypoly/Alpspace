@@ -17,16 +17,12 @@ half4 WaveFog(float3 ws)
 {
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v);
     half a = 1 - exp(-l * .00030 - l * l * 4.2e-7);
-    return half4(WaveHaze(v / max(l, .01)), lerp(a * .92, 1, smoothstep(1150, 1470, l)));
+    return half4(WaveHaze(v / max(l, .01)), lerp(a * .92, 1, smoothstep(1150, 1470, l / AlpShort())));
 }
 // Snow stays snow: it takes only a little of the colour of the light that falls on it, green under a wave or gold by a lantern.
 half3 WaveSnowLight(half3 lit) { half l = dot(lit, half3(.30, .50, .20)); half warm = saturate((lit.r - lit.b) / (l + .02) - .25); return lerp(l * half3(.95, 1.0, 1.05), lit, .07 + .53 * warm); }
 // Headsets stop drawing at 1500 m. The sea goes on to the horizon: what lies further off is pulled closer along the line of sight and keeps its order.
-float3 WaveReach(float3 ws)
-{
-    float3 v = ws - _WorldSpaceCameraPos; float l = length(v);
-    return l < 1180 ? ws : _WorldSpaceCameraPos + v * ((1180 + 285 * (1 - exp((1180 - l) * .00030))) / l);
-}
+float3 WaveReach(float3 ws) { return AlpReach(ws, 1180, 285, .00030); }
 half4 WaveFarFog(float3 ws)
 {
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v);

@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 0
     m_UVInfo: 0
   m_LocalAABB:
-    m_Center: {x: 15.811249, y: -205.65135, z: 536.8696}
-    m_Extent: {x: 89.45546, y: 40.68831, z: 148.00906}
+    m_Center: {x: 48.08065, y: -241.26082, z: 618.172}
+    m_Extent: {x: 121.72486, y: 76.297775, z: 229.31154}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

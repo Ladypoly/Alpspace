@@ -14,7 +14,7 @@ SubShader {
         struct V { float4 pos : SV_POSITION; half2 uv : TEXCOORD0; half3 col : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); float3 cam = _WorldSpaceCameraPos; float t = _Time.y; o.uv = i.uv; float size; float3 ws;
-            if (_Kind < .5) { ws = cam + i.vertex.xyz * 1450; size = i.light.x * 1450; half low = smoothstep(.015, .16, i.vertex.y); o.col = i.color.rgb * low * (.72 + .28 * sin(t * (1.1 + frac(i.light.y * 7) * 1.6) + i.light.y * 70)); }
+            if (_Kind < .5) { float up = AlpSkyAt(1475) * .98; ws = cam + i.vertex.xyz * up; size = i.light.x * up; half low = smoothstep(.015, .16, i.vertex.y); o.col = i.color.rgb * low * (.72 + .28 * sin(t * (1.1 + frac(i.light.y * 7) * 1.6) + i.light.y * 70)); }
             else {
                 half own = i.color.b * 6.28; float3 p = i.vertex.xyz + (float3(.35, -.75, -.25) * t + float3(sin(t * .7 + own), sin(t * .9 + own * 2) * .3, cos(t * .6 + own)) * .45) / _Box.xyz; float3 q = frac(p - cam / _Box.xyz) - .5; ws = cam + q * _Box.xyz; half edge = max(abs(q.x), max(abs(q.y), abs(q.z))); float l = length(ws - cam);
                 size = lerp(.010, .022, i.color.r) * (1 + .02 * l); o.col = half3(.42, .50, .66) * ((1 - smoothstep(.34, .5, edge)) * smoothstep(1.2, 3.5, l) * .65);

@@ -16,10 +16,10 @@ half3 DragonHaze(float3 d) { d.y = abs(d.y) * .3 + .012; return DragonSkyColour(
 half4 DragonFog(float3 ws)
 {
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v); half a = 1 - exp(-l * .00026 - l * l * 3.0e-7);
-    return half4(DragonHaze(v / max(l, .01)), lerp(a * .92, 1, smoothstep(1180, 1470, l)));
+    return half4(DragonHaze(v / max(l, .01)), lerp(a * .92, 1, smoothstep(1180, 1470, l / AlpShort())));
 }
 // Headsets stop drawing at 1500 m: what lies further off is pulled closer along the line of sight and keeps its order.
-float3 DragonReach(float3 ws) { float3 v = ws - _WorldSpaceCameraPos; float l = length(v); return l < 1180 ? ws : _WorldSpaceCameraPos + v * ((1180 + 285 * (1 - exp((1180 - l) * .00030))) / l); }
+float3 DragonReach(float3 ws) { return AlpReach(ws, 1180, 285, .00030); }
 half4 DragonFarFog(float3 ws) { float3 v = ws - _WorldSpaceCameraPos; float l = length(v); return half4(DragonHaze(v / max(l, .01)), 1 - exp(-l * .00020 - l * l * 2.0e-8)); }
 half3 DragonLight(float2 uv, half3 n) // the baked light; before a bake what it will be about like
 {

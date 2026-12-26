@@ -41,7 +41,7 @@ SubShader {
             half g = saturate(.60 + ((d.r - .5) * 1.15 + (e.r - .5) * 1.0) * (.35 + lum * .8));
             half3 snow = b.rgb * lerp(half3(.62, .74, 1.0), half3(1.12, 1.07, 1.0), g);
             half glint = frac(d.a * 7.0 + dot(v, half3(31, 17, 23)) );
-            half spark = d.a * smoothstep(.86, 1, glint) * lum;
+            half spark = d.a * smoothstep(.86, 1, glint) * saturate(1.3 - length(_WorldSpaceCameraPos - i.ws) * .025) * lum;
             half back = pow(saturate(dot(-v, ALP_SUN)), 6);
             snow += half3(1, .86, .66) * spark * 2.2 + half3(1, .62, .34) * back * lum * .12;
             // the volcano's bare ground: where the picture is dark there is stone. Its own grain breaks the edge, so snow stays lying in the cracks

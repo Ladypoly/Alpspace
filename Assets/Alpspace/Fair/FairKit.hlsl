@@ -19,7 +19,7 @@ half4 FairFog(float3 ws)
 {
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v);
     half a = 1 - exp(-l * .00034 - l * l * 5.5e-7);
-    return half4(FairHaze(v / max(l, .01)), lerp(a * .93, 1, smoothstep(1050, 1460, l)));
+    return half4(FairHaze(v / max(l, .01)), lerp(a * .93, 1, smoothstep(1050, 1460, l / AlpShort())));
 }
 half3 FairKnee(half3 c, half k, half r) { return min(c, k + r * (1 - exp(-max(c - k, 0) / r))); } // bright light bends over softly instead of burning out
 // Snow at night: it takes all the colour the lamps throw on it. Detail: snow R, ice G, glint A.
@@ -30,7 +30,7 @@ half3 FairSnow(half3 white, half3 lit, float3 ws, half3 n, half3 v, TEXTURE2D_PA
     half3 a = white * FairKnee(lit, .50, .42); half lum = dot(a, half3(.3, .5, .2));
     half g = saturate(.62 + ((d.r - .5) * 1.0 + (e.r - .5) * .55) * (.62 + lum * .7));
     half3 c = a * lerp(half3(.62, .74, .92), half3(1.12, 1.09, 1.05), g);
-    half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); c += (a * .6 + .4 * lum) * (d.a * smoothstep(.86, 1, glint) * 2.6);
+    half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); c += (a * .6 + .4 * lum) * (d.a * smoothstep(.86, 1, glint) * saturate(1.3 - length(_WorldSpaceCameraPos - ws) * .025) * 2.6);
     half back = saturate(dot(-v, FAIR_MOON)); back *= back; back *= back; return c + half3(.55, .72, 1) * (back * lum * .16);
 }
 // The rides. _Ride 0: stands. 1: the giant wheel, turns round its z axis; what hangs keeps hanging, and it eases a gap towards whoever comes flying. 2: turns round its upright axis.

@@ -14,7 +14,7 @@ SubShader {
         CBUFFER_START(UnityPerMaterial) half _Rush; CBUFFER_END
         struct A { float4 vertex : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
-        V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * 1475); return o; }
+        V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * AlpSkyAt(1475)); return o; }
         half3 Curtain(float az, float el, float seed, float low, float tall, float2 span, float t) { // one curtain: its hem wanders, rays stand on it
             float hem = low + .050 * sin(az * 2.3 + seed + t * .05) + .026 * sin(az * 6.1 - t * .08 + seed * 2) + .010 * sin(az * 17 + t * .21 + seed);
             float h = (el - hem) / tall; if (h < -.12 || h > 1.6) return 0;

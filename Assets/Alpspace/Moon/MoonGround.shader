@@ -28,7 +28,7 @@ SubShader {
             half3 v = normalize(_WorldSpaceCameraPos - i.ws); half grey = saturate(1.35 - MoonLum(b.rgb) * 1.6); half ice = smoothstep(.34, .56, b.a + (d.r - .5) * .45);
             half3 a = b.a > .55 ? half3(.90, .94, 1.0) : saturate((b.rgb - half3(.10, .30, .40) * b.a) / (1 - b.a));
             half3 light = MoonKnee(lit * .80, .54, .30); half3 c = a * light * (1 + grain * (.22 + .62 * sun) * (1 + grey) + (d.r - .5) * (.04 + .20 * grey) * away + (e.b - .5) * .35 * grey);
-            half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); c += half3(1, .97, .92) * (d.a * smoothstep(.88, 1, glint) * sun * (1 - grey) * 1.6);
+            half glint = frac(d.a * 7 + dot(v, half3(31, 17, 23))); c += half3(1, .97, .92) * (d.a * smoothstep(.88, 1, glint) * away * sun * (1 - grey) * 1.6);
             UNITY_BRANCH if (ice > .004) {
                 half3 m = normalize(n + half3(d.g - .5, 0, e.g - .5) * .12), r = reflect(-v, m); half f = 1 - saturate(dot(m, v)); f *= f; f *= f; half h = saturate(dot(r, MOON_SUN)); h *= h; h *= h; h *= h; h *= h; h *= h;
                 half3 k = half3(.05, .24, .32) * (lit + .08) * (.7 + e.g * .8) + MoonMirror(r) * (.10 + .75 * f) + h * h * sun * half3(1, .97, .9); c = lerp(c, k, ice);

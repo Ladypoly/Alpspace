@@ -41,6 +41,24 @@ export function reachedGrab(gear: Gear, x: number, z: number): string {
     return x > 0 ? (z > .05 ? grabName(gear, "right") : grabName(gear, "none")) : grabName(gear, "left");
 }
 
+// The board leaves the feet and comes back to them: a tap on the boost button in the air, the stick picks which, a grip held gives the wilder half. The numbers are the graph's (RideGraph.Toys).
+export interface Toy { id: number; name: string; points: number; line: string }
+const TOYS: readonly Toy[] = [
+    { id: 1, name: "Kickflip", points: 500, line: "Twice round under your feet" }, { id: 2, name: "Pizza Toss", points: 900, line: "Up it goes, spinning" },
+    { id: 3, name: "Boomerang", points: 1000, line: "It always comes back" }, { id: 4, name: "Yo-Yo", points: 800, line: "Down, and up again" },
+    { id: 5, name: "Helicopter", points: 1200, line: "Your own rotor" }, { id: 6, name: "Revolving Door", points: 1000, line: "Once round you" },
+    { id: 7, name: "Fondue Fork", points: 1100, line: "Standing up and stirring" }, { id: 8, name: "Cuckoo Clock", points: 1300, line: "Out, in, out, in, out, in" },
+];
+const TOY_WAYS: Record<Stick, [number, number]> = { none: [1, 5], up: [3, 8], right: [2, 6], left: [2, 6], down: [4, 7] };
+export const TOY_SECONDS = .96;
+export const toyFor = (stick: Stick, gripped: boolean): Toy => TOYS[TOY_WAYS[stick][gripped ? 1 : 0] - 1];
+// What the arms do in the air, for whoever has tracked hands
+export const FLAP = 6;
+export const POSES: Record<number, { name: string; points: number }> = {
+    1: { name: "Eagle", points: 300 }, 2: { name: "Hands Up", points: 250 }, 3: { name: "Disco", points: 400 }, 4: { name: "Snow Monk", points: 400 }, 5: { name: "Facepalm", points: 350 },
+    [FLAP]: { name: "Chicken", points: 700 }, 7: { name: "Oh No", points: 450 }, 8: { name: "Superhero", points: 400 }, 9: { name: "Penguin", points: 400 },
+};
+
 const TIMES = ["", "", "Double ", "Triple ", "Quad ", "Quint "];
 export function airName(spin: number, flip: number, grabs: readonly string[], special?: string, roll = 0): string {
     const turns = Math.round(Math.abs(spin) / 180) * 180, flips = Math.min(5, Math.round(Math.abs(flip) / 360)), rolls = Math.min(5, Math.round(Math.abs(roll) / 360));
@@ -55,11 +73,11 @@ export function airName(spin: number, flip: number, grabs: readonly string[], sp
     parts.push(...grabs);
     return parts.join(" + ");
 }
-export function airPoints(spin: number, flip: number, air: number, grabbed: number, special?: Special, roll = 0): number {
+export function airPoints(spin: number, flip: number, air: number, grabbed: number, special?: Special, roll = 0, antics = 0): number {
     const half = Math.round(Math.abs(spin) / 180), flips = Math.round(Math.abs(flip) / 360), rolls = Math.round(Math.abs(roll) / 360);
-    if (!half && !flips && !rolls && !grabbed && !special) return air > 1.2 ? Math.round(air * 80 / 10) * 10 : 0;
+    if (!half && !flips && !rolls && !grabbed && !special && !antics) return air > 1.2 ? Math.round(air * 80 / 10) * 10 : 0;
     const base = special ? special.points : 120 * half * (1 + .12 * Math.max(0, half - 1)) + 450 * flips * (1 + .35 * Math.max(0, flips - 1)) + 500 * rolls * (1 + .35 * Math.max(0, rolls - 1));
-    return Math.round((base + (grabbed > 0 ? 200 : 0) + 350 * Math.min(3, grabbed) + 60 * Math.min(6, air) ** 1.4) / 10) * 10;
+    return Math.round((base + (grabbed > 0 ? 200 : 0) + 350 * Math.min(3, grabbed) + 60 * Math.min(6, air) ** 1.4 + antics) / 10) * 10;
 }
 const REPEAT = [1, .7, .45, .25];
 export const QUALITY = ["CRASH", "SKETCHY", "CLEAN", "PERFECT"] as const;
@@ -104,9 +122,9 @@ export class Scorer {
         }
         return landed;
     }
-    air(spin: number, flip: number, air: number, quality: number, grabs: readonly string[], grabbed: number, now: number, special?: Special, roll = 0): Landed | "crash" | null {
+    air(spin: number, flip: number, air: number, quality: number, grabs: readonly string[], grabbed: number, now: number, special?: Special, roll = 0, antics = 0): Landed | "crash" | null {
         if (quality === 0) return this.crash();
-        const points = airPoints(spin, flip, air, grabbed, special, roll);
+        const points = airPoints(spin, flip, air, grabbed, special, roll, antics);
         if (!points) return null;
         return this.add(airName(spin, flip, grabs, special?.name, roll) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
     }

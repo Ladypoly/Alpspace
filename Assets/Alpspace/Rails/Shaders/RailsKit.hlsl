@@ -22,7 +22,8 @@ half4 AlpFog(float3 ws) { // rgb the haze's colour, a how much of it
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v); half a = 1 - exp(-l * .00021 - l * l * 3.2e-8); return half4(AlpHaze(v / max(l, .01)), a * .93);
 }
 // Headsets stop drawing at 1500 m. What lies further off is pulled closer along the line of sight: it covers the same place in the picture and keeps its order.
-float3 RailReach(float3 ws) { float3 v = ws - _WorldSpaceCameraPos; float l = length(v); return l < 1000 ? ws : _WorldSpaceCameraPos + v * ((1000 + 440 * (1 - exp((1000 - l) * .0005))) / l); }
+#include "Assets/Alpspace/Shaders/AlpView.hlsl"
+float3 RailReach(float3 ws) { return AlpReach(ws, 1000, 440, .0005); }
 // bright light rolls off softly instead of burning out: gold stays gold
 half3 RailTone(half3 c) { return 1 - exp(-c * 1.42); }
 half4 RailOut(half3 c, half4 fog) { return half4(RailTone(max(lerp(c, fog.rgb, fog.a), 0)), 1); }

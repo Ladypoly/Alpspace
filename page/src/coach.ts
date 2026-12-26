@@ -2,7 +2,7 @@
 import type { P } from "./run.ts";
 import type { Words } from "./words.ts";
 
-export const SKILLS = ["steer", "jump", "spin", "boost", "flip", "grab", "special"] as const;
+export const SKILLS = ["steer", "jump", "spin", "boost", "flip", "grab", "toy", "special"] as const;
 export type Skill = (typeof SKILLS)[number];
 export interface Moment { t: number; grounded: boolean; at: P; speed: number; boost: number; crouched: boolean }
 const GAP = 13, SHOWN = 4, REACH = 45; // seconds between tips; then it is let go; how far to the side a jump still counts as ahead
@@ -17,6 +17,7 @@ export function makeCoach(lips: readonly P[], w: Words, learned: readonly string
         boost: [`${w.boost.toUpperCase()}: BOOST`, "Hold it to go faster"],
         flip: ["NEXT JUMP: FLIP", `In the air hold ${w.grip} and push the ${stick} back`],
         grab: ["NEXT JUMP: GRAB", `In the air hold ${w.grip} and leave the ${stick} alone`],
+        toy: ["NEXT JUMP: LET THE BOARD GO", `In the air tap ${w.boost}, the ${stick} picks the trick`],
         special: ["NEXT JUMP: SPECIAL", `${w.grip} + ${w.boost} in the air`],
     };
     const learn = (s: Skill) => { known.add(s); save([...known]); };

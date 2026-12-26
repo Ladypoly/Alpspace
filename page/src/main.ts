@@ -90,7 +90,7 @@ async function boot() {
         room() { const ids = new Set(Object.values(scene.users).flatMap(u => (u?.uid ? [u.uid] : []))); const own = room.me(); if (own) ids.add(own); return ids; },
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
-    const settings: Settings = { steady: false, body: false, music: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) };
+    const settings: Settings = { steady: false, body: 0, music: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = Number(settings.body) || 0; // it was a yes or no once
 
     if (store.shared) {
         const link = wireSnapshots(scene, room, { tag: "alp:room", read: () => null });
@@ -140,6 +140,7 @@ async function boot() {
         if (world.has(`Join${m}`)) world.get(`Join${m}`).On("click", () => void game.start(m, true)); // friends waiting on another mountain
         world.get(`Pad${m}`).On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.start(m); });
     }
+    if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.wander(); });
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
     if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
         const who = (e.detail as { user?: { uid?: string } }).user; if (!who?.uid || who.uid !== me()?.uid) return;
@@ -172,9 +173,10 @@ async function boot() {
 
     // --- comfort and sound, on the radial menu ---
     const menu = radialMenu(Promise.resolve(true));
-    const choice = (label: string, key: keyof Settings, then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v3", settings); then(); } });
+    const choice = (label: string, key: "steady", then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v3", settings); then(); } });
     choice("Steady view", "steady", () => game.settings()); // the view stays upright through flips
-    choice("Lean to steer", "body", () => game.settings());
+    const HOW = [["STICK", "The stick steers, the button jumps"], ["LEANING", "Lean to steer, crouch and spring up to jump"], ["YOUR ARMS", "Lower hand: that way. Throw both up: jump"]] as const;
+    menu.add({ label: "Stick, lean or arms", press() { settings.body = (settings.body + 1) % HOW.length; storage.write("alpspace.settings.v3", settings); game.settings(); game.note(`RIDE WITH ${HOW[settings.body][0]}`, HOW[settings.body][1]); } });
 
     // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts

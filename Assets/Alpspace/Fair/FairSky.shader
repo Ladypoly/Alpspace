@@ -13,7 +13,7 @@ SubShader {
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); TEXTURE2D(_Moon); SAMPLER(sampler_Moon);
         struct A { float4 vertex : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
-        V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * 1475); return o; }
+        V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * AlpSkyAt(1475)); return o; }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float3 d = normalize(i.d); float e = asin(clamp(d.y, -1, 1)) / 1.5707963; float2 uv = float2(atan2(d.x, d.z) / 6.2831853 + .5, .30 + .70 * sign(e) * sqrt(abs(e)) * (e < 0 ? .55 : 1)); // finer at the horizon

@@ -43,7 +43,7 @@ def ice(seed):
 def badge():
     m = M(); disc = lambda q: np.column_stack([np.cos(q) * .062, np.sin(q) * .062]); a = -np.arange(20) / 20 * 2 * math.pi
     ring = lambda r, z: np.column_stack([np.cos(a) * r, np.sin(a) * r, np.full(20, z)])
-    m.grid([ring(.056, -.006), ring(.062, .002), ring(.058, .010), ring(.050, .008)], WHITE, GOLD, wrap=True); m.cap(ring(.050, .008), WHITE, INK)
+    m.grid([ring(.056, -.006), ring(.062, .002), ring(.058, .010), ring(.050, .008)], WHITE, GOLD, wrap=True, flip=True); m.cap(ring(.050, .008), WHITE, INK, True)
     w = .0085; tick = np.array([(-.028, .004), (-.009, -.017), (.030, .024)])                    # seen from the room its x runs the other way, so mirror it
     d = [tick[1] - tick[0], tick[2] - tick[1]]; nr = [np.array([-q[1], q[0]]) / np.linalg.norm(q) * w for q in d]; k = (nr[0] + nr[1]); k = k / np.dot(k, k) * w * w * 2
     pts = [tick[0] - nr[0], tick[1] - k, tick[2] - nr[1], tick[2] + nr[1], tick[1] + k, tick[0] + nr[0]]
@@ -84,7 +84,7 @@ def finish(name, V, F, U0, U1, U2, C):
 def ring():
     """The band of light round the paddle that is on."""
     m = M(); n = 40; a = np.arange(n) / n * 2 * math.pi; q = lambda r, z: np.column_stack([np.cos(a) * r, np.sin(a) * r, np.full(n, z)])
-    m.grid([q(.142, -.004), q(.150, .006), q(.142, .014), q(.133, .006)], WHITE, (1, .70, .16, .4), wrap=True, flip=True); return m.make("RackRing")
+    m.grid([q(.142, -.004), q(.150, .006), q(.142, .014), q(.133, .006)], WHITE, (1, .70, .16, .4), wrap=True); return m.make("RackRing")
 
 
 def picture():

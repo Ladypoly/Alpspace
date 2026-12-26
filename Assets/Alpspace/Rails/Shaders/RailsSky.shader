@@ -14,7 +14,7 @@ SubShader {
         struct A { float4 vertex : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz;
-            float here = abs(_WorldSpaceCameraPos.x - UNITY_MATRIX_M._m03) < 2400; o.pos = here > .5 ? TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * 1470) : float4(0, 0, -2, 1); return o; }
+            float here = abs(_WorldSpaceCameraPos.x - UNITY_MATRIX_M._m03) < 2400; o.pos = here > .5 ? TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * AlpSkyAt(1470)) : float4(0, 0, -2, 1); return o; }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float3 d = normalize(i.d); half3 c = AlpSky(d); half s = saturate(dot(d, ALP_SUN));

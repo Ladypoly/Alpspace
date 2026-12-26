@@ -429,11 +429,15 @@ def _nrm(a):
     return a / (math.sqrt(a @ a) + 1e-9)
 
 
+# as Fall, Hop and Leap in tools/RideGraph.cs: how hard the air pulls down (in the mountain's own gravity), a tapped jump and a full one in m/s, and the pull over a gap with no snow below, where everyone has to get across
+AIR = np.array([1.4, 3.2, 6.6, .9])
+
+
 @njit(cache=True)
-def ride(S, D, I, cx, W, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jump, late, side, tmax, aim_rail, grav0=9.8):
-    """One rider with a pilot. line: x, y, z every metre. lips: z, x from, x to. boost: 0 none, 1 earned, 2 always. grav0: the mountain's own gravity. Returns log, events, end state."""
+def ride(S, D, I, cx, W, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, jump, late, side, tmax, aim_rail, grav0, feel):
+    """One rider with a pilot. line: x, y, z every metre. lips: z, x from, x to. boost: 0 none, 1 earned, 2 always. grav0: the mountain's own gravity. feel: AIR below. Returns log, events, end state."""
     dt, hip = .02, .9
-    fall0 = 8.9 * (grav0 / 9.8)  # in the air a rider falls a little softer, as in the game
+    fall0, hop, leap = grav0 * feel[0], feel[1], feel[2] - feel[1]
     legs = 14.0 * (grav0 / 9.8)  # how hard the legs pull down to the snow at most: a gravity and a half, so a lip lets go on every world
     N = int(tmax / dt)
     log, ev = np.zeros((N // 5 + 2, 8)), np.zeros((400, 10))
@@ -568,7 +572,7 @@ def ride(S, D, I, cx, W, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, 
                 if press:
                     charge = min(1.0, charge + dt * 1.6)
                 elif charge > .01:
-                    V = V + _nrm(hn + up) * (3.6 + 6.0 * min(1.0, max(0.0, (charge - .25) / .75)))
+                    V = V + _nrm(hn + up) * (hop + leap * min(1.0, max(0.0, (charge - .25) / .75)))
                     st, nog, cool, jumped, charge, air = 1, .16, .3, True, 0.0, 0.0
                     take = p.copy()
             else:
@@ -576,10 +580,10 @@ def ride(S, D, I, cx, W, line, lips, segs, x0, z0, v0, y0, finish, tuck, boost, 
                     st, air = 1, 0.0
                     take, jumped = p.copy(), False
                 air += dt
-                V = V - up * fall0 * dt
+                V = V - up * (fall0 if seen else grav0 * feel[3]) * dt
                 if charge > .01 and not press:
                     if air < .25 and not jumped:
-                        V = V + _nrm(hn + up) * (3.6 + 6.0 * min(1.0, max(0.0, (charge - .25) / .75)))
+                        V = V + _nrm(hn + up) * (hop + leap * min(1.0, max(0.0, (charge - .25) / .75)))
                         nog, cool, jumped = .16, .3, True
                     charge = 0.0
                 F = _turn(F, _nrm(np.array([V[0], 0.0, V[2]])), dt * 1.2)
@@ -685,7 +689,7 @@ class Rider:
         z0 = s.START if z0 is None else z0
         x0 = float(np.interp(z0, L[:, 2], L[:, 0])) + side if x0 is None else x0
         tk, bo, ju = LEVELS[level]
-        return ride(*self.g, L, self.lips, self.segs if rails else self.segs[:0], x0, z0, v0, y0, finish or s.FINISH, tk if tuck is None else tuck, bo, ju, late, side, tmax, aim, s.GRAVITY)
+        return ride(*self.g, L, self.lips, self.segs if rails else self.segs[:0], x0, z0, v0, y0, finish or s.FINISH, tk if tuck is None else tuck, bo, ju, late, side, tmax, aim, s.GRAVITY, AIR)
 
 
 # ---- checks ----------------------------------------------------------------
@@ -897,13 +901,13 @@ def check(s, say=print):
             line = np.stack([p[0, 0] + (zs - p[0, 2]) * lead, zs * 0, zs], 1)
             for shot in [None] + [(d, a) for d in (4, 9, 15, 22, 30) for a in (.3, .7)]:
                 lips = np.zeros((0, 3)) if shot is None else np.array([[p[0, 2] - shot[0], -1e3, 1e3]])
-                e = ride(*R.g, line, lips, R.segs, p[0, 0] - 38 * lead, z0, v * .9, -1e9, p[-1, 2] - 2, 1.0, 0, shot is not None, .08 if shot is None or shot[1] < .5 else .02, 0.0, 30.0, n, s.GRAVITY)
+                e = ride(*R.g, line, lips, R.segs, p[0, 0] - 38 * lead, z0, v * .9, -1e9, p[-1, 2] - 2, 1.0, 0, shot is not None, .08 if shot is None or shot[1] < .5 else .02, 0.0, 30.0, n, s.GRAVITY, AIR)
                 got += e[2] == 2
                 tries += 1
         off = []
         for v1 in (13.0, 21.0, 29.0):
             home = min(names, key=lambda w: abs(float(np.interp(p[-1, 2] + 10, R.lines[w][:, 2], R.lines[w][:, 0])) - p[-1, 0]))
-            e = ride(*R.g, R.lines[home], R.lips[:0], R.segs, p[1, 0], p[1, 2], v1, p[1, 1] + .5, min(p[-1, 2] + 160, s.FINISH), 1.0, 0, False, .08, 0.0, 60.0, -1, s.GRAVITY)
+            e = ride(*R.g, R.lines[home], R.lips[:0], R.segs, p[1, 0], p[1, 2], v1, p[1, 1] + .5, min(p[-1, 2] + 160, s.FINISH), 1.0, 0, False, .08, 0.0, 60.0, -1, s.GRAVITY, AIR)
             after = [q for q in e[1] if q[3] >= p[-1, 2] - 3]
             off.append(max([q[6] for q in after if q[0] == 1], default=0))
             if e[2] != 1 or any(q[0] in (2, 5, 6) for q in after):

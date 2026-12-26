@@ -40,10 +40,7 @@ float Ground(float2 xz) {
 }
 float2 FieldUV(float2 xz) { return (xz - FIELD) / FIELD_SIZE; }
 // Headsets stop drawing at 1500 m. What lies further off is pulled closer along the line of sight: it covers the same place in the picture and keeps its order.
-float3 ThawReach(float3 ws) {
-    float3 v = ws - _WorldSpaceCameraPos; float l = length(v);
-    return l < 900 ? ws : _WorldSpaceCameraPos + v * ((900 + 540 * (1 - exp((900 - l) * .00028))) / l);
-}
+float3 ThawReach(float3 ws) { return AlpReach(ws, 900, 540, .00028); }
 half4 ThawFog(float3 ws) {
     float3 v = ws - _WorldSpaceCameraPos; float l = length(v);
     half a = 1 - exp(-l * .000040 - l * l * 3.6e-9);

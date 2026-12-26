@@ -35,7 +35,7 @@ SubShader {
                 a = smoothstep(0, .04, p) * smoothstep(1, .55, p) * .62 * smoothstep(2, 9, l) * (1 - smoothstep(600, 800, l)); tall = lerp(2.0, 1, smoothstep(0, .3, p)); turn *= smoothstep(0, .3, p); o.k.x = 1; o.k.yz = half2(step(.5, frac(own * 5.3)), step(.5, frac(own * 9.1)));
                 half low = 1 - smoothstep(0, .12, p); col = half4(lerp(half3(.86, .90, 1.0), half3(.35, .85, 1.0), low) * a, a * .85);
             }
-            float4 c = TransformWorldToHClip(MoonReach(ws)); float far = length(ws - cam); if (far > 1180) size *= c.w / far; float sn, cs; sincos(turn, sn, cs); float2 q = i.uv * float2(wide, tall); q = float2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); c.xy += q * float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11) * size; if (a < .003) c = float4(0, 0, -5, 1); o.pos = c; o.col = col; return o;
+            float4 c = TransformWorldToHClip(MoonReach(ws)); float far = length(ws - cam); if (far > 1180 * AlpShort() && !AlpLongView()) size *= c.w / far; float sn, cs; sincos(turn, sn, cs); float2 q = i.uv * float2(wide, tall); q = float2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); c.xy += q * float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11) * size; if (a < .003) c = float4(0, 0, -5, 1); o.pos = c; o.col = col; return o;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);

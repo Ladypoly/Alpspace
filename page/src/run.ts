@@ -14,9 +14,26 @@ export interface Course {
     open?: { wide: number; low: number }; // a mountain to ride all over: how far from the line, to the side and below, is still on it
     slow?: { x: number; z: number; cell: number; rows: string[] }; // squares of bare ground, "1", from this corner on
     lake?: number; // how high its water stands
+    sides?: [number, number][]; // from where to where across the hill the course goes, for each point of the line
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
+// A race stays on its course: this many metres beside it are still fine, and so long in seconds may somebody be further out before they are taken back to where they left it.
+export const ROOM = 8, ASTRAY = 3;
+// the course from side to side: the floor of the main line and seven strides round every way, whichever reaches further, carried on for twenty metres so a turn of the wall is no trap
+export function sidesOf(line: number[][], half?: number[], ways?: Record<string, number[][]>, bells?: number[][]): [number, number][] | undefined {
+    if (!half || half.length !== line.length) return undefined;
+    const all = line.map(([x, , z], i): [number, number] => {
+        let lo = x - half[i], hi = x + half[i];
+        for (const w of Object.values(ways ?? {})) {
+            const k = Math.max(1, Math.min(w.length - 1, w.findIndex(p => p[2] >= z) < 0 ? w.length - 1 : w.findIndex(p => p[2] >= z))), a = w[k - 1], b = w[k];
+            const at = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (z - a[2]) / (b[2] - a[2] || 1))); lo = Math.min(lo, at - 14); hi = Math.max(hi, at + 14);
+        }
+        for (const b of bells ?? []) if (Math.abs(b[2] - z) < 40) { lo = Math.min(lo, b[0] - 4); hi = Math.max(hi, b[0] + 4); } // a cowbell hangs a little off the way: worth a look in a race too
+        return [lo, hi];
+    });
+    return all.map((_, i) => { const near = all.slice(Math.max(0, i - 4), i + 5); return [Math.min(...near.map(q => q[0])), Math.max(...near.map(q => q[1]))]; });
+}
 export const BELL_REACH = 4;
 
 const near = (a: P, b: P, q: P) => {
@@ -56,6 +73,23 @@ export class Headway {
         const passed = Math.max(0, now - this.last); this.last = Math.max(this.last, now);
         if (z > this.z + 12) { this.z = z; this.since = now; } else if (flying) this.since += passed;
         return now - this.since > patience;
+    }
+}
+
+// Who leaves the course and how long ago. A short way out and in again is forgiven, but slowly, so that nobody hops along beside it.
+export class Astray {
+    private spent = 0;
+    private last = 0;
+    private inside = 0; // how long they have been back on it
+    from: number | null = null; // how far down they left it
+    leave(now: number) { this.spent = 0; this.inside = 0; this.from = null; this.last = now; }
+    // 0 on the course, 1 beside it, 2 for too long
+    out(at: P, metres: number, now: number, flying = false): 0 | 1 | 2 {
+        const passed = flying ? 0 : Math.min(.5, Math.max(0, now - this.last)); this.last = Math.max(this.last, now); // a jump goes straight on where the course bends: only the snow beside it counts
+        if (flying) return this.from === null ? 0 : 1;
+        if (metres <= ROOM) { this.inside += passed; this.spent = Math.max(0, this.spent - passed * .5); if (!this.spent) this.from = null; return 0; }
+        if (this.from === null || this.inside > 1.5) this.from = at.z; // back to where they left it last, not to a corner long behind them
+        this.inside = 0; this.spent += passed; return this.spent > ASTRAY ? 2 : 1;
     }
 }
 
@@ -123,6 +157,12 @@ export class Run {
         const { wide, low } = this.course.open ?? { wide: 320, low: 70 };
         return this.fell(at) || at.y < y - low || Math.abs(at.x - x) > wide || at.z < -120;
     }
+    // how many metres outside the course this is, 0 on it
+    beside(at: P): number {
+        const { line, sides } = this.course; if (!sides || at.z <= line[0][2] || at.z >= this.course.finish) return 0;
+        const i = Math.min(line.length - 2, Math.floor((at.z - line[0][2]) / (line[1][2] - line[0][2]))), t = (at.z - line[i][2]) / (line[i + 1][2] - line[i][2]), mix = (k: 0 | 1) => sides[i][k] + (sides[i + 1][k] - sides[i][k]) * t;
+        return Math.max(0, mix(0) - at.x, at.x - mix(1));
+    }
     // past the finish the snow ends soon: sliding on over its edge, or through it
     over(at: P): boolean { return at.z > this.course.line.at(-1)![2] + (this.course.lake === undefined ? -25 : 600) || this.lost(at); } // a lake carries on
     // the middle of the finish area, where a finished rider can stand
@@ -132,8 +172,8 @@ export class Run {
     }
     // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
     // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
-    rescue(again = 0): { position: P; yaw: number } {
-        const z = this.last?.z ?? 0, { line } = this.course;
+    rescue(again = 0, z = this.last?.z ?? 0): { position: P; yaw: number } {
+        const { line } = this.course;
         for (let i = line.findIndex(p => p[2] > z + 15 + 35 * Math.min(again, 3)); i >= 0 && i + 6 < line.length; i++) {
             const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
             if (this.within(this.course.cracks, { x, y, z: at })) continue; // past the gap, never into it again

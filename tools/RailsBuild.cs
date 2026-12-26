@@ -23,7 +23,7 @@ public static class RailsBuild {
     public static string Place() { AlpSlope.Use("runaway_express"); var log = AlpBuild.Place(); return log + "; " + Dress(); }
     // how a renderer that is drawn closer than it stands gets past the headset's 1500 m: its box reaches up to 1200 m of every eye on the way down
     static Vector3[] Eyes() => Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(D + "course.json"))["line"].Select(V3).Where((_, i) => i % 40 == 0).ToArray();
-    static Bounds Near(Bounds b, Vector3[] eyes) { var o = b; foreach (var e in eyes) { var p = b.ClosestPoint(e); float l = (p - e).magnitude; if (l > 1200) o.Encapsulate(e + (p - e) * (1200 / l)); } return o; }
+    static Bounds Near(Bounds b, Vector3[] eyes) { var o = b; foreach (var e in eyes) { var p = b.ClosestPoint(e); float l = (p - e).magnitude; if (l > 850) o.Encapsulate(e + (p - e) * (850 / l)); } return o; }
 
     public static string Dress() {
         var w = World; if (PrefabUtility.IsPartOfPrefabInstance(w)) PrefabUtility.UnpackPrefabInstance(w.gameObject, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction); var det = V + "Detail.png"; var eyes = Eyes();

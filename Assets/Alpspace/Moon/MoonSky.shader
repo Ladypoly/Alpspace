@@ -14,7 +14,7 @@ SubShader {
         CBUFFER_START(UnityPerMaterial) float _Part, _Z, _Dst; CBUFFER_END
         struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; half4 col : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
-            V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); float far = _Part < .5 ? 1485 : _Part < 1.5 ? 1452 : 1440; o.d = _Part < .5 ? i.vertex.xyz : float3(i.uv, 0); o.col = i.color; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * far);
+            V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); float far = AlpSkyAt(1485) * (_Part < .5 ? 1 : _Part < 1.5 ? .98 : .97); o.d = _Part < .5 ? i.vertex.xyz : float3(i.uv, 0); o.col = i.color; o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * far);
             if (_Part > .5 && _Part < 1.5) o.pos.xy += i.uv * float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11) * (i.light.x * far); return o;
         }
         half4 frag(V i) : SV_Target {

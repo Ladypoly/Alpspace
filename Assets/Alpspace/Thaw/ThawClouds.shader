@@ -16,7 +16,7 @@ SubShader {
         struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.d = i.vertex.xyz;
-            o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * 1470); return o; // behind everything the long view pulls closer
+            o.pos = TransformWorldToHClip(_WorldSpaceCameraPos + i.vertex.xyz * AlpSkyAt(1470)); return o; // behind everything the long view pulls closer
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
