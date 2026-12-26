@@ -1,7 +1,7 @@
 using System.Linq; using UnityEditor; using UnityEngine;
 
 // The mountains, in the order of the page's indexes, and which one the tools work on now: AlpSlope.Use ["ember"]. Each has a folder, a workshop scene and a bundle of its own.
-public class Slope { public string Id, Name, Dir, Prefab, Shop, Key; public int N; public Vector3 At; public float Mood; public bool Free => Id == "first_thaw"; public string Marker => "AL_" + char.ToUpper(Key[0]) + Key.Substring(1) + "Here"; }
+public class Slope { public string Id, Name, Dir, Prefab, Shop, Key; public int N; public Vector3 At; public float Mood; public bool Free => Id == "first_thaw"; public float Pull => Id == "moon_drop" ? 5.4f : 9.8f; /* as slopes in main.ts */ public string Marker => "AL_" + char.ToUpper(Key[0]) + Key.Substring(1) + "Here"; }
 public static class AlpSlope {
     public static readonly Slope[] All = {
         new Slope { Id = "village", Name = "Village", Dir = "Assets/Alpspace/Village/", Prefab = "Assets/Alpspace/Village/VillageRun.prefab", Shop = "Assets/Alpspace/Workshop.unity", Key = "slope", N = 25, At = Vector3.zero, Mood = 0 },
