@@ -14,6 +14,7 @@ import emberBend from "../../Assets/Alpspace/Ember/bend.json" with { type: "json
 import railsBend from "../../Assets/Alpspace/Rails/bend.json" with { type: "json" };
 import villageBend from "../../Assets/Alpspace/Village/bend.json" with { type: "json" };
 import waveBend from "../../Assets/Alpspace/Wave/bend.json" with { type: "json" };
+import stations from "../../Assets/Alpspace/Ride/stations.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
@@ -34,7 +35,7 @@ import moonPace from "../../Assets/Alpspace/Ride/pace_moon_drop.json" with { typ
 import { STRAIGHT, makeBend } from "./bend.ts";
 import { wireBoard } from "./board.ts";
 import { wireCurling } from "./curlplay.ts";
-import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
+import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readBeacon } from "./heat.ts";
 import { readShove } from "./run.ts";
@@ -43,7 +44,7 @@ import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS } from "./songs.ts";
 import { wireToys } from "./toys.ts";
-import { ARRIVAL, makeTravel } from "./travel.ts";
+import { makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
@@ -57,7 +58,7 @@ const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ butto
 const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const slopes: Slope[] = [
-    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
+    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf(courseFile), course: readCourse(courseFile), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
     { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), bend: makeBend(emberBend), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
     { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
     { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse), bend: makeBend(cityBend), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
@@ -68,6 +69,8 @@ const slopes: Slope[] = [
     { id: "dragon", index: 8, name: "DRAGON'S REST", at: placeOf(dragonCourse), course: readCourse(dragonCourse), bend: makeBend(dragonBend), pace: dragonPace, times: DRAGON_MEDALS, homes: homes.dragon, ghosts: "PaceD" },
     { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
 ];
+
+for (const s of slopes) if (!s.free) s.station = (stations as Partial<Record<string, number[]>>)[s.id];
 
 // the SDK arrives after this script, and the scene's objects after the SDK
 const sdkReady = () => new Promise<void>(done => { if (typeof BS !== "undefined" && BS.Scene) done(); else window.addEventListener("bs-loaded", () => done(), { once: true }); });
@@ -105,10 +108,11 @@ async function boot() {
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
     // a mountain that is not here has none; one that has only just come shows all of itself
-    const distant = async (on: boolean) => { if (maps.village.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
+    const distant = async (on: boolean) => { if (maps.thaw.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
-    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), teleport: world.teleport, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
-    void travel.home(ARRIVAL);
+    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), cabin: at => (world.has("Cabin") ? world.place("Cabin", at, 0) : undefined), station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: world.teleport, cut: move => { Object.assign(veilTiming, CUT); return veil.carry(LOOK, move); }, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    const myTurn = () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? ""));
+    void travel.home(myTurn());
 
     const gearPath = (i: number) => `alp.gear.${i}`;
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < GEARS) void tell(`Ride${i}:gear`, g); };
@@ -119,8 +123,7 @@ async function boot() {
         world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         words, me: () => me()?.uid ?? "local", myName: () => nameOf(me()?.name ?? ""),
-        idle: () => { const out = new Set(GRAPHS.map((_, i) => mounts.view(i).rider)); return [...room.room()].filter(uid => uid !== me()?.uid && !out.has(uid)).length; },
-        turn: () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? "")),
+        turn: myTurn,
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
         ranked: (kind, slope) => boards[slope]?.offer(kind),
         picked: slope => boards[slope]?.draw(),
@@ -134,17 +137,20 @@ async function boot() {
     DESIGNS.forEach((_, i) => world.get(`Gear${i}`).On("click", () => game.pickGear(i)));
     world.get("KindBoard").On("click", () => game.pickKind("board")); world.get("KindSkis").On("click", () => game.pickKind("skis"));
     for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]] as const) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
+    const isMe = (e: { detail: unknown }) => { const who = (e.detail as { user?: { uid?: string } }).user; return Boolean(who?.uid && who.uid === me()?.uid); };
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;
-        world.get(`Mode${m}`).On("click", () => void game.start(m));
-        if (world.has(`Join${m}`)) world.get(`Join${m}`).On("click", () => void game.start(m, true)); // friends waiting on another mountain
-        world.get(`Pad${m}`).On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.start(m); });
+        world.get(`Mode${m}`).On("click", () => game.gate(m)); world.get(`Pad${m}`).On("trigger-enter", e => { if (isMe(e)) game.gate(m); });
     }
-    if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { const who = (e.detail as { user?: { uid?: string } }).user; if (who?.uid && who.uid === me()?.uid) void game.wander(); });
+    if (world.has("DockIn")) {
+        world.get("DockIn").On("trigger-enter", e => { if (isMe(e)) game.boarded(); }); world.get("DockIn").On("trigger-exit", e => { if (isMe(e)) game.steppedOut(); });
+        for (const n of ["DockGo", "DockBoard"]) world.get(n).On("click", () => void game.stepIn()); world.get("DockLeave").On("click", game.goNow);
+    }
+    if (world.has("StationOut")) { world.get("StationOut").On("trigger-enter", e => { if (isMe(e)) game.offCar(); }); world.get("StationGo").On("click", () => game.offCar()); }
+    if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { if (isMe(e)) void game.wander(); });
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
     if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
-        const who = (e.detail as { user?: { uid?: string } }).user; if (!who?.uid || who.uid !== me()?.uid) return;
-        setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(ARRIVAL); }, 900);
+        if (!isMe(e)) return; setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(myTurn()); }, 900);
     });
     GRAPHS.forEach((g, i) => world.get(g).On("browser-message", e => { if (i === game.slot()) game.hear(String(e.detail)); }));
     mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });

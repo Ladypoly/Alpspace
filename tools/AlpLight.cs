@@ -20,8 +20,8 @@ public static class AlpLight {
         AlpStage.Shop(); // alone: Bakery takes the light and the folder of every open scene
         int size = final ? 1024 : 512; var signs = File.ReadAllText(V + "signs.json"); // boards need a map of their own to be lit cleanly
         Directory.CreateDirectory(L + "Groups"); AssetDatabase.Refresh(); var v = Village; Apart(v, false); int n = 0;
-        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt" }) if (v.Find(kind)) foreach (Transform t in v.Find(kind)) {
-            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, t.GetComponent<MeshFilter>().sharedMesh.vertexCount > 9000 ? size : size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
+        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt", "Back" }) if (v.Find(kind)) foreach (Transform t in v.Find(kind)) {
+            var id = t.name.Substring(t.name.Length - 2); Catch(t.GetComponent<MeshRenderer>(), kind == "Terrain" ? Group("Ground_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : t.name.StartsWith("Back_") ? Group("Back_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Trees" ? null : kind == "Props" && signs.Contains("\"" + id + "\"") ? Group("Signs_" + id, size, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : kind == "Basalt" ? Group("Basalt_" + id, t.GetComponent<MeshFilter>().sharedMesh.vertexCount > 9000 ? size : size / 2, BakeryLightmapGroup.ftLMGroupMode.OriginalUV) : Group("Stands_" + id, size, BakeryLightmapGroup.ftLMGroupMode.PackAtlas)); n++;
         }
         var hub = GameObject.Find("Hub"); if (hub) foreach (var r in hub.GetComponentsInChildren<MeshRenderer>()) if (!r.name.StartsWith("HutAll_")) Catch(r, null);
         var old = GameObject.Find("Light"); if (old) UnityEngine.Object.DestroyImmediate(old); var root = new GameObject("Light").transform;
@@ -77,7 +77,7 @@ public static class AlpLight {
         foreach (var n in File.ReadAllLines(S.Dir + "unseen.txt").Where(n => n.Length > 0)) { var t = v.Find(Home(n) + "/" + n); if (t) { t.SetParent(box, true); c++; } } return c;
     }
     public static string Finish() {
-        var v = Village; Apart(v, false); ftLightmaps.RefreshFull(); /* a workshop opened again shows no light until Bakery hands its maps out */ var maps = LightmapSettings.lightmaps;
+        var v = Village; Apart(v, false); v.position = AlpBuild.Hub + S.At; ftLightmaps.RefreshFull(); /* a workshop opened again shows no light until Bakery hands its maps out */ var maps = LightmapSettings.lightmaps;
         if (v.Find("Terrain/Terrain_00").GetComponent<MeshRenderer>().lightmapIndex is < 0 or > 60000) return "NOT finished: the ground holds no light, bake first"; var read = new Dictionary<int, Picture>(); var log = ""; int lit = 0; var sum = Color.black; int cnt = 0;
         var glow = GameObject.Find("Light"); if (glow) foreach (var r in glow.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
         for (int i = 0; i < S.N; i++) {

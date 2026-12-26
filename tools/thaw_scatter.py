@@ -140,6 +140,61 @@ for q in rng.permutation(len(iz))[:400]:
         k = rng.uniform(.38, .72)
         rock(("ice_a", "ice_b")[rng.integers(0, 2)], x, z, rng.uniform(-25, 25), (k * .9, k * 1.1, k), sink=2.0, hard=True)
 
+# the mountain round the hut and the cliff under it, dressed on their own so that nothing further down moves
+own = np.random.default_rng(31)
+perch = ft.perch(g["X"], g["Z"], h)
+hd, he = perch["d"], perch["e"]
+# buttresses along the whole edge, each as tall as the wall is there
+ex, ez = np.meshgrid(np.arange(-80, 100.01, 1.0), np.arange(-60, 80.01, 1.0))
+eh = at(h, ex, ez)
+eq = ft.perch(ex, ez, eh)
+off = np.where(ez > 20, np.minimum(eq["e"], eq["side"]), eq["e"])
+off = np.where(eq["d"] > 1, -9, off)
+oz, ox = np.gradient(gaussian_filter(off, 2.5))
+n_ = np.hypot(ox, oz) + 1e-6
+iz, ix = np.nonzero((np.abs(off - 1.2) < .7) & (eq["drop"] > 9))
+wallN = 0
+for q in own.permutation(len(iz)):
+    i, j = iz[q], ix[q]
+    x, z, tall = float(ex[i, j]), float(ez[i, j]), float(eq["drop"][i, j])
+    name = ("cliff_a", "cliff_b", "cliff_c")[own.integers(0, 3)]
+    v = PIECE[name + "_v"]
+    wide = float(own.uniform(14, 24)) * (.65 if own.random() < .35 else 1)
+    sx = wide / float(np.ptp(v[:, 0]))
+    if not free(x, z, wide * .26):
+        continue
+    under = -19 < x < -8 and -9 < z < 16  # the terrace's struts stand there
+    top = float(at(h, x - ox[i, j] / n_[i, j] * 9, z - oz[i, j] / n_[i, j] * 9)) - (float(own.uniform(10.5, 13)) if under else float(own.uniform(-.2, 1)) if own.random() < .72 else float(own.uniform(3, tall * .4)))
+    low = float(at(h, x + ox[i, j] / n_[i, j] * 12, z + oz[i, j] / n_[i, j] * 12)) - 2.5
+    sy = max(4, top - low) / float(np.ptp(v[:, 1]))
+    yaw = math.degrees(math.atan2(ox[i, j], oz[i, j])) + own.uniform(-16, 16)
+    s = np.array([sx, sy, sx * own.uniform(1.35, 1.8)])
+    y, turned = low - float(v[:, 1].min()) * sy, v * s @ rot(yaw).T
+    for out_ in np.arange(0, 12, .5):  # outwards until it stands well clear of the wall
+        px, pz = x + ox[i, j] / n_[i, j] * out_, z + oz[i, j] / n_[i, j] * out_
+        if (turned[:, 1] + y > at(h, turned[:, 0] + px, turned[:, 2] + pz) + .5).mean() > .60:
+            break
+    rocks.append((name, float(px), y, float(pz), yaw, s, True))
+    busy.append((x, z, wide * .32)); wallN += 1
+print("buttresses at the hut", wallN, [(r[0][-1], round(r[1]), round(r[3]), round(r[2]), [round(float(q), 1) for q in r[5]]) for r in rocks[-wallN:]][:30])
+high = perch["face"] > .12
+for mask, lo, hi, room, tall, low in ((high & (hd < 6), 1.0, 1.6, 6.5, (1.0, 1.45), .6), (high & (hd < 6), .6, .95, 5.5, (.9, 1.3), .6), ((hd > 16) & (hd < 95) & (g["Z"] < 95) & (slope > 43), .7, 1.35, 14, (.8, 1.15), 1.0)):
+    iz, ix = np.nonzero(mask)
+    for q in own.permutation(len(iz)):
+        x, z = float(g["X"][iz[q], ix[q]]) + float(own.uniform(-1.5, 1.5)), float(g["Z"][iz[q], ix[q]]) + float(own.uniform(-1.5, 1.5))
+        k = float(own.uniform(lo, hi))
+        if free(x, z, room * k):
+            yaw = math.degrees(math.atan2(-gx[iz[q], ix[q]], -gz[iz[q], ix[q]])) + own.uniform(-12, 12)
+            rock(("cliff_a", "cliff_b", "cliff_c")[own.integers(0, 3)], x, z, yaw, (k * own.uniform(.95, 1.25), k * own.uniform(*tall), k), sink=low, wall=True)
+for _ in range(700):
+    x, z = float(own.uniform(-85, 75)), float(own.uniform(-70, 80))
+    i, j = int(round((z - Z0) / CELL)), int(round((x - X0) / CELL))
+    d, e, side = float(hd[i, j]), float(he[i, j]), float(perch["side"][i, j])
+    if (5 < d < 40 or 9 < e < 26 and d < 4 and side > 14) and own.random() < .30 and at(slope, x, z) < 44:
+        s = .35 * 5 ** (own.random() ** 1.6)
+        if free(x, z, 2.6 * s):
+            rock(("boulder_a", "boulder_b")[own.integers(0, 2)], x, z, own.uniform(0, 360), s * own.uniform(.85, 1.2, 3), sink=.45, hard=s > .6)
+
 # --- trees
 cx, cz = np.meshgrid(TX0 + TREE * (np.arange(TW) + .5), TZ0 + TREE * (np.arange(TH) + .5))
 ox, oz = rng.uniform(-3.6, 3.6, cx.shape), rng.uniform(-3.6, 3.6, cx.shape)

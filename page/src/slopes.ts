@@ -14,6 +14,7 @@ export interface Slope {
     pace: { seconds: number; z: number[] };
     times: readonly [number, number, number]; // bronze, silver, gold
     homes: number[][]; // where each board waits
+    station?: number[]; // where the gondola stands that brings the riders
     ghosts: string; // its pace riders' graph
     pull?: number; // how strongly things fall there, in m/s², if not as on earth
     free?: boolean; // no track, no gates, no clock: every gate in the hut leads to a free ride

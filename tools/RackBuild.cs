@@ -7,12 +7,12 @@ public static partial class RideBuild {
     static void Rack(Transform h) {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); AlpBuild.Model(R + "Rack.fbx", false); AlpBuild.Tex(R + "RackIce.png", 256, false, true, TextureWrapMode.Repeat, 6);
         foreach (var m in AssetDatabase.LoadAllAssetsAtPath(R + "Rack.fbx").OfType<Mesh>()) mesh[m.name] = m;
-        var left = Vector3.left; var wall = G(h, "Rack", new Vector3(8.72f, 1.12f, -4.45f)); wall.localRotation = Quaternion.LookRotation(left);
+        var left = Vector3.left; var wall = G(h, "Rack", new Vector3(7.42f, 1.12f, -4.45f)); wall.localRotation = Quaternion.LookRotation(left);
         for (int i = 0; i < 3; i++) { var m = Mat("Rack" + (i + 1), "Rack", ("_MainTex", R + "Gear" + (i == 0 ? "" : (i + 1).ToString()) + ".png"), ("_Ice", R + "RackIce.png")); m.SetFloat("_Foil", i == 2 ? .55f : 0); EditorUtility.SetDirty(m); Show(wall, "Wall" + i, "Rack" + i, m, Vector3.zero); }
-        for (int i = 0; i < 12; i++) { var t = G(h, "AL_Gear" + i, new Vector3(8.66f, 1.12f, i < 6 ? -2.235f - .39f * i : -4.715f - .39f * (i - 6)), 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.34f, 1.86f, .375f); }
+        for (int i = 0; i < 12; i++) { var t = G(h, "AL_Gear" + i, new Vector3(7.36f, 1.12f, i < 6 ? -2.235f - .39f * i : -4.715f - .39f * (i - 6)), 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.34f, 1.86f, .375f); }
         // the show frame. Until the hut's plan has it: the place it was drawn for
         var show = hubj["gearShow"]; Vector3 At(string part, Vector3 other) => show == null ? other : P(part == "" ? show["position"] : show[part]["position"]); var fw = show != null ? P(show["forward"]).normalized : new Vector3(-.40f, 0, -.92f).normalized;
-        var foot = At("", new Vector3(7.35f, 0, -2.35f)); var side = Vector3.Cross(fw, Vector3.up).normalized; // the viewer's left
+        var foot = At("", new Vector3(6.05f, 0, -2.35f)); var side = Vector3.Cross(fw, Vector3.up).normalized; // the viewer's left
         var hero = G(h, "Hero", foot + Vector3.up * .98f); hero.localRotation = Quaternion.LookRotation(-fw);
         for (int n = 0; n < 24; n++) { var (shape, sheet) = Look(n); var m = Mat("Show" + (sheet + 1), "Gear", ("_MainTex", R + "Gear" + (sheet == 0 ? "" : (sheet + 1).ToString()) + ".png")); m.SetFloat("_Turn", .75f); m.SetFloat("_Foil", sheet == 2 ? .55f : 0); EditorUtility.SetDirty(m); var t = Show(hero, shape + "_" + sheet, shape, m, new Vector3(0, shape.StartsWith("Skis") ? .08f : 0, 0)); t.localRotation = Quaternion.Euler(-90, 0, 0); t.gameObject.SetActive(n == 0); }
         var face = Quaternion.LookRotation(-fw); var ink = new Color(1, .96f, .86f); Words(h, "AL_GearCard", At("header", foot + Vector3.up * 2.34f + fw * .06f) + fw * .012f, 1.35f, ink, new Vector2(1.14f, .35f)).localRotation = face;

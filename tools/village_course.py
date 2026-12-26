@@ -407,7 +407,7 @@ def course():
     zz = np.arange(Z0, Z1 + .1, 5.0)
     ways = {k: np.round(np.stack([centre(zz) + way(k)(zz), terrain(centre(zz) + way(k)(zz), zz), zz], 1), 3).tolist() for k in WAYS}
     return dict(
-        hub=list(HUB), start=START, finish=FINISH, lip=LIP,
+        hub=list(HUB), at=[-3000, 0, 0], start=START, finish=FINISH, lip=LIP,
         line=ways["low"], ways=ways,
         ice=ice_patches(),
         halfWidth=np.round(floor_w(zz), 2).tolist(),

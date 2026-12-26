@@ -28,7 +28,7 @@ FAR, FX0, FZ0, FN = 32.0, -16384.0, -14080.0, 1024  # the world round it
 START, FINISH = 28.0, 4196.0
 LAKE = -1345.0
 SEED = 7
-SUN = np.array([-.66, .71, -.24]) / np.linalg.norm([-.66, .71, -.24])  # as AlpSun in Alp.hlsl for the third mood
+SUN = np.array([-.62, .60, .50]) / np.linalg.norm([-.62, .60, .50])  # as AlpSun in Alp.hlsl for the third mood: over the riders' left shoulder it would leave the hut's front in the dark
 
 GRADE = [(-800, .1), (20, .02), (29, .03), (35, .42), (60, .50), (300, .52), (560, .50), (690, .34), (780, .20), (1040, .19), (1110, .34), (1180, .50), (1620, .53), (1760, .47), (1960, .33), (2250, .25), (2500, .25), (2620, .31), (3000, .30), (3300, .27), (3600, .22), (3900, .19), (4100, .13), (4200, .05), (4400, 0), (5600, 0)]
 CENTRE = [(-800, 0), (30, 0), (500, -30), (1000, -70), (1600, 20), (2200, 70), (2800, 10), (3400, -70), (4000, -30), (4400, 0), (5600, 0)]
@@ -323,6 +323,12 @@ def build():
     # the start: a level place for the boards
     k = (1 - smooth(20, 34, np.abs(X))) * smooth(-6, 2, Z) * (1 - smooth(29, 34, Z))
     h = h * (1 - k) + (-.6 - .02 * (Z - 22)) * k
+    q = perch(X, Z, h)
+    near = (1 - smooth(120, 200, q["d"])) * (1 - smooth(70, 130, Z)) * (1 - smooth(130, 200, -X))
+    h = q["low"]
+    h = np.where((q["d"] > -1) & (near > 0), np.maximum(h, h * (1 - near) + q["up"] * near), h)
+    wall = np.maximum(wall, smooth(12, 40, q["d"]) * near * smooth(4, 20, q["up"] - q["low"]))
+    cliff = np.maximum(cliff, q["face"])
     far = np.maximum(smooth(150, 420, out), smooth(60, 250, back)) * .9  # nobody rides the far sides: calm them
     h = h * (1 - far) + gaussian_filter(h, 2.2) * far
     wet = r < R + 4
@@ -334,6 +340,53 @@ def build():
     ridden = (inside > .02) & (Z > 30) & (Z < 4300)
     h = drain(h, ridden)
     return dict(X=X, Z=Z, u=u, h=h, bare=np.maximum(bare, 0), wall=wall, cliff=cliff, ice=ice, tongue=tongue, brook=brook, inside=inside, gone=gone, lake=np.clip((R - r) / 40, -1, 1), hill=hill, mass=mass * cut)
+
+
+def edge_of(X, Z):
+    """How far out over the hut's cliff a place is: below 0 on its rock shelf, above 0 past the edge. The snow spur in front of it (second number: metres to its side) runs down through the cliff."""
+    left = -X - 14 + 1.4 * noise(X, Z, 15, 411, 2)
+    front = Z - 23 + .30 * np.clip(np.abs(X) - 13, 0, None) + 2.4 * noise(X, Z, 17, 412, 2)
+    e = np.maximum(left, front) + np.clip(np.minimum(left, front) + 7, 0, 7) ** 2 / 28  # a rounded corner
+    return e, np.abs(X + .02 * (Z - 22)) - 11.5 - .27 * np.clip(Z - 20, 0, None) - 1.6 * noise(X, Z, 24, 413, 2) * smooth(26, 40, Z)
+
+
+def perch(X, Z, h):
+    """The hut's place: a shelf of rock in the mountain's side. Behind it and to the right the mountain goes on up, to the left and in front it breaks off, and a spur of snow leads down
+    from it into the run. h: the ground as it was. Returns low (shelf, cliff, spur and the bowl under them), up (the mountain, as a height), d (how far into the mountain), face (bare cliff), e."""
+    bx = 23 + 4 * smooth(-2, 22, Z) + .85 * np.clip(Z - 24, 0, None)
+    right = np.where(Z < -2, np.hypot(X, Z + 2) - 23, X - bx) - 9 * smooth(16, 30, Z)
+    d = np.where(X > 0, right, np.minimum(np.hypot(X, Z + 2) - 23, -Z - 25 - .12 * np.clip(-X - 20, 0, None) + .0062 * np.clip(-X - 34, 0, None) ** 2)) + 2.2 * noise(X, Z, 26, 400, 2) * smooth(0, 12, np.maximum(np.abs(X) - 20, -Z - 22))
+    e, side = edge_of(X, Z)
+    out = smooth(0, 5.5, e)
+    foot = -24 - .20 * (Z - 10) + 1.1 * noise(X, Z, 30, 414, 2) + .0016 * np.clip(np.abs(X + 20) - 45, 0, None) ** 2
+    m = (1 - smooth(80, 160, np.abs(X + 15))) * (1 - smooth(92, 150, Z))
+    behind = 1 - smooth(-5, 40, Z)  # the old ground falls away there: the bowl goes on level until the mountain stands on it
+    bowl = np.minimum(h, h * (1 - m) + foot * m) * (1 - behind) + (np.maximum(h, foot + 6 * smooth(60, 150, -X)) * (1 - m) + foot * m) * behind
+    scree = 7 * (1 - smooth(4, 20, e)) * smooth(2, 5, e) * (.7 + .6 * noise(X, Z, 13, 415, 2))  # what has fallen lies at its foot
+    shelf = -.6 - .02 * (np.clip(Z, -2, 40) - 22) - .7 * (1 - smooth(8, 16, Z)) - 1.3 * (1 - smooth(-15.5, -11, X)) * (1 - smooth(11, 15, Z))  # under the hut's own snow, lower still under its terrace
+    spur = smooth(0, 5 + .30 * np.clip(Z - 24, 0, None), side)  # 0 on it, its sides grow gentler on the way down
+    k = out * np.where(Z > 14, np.maximum(spur, 1 - smooth(14, 20, Z)), 1)
+    ground = np.where(Z < 21, shelf, np.where(e < 0, shelf, h)) * (1 - smooth(20, 26, Z)) + h * smooth(20, 26, Z)
+    low = ground * (1 - k) + np.minimum(bowl + scree, ground) * k
+    inside_ = (np.maximum(np.abs(X), np.abs(Z)) < 260)
+    fade = (1 - smooth(130, 215, np.abs(X))) * (1 - smooth(110, 170, -Z))
+    low = low * fade + h * (1 - fade)
+    low = np.where(inside_, np.where((d > 0) & (e < 0) & (Z < 24), shelf, low), h)
+    # the mountain
+    turn = np.arctan2(np.abs(X), -(Z + 2))  # 0 behind the hut
+    top = 34 + 62 * (1 - smooth(.15, 1.75, turn)) + 34 * (noise(X, Z, 92, 401, 4, ridged=True) - .42) + 12 * np.sign(X) * smooth(.3, 1.2, turn)
+    top = top * (1 - smooth(26, 118, Z + 9 * noise(X, Z, 50, 402, 2))) * (1 - .55 * smooth(70, 170, -X))
+    rib = (noise(X, Z, 46, 403, 3, ridged=True) - .42) * 6 + noise(X, Z, 17, 404, 2) * .8
+    q = np.clip(d, 0, None)
+    # snow up to where it can lie, and through it bands of rock that come and go
+    band = lambda at, s: smooth(0, 5.5, d - at - 9 * noise(X, Z, 70, s, 2)) * smooth(-.12, .22, noise(X, Z, 58, s + 1, 2))
+    rise = q * q / (q + 15) * .74 + rib * smooth(9, 34, d) + 11 * band(30, 405) + 15 * band(56, 407)
+    crest = top - .55 * np.clip(d - 84, 0, None) - 45 * smooth(120, 260, d)
+    b = np.clip(.5 + .5 * (crest - rise) / 16, 0, 1)
+    up = np.maximum(crest * (1 - b) + rise * b - 16 * b * (1 - b), -80 * smooth(60, 200, d)) + 1.0 * smooth(0, 9, d) * (d > 0)
+    up = up + np.where(X > 0, -.6 + (foot + .6) * smooth(17, 42, Z), -.6 + (np.maximum(foot, -24) + .6) * (1 - smooth(-62, -20, X)))
+    drop = ground - np.minimum(bowl + scree, ground)
+    return dict(low=low, up=up, d=d, e=e, side=side, face=np.clip(4 * k * (1 - k), 0, 1) * smooth(5, 12, drop) * (Z < 70), drop=drop)
 
 
 @njit(cache=True)
@@ -463,6 +516,9 @@ def load(fresh=False):
 if __name__ == "__main__":
     import time
     t = time.time()
+    ex, ez = np.meshgrid(np.arange(-45, 45.01, .25), np.arange(-45, 80.01, .25))
+    e, side = edge_of(ex, ez)
+    np.savez(OUT / "edge.npz", off=np.where(ez > 20, np.minimum(e, side), e).astype(np.float32))  # the hut's cliff for tools/hub_bowl.py: metres past the edge
     g = load(True)
     h, m = g["h"], (np.abs(g["u"]) < width(g["Z"]) - 40) & (g["Z"] > 40) & (g["Z"] < 4150)
     gz, gx = np.gradient(h, CELL)

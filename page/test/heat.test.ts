@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GATHER, GROUP, makeHeats, QUICK, readBeacon, type Beacon, type Heats, type News } from "../src/heat.ts";
+import { BOARDING, BOARDING_MOST, GATHER, GROUP, makeHeats, QUICK, readBeacon, type Beacon, type Heats, type News } from "../src/heat.ts";
 
 // a room of players with delay and loss, on clocks that disagree
 function room(n: number, { lag = 80, loss = 0, seed = 7 } = {}) {
     let t = 0, r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-    const post: { at: number; to: number; from: number; b: Beacon }[] = [], news: News[][] = Array.from({ length: n }, () => []), goes: number[] = [], here = Array(n).fill(true);
+    const post: { at: number; to: number; from: number; b: Beacon }[] = [], news: News[][] = Array.from({ length: n }, () => []), goes: number[] = [], left: number[] = [], here = Array(n).fill(true);
     const all: Heats[] = Array.from({ length: n }, (_, i) => makeHeats({ me: () => `u${String(i).padStart(2, "0")}`, now: () => t + i * 54321, stamp: () => `${i}s`, say: b => { if (!here[i]) return; for (let to = 0; to < n; to++) if (to !== i && rnd() >= loss) post.push({ at: t + lag * (.5 + rnd()), to, from: i, b: readBeacon(JSON.parse(JSON.stringify(b)))! }); } }));
-    const run = (ms: number, each?: (i: number, t: number) => void) => { for (const end = t + ms; t < end;) { t += 50; for (let k = post.length - 1; k >= 0; k--) if (post[k].at <= t) { const [m] = post.splice(k, 1); if (here[m.to]) all[m.to].hear(`u${String(m.from).padStart(2, "0")}`, `P${m.from}`, m.b); } if (t % 100 === 0) all.forEach((h, i) => { if (!here[i]) return; for (const e of h.tick()) { news[i].push(e); if (e.kind === "go") goes[i] = t; } each?.(i, t); }); } };
-    return { all, news, goes, run, here, now: () => t };
+    const run = (ms: number, each?: (i: number, t: number) => void) => { for (const end = t + ms; t < end;) { t += 50; for (let k = post.length - 1; k >= 0; k--) if (post[k].at <= t) { const [m] = post.splice(k, 1); if (here[m.to]) all[m.to].hear(`u${String(m.from).padStart(2, "0")}`, `P${m.from}`, m.b); } if (t % 100 === 0) all.forEach((h, i) => { if (!here[i]) return; for (const e of h.tick()) { news[i].push(e); if (e.kind === "go") goes[i] = t; if (e.kind === "depart") left[i] = t; } each?.(i, t); }); } };
+    return { all, news, goes, left, run, here, now: () => t };
 }
 const spread = (g: number[]) => Math.max(...g) - Math.min(...g);
 
@@ -81,4 +81,29 @@ test("a rider whose connection comes and goes is said to be out once", () => {
     const r = room(3); r.all.forEach(h => h.enter(0, 1)); r.run(1200); r.all.forEach(h => h.seated()); r.run(GATHER + 5000);
     for (let k = 0; k < 3; k++) { r.here[2] = false; r.run(25000); r.here[2] = true; r.run(4000); }
     assert.equal(r.news[0].filter(e => e.kind === "gone").length, 1);
+});
+
+// --- the gondola ---
+for (const loss of [0, .25]) test(`the gondola waits five seconds more for each one who boards, and all leave together (${loss * 100} % of messages lost)`, () => {
+    const r = room(3, { loss }); r.all[0].dock(0, 2); r.run(4000); r.all[1].dock(1, 5); r.run(4000); r.all[2].dock(0, 0); const t = r.now(); r.run(3000); assert.equal(r.left.filter(Boolean).length, 0);
+    for (const h of r.all) assert.deepEqual([h.docked()!.riders, h.docked()!.mode, h.docked()!.course], [3, 0, 2], "the first one said where it goes"); r.run(5000);
+    assert.equal(r.left.filter(Boolean).length, 3); assert.ok(spread(r.left) < 900, `${spread(r.left)} ms apart`); assert.ok(Math.min(...r.left) - t >= BOARDING - 900);
+    r.all.forEach(h => h.seated()); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 900);
+});
+test("it never waits longer than twenty seconds, and with six in it it leaves at once", () => {
+    const r = room(6); const t = r.now(); for (const h of r.all.slice(0, 5)) { h.dock(0); r.run(4300); } r.run(1500); assert.ok(r.left[0] - t <= BOARDING_MOST + 300, `${r.left[0] - t}`);
+    const q = room(6); q.all.forEach(h => { h.dock(0); q.run(300); }); const s = q.now(); q.run(2000); assert.equal(q.left.filter(Boolean).length, 6); assert.ok(Math.max(...q.left) - s < 1800);
+});
+test("one press sends it off, whoever presses", () => { const r = room(3); r.all.forEach(h => { h.dock(0); r.run(400); }); r.all[2].push(); r.run(800); assert.equal(r.left.filter(Boolean).length, 3); });
+test("eight at the gondola: six ride, two take the next one", () => {
+    const r = room(8); r.all.forEach(h => { h.dock(0); r.run(120); }); r.run(1500); const full = r.all.map((_, i) => i).filter(i => !r.left[i] && !r.all[i].aboard()); full.forEach(i => r.all[i].dock(0)); r.run(9000);
+    assert.equal(r.left.filter(Boolean).length, 8); assert.deepEqual(r.all.map(h => h.group().length).sort(), [2, 2, 6, 6, 6, 6, 6, 6]);
+});
+test("two who board in the same moment sit in one gondola; whoever steps out again is not taken along", () => {
+    const r = room(3); r.all[0].dock(0, 1); r.all[1].dock(1, 3); r.run(700); assert.equal(r.all[0].group().length, 2); assert.deepEqual(r.all[0].trip(), r.all[1].trip());
+    r.all[1].leave(); r.run(6000); assert.ok(r.left[0]); assert.ok(!r.left[1]); assert.ok(r.news[1].some(e => e.kind === "away") && r.news[2].some(e => e.kind === "away"), "the others see it go"); assert.equal(r.all[2].docked(), null);
+});
+test("at the top a slow loader is waited for, unless all who are there say go", () => {
+    const r = room(3); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].seated(); r.all[1].seated(); r.run(15_000); assert.equal(r.goes.filter(Boolean).length, 0);
+    r.all[0].ready(); r.all[1].ready(); r.run(5000); assert.ok(r.goes[0] && r.goes[1] && !r.goes[2]); r.run(5000); r.all[2].seated(); r.run(6000); assert.ok(r.goes[2], "the late one rides alone");
 });

@@ -30,7 +30,8 @@ SubShader {
             half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv), s = SAMPLE_TEXTURE2D(_Shape, sampler_Shape, i.uv);
             half3 m = s.xyz * 2 - 1, n = half3(m.x * i.turn.x + m.z * i.turn.y, m.y, m.z * i.turn.x - m.x * i.turn.y);
             half3 baked = i.col.rgb * ALP_FARLIGHT; half ice = s.a, drift = smoothstep(.30, .70, i.col.a + (t.a - .7) * .5 + (n.y - .6) * .35 * step(.02, i.col.a));
-            half3 c = lerp(t.rgb * lerp(1, _Stone.rgb, 1 - ice), half3(.86, .88, .91), drift);
+            half snowy = saturate(t.b * 5 - 3.4); // snow painted into the picture: only the bare stone is tinted
+            half3 c = lerp(t.rgb * lerp(lerp(1, _Stone.rgb, 1 - ice), half3(.80, .82, .85), snowy), half3(.86, .88, .91), drift);
             // the vertices know the smooth rock, the picture knows every crack: the sun is taken out and put back crack by crack
             half smooth = saturate(dot(normalize(i.n), ALP_SUN)), seen = saturate((baked.r - .20) / (max(smooth, .12) * .70)), open = min(t.a * 1.15, 1);
             baked += half3(.095, .105, .125) * open * (1 - drift); // the snow all round fills every shade

@@ -26,8 +26,10 @@ export async function readScene(scene: Scene) {
         say(name: string, text: string) {
             if (said.get(name) === text) return;
             said.set(name, text);
-            const words = all.has(name) ? part<Words>(name, "Text") : null;
-            if (words) words.text = text;
+            for (const n of [name, `${name}Front`]) { // some signs have the same words on both sides
+                const words = all.has(n) ? part<Words>(n, "Text") : null;
+                if (words) words.text = text;
+            }
         },
         sound(which: keyof typeof SOUND) { sounds?.PlayOneShot(SOUND[which]); },
         show(name: string, on: boolean) { void all.get(name)?.SetActive(on); },

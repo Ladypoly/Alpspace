@@ -8,7 +8,7 @@ float _AlpMood; // the air: 0 golden day, 1 the volcano at nightfall, 2 a clear 
 float AlpSpring() { return saturate(_AlpMood - 1); }
 float AlpDusk() { return saturate(1 - abs(_AlpMood - 1)); }
 #define _AlpMood AlpDusk() // every shader that asks how much night there is hears 0 on a spring day, and what it always heard on the others
-float3 AlpSun() { return lerp(float3(-0.5505, 0.4204, 0.7206), float3(-0.6610, 0.7111, -0.2404), AlpSpring()); }
+float3 AlpSun() { return lerp(float3(-0.5505, 0.4204, 0.7206), float3(-0.6219, 0.6019, 0.5015), AlpSpring()); }
 #define ALP_SUN AlpSun()
 half3 AlpMix(half3 day, half3 ember) { return lerp(day, ember, _AlpMood); }
 

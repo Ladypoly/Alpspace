@@ -31,10 +31,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: f7c1e049a44834849bbf1b9ad13532aa, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Surface:
+        m_Texture: {fileID: 2800000, guid: 6b70eaa109ab0574295a56168d227047, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Size: 2.7
     m_Colors:
-    - _Wrap: {r: -1.9432466, g: 8.966192, b: 0, a: 0}
+    - _Wrap: {r: -1.308407, g: 14.013562, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

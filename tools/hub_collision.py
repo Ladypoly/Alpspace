@@ -4,6 +4,8 @@ import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hub_layout as L, hub_lib as B
 from mathutils import Vector
+import numpy as np
+from hub_bowl import outline, to_line, fits, snow_top
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def prism(poly, z0, z1):
@@ -15,33 +17,43 @@ def prism(poly, z0, z1):
 def solid(b):
     c, s, t = b['c'], b['s'], math.radians(b['rotY']); P = B.bx(s[0], s[2], s[1]); ct, st = math.cos(t), math.sin(t)
     return P.fn(lambda p: Vector((c[0] + p.x * ct + p.y * st, c[2] - p.x * st + p.y * ct, c[1] - s[1] / 2 + p.z)))
-def snow_solid(rings=(9, 11, 13.5, 16, 18.5, 20, 21.5, 22.7, 24, 26, 29), n=56):
-    """Closed snow body: contour rings of the cap's distance measure round (0,-2)."""
-    angs = [2 * math.pi * i / n for i in range(n)]; ca = math.atan2(24, 10)
-    for t in (ca, math.pi - ca): angs[min(range(n), key=lambda i: abs(angs[i] - t))] = t
-    v = []; 
-    for R in rings:
-        for a in angs:
-            dx, dz = math.cos(a), math.sin(a); lo, hi = 0, 80
-            for _ in range(40):
-                m = (lo + hi) / 2
-                if L.r_eff(dx * m, -2 + dz * m) < R: lo = m
-                else: hi = m
-            x, z = dx * lo, -2 + dz * lo; over = max(0, z - 21.98); z = 22 if over else z; y = L.snow_y(x, z) - over * .9
-            if abs(x) < 9.9 and -15.2 < z < 11: y = min(y, -.02)
-            v.append(Vector((x, z, y)))
-    N = len(rings); top = len(v); v.append(Vector((0, -2, -.4))); f = [[top, i, (i + 1) % n] for i in range(n)]
-    for r in range(N - 1):
-        for i in range(n): f.append([r * n + i, (r + 1) * n + i, (r + 1) * n + (i + 1) % n, r * n + (i + 1) % n])
-    b = len(v); v += [Vector((v[(N - 1) * n + i].x * .97, v[(N - 1) * n + i].y * .97, -12)) for i in range(n)]; c = len(v); v.append(Vector((0, -2, -12)))
-    for i in range(n): f += [[(N - 1) * n + i, b + i, b + (i + 1) % n, (N - 1) * n + (i + 1) % n], [c, b + (i + 1) % n, b + i]]
+def snow_solid(step=1.1, grid=2.4):
+    """Closed body of the snow round the hut, with the same soft end as the snow one sees (hub_bowl.py): it goes under the mountain's surface."""
+    from mathutils.geometry import delaunay_2d_cdt
+    O = [tuple(p) for p in outline(step).tolist()]; n = len(O); front = [(x, 22.0) for x in (-5, 0, 5)]; ring = O + front; n = len(ring); near = lambda x, z, r: any(math.hypot(x - a, z - b) < r for a, b in pts); pts = []
+    for w, every in ((.5, 1), (1.3, 2), (2.3, 3)):
+        for i in range(1, len(O) - 1, every):
+            dx, dz = O[i + 1][0] - O[i - 1][0], O[i + 1][1] - O[i - 1][1]; l = math.hypot(dx, dz); x, z = O[i][0] + dz / l * w, O[i][1] - dx / l * w
+            if fits(ring, x, z) and to_line(x, z) > w * .8 and not near(x, z, w * .8): pts.append((x, z))
+    for z in [-13.5, -10, -6, -1.3] + [11, 13.8, 16.6, 19.4]:
+        for x in (-10, -8, 0, 8, 10):
+            if fits(ring, x, z) and to_line(x, z) > 1 and not near(x, z, .9): pts.append((x, z))
+    for x, z in [(x, -14.4) for x in np.arange(-9, 9.1, 2.25)] + [(k * 9, z) for k in (-1, 1) for z in np.arange(-12.2, -2, 2.3)]:      # the drift against the walls
+        if to_line(x, z) > 1 and not near(x, z, .8): pts.append((float(x), float(z)))
+    for i, z in enumerate(np.arange(-30, 21, grid * .87)):
+        for x in np.arange(-30 + (i % 2) * grid / 2, 34, grid):
+            if fits(ring, x, z) and to_line(x, z) > 2.8 and not near(x, z, 1.2) and not (abs(x) < 7 and -13 < z < 10): pts.append((float(x), float(z)))
+    P, _, T, own, _, _ = delaunay_2d_cdt([Vector(p) for p in ring + pts], [(i, (i + 1) % n) for i in range(n)], [], 0, 1e-5); at = {o: k for k, os_ in enumerate(own) for o in os_}; v = []
+    for k, p in enumerate(P):
+        o = min(own[k], default=n); y = snow_top(p.x, p.y, 0 if o < len(O) and abs(p.x) > 10.01 else None)
+        if abs(p.x) < (9.9 if p.y > -1.3 else L.OX) and L.OZ0 - .2 < p.y < 11: y = min(y, -.02)
+        v.append(Vector((p.x, p.y, y)))
+    f = []
+    for t in T:
+        c = sum((P[i] for i in t), Vector((0, 0))) / 3
+        if fits(ring, c.x, c.y): f.append(list(t) if (P[t[1]] - P[t[0]]).cross(P[t[2]] - P[t[0]]) > 0 else list(t)[::-1])
+    b = len(v); v += [Vector((x, z, -4)) for x, z in ring]; c = len(v); v.append(Vector((0, -2, -4)))      # sides and floor, inside the mountain
+    for i in range(n): j = (i + 1) % n; f += [[at[i], at[j], b + j, b + i], [c, b + i, b + j]]
     return B.Part(v, f, [[(0, 0)] * len(a) for a in f])
 
 fl = B.Group('Col_Floor', ''); so = B.Group('Col_Solid', '')
-c0, c1 = L.CABLE[1] - .9, L.CABLE[1] + .9
-fl.add(prism([(-10, -15), (10, -15), (10, c0), (11.3, c0), (11.3, c1), (10, c1), (10, 11), (-10, 11)], -.4, 0), 'c')
+fl.add(prism([(-L.OX, L.OZ0), (L.OX, L.OZ0), (L.OX, -1.2), (10, -1.2), (10, 11), (-10, 11), (-10, -1.2), (-L.OX, -1.2)], -.4, 0), 'c')
 w = B.bx(19.8, 1.75, .3).mv(0, 11.775, -.3); w.v = [Vector((p.x, p.y, (0 if p.y < 11.5 else -.125) if p.z > -.1 else p.z)) for p in w.v]; fl.add(w, 'c')   # soft way down from the boards to the snow
 fl.add(snow_solid(), 'c')
+import hub_terrace as T; deck, _ = T.floor()
+for poly in (T.BODY, T.PROW): fl.add(prism([p for p in poly], -.4, 0), 'c')      # the terrace over the cliff
+d, y = L.DOCK, L.DOCK_Y; fl.add(prism([(d[0] - 4.15, d[1] - 1.1), (d[0] + 2.35, d[1] - 1.1), (d[0] + 2.35, d[1] + 1.1), (d[0] - 4.15, d[1] + 1.1)], -.5, y), 'c'); fl.add(prism([(d[0] - 2.3, d[1] - 1.55), (d[0] + 2.35, d[1] - 1.55), (d[0] + 2.35, d[1] + 1.55), (d[0] - 2.3, d[1] + 1.55)], -.5, y), 'c')   # platform and the gondola's floor
+w = B.bx(1.0, 2.2, .3).mv(d[0] - 4.6, d[1], -.3); w.v = [Vector((p.x, p.y, (y if p.x > d[0] - 4.4 else -.2) if p.z > -.1 else p.z)) for p in w.v]; fl.add(w, 'c')   # up to it from the snow
 for b in L.solids(): so.add(solid(b), 'c')
 for sg in (-1, 1):   # roof slabs keep fliers out
     e, zz = L.EAVE_X, L.roof_y(0); P = B.bx(1, L.ROOF_Z1 - L.ROOF_Z0, .5)

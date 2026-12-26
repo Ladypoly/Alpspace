@@ -1,14 +1,31 @@
 // The cable car. Whoever has to wait for the hut or a slope waits in its cabin, where the board shows how far the download is.
-// What is here already, or a moment later, is reached without it.
+// What is here already, or a moment later, is reached without it, unless a group boarded at the hut: that one always rides, in a cabin of its own.
+import layout from "../../Assets/Alpspace/Hub/hub_layout.json" with { type: "json" };
 import type { Maps, Place } from "./maps.ts";
 import type { P } from "./run.ts";
 
 export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
-export const HOME: P = { x: 0, y: .05, z: 4.5 }, ARRIVAL: P = { x: 0, y: .05, z: -12.2 };
-const SOON = 1200, STAY = 2600, LOOK = 200, TIP = 5500, AGAIN = 4000;
+// on the platform in front of the gondola, looking at the hut: for whoever finds it full. Friends stand side by side
+export const OFF_YAW = -138; const DOCK = layout.cableCar;
+export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * .7, y: DOCK.position[1] + .05, z: DOCK.position[2] + (i % 2 ? .45 : -.45) });
+// six places in a cabin: the hut's (it looks along +x) and the travelling one, of which every group has its own
+const APART_BY = 200, CARS = 30, inside_ = (i: number) => ({ side: i % 2 ? .5 : -.5, along: 1.1 - Math.floor((i % 6) / 2) });
+export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOCK.gondola[0] + s.along, y: DOCK.gondola[1] + .05, z: DOCK.gondola[2] - s.side }; }, BOARD_YAW = 90;
+// A gondola standing in a station. Every ride ends in one: the fog outside goes white, the cabin brakes, and behind the same white the same cabin
+// hangs in its station; the fog thins out and the doors open. The hut has its own (Dock), the other (Station) stands at the start of the chosen mountain
+export interface Stop { name: "Dock" | "Station"; yaw: number; seat(i: number): P; put?: P }
+export const DOCK_STOP: Stop = { name: "Dock", yaw: BOARD_YAW + 180, seat: i => boardAt(i) };
+export const stationAt = (at: P): Stop => ({ name: "Station", yaw: 0, put: at, seat: i => { const s = inside_(i); return { x: at.x - s.side, y: at.y + .05, z: at.z - s.along }; } }); // its doors look down the course (+z)
+export interface Cab { no: number; place: number; line: string } // which cabin, where in it, and what its board says first
+export const cabOf = (group: string, place: number, line: string): Cab => { let h = 7; for (const c of group) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { no: 1 + h % CARS, place, line }; };
+export const cabinAt = (no: number): P => ({ x: no * APART_BY, y: SEAT.y - .05, z: 1250 });
+const seatIn = (c: Cab): P => { const s = inside_(c.place), at = cabinAt(c.no); return { x: at.x + s.side, y: SEAT.y, z: at.z + s.along }; };
+export const GOLDEN = 0, SPRING = 2; // the light: round the cabin, and round the hut
+const BRAKE = 1300, CLEAR = 1300, OPEN = 1100; // fog closing in, fog thinning out, doors
+const SOON = 1200, STAY = 2600, TOGETHER = 4500, LOOK = 200, TIP = 5500, AGAIN = 4000;
 const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW", city: "WHITEOUT CITY", rails: "RUNAWAY EXPRESS", wave: "FROZEN WAVE", abyss: "BLACK ABYSS", fair: "MIDNIGHT FAIR", dragon: "DRAGON'S REST", moon: "MOON DROP" } as const;
-// one mountain in memory at a time, and the hut belongs to the first one
-const ALL = Object.keys(NAMES) as (keyof typeof NAMES)[], NEAR = (w: string) => w === "hut" || w === "village";
+// one mountain in memory at a time, and the hut stands at the top of the big free one
+const ALL = Object.keys(NAMES) as (keyof typeof NAMES)[], NEAR = (w: string) => w === "hut" || w === "thaw";
 const APART = Object.fromEntries(ALL.map(w => [w, ALL.filter(o => o !== w && !(NEAR(w) && NEAR(o)))])) as Record<keyof typeof NAMES, (keyof typeof NAMES)[]>;
 export interface TravelWiring {
     maps: Maps;
@@ -16,7 +33,10 @@ export interface TravelWiring {
     tell(message: string, value: number): unknown; // to the board's own graph
     teleport(at: P, yaw: number): Promise<unknown>;
     carry(move: () => Promise<void>): Promise<unknown>; // eyes shut, moved, eyes open
-    distant(on: boolean): unknown; // the parts of the first mountain that nobody can see from the hut
+    cut?(move: () => Promise<void>): Promise<unknown>; // the same, over in a blink
+    station?(at: P): unknown; // puts the gondola of the mountains there
+    distant(on: boolean): unknown; // the parts of the mountain below the hut that nobody can see from there
+    cabin?(at: P): unknown; // moves this player's own cabin
     wait(ms: number): Promise<void>;
     tips: readonly string[];
 }
@@ -24,17 +44,18 @@ export type Where = keyof typeof NAMES;
 
 export function makeTravel(w: TravelWiring, aboard = true) {
     const clear = (where: Where) => { for (const other of APART[where]) w.maps[other].drop(); };
+    let moved = false; const back = () => { if (moved) { moved = false; void w.cabin?.(cabinAt(0)); } }; // where the app's Respawn leads
     let up = true; // at the hut, where they stay off
     let trips = 0, inside = aboard, tip = Math.floor(Math.random() * w.tips.length);
     // the board, until the place stands or has failed
-    async function ride(place: Place, where: Where, name: string) {
+    async function ride(place: Place, where: Where, name: string, cab?: Cab) {
         let over = false, shown = -1, stayed = 0, ok = false;
         void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
         const load = place.load().then(done => { ok = done; over = true; });
         const show = (to: number) => { if (to === shown) return; shown = to; w.say("Trip", `${name}   ${to}%`); void w.tell("Cabin:go", to / 100); };
         for (;;) {
-            if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]);
-            if (over && (!ok || stayed >= STAY)) break;
+            if (cab && !stayed) w.say("Tip", cab.line); else if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]);
+            if (over && (!ok || stayed >= (cab ? TOGETHER : STAY))) break;
             show(Math.max(shown, over ? 100 : Math.min(98, Math.floor(place.progress() * 100)))); // the last bit is unpacking
             await w.wait(LOOK); stayed += LOOK;
         }
@@ -42,31 +63,44 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         return ok;
     }
     // true once it stands. The player may then still be where they were, or in the cabin: the caller takes them on.
-    async function to(where: Where, leave?: () => Promise<void>, name: string = NAMES[where]): Promise<boolean> {
+    async function to(where: Where, leave?: () => Promise<void>, name: string = NAMES[where], cab?: Cab): Promise<boolean> {
         if (where !== "hut") { up = false; void w.distant(true); }
-        const place = w.maps[where]; if (place.ready()) return true;
+        const place = w.maps[where]; if (place.ready() && !cab) return true;
         trips++;
         try {
             if (!inside) {
-                if (!APART[where].includes("hut") && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
+                if (!cab && !APART[where].includes("hut") && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
                 w.say("Trip", name); void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
-                await w.carry(async () => { await leave?.(); await w.teleport(SEAT, 0); await w.tell("World:slope", 0); }); inside = true; clear(where);
+                await w.carry(async () => { await leave?.(); if (cab) { moved = true; await w.cabin?.(cabinAt(cab.no)); } await w.teleport(cab ? seatIn(cab) : SEAT, 0); await w.tell("World:slope", GOLDEN); }); inside = true; clear(where);
             }
-            while (!await ride(place, where, name)) {
+            while (!await ride(place, where, name, cab)) {
                 w.say("Trip", "HELD UP BY THE STORM"); w.say("Tip", where === "hut" ? "Trying again in a moment" : "No way through. Back to the hut"); await w.wait(AGAIN);
                 if (where !== "hut") return false; // the hut is the way out of here, so that one is tried until it comes
             }
             return true;
         } finally { trips--; }
     }
-    async function home(at: P = HOME, leave?: () => Promise<void>, yaw = 0) {
+    async function alight(stop: Stop, turn = 0, light = SPRING, before?: () => Promise<void>) {
+        trips++;
+        try {
+            const rode = inside; if (rode) { w.say("Trip", "ARRIVING"); w.say("Tip", ""); void w.tell("Mist:to", 1); await w.wait(BRAKE); }
+            await (rode && w.cut || w.carry)(async () => {
+                await before?.(); if (stop.put) await w.station?.(stop.put); void w.tell(`${stop.name}:shut`, 1); void w.tell("Mist:set", 1);
+                await w.teleport(stop.seat(turn), stop.yaw); await w.tell("World:slope", light);
+            });
+            back(); inside = false; void w.tell("Mist:to", 0); await w.wait(CLEAR); void w.tell(`${stop.name}:open`, 1); await w.wait(OPEN);
+        } finally { trips--; }
+    }
+    // step: a place on the podium, where a racer goes on to from the gondola
+    async function home(turn = 0, leave?: () => Promise<void>, step?: P & { yaw: number }) {
         trips++;
         try {
             let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            await to("hut", once); await w.carry(async () => { await once(); await w.teleport(at, yaw); await w.tell("World:slope", 0); }); inside = false; up = true; clear("hut"); void w.distant(false);
-            void w.maps.village.load().then(ok => { if (ok && up) void w.distant(false); }); // the view from the terrace, and the slope most will ride next
+            await to("hut", once); await alight(DOCK_STOP, turn, SPRING, once); up = true; clear("hut"); void w.distant(false);
+            void w.maps.thaw.load().then(ok => { if (ok && up) void w.distant(false); }); // the mountain the hut stands on: who walks out is on it at once
+            if (step) await w.carry(async () => { await w.teleport(step, step.yaw); });
         } finally { trips--; }
     }
-    return { to, home, busy: () => trips > 0, out() { inside = false; } };
+    return { to, home, alight, inside: () => inside, busy: () => trips > 0, out() { inside = false; back(); } };
 }
 export type Travel = ReturnType<typeof makeTravel>;

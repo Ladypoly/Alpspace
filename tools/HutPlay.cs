@@ -20,7 +20,7 @@ public static partial class RideBuild {
     static Material PlayMat(string n, bool sky) { // lit like the hut's loose things (HutBuild.Import), with a small picture of its own
         var m = AlpBuild.Mat(HP, n, "Alpspace/HutToy", ("_MainTex", HP + "HutPlay.png")); m.SetFloat("_Sky", sky ? 1 : 0); if (sky) m.EnableKeyword("_SKY"); else m.DisableKeyword("_SKY"); m.enableInstancing = true;
         m.SetVector("_LightUp", sky ? new Vector4(.85f, .85f, .92f) : new Vector4(.62f, .50f, .41f)); m.SetVector("_LightDown", sky ? new Vector4(.255f, .255f, .276f) : new Vector4(.22f, .17f, .14f));
-        foreach (var (k, p) in new[] { ("_CubePos", new Vector3(-3.2f, 1.7f, -8.1f)), ("_BoxMin", new Vector3(-9, 0, -14.6f)), ("_BoxMax", new Vector3(9, 5.6f, -1.5f)) }) m.SetVector(k, p + Hub); if (!sky) m.SetTexture("_Cube", AssetDatabase.LoadAssetAtPath<Cubemap>(HP + "PlayCube.exr")); EditorUtility.SetDirty(m); return m;
+        foreach (var (k, p) in new[] { ("_CubePos", new Vector3(-1.9f, 1.7f, -7.4f)), ("_BoxMin", new Vector3(-7.7f, 0, -13.2f)), ("_BoxMax", new Vector3(7.7f, 5.0f, -1.5f)) }) m.SetVector(k, p + Hub); if (!sky) m.SetTexture("_Cube", AssetDatabase.LoadAssetAtPath<Cubemap>(HP + "PlayCube.exr")); EditorUtility.SetDirty(m); return m;
     }
     static MeshRenderer Dress(GameObject g, Mesh m, Material mat) { g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return r; }
     static Transform Shape(Transform p, string name, string shape, Material mat, Vector3 at) { // pivot first, then the model's own turn below it

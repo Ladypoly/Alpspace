@@ -44,6 +44,13 @@ SubShader {
             half spark = d.a * smoothstep(.86, 1, glint) * saturate(1.3 - length(_WorldSpaceCameraPos - i.ws) * .025) * lum;
             half back = pow(saturate(dot(-v, ALP_SUN)), 6);
             snow += half3(1, .86, .66) * spark * 2.2 + half3(1, .62, .34) * back * lum * .12;
+            UNITY_BRANCH if (AlpSpring() > 0) { // round the hut this snow meets First Thaw's: the same light bend, ripples and colours as in ThawGround
+                half2 to = normalize(ALP_SUN.xz); half r0 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21 + to * .018).r, r1 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13).r, r2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13 + to * .016).r;
+                half l2 = dot(lit, half3(.3, .5, .2)), g3 = saturate(.62 + ((d.r - r0) * .75 + (r1 - r2) * .50) * (.4 + l2) * 1.15 + (e.r - .5) * .70 + (r1 - .5) * .20);
+                half3 bent = min(lit, .46 + .44 * (1 - exp(-max(lit - .46, 0) / .44)));
+                half3 fresh = bent * lerp(1, a, .85) * lerp(half3(.56, .68, .88), half3(1.06, 1.04, 1.0), g3) + half3(1, .97, .90) * spark * 1.7;
+                snow = lerp(snow, fresh, AlpSpring());
+            }
             // the volcano's bare ground: where the picture is dark there is stone. Its own grain breaks the edge, so snow stays lying in the cracks
             half dark = saturate(1.35 - max(a.r, max(a.g, a.b)) * 5) * _AlpMood, bare = smoothstep(.30, .52, dark + (d.b - .5) * 1.8 + (e.b - .5) * 2.0) * step(.02, dark);
             half3 stone = half3(.105, .092, .098) * lit * saturate(.60 + (d.b - .5) * 5) * saturate(.62 + (e.b - .5) * 5) * 1.9;

@@ -12,6 +12,8 @@
   "HutCorner_Stone": "HutStone",
   "HutCorner_Timber": "HutTimber",
   "HutOuter_Snow": "HutSnow",
+  "HutOuter_PylonStone": "HutStoneOut",
+  "HutOuter_PylonProps": "HutPropsOut",
   "HutOuter_Stone": "HutStoneOut",
   "HutOuter_Timber": "HutTimberOut",
   "HutRoom_Boards": "HutBoards",
@@ -21,6 +23,20 @@
   "HutRoom_Timber": "HutTimber",
   "HutRoom_Wet": "HutBoards",
   "HutSkin_Stone": "HutStone",
+  "HutTerrace_Boards": "HutBoardsOut",
+  "HutTerrace_Boards_Far": "HutBoardsOut",
+  "HutTerrace_Bulbs": "HutBulbs",
+  "HutTerrace_Bulbs_Far": "HutBulbs",
+  "HutTerrace_Props": "HutPropsOut",
+  "HutTerrace_Props_Far": "HutPropsOut",
+  "HutTerrace_Snow": "HutSnow",
+  "HutTerrace_Snow_Far": "HutSnow",
+  "HutTerrace_Stone": "HutStoneOut",
+  "HutTerrace_Stone_Far": "HutStoneOut",
+  "HutTerrace_Sway": "HutCloth",
+  "HutTerrace_Sway_Far": "HutCloth",
+  "HutTerrace_Timber": "HutTimberOut",
+  "HutTerrace_Timber_Far": "HutTimberOut",
   "HutYard_Boards": "HutBoardsOut",
   "HutYard_Props": "HutPropsOut",
   "HutYard_Snow": "HutSnow",
@@ -78,7 +94,7 @@
    "cullDistance": 14,
    "places": [
     {
-     "position": [-0.32, 1.455, -14.385],
+     "position": [-0.32, 1.455, -12.985],
      "rotY": -180
     }
    ]
@@ -89,7 +105,7 @@
    "cullDistance": 14,
    "places": [
     {
-     "position": [0.0, 1.455, -14.385],
+     "position": [0.0, 1.455, -12.985],
      "rotY": -180
     }
    ]
@@ -100,7 +116,7 @@
    "cullDistance": 14,
    "places": [
     {
-     "position": [0.32, 1.455, -14.385],
+     "position": [0.32, 1.455, -12.985],
      "rotY": -180
     }
    ]
@@ -151,27 +167,27 @@
  "colliders": [
   [
    "long_table",
-   [4.7, 0.4, -6.9],
+   [4.1, 0.4, -5.9],
    [3.4, 0.8, 0.7]
   ],
   [
    "long_bench_back",
-   [4.7, 0.225, -7.6],
+   [4.1, 0.225, -6.6],
    [3.1, 0.45, 0.32]
   ],
   [
    "long_bench_front",
-   [4.7, 0.225, -6.2],
+   [4.1, 0.225, -5.2],
    [3.1, 0.45, 0.32]
   ],
   [
    "jukebox",
-   [-8.72, 0.78, -2.66],
+   [-7.42, 0.78, -2.66],
    [0.5, 1.56, 0.9]
   ],
   [
    "jukebox_desk",
-   [-8.36, 0.8, -2.66],
+   [-7.06, 0.8, -2.66],
    [0.24, 0.2, 0.68]
   ],
   [
@@ -181,13 +197,13 @@
   ],
   [
    "window_bench",
-   [5.67, 0.225, -1.98],
+   [4.37, 0.225, -1.98],
    [2.1, 0.45, 0.46]
   ],
   [
    "coat_bench",
-   [8.76, 0.225, -7.76],
-   [0.38, 0.45, 1.46]
+   [7.46, 0.225, -7.575],
+   [0.38, 0.45, 1.1]
   ],
   [
    "snow_trough",

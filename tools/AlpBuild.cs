@@ -46,7 +46,7 @@ public static class AlpBuild {
             foreach (var f in Directory.GetFiles(D, "Terrain_*.png")) Tex(f.Replace('\\', '/'), 1024, true, true, TextureWrapMode.Clamp, 8);
             Tex(Trim, 2048, true, true, TextureWrapMode.Repeat); Tex(V + "Trees.png", 2048, true, true, TextureWrapMode.Clamp, 5); Tex(V + "Crag.png", 4096, true, true, TextureWrapMode.Clamp); Tex(V + "CragN.png", 2048, false, true, TextureWrapMode.Clamp, 5);
             Tex(V + "Ranges.png", 2048, true, true, TextureWrapMode.Repeat); Tex(V + "Detail.png", 512, false, true, TextureWrapMode.Repeat, 5); Tex(V + "Clouds.png", 512, false, true, TextureWrapMode.Repeat, 5);
-            Model(P + "Terrain.fbx", true); foreach (var k in new[] { "Rocks", "RocksFar", "Props", "Trees", "Far", "Basalt", "Steam", "Movers" }) if (Has(k)) Model(P + k + ".fbx", false); if (Has("Lava")) Model(P + "Lava.fbx", true);
+            Model(P + "Terrain.fbx", true); foreach (var k in new[] { "Rocks", "RocksFar", "Props", "Trees", "Far", "Basalt", "Steam", "Movers", "Back" }) if (Has(k)) Model(P + k + ".fbx", false); if (Has("Lava")) Model(P + "Lava.fbx", true);
             Model(P + "Solid.fbx", true, ModelImporterNormals.None); Tex(Grain, 1024, false, true, TextureWrapMode.Repeat, 5);
         } finally { AssetDatabase.StopAssetEditing(); }
         return "imported";
@@ -55,7 +55,9 @@ public static class AlpBuild {
     public static void Air() {
         RenderSettings.skybox = Mat(M, "Sky", "Alpspace/Sky", ("_Ranges", V + "Ranges.png"), ("_Clouds", V + "Clouds.png")); RenderSettings.fog = false; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.62f, .66f, .82f); Shader.SetGlobalFloat("_AlpMood", S.Mood);
     }
-    public static string Place() {
+    public static string Back() { AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); Tex(D + "Back_00.png", 64, true, true, TextureWrapMode.Clamp); Model(P + "Back.fbx", true); return Place(true); } // only the snow behind the start (tools/village_back.py): the rest stays as it stands
+    public static string Place() => Place(false);
+    static string Place(bool only) {
         var s = AlpStage.Shop();
         var world = s.GetRootGameObjects().FirstOrDefault(g => g.name == S.Name); if (!world) world = new GameObject(S.Name, typeof(BS.BSBakedLighting));
         if (PrefabUtility.IsPartOfPrefabInstance(world)) PrefabUtility.UnpackPrefabInstance(world, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
@@ -63,10 +65,10 @@ public static class AlpBuild {
         Air();
         var det = V + "Detail.png";
         var rock = Mat(DM, "Rock", "Alpspace/Rock", ("_MainTex", V + "Crag.png"), ("_Shape", V + "CragN.png")); var prop = Mat(OwnTrim ? DM : M, "Props", "Alpspace/Prop", ("_MainTex", Trim)); var tree = Mat(M, "Trees", "Alpspace/Tree", ("_MainTex", V + "Trees.png")); if (S.Mood > 0) rock.SetColor("_Stone", new Color(.40f, .34f, .36f).gamma);
-        Material Of(string kind, string name) => kind == "Rocks" ? rock : kind == "Props" ? prop : kind == "Trees" ? tree : kind == "Basalt" ? Mat(DM, "Basalt", "Alpspace/Basalt", ("_MainTex", Grain)) : kind == "Lava" ? Mat(DM, "Lava", "Alpspace/Lava", ("_MainTex", V + "Clouds.png"))
+        Material Of(string kind, string name) => kind == "Rocks" || name.StartsWith("BackRocks") ? rock : kind == "Props" ? prop : kind == "Trees" ? tree : kind == "Basalt" ? Mat(DM, "Basalt", "Alpspace/Basalt", ("_MainTex", Grain)) : kind == "Lava" ? Mat(DM, "Lava", "Alpspace/Lava", ("_MainTex", V + "Clouds.png"))
             : kind == "Steam" ? Mat(DM, "Steam", "Alpspace/Steam", ("_MainTex", V + "Clouds.png")) : Mat(DM, name, "Alpspace/Snow", ("_MainTex", D + name + ".png"), ("_Detail", det));
         long tris = 0;
-        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt", "Lava", "Steam", "Solid" }.Where(Has)) {
+        foreach (var kind in new[] { "Terrain", "Rocks", "Props", "Trees", "Basalt", "Lava", "Steam", "Solid", "Back" }.Where(k => Has(k) && (!only || k == "Back"))) {
             var root = Fresh(world.transform, kind);
             foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(P + kind + ".fbx").OfType<Mesh>().OrderBy(m => m.name)) {
                 var g = new GameObject(mesh.name); g.transform.SetParent(root, false); g.layer = 0;
@@ -77,9 +79,10 @@ public static class AlpBuild {
                     r.sharedMaterial = Of(kind, mesh.name);
                     GameObjectUtility.SetStaticEditorFlags(g, StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic);
                 }
-                if (kind == "Terrain" || kind == "Solid") { g.layer = 14; /* RideGraph.SlopeLayer */ var c = g.AddComponent<MeshCollider>(); c.sharedMesh = mesh; }
+                if (kind == "Terrain" || kind == "Solid" || kind == "Back") { g.layer = 14; /* RideGraph.SlopeLayer */ var c = g.AddComponent<MeshCollider>(); c.sharedMesh = mesh; }
             }
         }
+        if (only) { PrefabUtility.SaveAsPrefabAssetAndConnect(world, S.Prefab, InteractionMode.AutomatedAction); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(s, AlpStage.ShopPath); return "back placed, triangles " + tris; }
         Movers(world.transform);
         Far(world.transform, prop); if (S.Mood > 0) Embers(world.transform);
         Rails(world.transform);
@@ -153,7 +156,7 @@ public static class AlpBuild {
         Physics.SyncTransforms(); var log = "";
         for (int i = 0; i < list.Length; i++) {
             var q = list[i].Split(',').Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 9 && q[2] < 0 && q[2] > -15 ? Hub.y + 1.5f : 900, p.z), Vector3.down, out var hit, 2000, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 900, p.z), Vector3.down, 2000, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
+            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 7.7f && q[2] < 0 && q[2] > -13.6f ? Hub.y + 1.5f : 900, p.z), Vector3.down, out var hit, 2000, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 900, p.z), Vector3.down, 2000, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
             p.y += q[1]; go.transform.SetPositionAndRotation(p, Quaternion.Euler(q[4], q[3], 0)); cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, w, h), (i % cols) * w, (rows - 1 - i / cols) * h);
         }
