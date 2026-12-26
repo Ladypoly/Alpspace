@@ -582,6 +582,46 @@
    "radius": 0.12
   },
   {
+   "name": "Rack0",
+   "type": "point",
+   "position": [7.965, 2.665, -5.69],
+   "color": [1, 0.8, 0.55],
+   "strength": 2.0,
+   "radius": 0.05
+  },
+  {
+   "name": "Rack1",
+   "type": "point",
+   "position": [7.965, 2.665, -4.45],
+   "color": [1, 0.8, 0.55],
+   "strength": 2.0,
+   "radius": 0.05
+  },
+  {
+   "name": "Rack2",
+   "type": "point",
+   "position": [7.965, 2.665, -3.21],
+   "color": [1, 0.8, 0.55],
+   "strength": 2.0,
+   "radius": 0.05
+  },
+  {
+   "name": "Picture0",
+   "type": "point",
+   "position": [-8.03, 2.548, -14.36],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.9,
+   "radius": 0.05
+  },
+  {
+   "name": "Picture1",
+   "type": "point",
+   "position": [-5.5, 2.548, -14.36],
+   "color": [1, 0.8, 0.55],
+   "strength": 0.9,
+   "radius": 0.05
+  },
+  {
    "name": "Long0",
    "type": "point",
    "position": [3.75, 1.96, -6.9],

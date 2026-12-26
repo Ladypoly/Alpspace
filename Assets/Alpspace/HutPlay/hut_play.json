@@ -6,6 +6,11 @@
    0.808,
    -0.0
   ],
+  "clock": [
+   -4.78,
+   1.98,
+   -14.56
+  ],
   "tap": [
    5.845,
    0.969,
@@ -250,6 +255,104 @@
       -12.18
      ],
      "rotY": -215
+    }
+   ]
+  },
+  {
+   "name": "PlayGlobe",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -5.8404,
+      0.462,
+      -7.7121
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayGlobeGlass",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -5.8404,
+      0.462,
+      -7.7121
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayFlakes",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -5.8404,
+      0.5365,
+      -7.7121
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayFlakes2",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -5.8404,
+      0.5365,
+      -7.7121
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayCuckoo",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -4.78,
+      2.108,
+      -14.5
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayShutter",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -4.8095,
+      2.104,
+      -14.4565
+     ],
+     "rotY": 0
+    }
+   ]
+  },
+  {
+   "name": "PlayPendulum",
+   "outdoors": false,
+   "places": [
+    {
+     "position": [
+      -4.78,
+      1.812,
+      -14.53
+     ],
+     "rotY": 0
     }
    ]
   },

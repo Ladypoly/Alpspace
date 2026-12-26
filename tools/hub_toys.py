@@ -12,7 +12,7 @@ def stone(T):
     """Small table curling stone, 11 cm across: polished granite, painted cap, brass handle. Pivot under its middle."""
     r = .054; q = to(lathe([(r * .80, 0), (r, .014), (r * .94, .029), (r * .60, .036)], 16), 'enamel', 'window', 3, k=14, ang=70).tint(.42, .43, .46, a=.95); return [q, E_(lathe([(r * .62, .0355), (r * .54, .042), (0, .0425)], 10.0), T, 1, .8, 50), M_(tube(smooth_path([(0, 0, .040), (0, 0, .054), (.012, 0, .060), (.040, 0, .058)], 6), .0048, 5), 1)]
 def snowball():
-    q = to(lathe([(0, -.05), (.030, -.041), (.048, -.014), (.049, .014), (.031, .041), (0, .05)], 12.0, .06, 4), 'white', 'window', 3, k=30, ang=90).tint(1.20, 1.24, 1.32, a=.1); return [q]
+    q = to(lathe([(.0480 * math.sin(math.pi * i / 8), -.0480 * math.cos(math.pi * i / 8)) for i in range(9)], 16.0).fn(lambda p: p * (1 + .05 * nz(p, 24, 4) + .022 * nz(p, 70, 9))), 'white', 'window', 3, k=30, ang=90).tint(1.20, 1.24, 1.32, a=.1); return [q]
 def bell():
     """Summit bell, pivot at the bolt it hangs from."""
     b = [(.150, -.300), (.156, -.290), (.128, -.245), (.108, -.170), (.098, -.105), (.070, -.070), (.022, -.060), (.020, -.02), (0, -.015)]; q = M_(lathe(b, 26.0), 1, (1.22, .86, .62), ang=60, a=.92); inn = M_(lathe([(0, -.085), (.082, -.115), (.110, -.24), (.150, -.300)], 16.0), 2, .45); return [q, inn, M_(tube([(0, 0, -.08), (0, 0, -.27)], .008, 5, (False, False), up=(0, 1, 0)), 1, 1.0, 'iron'), M_(lathe([(0, -.318), (.026, -.300), (.022, -.268), (0, -.262)], 8), 1, 1.0, 'iron')]

@@ -259,12 +259,19 @@ def gates():
     r = 1.3; pads = ((G['gateRace'], 'pad_race', [(-r + .06, -r), (r - .06, -r), (r, -r + .06), (r, r - .06), (r - .06, r), (-r + .06, r), (-r, r - .06), (-r, -r + .06)]), (0, 'pad_tricks', [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(0, 360, 12)]), (G['gateFreeride'], 'pad_freeride', [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(0, 360, 60)]))
     for cx, reg, poly in pads: q = P3([V(cx + a, y + b, .030) for a, b in poly], [list(range(len(poly)))], [[tuple(p) for p in poly]], sheet='HutProps', ang=5, ld=1.2); q.t = [[win(reg, .5 + a / (2 * r), .5 + b / (2 * r)) for a, b in poly]]; q.c = [[(.5, .5, .5, .35)] * len(poly)]; put(q); rim = Part(); m = len(poly); rim.v = [V(cx + a, y + b, .030) for a, b in poly] + [V(cx + a * 1.018, y + b * 1.018, -.01) for a, b in poly]; rim.f = [[i, m + i, m + (i + 1) % m, (i + 1) % m] for i in range(m)]; PT(rim.boxuv(), BLK, ld=.5)
 # --------------------------------------------------------------------------------------------------- things to play with
+@K.fine
+def firebowl(bx_, by, at):
+    """Forged bowl on a ring of field stones: thick rolled rim, two ring handles, charred logs over a bed of coals that still glows."""
+    r = rnd('fb')
+    for i in range(9): put(rock(.40, .27, .38, f'fb{i}', 64, 8, .06, ld=.9, tint=r.uniform(.46, .66)).mv(0, 0, 0).rot('Z', 90).mv(.42, 0, -.02).rot('Z', i * 40 + r.uniform(-3, 3)).mv(bx_, by))
+    I(lathe([(.14, .235), (.26, .262), (.37, .318), (.46, .395), (.520, .490), (.548, .585), (.556, .598), (.557, .612), (.549, .622), (.536, .621), (.529, .610), (.520, .560), (.470, .470), (.38, .43)], 40.0).mv(bx_, by), 1, .95, k=2, ang=62)
+    for a in (28, 208):
+        p = at(.553, a, .560); d = at(1, a, 0) - at(0, a, 0); s = V(-d.y, d.x, 0); I(tube([p + d * (.012 + .012 * (1 - math.sin(t))) + s * .062 * math.cos(t) + V(0, 0, -.050 + .055 * math.sin(t)) for t in [2 * math.pi * k / 16 for k in range(16)]], .0085, 6.0, closed=True, up=tuple(d)), a, 1.1, ang=70); [I(rbox(.030, .030, .036, .004).rot('Z', a).mv(*(p + s * q - d * .004 + V(0, 0, -.018))), (a, q), 1.0) for q in (-.040, .040)]
+    n = 20; rr = (0, .15, .28, .39, .478); P = Part([V(bx_, by, .492)] + [V(bx_ + q * math.cos(2 * math.pi * i / n), by + q * math.sin(2 * math.pi * i / n), .492 - .022 * (q / .478) ** 2 + .016 * nz((q * 6 * math.cos(i * 6.283 / n), q * 6 * math.sin(i * 6.283 / n), 2), 1.6)) for q in rr[1:] for i in range(n)]); P.f = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [[1 + k * n + i, 1 + (k + 1) * n + i, 1 + (k + 1) * n + (i + 1) % n, 1 + k * n + (i + 1) % n] for k in range(3) for i in range(n)]; P.uv = [[(P.v[i].x, P.v[i].y) for i in f] for f in P.f]; q = to(P, 'ash', 'window', 1, ang=90).tint(.42, .40, .40, a=.1); put(q.shade(lambda p: (lambda g: (1 + 3.2 * g, 1 + .7 * g, 1 - .4 * g))(clamp(1 - math.hypot(p.x - bx_, p.y - by) / .34 + .5 * nz(p, 9)))))
+    for i in range(22): a, d = r.uniform(0, 360), .44 * r.random() ** .6; g = d < .30 and i % 3 == 0; q = rock(r.uniform(.06, .11), r.uniform(.05, .08), r.uniform(.045, .07), f'bc{i}', 26, 6, .1, reg='char', k=.8, tint=.75); q = q.tint(2.6, .75, .22) if g else q; put(q.rot('Z', a).mv(*at(d, a, .470)))
+    for i, (a, d0, d1, z0, z1, rd) in enumerate(((10, .34, -.05, .50, .73, .046), (130, .33, -.04, .50, .74, .042), (250, .34, -.05, .50, .72, .048), (70, .36, -.10, .53, .66, .036))): put(roundlog(at(d0, a, z0), at(d1, a + 14, z1), rd, 'char', f'bl{i}', 14, .16, caps=(True, True), end='char', wob=.09, taper=.85).tint(.62, .60, .60), 'HutStone')
 def campfire():
-    C[0] = 'Yard'; bx_, by = L.BOWL; at = lambda r, a, z=0: K.pol(r, a, z, (bx_, by)); R = rnd('cf')
-    for i in range(9): put(rock(.40, .25, .38, f'fb{i}', 30, 8, .06, ld=.9).mv(0, 0, 0).rot('Z', 90).mv(.42, 0, -.02).rot('Z', i * 40 + R.uniform(-3, 3)).mv(bx_, by))
-    I(lathe([(.16, .24), (.36, .31), (.50, .44), (.545, .56), (.56, .60), (.53, .612), (.50, .55), (.34, .42), (0, .38)], 13.0).mv(bx_, by), 1, .9, ang=50)
-    for i, a in enumerate((10, 130, 250)): put(roundlog(at(.34, a, .47), at(-.04, a + 14, .72), .045, 'char', f'bl{i}', 7, .3, caps=(True, True), end='char').tint(.62), 'HutStone')
-    E(lathe([(.33, .440), (.16, .475), (0, .49)], 10, .06).mv(bx_, by), (.95, .24, .05), 1, .1)
+    C[0] = 'Yard'; bx_, by = L.BOWL; at = lambda r, a, z=0: K.pol(r, a, z, (bx_, by)); R = rnd('cf'); [R.uniform(-3, 3) for _ in range(9)]; firebowl(bx_, by, at)
     for k in range(3):
         a = 143.5 + k * 36.5
         for j, (rr, w) in enumerate(((1.87, .19), (2.08, .20))): H([at(rr, a - 16.8 + 33.6 * i / 3, .435) for i in range(4)], w, .055, f'cb{k}{j}', worn=1.4, tint=.95, wane=(.008, .02))

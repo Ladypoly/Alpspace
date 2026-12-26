@@ -51,102 +51,98 @@
  },
  "gearMounts": [
   {
-   "name": "board0",
-   "position": [8.877, 1.08, -6.515],
+   "name": "gear0",
+   "position": [8.72, 1.12, -2.235],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.56,
-   "label": {
-    "position": [8.655, 0.2, -6.515],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "board1",
-   "position": [8.877, 1.08, -5.955],
+   "name": "gear1",
+   "position": [8.72, 1.12, -2.625],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.56,
-   "label": {
-    "position": [8.655, 0.2, -5.955],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "board2",
-   "position": [8.877, 1.08, -5.395],
+   "name": "gear2",
+   "position": [8.72, 1.12, -3.015],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.56,
-   "label": {
-    "position": [8.655, 0.2, -5.395],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "board3",
-   "position": [8.877, 1.08, -4.835],
+   "name": "gear3",
+   "position": [8.72, 1.12, -3.405],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.56,
-   "label": {
-    "position": [8.655, 0.2, -4.835],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "skis0",
-   "position": [8.877, 1.16, -4.005],
+   "name": "gear4",
+   "position": [8.72, 1.12, -3.795],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.54,
-   "label": {
-    "position": [8.655, 0.2, -4.005],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "skis1",
-   "position": [8.877, 1.16, -3.465],
+   "name": "gear5",
+   "position": [8.72, 1.12, -4.185],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.54,
-   "label": {
-    "position": [8.655, 0.2, -3.465],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "skis2",
-   "position": [8.877, 1.16, -2.925],
+   "name": "gear6",
+   "position": [8.72, 1.12, -4.715],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.54,
-   "label": {
-    "position": [8.655, 0.2, -2.925],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
   },
   {
-   "name": "skis3",
-   "position": [8.877, 1.16, -2.385],
+   "name": "gear7",
+   "position": [8.72, 1.12, -5.105],
    "forward": [-1.0, 0.0, 0.0],
-   "spacing": 0.54,
-   "label": {
-    "position": [8.655, 0.2, -2.385],
-    "forward": [-1.0, 0.0, 0.0],
-    "width": 0.42,
-    "height": 0.13
-   }
+   "spacing": 0.39
+  },
+  {
+   "name": "gear8",
+   "position": [8.72, 1.12, -5.495],
+   "forward": [-1.0, 0.0, 0.0],
+   "spacing": 0.39
+  },
+  {
+   "name": "gear9",
+   "position": [8.72, 1.12, -5.885],
+   "forward": [-1.0, 0.0, 0.0],
+   "spacing": 0.39
+  },
+  {
+   "name": "gear10",
+   "position": [8.72, 1.12, -6.275],
+   "forward": [-1.0, 0.0, 0.0],
+   "spacing": 0.39
+  },
+  {
+   "name": "gear11",
+   "position": [8.72, 1.12, -6.665],
+   "forward": [-1.0, 0.0, 0.0],
+   "spacing": 0.39
   }
  ],
+ "gearShow": {
+  "position": [7.35, 0.0, -2.35],
+  "forward": [-0.399, 0.0, -0.917],
+  "header": {
+   "position": [7.316, 2.34, -2.428],
+   "forward": [-0.399, 0.0, -0.917],
+   "width": 1.18,
+   "height": 0.38
+  },
+  "paddleBoard": {
+   "position": [6.766, 1.02, -2.189],
+   "forward": [-0.399, 0.0, -0.917],
+   "radius": 0.13
+  },
+  "paddleSkis": {
+   "position": [7.866, 1.02, -2.667],
+   "forward": [-0.399, 0.0, -0.917],
+   "radius": 0.13
+  }
+ },
  "fire": {
   "position": [-5.4, 0.55, -9.8],
   "radius": 0.55
@@ -574,8 +570,8 @@
    "name": "back_bar"
   },
   {
-   "c": [8.9, 1.15, -4.45],
-   "s": [0.2, 2.3, 5.0],
+   "c": [8.79, 1.15, -4.45],
+   "s": [0.42, 2.3, 5.1],
    "rotY": 0,
    "name": "rack"
   },
@@ -590,6 +586,30 @@
    "s": [0.8, 0.95, 0.8],
    "rotY": 0,
    "name": "barrel_table"
+  },
+  {
+   "c": [6.8, 1.31, -2.111],
+   "s": [0.13, 2.62, 0.13],
+   "rotY": 23.5,
+   "name": "show_post"
+  },
+  {
+   "c": [7.9, 1.31, -2.589],
+   "s": [0.13, 2.62, 0.13],
+   "rotY": 23.5,
+   "name": "show_post"
+  },
+  {
+   "c": [7.35, 0.08, -2.35],
+   "s": [0.55, 0.16, 0.55],
+   "rotY": 0,
+   "name": "show_drum"
+  },
+  {
+   "c": [7.35, 0.08, -2.35],
+   "s": [0.55, 0.16, 0.55],
+   "rotY": 45,
+   "name": "show_drum"
   },
   {
    "c": [-7.85, 1.5, 8.6],

@@ -68,6 +68,18 @@ City's asleep under ten floors of snow!
 **Title:** Down to the Lake
 **Style:** euphoric organic house meets indie folk, 118 BPM, D major, fingerpicked acoustic guitar, airy pads, warm sub bass, hand claps, bright whistle melody, soft wordless choir, wide open mountain sky, melting snow and birdsong, starts high and cold with sparse bells, grows warmer and fuller with every section, carefree, instrumental
 
+## 10. Midnight Fair: `midnight-fair.mp3`
+**Title:** Last Ride of the Night
+**Style:** dark carnival electro swing, 138 BPM, C minor, wheezing calliope and fairground organ, fat synth bass, stomping kick, brass stabs, music box break, playful and a little spooky, dizzy key change near the end, instrumental, starts at full speed
+
+## 11. Dragon's Rest: `dragons-rest.mp3`
+**Title:** Bones Under Snow
+**Style:** epic nordic folk metal meets trap drums, 144 BPM, E minor, huge taiko and frame drums, low throat singing, hardanger fiddle lead, distorted bass, wordless choir rising like northern lights, quiet heartbeat break in the middle, then the biggest drop, instrumental
+
+## 12. Moon Drop: `moon-drop.mp3`
+**Title:** One Sixth of Me
+**Style:** weightless future bass meets retro space disco, 124 BPM, B minor, warm analog arpeggios, vocoder pads, elastic slap bass, radio chatter without words, long floating breaks like huge jumps, each one landing on a heavy beat, wide and dreamy, instrumental
+
 ## 7. Hut, daytime: `hut-cocoa.mp3`
 **Title:** Marshmallow Weather
 **Style:** cozy lofi hip hop with alpine folk, 82 BPM, F major, soft zither, warm upright bass, brushed drums, gentle accordion, muted electric piano, fireplace crackle, tape warmth, relaxed and smiling, instrumental, seamless loop

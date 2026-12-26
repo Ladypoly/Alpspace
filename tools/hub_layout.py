@@ -75,8 +75,9 @@ def solids():
     s += arc_boxes(FIRE, SOFA['r0'], SOFA['r1'], SOFA['a0'], SOFA['a1'], 7, 0, .46, 'sofa_seat') + arc_boxes(FIRE, SOFA['r1'] - .28, SOFA['r1'], SOFA['a0'], SOFA['a1'], 7, .46, .92, 'sofa_back')
     s += [box(*TABLE, 2.4, 1.0, 0, TABLE_H, a, 'map_table') for a in (0, 90)] + [box(*TABLE, 2.3, 1.0, 0, TABLE_H, a, 'map_table') for a in (45, 135)]
     s += [box(6.0, -11.1, .7, 5.0, 0, .95, 0, 'bar'), box(7.35, -13.35, 2.0, .5, 0, .95, 0, 'bar_return') , box(8.72, -11.1, .5, 5.0, 0, 2.3, 0, 'back_bar')]
-    s += [box(8.9, -4.45, .2, 5.0, 0, 2.3, 0, 'rack'), box(0, -14.35, 2.0, .35, .95, 2.3, 0, 'trophies')]
+    s += [box(8.79, -4.45, .42, 5.1, 0, 2.3, 0, 'rack'), box(0, -14.35, 2.0, .35, .95, 2.3, 0, 'trophies')]
     s += [box(-6.9, -3.9, .8, .8, 0, .95, 0, 'barrel_table')]
+    t = -math.degrees(math.atan2(SHOW_R[1], SHOW_R[0])); s += [box(show(r, 0)[0], show(r, 0)[2], .13, .13, 0, 2.62, t, 'show_post') for r in (-SHOW_POST, SHOW_POST)] + [box(*SHOW, .55, .55, 0, .16, a, 'show_drum') for a in (0, 45)]
     for k, x in GATES.items():
         o = {'gateRace': 1.85, 'gateTricks': 1.85, 'gateFreeride': 2.0}[k]
         s += [box(x + sg * o, GATE_Z, .6, .7, 0, 3.0, 0, k + '_leg') for sg in (-1, 1)]
@@ -98,9 +99,17 @@ def solids():
         s.append(box(*m, .12, L, y - .8, y + 1.15, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])), 'rim_fence'))
     return s
 
-# riding gear on the rack: (name, height of centre, z, width, length, spacing); four boards, then four ski pairs
-GEAR_X = 8.877      # their backs touch the padded rails, their tails stand on the ledge
-GEAR = [(f'board{i}', 1.08, round(-6.515 + .56 * i, 3), .30, 1.62, .56) for i in range(4)] + [(f'skis{i}', 1.16, round(-4.005 + .54 * i, 3), .32, 1.75, .54) for i in range(4)]
+# riding gear on the rack: (name, height of centre, z, width, length, spacing). Twelve designs, each turns on its own upright rod between ledge and shelf
+RACK_Z = (-6.93, -4.45, -1.97); LEDGE = .12      # posts of the rack; top of the ledge
+GEAR_X = 8.72
+GEAR = [(f'gear{k}', 1.12, round((-2.235 if k < 6 else -4.715) - .39 * (k % 6), 3), .32, 1.78, .39) for k in range(12)]
+PIC_X = (-8.03, -5.50); PIC_LAMP = (-14.36, 2.56)      # picture lamps on the back wall: x, then depth and height
+RACK_LAMPS = (-5.69, -4.45, -3.21)      # along the rack
+def RACK_LAMP(z): return (7.97, z, 2.64)      # middle of a shade's mouth (x, z, height)
+# show frame left of the rack: like a small carved lift gate, a board turns between its posts
+SHOW = (7.35, -2.35); SHOW_F = (-.40 / math.hypot(.40, .92), -.92 / math.hypot(.40, .92)); SHOW_R = (-SHOW_F[1], SHOW_F[0])      # centre, front, and to the right for one who stands before it (x, z)
+SHOW_POST, SHOW_HEAD, SHOW_PAD = .60, (1.18, .38, 2.34, .085), (1.02, .085)      # posts out from the centre; slate field: width, height, height of its middle, in front of the centre; paddles: height, in front
+def show(r, y, f=0): return (SHOW[0] + SHOW_R[0] * r + SHOW_F[0] * f, y, SHOW[1] + SHOW_R[1] * r + SHOW_F[1] * f)
 
 # the winners' podium on the terrace, its front to the hut's door side (-x). Steps: (place, sideways, width, height), sideways along -z
 PODIUM = (8.05, 5.0); POD_D = .94
@@ -125,7 +134,9 @@ def layout():
         'trophyShelf': dict(position=V(0, 1.12, -14.36), forward=FW, width=1.9, height=1.3, depth=.32),
         'rackSnowboard': dict(position=V(8.62, 1.15, -5.6), forward=LT, width=2.4, height=2.0),
         'rackSkis': dict(position=V(8.62, 1.15, -3.1), forward=LT, width=2.0, height=2.0),
-        'gearMounts': [dict(name=n, position=V(GEAR_X, y, z), forward=LT, spacing=s, label=dict(position=V(8.655, .2, z), forward=LT, width=.42, height=.13)) for n, y, z, w, l, s in GEAR],
+        'gearMounts': [dict(name=n, position=V(GEAR_X, y, z), forward=LT, spacing=s) for n, y, z, w, l, s in GEAR],
+        'gearShow': dict(position=V(SHOW[0], 0, SHOW[1]), forward=V(SHOW_F[0], 0, SHOW_F[1]), header=dict(position=V(*show(0, SHOW_HEAD[2], SHOW_HEAD[3])), forward=V(SHOW_F[0], 0, SHOW_F[1]), width=SHOW_HEAD[0], height=SHOW_HEAD[1]),
+                         **{n: dict(position=V(*show(sg * SHOW_POST, *SHOW_PAD)), forward=V(SHOW_F[0], 0, SHOW_F[1]), radius=.13) for n, sg in (('paddleBoard', -1), ('paddleSkis', 1))}),
         'fire': dict(position=V(FIRE[0], .55, FIRE[1]), radius=.55),
         'fireBowl': dict(position=V(BOWL[0], .62, BOWL[1]), radius=.38),
         'chimneyTop': dict(position=V(FIRE[0], 9.6, FIRE[1])),

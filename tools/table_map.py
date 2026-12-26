@@ -232,7 +232,7 @@ for there, m in enumerate(RUNS, 3):
     if m.name == "Moon":  # the glass hut at the start and the rocket at the end
         x, z1 = (float(v) for v in m.line[0][[0, 2]])
         for y0, y1, r0, r1 in ((-4, 14, 34, 31), (14, 26, 31, 20), (26, 32, 20, 5)):
-            thing(m, there, x, z1 - 22, 0, *cone(0, 0, y0, y1, r0, r1, 10), "glass", drop=.2)
+            thing(m, there, x, z1 - 46, 0, *cone(0, 0, y0, y1, r0, r1, 10), "glass", drop=.2)
         thing(m, there, 88, 1600, 0, *cone(0, 0, -2, 42, 8, 8), "roof", drop=.2)
         thing(m, there, 88, 1600, 0, *cone(0, 0, 42, 60, 8, 1), "red", drop=.2)
         for a in range(3):
@@ -325,4 +325,4 @@ font = lambda s: ImageFont.truetype(str(ROOT / "Assets/ThirdParty/Anton/Anton.tt
 for i, n in enumerate(NAMES):
     d.text((w / 2, h * i + 73), n, font=font(102), fill=(255, 236, 190), anchor="mm")
     d.text((w / 2, h * i + 159), f"MOUNTAIN  {i + 1} / {len(NAMES)}", font=font(33), fill=(255, 176, 64), anchor="mm")
-name.save(OUT / "TableName.png")
+name.resize((1024, 2048), Image.LANCZOS).save(OUT / "TableName.png")  # only powers of two are compressed

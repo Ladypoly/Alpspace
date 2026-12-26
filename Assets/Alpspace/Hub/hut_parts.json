@@ -26,17 +26,62 @@
   "HutYard_Stone": "HutStoneOut",
   "HutYard_Timber": "HutTimberOut",
   "HutYard_Sway": "HutCloth",
+  "HutYard_Props_Far": "HutPropsOut",
+  "HutYard_Boards_Far": "HutBoardsOut",
+  "HutYard_Timber_Far": "HutTimberOut",
+  "HutYard_Snow_Far": "HutSnow",
   "HutToyMedalGold": "HutStoneToy",
   "HutToyMedalSilver": "HutStoneToy",
   "HutToyMedalBronze": "HutStoneToy",
   "HutToySnowball": "HutPropsToyOut",
-  "HutToyLog": "HutTimberToyOut"
+  "HutToyLog": "HutTimberToyOut",
+  "HutFineBack_Stone": "HutStone",
+  "HutFineBar_Boards": "HutBoards",
+  "HutFineBar_Props": "HutProps",
+  "HutFineBar_Soft": "HutSoft",
+  "HutFineBar_Stone": "HutStone",
+  "HutFineCorner_Fur": "HutFur",
+  "HutFineCorner_Boards": "HutBoards",
+  "HutFineCorner_Props": "HutProps",
+  "HutFineCorner_Soft": "HutSoft",
+  "HutFineCorner_Stone": "HutStone",
+  "HutFineFront_Fur": "HutFur",
+  "HutFineFront_Props": "HutProps",
+  "HutFineFront_Soft": "HutSoft",
+  "HutFineFront_Stone": "HutStone",
+  "HutFineNook_Fur": "HutFur",
+  "HutFineNook_Boards": "HutBoards",
+  "HutFineNook_Stone": "HutStone",
+  "HutFineRest_Boards": "HutBoards",
+  "HutFineRest_Soft": "HutSoft",
+  "HutFineRest_Stone": "HutStone",
+  "HutFineRest_Timber": "HutTimber",
+  "HutFineRight_Fur": "HutFur",
+  "HutFineRight_Boards": "HutBoards",
+  "HutFineRight_Soft": "HutSoft",
+  "HutFineRight_Stone": "HutStone",
+  "HutFineYard_Stone": "HutStone",
+  "HutFineBack_Stone_Far": "HutStone",
+  "HutFineBar_Boards_Far": "HutBoards",
+  "HutFineBar_Soft_Far": "HutSoft",
+  "HutFineBar_Stone_Far": "HutStone",
+  "HutFineCorner_Boards_Far": "HutBoards",
+  "HutFineCorner_Soft_Far": "HutSoft",
+  "HutFineCorner_Stone_Far": "HutStone",
+  "HutFineFront_Soft_Far": "HutSoft",
+  "HutFineFront_Stone_Far": "HutStone",
+  "HutFineNook_Boards_Far": "HutBoards",
+  "HutFineNook_Stone_Far": "HutStone",
+  "HutFineRight_Boards_Far": "HutBoards",
+  "HutFineRight_Soft_Far": "HutSoft",
+  "HutFineRight_Stone_Far": "HutStone",
+  "HutFineYard_Stone_Far": "HutStone"
  },
  "toys": [
   {
    "name": "HutToyMedalGold",
    "material": "HutStoneToy",
-   "cullDistance": 8,
+   "cullDistance": 14,
    "places": [
     {
      "position": [-0.32, 1.455, -14.385],
@@ -47,7 +92,7 @@
   {
    "name": "HutToyMedalSilver",
    "material": "HutStoneToy",
-   "cullDistance": 8,
+   "cullDistance": 14,
    "places": [
     {
      "position": [0.0, 1.455, -14.385],
@@ -58,7 +103,7 @@
   {
    "name": "HutToyMedalBronze",
    "material": "HutStoneToy",
-   "cullDistance": 8,
+   "cullDistance": 14,
    "places": [
     {
      "position": [0.32, 1.455, -14.385],
@@ -69,7 +114,7 @@
   {
    "name": "HutToySnowball",
    "material": "HutPropsToyOut",
-   "cullDistance": 8,
+   "cullDistance": 14,
    "places": [
     {
      "position": [3.0, 0.592, 5.0],
@@ -92,7 +137,7 @@
   {
    "name": "HutToyLog",
    "material": "HutTimberToyOut",
-   "cullDistance": 8,
+   "cullDistance": 14,
    "places": [
     {
      "position": [-6.8435, 0.062, 4.544],

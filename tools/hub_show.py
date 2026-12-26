@@ -1,5 +1,5 @@
 """Pictures of the hut corner shaded the way AlpHut.shader does it: colour sheet x tint x detail x lightmap, plus the box corrected room
-reflection. blender -b --factory-startup --python tools/hub_show.py -- [do=bake,cube,view] [res=2048] [spp=128] [views=a,b] [w=1280] [out=name]"""
+reflection. blender -b --factory-startup --python tools/hub_show.py -- [do=bake,cube,view] [res=2048] [spp=128] [views=a,b] [w=1280] [out=name] [tag=lm_] [lights=file]"""
 import bpy, sys, os, math, json, subprocess, time
 import numpy as np
 from mathutils import Vector, Matrix
@@ -7,7 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hub_layout as L, hub_sheets as SH
 A = dict(a.split('=') for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a) if '--' in sys.argv else {}
 DO = A.get('do', 'bake,cube,view').split(','); RES = int(A.get('res', 2048)); SPP = int(A.get('spp', 128)); W = int(A.get('w', 1280)); D = os.path.join(L.WORK, 'corner'); LM = os.path.join(D, 'lm'); os.makedirs(LM, exist_ok=True)
-HUB = os.path.join(L.WORK, 'deliver', 'Assets', 'Alpspace', 'Hub'); TX = os.path.join(HUB, 'Textures'); J = json.load(open(os.path.join(HUB, 'hub_lights.json')))
+UNI = 'unity' in A      # unity=1: the light and the pictures the game has now
+HUB = os.path.join(L.ROOT, 'Assets', 'Alpspace', 'Hub') if UNI else os.path.join(L.WORK, 'deliver', 'Assets', 'Alpspace', 'Hub'); TX = os.path.join(HUB, 'Textures'); J = json.load(open(A.get('lights') or os.path.join(HUB, 'hub_lights.json')))
 UB = lambda p: Vector((p[0], p[2], p[1])); CUBE_P = Vector((-3.2, -8.1, 1.7)); BMIN, BMAX = Vector((-9.0, -14.6, 0)), Vector((9.0, -1.5, 5.6))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(D, A.get('blend', 'hut.blend'))); sc = bpy.context.scene
 free = int(subprocess.run(['nvidia-smi', '--query-gpu=memory.free', '--format=csv,noheader,nounits'], capture_output=True, text=True).stdout.split()[0])
@@ -17,8 +18,9 @@ print('device', c.device, 'free MB', free)
 CELL = {}
 FX_SRC = next((o for o in sc.objects if o.name.endswith('_Fx')), None)
 if FX_SRC: FX_SRC.hide_render = True
-for cell in ('Corner', 'Room', 'Yard', 'Skin', 'All', 'Toy'):
-    obs = [o for o in sc.objects if o.type == 'MESH' and o.get('space') == cell and o != FX_SRC]
+for o in sc.objects: o.hide_render = o.hide_render or o.name.endswith('_Far')      # the coarse copies of hub_fine.py
+for cell in ('Corner', 'Room', 'Fine', 'Yard', 'Skin', 'All', 'Toy'):
+    obs = [o for o in sc.objects if o.type == 'MESH' and o.get('space') == cell and o != FX_SRC and not o.name.endswith('_Far')]
     if not obs: continue
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]
     if len(obs) > 1: bpy.ops.object.join()
@@ -100,7 +102,7 @@ def do_bake():
             if ty == 'DIFFUSE': b.use_pass_direct = b.use_pass_indirect = True; b.use_pass_color = False
             else: b.normal_space = 'OBJECT'
             bpy.ops.object.bake(type=ty); i.update()
-        a = px(ims[0]); print(cell, 'light mean', a[..., :3].mean((0, 1)).round(3), 'p50 %.3f p90 %.3f p99 %.3f' % tuple(np.percentile(a[..., 1], (50, 90, 99))), '%.0fs' % (time.time() - t0), flush=True); denoise(ims[0], ims[1], 'lm_' + cell); [bpy.data.images.remove(i) for i in ims]
+        a = px(ims[0]); print(cell, 'light mean', a[..., :3].mean((0, 1)).round(3), 'p50 %.3f p90 %.3f p99 %.3f' % tuple(np.percentile(a[..., 1], (50, 90, 99))), '%.0fs' % (time.time() - t0), flush=True); denoise(ims[0], ims[1], A.get('tag', 'lm_') + cell); [bpy.data.images.remove(i) for i in ims]
     z = next((o for o in sc.objects if o.name.startswith('Terrain_00')), None)
     if z and 'Yard' in A.get('cells', 'Yard').split(','):      # the slope's first piece with the same light, for the seam only
         i = bpy.data.images.new('slope0', 2048, 2048, float_buffer=True, alpha=False); i.colorspace_settings.name = 'Non-Color'; n = z.data.materials[0].node_tree.nodes['BAKE']; n.image = i; z.data.materials[0].node_tree.nodes.active = n; bpy.ops.object.select_all(action='DESELECT'); z.select_set(True); bpy.context.view_layer.objects.active = z; z.data.uv_layers.active = z.data.uv_layers['Light']; c.samples = SPP; b.use_pass_direct = b.use_pass_indirect = True; b.use_pass_color = False; bpy.ops.object.bake(type='DIFFUSE'); denoise(i, None, 'lm_Slope')
@@ -125,7 +127,7 @@ def mats_view(reflect=True):
             alb, sm, me, al = surface(t, nm.replace('Out', '').replace('Toy', ''))
             if cell == 'Toy': z = t.split(t.n('ShaderNodeNewGeometry').outputs['Normal'])[2]; li = t.sc((.85, .85, .92) if nm.endswith('Out') else (.46, .36, .29), t.m('ADD', .65, t.m('MULTIPLY', z, .35)))
             elif cell in ('All', 'Skin'): li = (.34, .28, .22)
-            else: i = bpy.data.images.load(os.path.join(LM, f'lm_{cell}.exr'), check_existing=True); i.colorspace_settings.name = 'Non-Color'; li, _ = t.tex(i, 'lm', 1, True)
+            else: i = bpy.data.images.load(os.path.join(HUB, 'Light', {'Yard': 'HutOutside'}.get(cell, 'Hut' + cell) + '_final.hdr') if UNI else os.path.join(LM, f'lm_{cell}.exr'), check_existing=True); i.colorspace_settings.name = 'Non-Color'; li, _ = t.tex(i, 'lm', 1, True)
             if nm == 'HutSnow': snow(t, alb, li, sm); continue
             df = t.v('MULTIPLY', alb, li)
             if reflect:
@@ -202,6 +204,10 @@ def flames(cam):
         t.t.links.new(em.outputs[0], ad.inputs[0]); t.t.links.new(tr.outputs[0], ad.inputs[1]); t.out(ad.outputs[0]); m2.materials.append(m); o = bpy.data.objects.new('fx', m2); sc.collection.objects.link(o); FL.append(o)
 # eye (Unity x, z, height), look-at, horizontal field of view
 VIEWS = {'k_juke': ((-8.05, -2.62, 1.28), (-8.45, -2.66, 1.12), 72), 'k_cocoa': ((5.45, -12.60, 1.30), (5.85, -12.72, 1.08), 72), 'k_stones': ((5.85, -6.55, 1.10), (5.60, -6.85, .82), 72), 'k_shelf': ((7.95, -10.6, 1.62), (8.6, -10.9, 1.52), 72), 'k_trough': ((3.55, 5.2, 1.0), (3.1, 5.5, .64), 72), 'prints': ((0, -2.0, 1.6), (.6, -4.2, 0), 80), 'back2': ((0, -8, 1.6), (0, -1.5, 3.4), 80),'curt': ((-7.4, -3.6, 1.6), (-9.0, -5.3, 1.5), 70), 'jars': ((8.0, -9.7, 1.5), (8.8, -9.7, 1.38), 74), 'mach': ((5.35, -12.5, 1.25), (5.95, -12.72, 1.08), 62), 'table40': ((-.75, -8.6, 1.10), (-.25, -7.9, .86), 66), 'camp': ((-5.35, 3.9, 1.45), (-6.9, 3.0, .55), 80), 'trough': ((2.4, 4.7, 1.15), (3.05, 5.35, .55), 72), 'bell': ((-2.0, 9.2, 1.6), (-3.05, 10.05, 1.55), 72), 'race': ((-6.2, 5.2, 1.65), (-6, 8.6, 1.95), 95), 'free': ((5.6, 5.0, 1.65), (6, 8.6, 2.2), 98), 'side': ((-15.5, -2.5, 1.2), (-9.4, -7.5, 2.4), 92), 'back': ((6.5, -20.5, 1.6), (0, -14.0, 2.6), 95), 'cable': ((9.0, 3.2, 1.65), (12.4, 2.2, 2.3), 95), 'snowm': ((-10.6, 6.0, 1.6), (-13, 7.4, .7), 75), 'door': ((.9, 3.3, 1.65), (-.4, -1.2, 1.7), 92), 'juke': ((-7.9, -2.66, 1.35), (-8.93, -2.66, 1.0), 70), 'curl': ((3.5, -6.15, 1.2), (3.45, -6.9, .85), 62), 'medal': ((0, -13.75, 1.5), (0, -14.4, 1.35), 72), 'A': ((0, -2.75, 1.7), (0, -8, 1.25), 97), 'B': ((2.3, -13.3, 1.7), (-1.9, -7.6, 1.35), 97), 'C': ((-3.2, -13.0, 1.7), (2.2, -7.4, 1.25), 97), 'D': ((0, 12.6, 1.7), (0, 6, 1.95), 97), 'bar': ((3.4, -9.6, 1.6), (7.6, -11.6, 1.25), 84), 'backbar': ((6.7, -10.6, 1.6), (8.7, -11.6, 1.45), 90), 'long': ((2.1, -5.0, 1.6), (5.2, -7.4, .8), 84), 'table': ((-1.9, -5.9, 1.65), (0, -7.6, .85), 74), 'right': ((3.6, -4.2, 1.6), (8.8, -6.2, 1.2), 92), 'nookv': ((-4.2, -5.2, 1.6), (-8.6, -3.0, .95), 88), 'front': ((-2.2, -6.0, 1.6), (-2.6, -1.6, .8), 92), 'boardsv': ((0, -10.6, 1.6), (0, -14.6, 1.7), 92), 'coats': ((6.6, -7.2, 1.6), (8.9, -7.8, 1.25), 78), 'yard1': ((-7.5, 7.6, 1.7), (3.5, 1.0, 1.7), 92), 'yard2': ((8.0, 6.2, 1.7), (-6.0, 2.2, 1.3), 92), 'gates': ((1.8, 1.6, 1.7), (0, 9.0, 1.9), 100), 'seam': ((-3.0, 14.0, 1.9), (2.5, 27, -1.6), 92), 'edge': ((1.5, 31.0, .6), (0, 16, .8), 80), 'map': ((8.0, -7.6, 1.9), (9, -7.76, 2.35), 72), 'over': ((13.5, 21.0, 9.5), (0, 1, 1.8), 72), 'stand': ((-2.9, -6.45, 1.65), (-7.35, -10.9, 1.06), 86), 'sit': ((-2.95, -8.3, 1.15), (-7.6, -10.5, 1.02), 84), 'sofa': ((-7.35, -7.75, 1.15), (-6.0, -12.6, 1.05), 88), 'close_hearth': ((-4.42, -8.92, .86), (-4.78, -9.22, .60), 62), 'close_sofa': ((-7.36, -10.93, .96), (-7.74, -11.10, .70), 66), 'hide': ((-3.9, -10.4, 1.2), (-3.3, -11.4, 0), 65), 'up': ((-3.0, -7.6, 1.65), (-6.6, -12.2, 3.6), 88), 'top': ((-3.4, -6.4, 5.0), (-6.4, -10.4, .4), 80), 'window': ((-6.4, -10.2, 1.55), (-9.0, -11.5, 1.45), 70), 'floor': ((-3.4, -8.3, 1.15), (-3.9, -9.6, 0), 75)}
+if 'file' in A:      # name x y z  x y z [angle], Unity hut-local metres: from where to where
+    VIEWS = {}
+    for l in open(os.path.join(L.ROOT, A['file'])): q = l.split(); q and VIEWS.setdefault(q[0], (UB([float(k) for k in q[1:4]]), UB([float(k) for k in q[4:7]]), float(q[7]) if len(q) > 7 else 72))
+    if A.get('views', 'all') == 'all': A['views'] = ','.join(VIEWS)
 def do_view():
     mats_view(); backdrop(); g = ground(); gt = T(g.data.materials[0]); snow(gt, (1, 1, 1), (.80, .72, .72), None); c.max_bounces = 0; c.transparent_max_bounces = 32; c.samples = int(A.get('aa', 48)); sc.view_settings.view_transform = 'Standard'; r = sc.render; r.resolution_x = W; r.resolution_y = W * 9 // 16; r.resolution_percentage = 100; r.image_settings.file_format = 'PNG'; r.image_settings.color_depth = '8'; cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_start = .05
     for n in A.get('views', 'stand,sit,close_hearth,close_sofa').split(','):

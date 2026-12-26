@@ -6,14 +6,14 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // bash tools/hutplay.sh, then script run output/HutPlayAll.cs RideBuild.HutPlay
 public static partial class RideBuild {
     const string HP = "Assets/Alpspace/HutPlay/";
-    static readonly string[] HutSounds = { "HutKnock", "HutSlide", "HutBell", "HutGong", "HutFlare", "HutSizzleLoop", "HutToast", "HutMunch", "HutPour", "HutPlop", "HutSip", "HutCheer" };
+    static readonly string[] HutSounds = { "HutKnock", "HutSlide", "HutBell", "HutGong", "HutFlare", "HutSizzleLoop", "HutToast", "HutMunch", "HutPour", "HutPlop", "HutSip", "HutCheer", "HutCuckoo", "HutGlobe" };
     static Dictionary<string, (Mesh mesh, Matrix4x4 at)> shapes; static JObject play; static Material inside, outdoors, burns;
 
     static void PlayImport() {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); AlpBuild.Tex(HP + "HutPlay.png", 512, true, true, TextureWrapMode.Clamp, 6); AlpBuild.Tex(HP + "PlayFlames.png", 256, true, true, TextureWrapMode.Clamp, 6); AlpBuild.Model(HP + "HutPlay.fbx", false);
         { var from = "Assets/Alpspace/Hub/Light/HutRoomCube.exr"; var to = HP + "PlayCube.exr"; if (!File.Exists(to)) AssetDatabase.CopyAsset(from, to); else { File.Copy(from, to, true); AssetDatabase.ImportAsset(to); } var c = (TextureImporter)AssetImporter.GetAtPath(to); if (c.maxTextureSize != 64) { c.maxTextureSize = 64; c.SaveAndReimport(); } } // the room as brass and glaze mirror it, small
         foreach (var n in HutSounds) {
-            var a = (AudioImporter)AssetImporter.GetAtPath(Au + n + ".wav"); var s = a.defaultSampleSettings; bool big = n.EndsWith("Loop") || n == "HutCheer" || n == "HutBell" || n == "HutGong" || n == "HutSlide";
+            var a = (AudioImporter)AssetImporter.GetAtPath(Au + n + ".wav"); var s = a.defaultSampleSettings; bool big = n.EndsWith("Loop") || n == "HutCheer" || n == "HutBell" || n == "HutGong" || n == "HutCuckoo" || n == "HutGlobe" || n == "HutSlide";
             a.forceToMono = true; s.loadType = big ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad; s.compressionFormat = big ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM; s.quality = .5f; s.preloadAudioData = true; a.defaultSampleSettings = s; a.SaveAndReimport();
         }
     }
@@ -104,7 +104,7 @@ public static partial class RideBuild {
         }));
     }
     static void ToyGraph(G g) {
-        g.Hear("Bell:hit", v => { Again(g, g.V("Bell")); Sound(g, g.V("BellOut"), g.V("BellC"), 1f); }); g.Hear("Gong:hit", v => { Again(g, g.V("Gong")); Sound(g, g.V("GongOut"), g.V("GongC"), 1f); }); g.Hear("Log:hit", v => { Again(g, g.V("Flare")); Sound(g, g.V("FireOut"), g.V("FlareC"), 1f); });
+        g.Hear("Bell:hit", v => { Again(g, g.V("Bell")); Sound(g, g.V("BellOut"), g.V("BellC"), 1f); }); g.Hear("Gong:hit", v => { Again(g, g.V("Gong")); Sound(g, g.V("GongOut"), g.V("GongC"), 1f); }); g.Hear("Cuckoo:hit", v => { foreach (var n in new[] { "Cuckoo", "Shutter" }) Again(g, g.V(n)); Sound(g, g.V("CuckooOut"), g.V("CuckooC"), 1f); }); g.Hear("Globe:hit", v => { Again(g, g.V("Globe")); Sound(g, g.V("GlobeOut"), g.V("GlobeC"), 1f); }); g.Hear("Log:hit", v => { Again(g, g.V("Flare")); Sound(g, g.V("FireOut"), g.V("FlareC"), 1f); });
         g.Hear("Podium:cheer", v => { Active(g, g.V("Confetti"), v > .5f); g.If(v > .5f, () => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { StrT, FloT }, new X((object)"_AlpCheer"), Now(g)); Sound(g, g.V("PodiumOut"), g.V("CheerC"), 1f); }); });
     }
     static void Held(G g) { // both events only come to whoever holds it
@@ -161,7 +161,6 @@ public static partial class RideBuild {
 
         // the old look of the hut's corner goes: one big invisible box that switched the music, words hanging in the air
         foreach (var n in new[] { "AL_Radio", "AL_RadioText" }) foreach (var t in s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name == n).ToArray()) UnityEngine.Object.DestroyImmediate(t.gameObject);
-        { var m = (JArray)hubj["gearMounts"]; foreach (var t in s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).Where(t => t.name.Length == 8 && t.name.StartsWith("AL_Gear"))) { var q = m[t.name[7] - '0']; t.localPosition = P(q["position"]); } } // where the rails really are
 
         // ---- jukebox ----
         { var j = G(root, "Jukebox", Vector3.zero); var up = Point("desk"); var turn = Quaternion.FromToRotation(Vector3.up, up); var links = new List<(string, object)>();
@@ -192,6 +191,20 @@ public static partial class RideBuild {
           var cards = new List<(Vector3, float, float, float, float, float, int)> { (new Vector3(0, .5f, 0), 3.0f, 3.0f, .5f, .3f, .5f, 0) }; for (int i = 0; i < 4; i++) cards.Add((new Vector3(R1(-.16f, .16f), -.14f, R1(-.16f, .16f)), .52f, R1(.95f, 1.25f), 0, i / 4f, 1, i)); for (int i = 0; i < 16; i++) cards.Add((new Vector3(R1(-.35f, .35f), R1(.3f, 1.3f), R1(-.35f, .35f)), .014f, .022f, .25f, i / 16f, 1, 0));
           var flare = G(toys, "Flare", fire); var ff = Fx(flare, "Cards", Cards("Flare", new Bounds(new Vector3(0, .8f, 0), new Vector3(3, 4, 3)), cards.ToArray()), new Vector3(0, -60, 0)); var way = new AnimationCurve(new Keyframe(0, 0), new Keyframe(1.7f, -60)); AnimationUtility.SetKeyLeftTangentMode(way, 1, AnimationUtility.TangentMode.Constant); AnimationUtility.SetKeyRightTangentMode(way, 0, AnimationUtility.TangentMode.Constant); links.Add(("Flare", Moves(flare.gameObject, "Flare", ("Cards", "localPosition.y", way))));
           var stand = P(hubj["podium"][0]["position"]); stand.y = 0; var con = G(toys, "Confetti", stand); Dress(con.gameObject, Confetti(), paper); con.gameObject.SetActive(false); links.Add(("Confetti", con.gameObject));
+          // snow globe on the side table: it hops up, tips over and back, the snow whirls and settles on the little hut
+          { var at = At0("PlayGlobe"); var t = Press("Globe", at, new Vector3(0, .065f, 0), new Vector3(.15f, .16f, .15f)); var ball = Shape(t, "Ball", "PlayGlobe", inside, Vector3.zero); var clear = AlpBuild.Mat(HP, "HutGlobeGlass", "Alpspace/HutGlass"); clear.SetTexture("_Cube", AssetDatabase.LoadAssetAtPath<Cubemap>(HP + "PlayCube.exr")); clear.enableInstancing = true; EditorUtility.SetDirty(clear);
+            AnimationCurve C(params float[] k) { var c = new AnimationCurve(); for (int i = 0; i < k.Length; i += 2) c.AddKey(new Keyframe(k[i], k[i + 1], 0, 0)); return c; }
+            var curves = new List<(string, string, AnimationCurve)> { ("Ball", "localPosition.x", C(0, 0, 5.2f, 0)), ("Ball", "localPosition.y", C(0, 0, .18f, .07f, .75f, .07f, .98f, 0)), ("Ball", "localPosition.z", C(0, 0, 5.2f, 0)), ("Ball", "localEulerAngles.z", C(0, 0, .22f, 0, .34f, 38, .48f, -34, .62f, 22, .76f, -8, .9f, 0)) };
+            for (int i = 0; i < 2; i++) { var mid = At0("PlayFlakes") - at; var hold = G(ball, "Snow" + i, mid); var f = Shape(hold, "Fall", i == 0 ? "PlayFlakes" : "PlayFlakes2", inside, new Vector3(0, -.0135f, 0)); f.localScale = new Vector3(.94f, .03f, .94f); var road = "Ball/Snow" + i + "/Fall"; float end = i == 0 ? 4.4f : 5.2f, turn = i == 0 ? 330 : -330;
+              curves.AddRange(new[] { (road, "localPosition.x", C(0, 0, 5.2f, 0)), (road, "localPosition.z", C(0, 0, 5.2f, 0)), (road, "localPosition.y", C(0, -.0135f, .3f, -.0135f, .55f, 0, 1.4f, 0, end, -.0135f)), (road, "localScale.x", C(0, .94f, .3f, .94f, .55f, 1, 1.4f, 1, end, .94f)), (road, "localScale.z", C(0, .94f, .3f, .94f, .55f, 1, 1.4f, 1, end, .94f)), (road, "localScale.y", C(0, .03f, .3f, .03f, .55f, 1, 1.4f, 1, end, .03f)), (road, "localEulerAngles.y", C(0, 0, .3f, 0, end, turn)) }); }
+            Shape(ball, "Glass", "PlayGlobeGlass", clear, Vector3.zero); links.Add(("Globe", Moves(t.gameObject, "GlobeShake", curves.ToArray()))); links.Add(("GlobeOut", Voice(toys, "GlobeOut", at + Vector3.up * .08f, 9))); links.Add(("GlobeC", Clip("HutGlobe"))); AlpBuild.DetailIn(t.gameObject, new Vector3(0, .06f, 0), 12, t.GetComponentsInChildren<MeshRenderer>(true), null); }
+          // cuckoo clock: the pendulum always goes; a press opens the little door and the bird calls three times (the times of HutCuckoo.wav)
+          { var bird = At0("PlayCuckoo"); var at = P(play["points"]["clock"]); var t = Press("Cuckoo", at, new Vector3(0, .02f, .06f), new Vector3(.36f, .56f, .24f)); var h0 = G(t, "BirdAt", bird - at); Shape(h0, "Bird", "PlayCuckoo", inside, Vector3.zero); var h1 = G(t, "DoorAt", At0("PlayShutter") - at); Shape(h1, "Door", "PlayShutter", inside, Vector3.zero); var h2 = G(t, "PendulumAt", At0("PlayPendulum") - at); Shape(h2, "Pendulum", "PlayPendulum", inside, Vector3.zero);
+            AnimationCurve C(params float[] k) { var c = new AnimationCurve(); for (int i = 0; i < k.Length; i += 2) c.AddKey(new Keyframe(k[i], k[i + 1], 0, 0)); return c; }
+            links.Add(("Cuckoo", Moves(h0.gameObject, "CuckooBird", ("Bird", "localPosition.x", C(0, 0, 3.6f, 0)), ("Bird", "localPosition.y", C(0, 0, 3.6f, 0)), ("Bird", "localPosition.z", C(0, 0, .12f, 0, .32f, .058f, 3.05f, .058f, 3.32f, 0)), ("Bird", "localEulerAngles.x", C(0, 0, .33f, 0, .42f, 24, .60f, 6, .72f, 18, 1.05f, 0, 1.33f, 0, 1.42f, 24, 1.60f, 6, 1.72f, 18, 2.05f, 0, 2.33f, 0, 2.42f, 24, 2.60f, 6, 2.72f, 18, 3.0f, 0)))));
+            links.Add(("Shutter", Moves(h1.gameObject, "CuckooDoor", ("Door", "localEulerAngles.y", C(0, 0, .16f, -118, .24f, -108, 3.18f, -108, 3.45f, 0)))));
+            var tick = Moves(h2.gameObject, "ClockTick", ("Pendulum", "localEulerAngles.z", C(0, -9, .5f, 9, 1, -9))); tick.clip.wrapMode = WrapMode.Loop; EditorUtility.SetDirty(tick.clip); tick.wrapMode = WrapMode.Loop; tick.playAutomatically = true; tick.cullingType = AnimationCullingType.BasedOnRenderers;
+            links.Add(("CuckooOut", Voice(toys, "CuckooOut", at, 16))); links.Add(("CuckooC", Clip("HutCuckoo"))); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
           links.AddRange(new (string, object)[] { ("BellOut", Voice(toys, "BellOut", At0("PlayBell"), 45)), ("GongOut", Voice(toys, "GongOut", At0("PlayGong"), 45)), ("FireOut", Voice(toys, "FireOut", fire, 14)), ("PodiumOut", Voice(toys, "PodiumOut", stand + Vector3.up * 2, 40)), ("BellC", Clip("HutBell")), ("GongC", Clip("HutGong")), ("FlareC", Clip("HutFlare")), ("CheerC", Clip("HutCheer")) });
           Run(toys.gameObject, "Toys", ToyGraph, links.ToArray());
 
@@ -200,14 +213,14 @@ public static partial class RideBuild {
           foreach (var at in Piece("PlayStick")["places"]) { var id = "Stick" + k++; var (t, h) = Carried(root, "AL_" + id, at, .12f, q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.radius = .022f; c.height = .40f; c.excludeLayers = 1 << 20; /* sticks don't push each other */ q.localRotation = Quaternion.Euler(0, 0, -90); q.localPosition = new Vector3(.06f, 0, 0); }, BSGrabType.Cylinder, .014f);
               var knob = G(t, "Knob", new Vector3(.80f, 0, 0), 20).gameObject.AddComponent<SphereCollider>(); knob.radius = .02f; knob.excludeLayers = 1 << 20; Shape(t, "Look", "PlayStick", outdoors, Vector3.zero); var tip = G(t, "Tip", new Vector3(.832f, .002f, 0)); var l = new List<(string, object)> { ("Handle", h), ("Tip", tip) };
               for (int i = 0; i < 4; i++) { var m = Shape(tip, "Mallow" + i, "PlayMallow" + i, outdoors, Vector3.zero); m.gameObject.SetActive(i == 0); l.Add(("M" + i, m.gameObject)); } var b = Fx(tip, "Burn", burn, Vector3.zero); b.SetActive(false);
-              l.AddRange(new (string, object)[] { ("Burn", b), ("Fire", Hub + f0), ("Held", 0f), ("Heat", 0f), ("Away", 0f), ("Stage", 0f), ("Said", 0f), ("Out", Voice(tip, "Out", Vector3.zero, 9)), ("Sizzle", Voice(tip, "Sizzle", Vector3.zero, 6, 0, "HutSizzleLoop")), ("Toast", Clip("HutToast")), ("Flare", Clip("HutFlare")), ("Munch", Clip("HutMunch")) }); Run(t.gameObject, id, g => StickGraph(g, id), l.ToArray()); AlpBuild.Detail(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
+              l.AddRange(new (string, object)[] { ("Burn", b), ("Fire", Hub + f0), ("Held", 0f), ("Heat", 0f), ("Away", 0f), ("Stage", 0f), ("Said", 0f), ("Out", Voice(tip, "Out", Vector3.zero, 9)), ("Sizzle", Voice(tip, "Sizzle", Vector3.zero, 6, 0, "HutSizzleLoop")), ("Toast", Clip("HutToast")), ("Flare", Clip("HutFlare")), ("Munch", Clip("HutMunch")) }); Run(t.gameObject, id, g => StickGraph(g, id), l.ToArray()); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
 
           // ---- cocoa ----
           var steam = Cards("Steam", small, (new Vector3(0, .02f, 0), .05f, .08f, 1, .1f, .26f, 0), (new Vector3(.01f, .04f, .01f), .06f, .09f, 1, .45f, .22f, 0), (new Vector3(-.01f, .06f, 0), .07f, .10f, 1, .8f, .18f, 0)); var tap = Point("tap"); var stream = Shape(root, "Stream", "PlayPour", inside, tap + new Vector3(0, .094f, 0)); stream.gameObject.SetActive(false); k = 0;
           foreach (var at in Piece("PlayMug")["places"]) { var id = "Mug" + k++; var (t, h) = Carried(root, "AL_" + id, at, .25f, q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.radius = .045f; c.height = .094f; c.center = new Vector3(0, .047f, 0); }, BSGrabType.Cylinder, .045f);
               Shape(t, "Look", "PlayMug", inside, Vector3.zero); var co = Shape(t, "Cocoa", "PlayCocoa", inside, new Vector3(0, .074f, 0)); var fl = Shape(t, "Float", "PlayMallow0", inside, new Vector3(.010f, .080f, .004f)); fl.localRotation = Quaternion.Euler(12, 40, 80); var stm = Fx(t, "Steam", steam, new Vector3(0, .09f, 0)); foreach (var o in new[] { co.gameObject, fl.gameObject, stm }) o.SetActive(false);
               Run(t.gameObject, id, g => MugGraph(g, id), ("Handle", h), ("Me", t), ("Cocoa", co.gameObject), ("Float", fl.gameObject), ("Steam", stm), ("Stream", stream.gameObject), ("Tap", Hub + tap), ("Bowl", Hub + Point("mallows")), ("Held", 0f), ("Stage", 0f), ("Said", 0f), ("Wait", 0f), ("Pouring", 0f), ("Out", Voice(t, "Out", Vector3.zero, 7)), ("Pour", Clip("HutPour")), ("Plop", Clip("HutPlop")), ("Sip", Clip("HutSip")));
-              AlpBuild.Detail(t.gameObject, Vector3.zero, 10, t.GetComponentsInChildren<MeshRenderer>(true), null); } }
+              AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); } }
 
         // ---- podium: places, floors, names ----
         { var pod = G(root, "Podium", Vector3.zero); var mid = P(hubj["podium"][0]["position"]); float px = mid.x, pz = mid.z;
@@ -215,7 +228,7 @@ public static partial class RideBuild {
               float side = pz - t.localPosition.z; var at = n > 3 ? new Vector3(t.localPosition.x + .46f - .035f - .021f, .812f, t.localPosition.z - .065f) : new Vector3(px + .72f - .023f, 2.692f + (n == 1 ? .10f : -.02f), t.localPosition.z);
               Words(pod, "AL_PodiumName" + n, at, n > 3 ? .78f : 1.0f, ink, n > 3 ? new Vector2(.50f, .15f) : new Vector2(.80f, .18f)).localRotation = Quaternion.LookRotation(Vector3.right); }
           foreach (var a in new[] { -1, 1 }) { var post = G(pod, "Post", new Vector3(px + .82f, 1.6f, pz + a * 1.62f)).gameObject.AddComponent<BoxCollider>(); post.size = new Vector3(.22f, 3.2f, .22f); }
-          AlpBuild.Detail(pod.gameObject, new Vector3(px, 1.5f, pz), 24, pod.GetComponentsInChildren<MeshRenderer>(true), null); }
+          AlpBuild.DetailIn(pod.gameObject, new Vector3(px, 1.5f, pz), 24, pod.GetComponentsInChildren<MeshRenderer>(true), null); }
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "hut play built: " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<BSSyncedObject>(true).Length + " synced, " + root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>()).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles in all, scene saved";
     }
 }

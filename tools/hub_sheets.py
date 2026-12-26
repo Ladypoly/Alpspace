@@ -26,8 +26,8 @@ for i, n in enumerate(('felt', 'tweed', 'nordic', 'plaid', 'knit', 'fur', 'curta
 for i in range(4): cell('HutProps', f'poster{i}', 8 + i * 510, 8, 494, 700, .74)
 cell('HutProps', 'book', 8, 724, 240, 176, .24); cell('HutProps', 'fir0', 256, 724, 246, 360, 1.0); cell('HutProps', 'fir1', 1274, 828, 360, 256, 1.0); cell('HutProps', 'map', 518, 724, 740, 520, .60); cell('HutProps', 'paper', 1274, 724, 360, 96, .2)
 cell('HutProps', 'poster4', 1652, 724, 380, 510, .74); cell('HutProps', 'labels', 8, 1092, 494, 152, .48); cell('HutProps', 'sticker', 1274, 1092, 360, 152, .30)
-MR = 1.10           # radius of the table's mountain, metres
-cell('HutProps', 'mount', 8, 1256, 620, 620, 2 * MR); cell('HutProps', 'cloth_race', 8, 1884, 620, 156, 3.4); cell('HutProps', 'cloth_tricks', 636, 1884, 620, 156, 3.4); cell('HutProps', 'cloth_free', 1264, 1884, 620, 156, 3.4); cell('HutProps', 'white', 1892, 1884, 148, 156, .3)
+MR = 1.10           # radius of the table's old mountain, metres; its picture is TableMap now, the seven framed mountains took its place here
+cell('HutProps', 'mount', 8, 1256, 620, 620, 2 * MR); [cell('HutProps', f'track{i}', 8 + (i % 2) * 314, 1256 + (i // 2) * 157, 306, 149, .58) for i in range(8)]; cell('HutProps', 'cloth_race', 8, 1884, 620, 156, 3.4); cell('HutProps', 'cloth_tricks', 636, 1884, 620, 156, 3.4); cell('HutProps', 'cloth_free', 1264, 1884, 620, 156, 3.4); cell('HutProps', 'white', 1892, 1884, 148, 156, .3)
 for i, n in enumerate(('race', 'tricks', 'freeride')): cell('HutProps', 'pad_' + n, 636 + i * 312, 1256, 304, 304, 2.6)
 cell('HutProps', 'board_a', 636, 1568, 616, 104, 1.55); cell('HutProps', 'board_b', 636, 1680, 616, 104, 1.55); cell('HutProps', 'ski', 636, 1792, 616, 84, 1.75); cell('HutProps', 'flag', 1264, 1568, 300, 176, 1.9); cell('HutProps', 'checker4', 1264, 1752, 300, 124, 1.0)
 cell('HutProps', 'menu', 1572, 1256, 468, 300, 1.3)

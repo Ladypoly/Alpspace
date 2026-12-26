@@ -6,10 +6,10 @@ from mathutils import Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hub_layout as L, hub_lib as B
 OUT = os.path.join(L.WORK, 'deliver', 'Assets', 'Alpspace', 'Hub'); bpy.ops.wm.open_mainfile(filepath=os.path.join(L.WORK, 'corner', 'hut.blend'))
-FILE = {'Corner': 'HutCorner', 'Room': 'HutRoom', 'All': 'HutShared', 'Yard': 'HutYard', 'Outer': 'HutOuter', 'Summit': 'HutSummit', 'Skin': 'HutBakeOnly', 'Toy': 'HutToys'}; F = {}; place = []
+FILE = {'Corner': 'HutCorner', 'Room': 'HutRoom', 'Fine': 'HutFine', 'All': 'HutShared', 'Yard': 'HutYard', 'Outer': 'HutOuter', 'Summit': 'HutSummit', 'Skin': 'HutBakeOnly', 'Toy': 'HutToys'}; F = {}; place = []
 for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('copy')]:
     F.setdefault(FILE[o['cell']], []).append(o)
-    if o['cell'] == 'Toy': place.append(dict(name=o.name, material=o.data.materials[0].name, cullDistance=15 if o.name in ('HutToyBell', 'HutToyBellRope', 'HutToyGong') else 8, places=[dict(position=[round(p[0], 4), round(p[2], 4), round(p[1], 4)], rotY=round(-p[3], 1)) for p in json.loads(o['at'])])); o.matrix_world = Matrix.Identity(4); [o.data.uv_layers.remove(u) for u in [u for u in o.data.uv_layers if u.name == 'lm']]
+    if o['cell'] == 'Toy': place.append(dict(name=o.name, material=o.data.materials[0].name, cullDistance=15 if o.name in ('HutToyBell', 'HutToyBellRope', 'HutToyGong') else 14, places=[dict(position=[round(p[0], 4), round(p[2], 4), round(p[1], 4)], rotY=round(-p[3], 1)) for p in json.loads(o['at'])])); o.matrix_world = Matrix.Identity(4); [o.data.uv_layers.remove(u) for u in [u for u in o.data.uv_layers if u.name == 'lm']]
 def facts(o): me = o.data; me.calc_loop_triangles(); p = np.array([o.matrix_world @ v.co for v in me.vertices]); return len(me.loop_triangles), p.min(0).round(3).tolist(), p.max(0).round(3).tolist(), [u.name for u in me.uv_layers], [c.name for c in me.color_attributes]
 want = {f: {o.name: facts(o) for o in obs} for f, obs in F.items()}; mats = {o.name: o.data.materials[0].name for obs in F.values() for o in obs}
 for f, obs in sorted(F.items()): B.export_fbx(sorted(obs, key=lambda o: o.name), os.path.join(OUT, f + '.fbx'))

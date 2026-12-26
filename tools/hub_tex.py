@@ -164,7 +164,7 @@ def more_props():
     d.rectangle((m, m, w - m, h - m), fill=(255, 79, 160)); d.polygon([(70, h - 170), (w * .42, 130), (w * .55, 250), (w * .66, 190), (w - 70, h - 170)], fill=(250, 248, 240)); d.text((w / 2, h - 100), 'ALPSPACE', font=F('ariblk.ttf', 66), fill=(21, 26, 51), anchor='mm')
     d.rectangle((w + m, m, 2 * w - m, h - m), fill=(21, 26, 51)); d.text((w * 1.5, h * .30), 'POWDER', font=F('ariblk.ttf', 78), fill=(255, 194, 26), anchor='mm'); d.text((w * 1.5, h * .52), 'BEFORE', font=F('ariblk.ttf', 78), fill=(31, 182, 255), anchor='mm'); d.text((w * 1.5, h * .74), 'LUNCH', font=F('ariblk.ttf', 96), fill=(250, 248, 240), anchor='mm')
     d.rectangle((2 * w + m, m, 3 * w - m, h - m), fill=(24, 199, 181)); d.ellipse((2.5 * w - 160, 90, 2.5 * w + 160, 410), fill=(255, 194, 26)); d.polygon([(2 * w + 60, h - 90), (2.35 * w, 260), (2.52 * w, 400), (2.68 * w, 310), (3 * w - 60, h - 90)], fill=(27, 47, 107)); d.text((2.5 * w, h - 60), '2 412 m', font=F('ariblk.ttf', 52), fill=(250, 248, 240), anchor='mm')
-    put('sticker', arr(im.resize((r['w'], r['h']), Image.LANCZOS)), .55); mount(); trailmap(); juke(True)
+    put('sticker', arr(im.resize((r['w'], r['h']), Image.LANCZOS)), .55); tracks(); trailmap(); juke(True)
     for n in ('cloth_race', 'cloth_tricks', 'cloth_free', 'flag', 'checker4'): r = R[n]; p = 8; SH['HutProps'][r['y'] - p:r['y'] + r['h'] + p, r['x'] - p if r['x'] > p else 0:r['x'] + r['w'] + p, 3] = 1.0      # cloth is cut out by alpha like the firs, and never shines
 def firs():
     """Two of the slope's own trees, cut-out in alpha. The second lies on its side: its tip points to the right."""
@@ -198,6 +198,20 @@ def trailmap():
     q = lin(np.asarray(im.resize((r['w'], r['h']), Image.LANCZOS)).astype(np.float32) / 255); 
     for x in range(r['w'] // 4, r['w'] - 5, r['w'] // 4): q[:, x - 1:x + 1] *= .90
     put('map', q, .2)
+TRACKS = (('Village Run', 'bend/village1.jpg', 2, 3, .42), ('Ember Bowl', 'bend/ember1.jpg', 1, 5, .55), ('Whiteout City', 'bend/city1.jpg', 1, 4, .40), ('Runaway Express', 'bend/rails1.jpg', 1, 1, .45), ('Frozen Wave', 'bend/wave1.jpg', 0, 1, .30), ('Black Abyss', 'bend/abyss1.jpg', 0, 2, .45), ('First Thaw', 'thaw_play2/14.jpg', (0, .20, .425, .62), 0, .5))
+def tracks():
+    """Pictures of the seven mountains for the wall: our own views of the game (tools/bend.py writes them), printed with a white edge and the name."""
+    from PIL import Image, ImageDraw, ImageFont
+    for i, (name, f, c, r_, k) in enumerate(TRACKS):
+        a = load(ROOT + '/output/' + f); H, W = a.shape[:2]; r = R[f'track{i}']
+        if isinstance(c, tuple): a = a[int(c[1] * H):int(c[3] * H), int(c[0] * W):int(c[2] * W)]
+        else: w = W // 3; h = 640; a = a[r_ * h:(r_ + 1) * h, c * w:(c + 1) * w]
+        h, w = a.shape[:2]; q = min(h, int(w * r['h'] / r['w'])); y = int((h - q) * k); a = size(a[y:y + q], r['w'] * 3, r['h'] * 3); l = lum(a)[..., None]; a = np.clip(l + (a - l) * 1.14, 0, 1); a = np.clip((a - .5) * 1.08 + .5, 0, 1); im = Image.fromarray((a * 255).astype(np.uint8)); s = Image.new('L', im.size, 0); d = ImageDraw.Draw(s); F_ = ImageFont.truetype('C:/Windows/Fonts/ariblk.ttf', 60); d.text((36, im.size[1] - 34), name.upper(), font=F_, fill=255, anchor='ls'); m = np.asarray(s).astype(np.float32) / 255
+        dk = cv2.GaussianBlur(cv2.dilate(m, np.ones((9, 9))), (0, 0), 7)[..., None]; a = np.asarray(im).astype(np.float32) / 255; a = a * (1 - .72 * np.clip(dk, 0, 1)); a = a * (1 - m[..., None]) + np.array([1, .97, .90]) * m[..., None]; b = 12; e = np.full_like(a, .93); e[b:-b, b:-b] = a[b:-b, b:-b]
+        c_ = lin(sharp(size(e, r['w'], r['h']), .8, .5)); put(f'track{i}', np.clip(c_ * .92 + .006, 0, 1), .72)
+def patch_tracks():
+    """Only the seven pictures, into the sheet that is there."""
+    tracks(); p = OUT + 'HutProps.png'; a = cv2.imread(p, cv2.IMREAD_UNCHANGED); s = SH['HutProps']; k = s.sum(2) > 0; q = (np.clip(s[..., [2, 1, 0, 3]], 0, 1) * 255 + .5).astype(np.uint8); a[1248:1884, 0:632] = a[1248:1884, 0:632] * 0; a[k] = q[k]; cv2.imwrite(p, a); print('HutProps', int(k.sum()), 'pixels new')
 def mount():
     """The table's mountain: the real slope (hub_table_scan.py) at 1:1575 set into a mountain of its own; colour from height, steepness and rock."""
     from hub_sheets import MR
@@ -247,6 +261,7 @@ def detail():
     h = lum(lin(load(DL + 'poly_wool_herringbone_diff.jpg')))[300:908, 300:908]; st = lum(lin(load('stone_a.png')))[200:808, 200:808]; fine = tile(g.normal(size=(608, 608))); q = hp(st, 7); q = np.clip((q - .5) * .95 + .5 + .09 * ndi.gaussian_filter(fine, .6), 0, 1)
     o = np.dstack([wood_, hp(h, 14, .2), q, np.clip(.5 + .2 * ndi.gaussian_filter(fine, 7, mode='wrap') * 12, 0, 1)]); cv2.imwrite(OUT + 'HutDetail.png', (o[..., [2, 1, 0, 3]] * 255 + .5).astype(np.uint8)); print('HutDetail', o.reshape(-1, 4).mean(0).round(3), o.reshape(-1, 4).std(0).round(3))
 if __name__ == '__main__':
+    if sys.argv[1:] == ['tracks']: patch_tracks(); sys.exit()
     F = dict(HutTimber=timber, HutBoards=boards, HutStone=stone, HutSoft=soft, HutProps=props, HutSnow=snow, HutDetail=detail, HutFlames=flames, HutFrost=frost)
     for n in sys.argv[1:] or F:
         F[n]()
