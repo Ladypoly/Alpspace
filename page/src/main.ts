@@ -14,6 +14,7 @@ import emberBend from "../../Assets/Alpspace/Ember/bend.json" with { type: "json
 import railsBend from "../../Assets/Alpspace/Rails/bend.json" with { type: "json" };
 import villageBend from "../../Assets/Alpspace/Village/bend.json" with { type: "json" };
 import waveBend from "../../Assets/Alpspace/Wave/bend.json" with { type: "json" };
+import chalkPlan from "../../Assets/Alpspace/HutPlay/chalk.json" with { type: "json" };
 import stations from "../../Assets/Alpspace/Ride/stations.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
@@ -34,6 +35,8 @@ import moonBend from "../../Assets/Alpspace/Moon/bend.json" with { type: "json" 
 import moonPace from "../../Assets/Alpspace/Ride/pace_moon_drop.json" with { type: "json" };
 import { STRAIGHT, makeBend } from "./bend.ts";
 import { wireBoard } from "./board.ts";
+import { SEND_EVERY, TAG as CHALK, wireChalk } from "./chalk.ts";
+import { chalkSheet } from "./chalkpaint.ts";
 import { wireCurling } from "./curlplay.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
@@ -45,7 +48,7 @@ import { makePodium } from "./podium.ts";
 import { SONGS } from "./songs.ts";
 import { wireToys } from "./toys.ts";
 import { makeTravel } from "./travel.ts";
-import { HAND, readScene, type Scene } from "./scene.ts";
+import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
@@ -166,7 +169,7 @@ async function boot() {
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
 
     // --- friends ---
-    let toys: Awaited<ReturnType<typeof wireToys>> | null = null;
+    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null;
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
@@ -175,6 +178,7 @@ async function boot() {
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
+        const drawn = readTagged(detail.data, CHALK); if (drawn) chalk?.hear(drawn, from.uid);
     });
 
     // --- comfort and sound, on the radial menu ---
@@ -200,6 +204,31 @@ async function boot() {
         world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
     }
     toys = await wireToys({ store, tell, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
+
+    // --- chalk on both boards: chalk.ts; the drawings are this page's own picture (tools/ChalkBuild.cs) ---
+    if (world.has("Chalk0")) {
+        const { sheet, boards: slates } = chalkPlan, vr = words !== KEYS, local = (p: { x: number; y: number }) => ({ x: p.x - HUB.x, y: p.y - HUB.y }), sheetOf = chalkSheet(scene, sheet, slates.map(s => s.rect), slates);
+        const hold = vr ? "Hold the trigger and draw, or touch the board" : "Hold the mouse button and draw";
+        chalk = wireChalk({
+            boards: slates, me: `${(me()?.uid ?? "local").replace(/[^\w-]/g, "").slice(0, 8)}${Math.random().toString(36).slice(2, 6)}`, isHost: room.isHost, ...sheetOf,
+            shout: m => void scene.OneShot?.(m), tell, open: (b, on) => { world.show(`ChalkFace${b}`, on); world.faint(slates[b].words, on); },
+            hint: (b, pen) => world.say(`ChalkHint${b}`, pen === null ? "Take a stick and draw" : pen === 4 ? "Rub, or take it again to wipe all" : hold),
+            buzz: side => { if (vr) world.buzz(.12, .02, side); },
+        });
+        const c = chalk; void tell("Chalk:vr", vr ? 1 : 0);
+        slates.forEach((_, b) => {
+            const board = world.get(`Chalk${b}`), aim = (e: { detail: { point: { x: number; y: number }; side: number } }) => c.aim(b, local(e.detail.point), Number(e.detail.side));
+            board.On("pointer-enter", aim); board.On("pointer-move", aim); board.On("pointer-exit", e => c.aim(b, null, Number(e.detail.side))); board.On("click", e => c.click(b, local(e.detail.point)));
+            world.get(`ChalkTray${b}`).On("click", e => c.tray(b, local(e.detail.point).x)); world.show(`ChalkFace${b}`, false); world.say(`ChalkHint${b}`, "Take a stick and draw");
+        });
+        world.get("Chalk0").On("browser-message", e => c.said(String(e.detail)));
+        const { TRIGGER_ACTION, GRAB_ACTION } = BS.ButtonType as unknown as Record<string, number>, MOUSE = 323, press = (on: boolean) => (e: { detail: { button: number; side: number } }) => {
+            if (Number(e.detail.button) === TRIGGER_ACTION) c.press(Number(e.detail.side), on); if (on && vr && Number(e.detail.button) === GRAB_ACTION && game.phase() === "hut") void tell("Chalk:grab", Number(e.detail.side));
+        };
+        scene.On("button-pressed", press(true) as never); scene.On("button-released", press(false) as never);
+        scene.On("key-press", e => { if (Number(e.detail.key) === MOUSE) c.press(HAND.RIGHT, true); }); scene.On("key-release", e => { if (Number(e.detail.key) === MOUSE) c.press(HAND.RIGHT, false); });
+        setInterval(() => { if (c.pen() && game.phase() !== "hut") c.drop(); c.tick(); }, SEND_EVERY);
+    }
 
     void world.pinHands();
     setInterval(() => game.tick(), 100);

@@ -3,9 +3,10 @@ Front wall line, door, deck, gates and terrace stay. Works on the hut as it was 
 loose furniture moves whole, group by group (GROUPS); walls, floor, beams and roof are shortened only between the posts, trusses and windows (X, S, drop),
 with their pictures cut instead of squeezed. Light maps' uvs stay.
 bash tools/hub_run.sh hub_snug.py      writes HutCorner, HutRoom, HutFine, HutShared, HutTable, HutBakeOnly .fbx, hut_parts.json and HutPlay/hut_play.json
+HUB_OUT=folder writes the meshes there instead, HUB_ONLY="HutRoom HutFine" only these and no lists. hub_wear.py puts jackets, scarves and helmets in.
 hub_bowl.py calls yard() and outer() for the two outdoor files. snug(x, y, z) tells where any point of the old hut stands now."""
 import os, sys, math, json, subprocess
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HUB = os.path.join(ROOT, 'Assets', 'Alpspace', 'Hub'); SRC = os.path.join(ROOT, 'output', 'snug', 'src'); BASE = 'f2c4530'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HUB = os.path.join(ROOT, 'Assets', 'Alpspace', 'Hub'); OUT = os.environ.get('HUB_OUT') or HUB; SRC = os.path.join(ROOT, 'output', 'snug', 'src'); BASE = 'f2c4530'
 T = math.tan(math.radians(28)); COURSE = .33
 
 def lerp(t, x):
@@ -225,6 +226,16 @@ def outer(objs):
         return building(P, a, b, c, name), True
     for o in objs.values():
         old, new, k = work(o, rule); print('[snug]', o.name, k, 'points gone')
+    from mathutils import Vector; me = objs['HutOuter_Timber'].data; nor = [tuple(l.vector) for l in me.corner_normals]; mine = set()      # the boards under the eaves lie edge to edge on their rafters again
+    for p in pieces(me):
+        v = [me.vertices[i].co for i in p]; a, b = min(abs(q.x) for q in v), max(abs(q.x) for q in v)
+        if len(p) == 4 and a > 7.98 and b < 9.21 and b - a > .1 and max(q.y for q in v) - min(q.y for q in v) > 14:
+            mine |= set(p)
+            for q in v: q.z = 2.830 - .4519 * (abs(q.x) - 8)
+    for g in me.polygons:
+        if g.vertices[0] in mine:
+            for i in g.loop_indices: nor[i] = Vector((-.4118 if me.vertices[g.vertices[0]].co.x > 0 else .4118, 0, -.9113))
+    me.normals_split_custom_set(nor); print('[snug] boards under the eaves:', len(mine) // 4)
 
 def read(f):
     import bpy; from mathutils import Matrix
@@ -253,12 +264,15 @@ def lists():
         for p in t['places']: p['position'] = move(p['position'], 'clock' if t['name'] in ('PlayCuckoo', 'PlayShutter', 'PlayPendulum') else None)
     write(f, j)
 def main():
-    import bpy; sys.path.insert(0, os.path.join(ROOT, 'tools')); import hub_lib as B
+    import bpy; sys.path.insert(0, os.path.join(ROOT, 'tools')); import hub_lib as B, hub_wear; only = os.environ.get('HUB_ONLY', '').split()
     for f in ('HutCorner', 'HutRoom', 'HutFine', 'HutShared', 'HutTable', 'HutBakeOnly'):
+        if only and f not in only: continue
         objs = read(f + '.fbx'); n0 = n1 = 0
         for o in objs.values():
-            o.data.calc_loop_triangles(); n0 += len(o.data.loop_triangles); work(o, room_rule); o.data.calc_loop_triangles(); n1 += len(o.data.loop_triangles)
-        B.export_fbx(sorted(objs.values(), key=lambda o: o.name), os.path.join(HUB, f + '.fbx')); print('[snug]', f, n0, '->', n1, 'triangles')
+            o.data.calc_loop_triangles(); n0 += len(o.data.loop_triangles); work(o, room_rule)
+        hub_wear.wear(objs, f); [o.data.calc_loop_triangles() for o in objs.values()]; n1 = sum(len(o.data.loop_triangles) for o in objs.values())
+        B.export_fbx(sorted(objs.values(), key=lambda o: o.name), os.path.join(OUT, f + '.fbx')); print('[snug]', f, n0, '->', n1, 'triangles')
+    if only: return
     json.dump(LOG, open(os.path.join(ROOT, 'output', 'snug', 'groups.json'), 'w')); print('[snug] groups', {k: len(v) for k, v in LOG.items()})
     for q in LOG.get('?', []): print('[snug] ?', q)
     lists()

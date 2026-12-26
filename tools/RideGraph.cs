@@ -35,7 +35,7 @@ public class G {
         if (p.hasDefaultValue) p.unit.defaultValues[p.key] = x.c;
         else { var l = Add(new Literal(x.c.GetType(), x.c)); l.output.ConnectToValid(p); }
     }
-    void Do(ControlInput i, ControlOutput next) { foreach (var o in open) o.ConnectToValid(i); open.Clear(); if (next != null) open.Add(next); }
+    public void Do(ControlInput i, ControlOutput next) { foreach (var o in open) o.ConnectToValid(i); open.Clear(); if (next != null) open.Add(next); }
     public void On(IUnit ev, ControlOutput t) { row += (n / 24 + 3) * 170; n = 0; open.Clear(); open.Add(t); }
     public void Each<T>(Action body) where T : MachineEventUnit<EmptyEventArgs>, new() { var e = Add(new T()); On(e, e.trigger); body(); }
     public void Hear(string id, Action<X> body) { var e = Add(new OnJsReturnValue()); e.defaultValues[e.id.key] = id; On(e, e.trigger); var p = Add(new ParseStringInvariant()); e.result.ConnectToValid(p.stringInput); body(new X(p.floatOutput)); }
@@ -521,6 +521,9 @@ public static class RideGraph {
         g.Hear("World:slope", w => { var v = g.Let(g.Pick(w > 2.5f, new X((object)0f), w)); /* the mountains after the third share the first one's golden day; their own skies come with them */ g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMood"), v);
             g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_RailShift"), g.F(typeof(BS.SyncedClock), "Phase01", new[] { typeof(double) }, new X((object)3600.0)) * 3600f - g.Get(null, typeof(Time), "time")); // the trains run by the room's clock: everyone sees them in the same place
              g.Put(null, typeof(RenderSettings), "ambientLight", g.Pick(v > 1.5f, new X((object)new Color(.66f, .74f, .86f)), g.Pick(v > .5f, new X((object)new Color(.52f, .36f, .42f)), new X((object)new Color(.62f, .66f, .82f))))); });
+        // the page paints the chalk on the hut's boards: it asks for its size once its sheet stands, and the new picture goes to Alpspace/Chalk
+        { var e = g.Add(new OnJsReturnValue()); e.defaultValues[e.id.key] = "Chalk:sheet"; g.On(e, e.trigger); var u = g.Add(new SetWorldBrowserSize()); var sheet = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText("Assets/Alpspace/HutPlay/chalk.json"))["sheet"]; u.defaultValues[u.width.key] = (int)sheet["width"]; u.defaultValues[u.height.key] = (int)sheet["height"]; g.Do(u.inputTrigger, u.outputTrigger); }
+        { var e = g.Add(new OnWorldBrowserTexture()); g.On(e, e.trigger); g.Call(null, typeof(Shader), "SetGlobalTexture", new[] { typeof(string), typeof(Texture) }, new X((object)"_AlpChalk"), new X(e.result)); g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpChalkOn"), new X((object)1f)); }
         g.Hear("Map:show", v => g.Set("MapTo", v));
         void Show(string name, string v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), g.V(v));
         g.Each<Update>(() => g.If(g.Abs(g.V("MapA") - g.V("MapB")) > .5f, () => {

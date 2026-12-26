@@ -230,6 +230,7 @@ public static partial class RideBuild {
               Words(pod, "AL_PodiumName" + n, at, n > 3 ? .78f : 1.0f, ink, n > 3 ? new Vector2(.50f, .15f) : new Vector2(.80f, .18f)).localRotation = Quaternion.LookRotation(Vector3.right); }
           foreach (var a in new[] { -1, 1 }) { var post = G(pod, "Post", new Vector3(px + .82f, 1.6f, pz + a * 1.62f)).gameObject.AddComponent<BoxCollider>(); post.size = new Vector3(.22f, 3.2f, .22f); }
           AlpBuild.DetailIn(pod.gameObject, new Vector3(px, 1.5f, pz), 24, pod.GetComponentsInChildren<MeshRenderer>(true), null); }
+        Chalk(root, ink); // drawing on the two boards: tools/ChalkBuild.cs
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "hut play built: " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<BSSyncedObject>(true).Length + " synced, " + root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>()).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles in all, scene saved";
     }
 }

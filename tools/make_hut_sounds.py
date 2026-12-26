@@ -32,3 +32,5 @@ def pipe(f, d): t = T(d); return (np.sin(2 * np.pi * f * t) + .16 * np.sin(4 * n
 clack = band(noise(.05), 500, 2600) * np.exp(-T(.05) * 110); s = 4.0; save('HutCuckoo', room(at(s, (.02, .7, clack), (3.45, .6, clack), *((q + o, g, pipe(f, d)) for q in (.35, 1.35, 2.35) for o, f, d, g in ((0, 784, .20, 1), (.30, 622, .34, .9)))), .3, .12), -20)
 # snow globe: a shake, then a small music box
 note = lambda f, d=1.1: bell(f, d, ((1, 1), (2.76, .28), (5.4, .10)), 4.5); s = 5.2; save('HutGlobe', room(at(s, (0, .25, band(noise(.35), 2500, 9000) * slow(.35, 26, .2, 1)), *((.35 + .30 * i, .9 - .03 * i, note(f)) for i, f in enumerate((1047, 1319, 1568, 2093, 1760, 1568, 1319, 1568, 1175, 1319, 1047)))), .5, .18), -22)
+# chalk on slate: dry grains with a faint squeak, looped; the graph turns it up while somebody draws
+s = 2.4; save('HutChalkLoop', loop(band(noise(s), 1400, 7500) * slow(s, 16, .35, 1) * slow(s, 5, .55, 1) + .25 * band(noise(s), 260, 700) * slow(s, 9, .4, 1) + .035 * np.sin(2 * np.pi * np.cumsum(2300 * slow(s, 7, .93, 1.07)) / SR) * slow(s, 6, 0, 1) ** 3), -24)

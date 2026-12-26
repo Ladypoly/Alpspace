@@ -248,7 +248,7 @@ def main():
             if v.co.y > 21.9 and abs(v.co.x) < 10.05 and v.co.z < 0: v.co.z = -.72
     import hub_terrace; hub_terrace.terrace(yard)      # the old left rail opens onto the new terrace
     for o in yard.values(): shut(o, True)
-    B.export_fbx(sorted(yard.values(), key=lambda o: o.name), os.path.join(HUB, 'HutYard.fbx'))
+    B.export_fbx(sorted(yard.values(), key=lambda o: o.name), os.path.join(os.environ.get('HUB_OUT') or HUB, 'HutYard.fbx'))
 
     out = read('HutOuter'); src = out['HutOuter_Snow'].data; big = max(parts(src), key=len); S_ = set(big)
     W = np.array([(src.vertices[src.loops[i].vertex_index].co.x, src.vertices[src.loops[i].vertex_index].co.y, 1, *src.uv_layers['tex'].data[i].uv, *src.uv_layers['lm'].data[i].uv) for f in src.polygons if f.vertices[0] in S_ for i in f.loop_indices]); C = np.linalg.lstsq(W[:, :3], W[:, 3:], rcond=None)[0]; print('[bowl] snow sheet: pictures fit to', np.abs(W[:, :3] @ C - W[:, 3:]).max(0).round(4))
@@ -277,8 +277,8 @@ def main():
     for o in list(out.values()): shut(o, False)
     with bpy.data.libraries.load(tmp) as (src, dst): dst.objects = src.objects
     for t in dst.objects: bpy.context.scene.collection.objects.link(t); out[t.name] = t
-    B.export_fbx(sorted(out.values(), key=lambda o: o.name), os.path.join(HUB, 'HutOuter.fbx')); print('[bowl]', moved, 'loose pieces lifted')
-    f = os.path.join(HUB, 'hut_parts.json'); s = open(f, encoding='utf-8').read()
+    B.export_fbx(sorted(out.values(), key=lambda o: o.name), os.path.join(os.environ.get('HUB_OUT') or HUB, 'HutOuter.fbx')); print('[bowl]', moved, 'loose pieces lifted')
+    f = os.path.join(HUB, 'hut_parts.json'); s = open(f, encoding='utf-8').read(); f = os.path.join(os.environ.get('HUB_OUT') or HUB, 'hut_parts.json')
     if 'HutOuter_PylonStone' not in s: s = s.replace('"HutOuter_Stone":', '"HutOuter_PylonStone": "HutStoneOut",\n  "HutOuter_PylonProps": "HutPropsOut",\n  "HutOuter_Stone":', 1); json.loads(s); open(f, 'w', encoding='utf-8', newline='\n').write(s)
     os.remove(tmp)
 if __name__ == '__main__': main()

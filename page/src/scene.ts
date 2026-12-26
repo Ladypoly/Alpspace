@@ -18,7 +18,10 @@ export async function readScene(scene: Scene) {
     const get = (name: string) => { const o = all.get(name); if (!o) throw new Error(`the scene has no AL_${name}`); return o; };
     const types = BS.CT as unknown as Record<string, never>;
     const part = <T>(name: string, type: string) => get(name).GetComponent(types[type]) as unknown as T | null;
-    const said = new Map<string, string>();
+    const said = new Map<string, string>(), faint = new Set<string>();
+    // words half wiped off a board: every colour in them thins, too
+    const thin = (text: string) => `<color=#FFF5DB1C>${text.replace(/<color=(#[0-9A-Fa-f]{6})>/g, "<color=$11C>")}</color>`;
+    const write = (name: string, text: string) => { const words = all.has(name) ? part<Words>(name, "Text") : null; if (words) words.text = faint.has(name) && text ? thin(text) : text; };
     const sounds = part<BS.AudioSource>("Sounds", "AudioSource");
     const vec = (p: P) => new BS.Vector3(p.x, p.y, p.z);
     return {
@@ -26,11 +29,9 @@ export async function readScene(scene: Scene) {
         say(name: string, text: string) {
             if (said.get(name) === text) return;
             said.set(name, text);
-            for (const n of [name, `${name}Front`]) { // some signs have the same words on both sides
-                const words = all.has(n) ? part<Words>(n, "Text") : null;
-                if (words) words.text = text;
-            }
+            for (const n of [name, `${name}Front`]) write(n, text); // some signs have the same words on both sides
         },
+        faint(name: string, on: boolean) { if (on === faint.has(name)) return; if (on) faint.add(name); else faint.delete(name); write(name, said.get(name) ?? ""); },
         sound(which: keyof typeof SOUND) { sounds?.PlayOneShot(SOUND[which]); },
         show(name: string, on: boolean) { void all.get(name)?.SetActive(on); },
         async place(name: string, at: P, yaw: number) {
