@@ -11,7 +11,7 @@ public static class AlpBundle {
         if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else if (which != "thaw") Relight(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }
     // some mountains have far things of their own that take the near ones' light: their own Finish does both. It is joined in by tools/city.sh, rails.sh, wave.sh, so it is looked for by name
-    static void Relight() { var own = AlpSlope.Now.Key == "city" ? "CityBuild" : AlpSlope.Now.Key == "rails" ? "RailsBuild" : AlpSlope.Now.Key == "wave" ? "WaveBuild" : null; if (own == null) { AlpLight.Finish(); return; } var t = typeof(AlpBundle).Assembly.GetType(own) ?? throw new Exception("make this bundle with the file tools/" + AlpSlope.Now.Key + ".sh joins"); t.GetMethod("Finish").Invoke(null, null); }
+    static void Relight() { var own = AlpSlope.Now.Key == "city" ? "CityBuild" : AlpSlope.Now.Key == "rails" ? "RailsBuild" : AlpSlope.Now.Key == "wave" ? "WaveBuild" : AlpSlope.Now.Key == "fair" ? "FairBuild" : AlpSlope.Now.Key == "dragon" ? "DragonBuild" : AlpSlope.Now.Key == "moon" ? "MoonBuild" : null; if (own == null) { AlpLight.Finish(); return; } var t = typeof(AlpBundle).Assembly.GetType(own) ?? throw new Exception("make this bundle with the file tools/" + AlpSlope.Now.Key + ".sh joins"); t.GetMethod("Finish").Invoke(null, null); }
     static async void Run(string which, GameObject prefab, string path) {
         EditorApplication.LockReloadAssemblies(); // the platform change wants a script reload; this has to outlive it
         try {

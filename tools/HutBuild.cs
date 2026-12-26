@@ -84,22 +84,51 @@ public static class HutBuild {
         }
         return ", " + cut + " triangles cut out for the table";
     }
-    // The small things (tools/hub_fine.py) of each part of the room have a coarser copy, shown from further off than Near metres to the middle of that part.
-    static readonly Dictionary<string, float> Near = new() { ["Corner"] = 5.2f, ["Bar"] = 5.2f, ["Right"] = 5.0f, ["Nook"] = 4.0f, ["Back"] = 5.0f, ["Yard"] = 5.0f, ["Front"] = 4.5f };
-    static void Zones(Transform fine) { foreach (var q in Near) Zone(fine, q.Key, "HutFine" + q.Key + "_", q.Value); }
-    static void Yard(Transform yard) => Zone(yard, "Terrace", "HutYard_", 11); // whole out there, coarser for who looks out from the room
-    static void Zone(Transform p, string zone, string start, float near) {
+    // The small things (tools/hub_fine.py) of each part of the room have a coarser copy, shown from further off than near metres to its middle.
+    static readonly (string zone, Vector3 middle, float near)[] Parted = { ("Corner", new(-6.6f, 1.5f, -10.8f), 5.2f), ("Bar", new(7, 1.4f, -11.7f), 5.2f), ("Right", new(7.3f, 1.4f, -5.2f), 5.2f), ("Nook", new(-5.3f, 1.3f, -3), 5), ("Back", new(0, 1.9f, -14.4f), 5), ("Yard", new(.6f, 1.2f, 4.6f), 5) };
+    static void Zones(Transform fine) { foreach (var (zone, middle, near) in Parted) Zone(fine, zone, "HutFine" + zone + "_", middle, near); }
+    static void Yard(Transform yard) => Zone(yard, "Terrace", "HutYard_", new Vector3(0, 1.2f, 5), 11); // whole out there, coarser for who looks out from the room
+    static void Zone(Transform p, string zone, string start, Vector3 middle, float near) {
         var all = p.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.StartsWith(start)).ToArray(); var far = all.Where(r => r.name.EndsWith("_Far")).ToArray(); if (far.Length == 0) return;
-        var b = all[0].bounds; foreach (var r in all) b.Encapsulate(r.bounds); var g = Group(p, zone); foreach (var r in all) r.transform.SetParent(g, true); var full = all.Except(far).ToArray(); var mid = zone == "Terrace" ? AlpBuild.Hub + new Vector3(0, 1.2f, 5) : b.center;
-        AlpBuild.DetailIn(g.gameObject, g.InverseTransformPoint(mid), near, full, far.Concat(full.Where(r => far.All(q => q.name != r.name + "_Far"))).ToArray());
+        var g = Group(p, zone); foreach (var r in all) r.transform.SetParent(g, true); var full = all.Except(far).ToArray();
+        AlpBuild.DetailIn(g.gameObject, g.InverseTransformPoint(AlpBuild.Hub + middle), near, full, far.Concat(full.Where(r => far.All(q => q.name != r.name + "_Far"))).ToArray());
+    }
+    // One mesh out of several with the same material and the same lightmap: one draw call instead of many.
+    static MeshRenderer Weld(Transform p, string name, params MeshRenderer[] parts) {
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var u = new List<Vector2>(); var u2 = new List<Vector2>(); var c = new List<Color32>(); var t = new List<int>(); bool lit = parts.All(r => r.GetComponent<MeshFilter>().sharedMesh.uv2.Length > 0);
+        foreach (var r in parts) {
+            if (r.sharedMaterial != parts[0].sharedMaterial) throw new Exception("two materials in " + name); var m = r.GetComponent<MeshFilter>().sharedMesh; var k = p.worldToLocalMatrix * r.transform.localToWorldMatrix; var q = k.inverse.transpose; int b = v.Count; bool turn = k.determinant < 0; var ts = m.triangles;
+            v.AddRange(m.vertices.Select(x => k.MultiplyPoint3x4(x))); n.AddRange(m.normals.Select(x => q.MultiplyVector(x).normalized)); u.AddRange(m.uv); if (lit) u2.AddRange(m.uv2); c.AddRange(m.colors32.Length > 0 ? m.colors32 : Enumerable.Repeat(new Color32(255, 255, 255, 255), m.vertexCount));
+            for (int i = 0; i < ts.Length; i += 3) { t.Add(b + ts[i]); t.Add(b + ts[i + (turn ? 2 : 1)]); t.Add(b + ts[i + (turn ? 1 : 2)]); }
+        }
+        Directory.CreateDirectory(H + "Rest"); var path = H + "Rest/" + name + ".asset"; var o = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = !o; if (fresh) o = new Mesh(); else o.Clear(); o.name = name; o.indexFormat = v.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+        o.SetVertices(v); o.SetNormals(n); o.SetUVs(0, u); if (lit) o.SetUVs(1, u2); o.SetColors(c); o.SetTriangles(t, 0); o.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(o, path); EditorUtility.SetDirty(o);
+        var g = Group(p, name); g.gameObject.AddComponent<MeshFilter>().sharedMesh = o; var w = g.gameObject.AddComponent<MeshRenderer>(); w.sharedMaterial = parts[0].sharedMaterial; w.shadowCastingMode = ShadowCastingMode.Off; w.receiveShadows = false; w.lightProbeUsage = LightProbeUsage.Off; w.reflectionProbeUsage = ReflectionProbeUsage.Off; return w;
+    }
+    // What never gets coarser joins both copies of a zone that is nearly always in view, so it needs no draw call of its own.
+    static void Ride(LODGroup zone, IEnumerable<MeshRenderer> always) {
+        foreach (var r in always.ToArray()) {
+            var l = zone.GetLODs(); var a = l[0].renderers.OfType<MeshRenderer>().FirstOrDefault(q => q.sharedMaterial == r.sharedMaterial); var b = l[1].renderers.OfType<MeshRenderer>().FirstOrDefault(q => q.sharedMaterial == r.sharedMaterial); MeshRenderer x = r, y = r; var name = a ? a.name : r.name;
+            if (a) { x = y = Weld(zone.transform, name, a, r); if (b && b != a) y = Weld(zone.transform, name + "_Far", b, r); } else r.transform.SetParent(zone.transform, true);
+            l[0].renderers = l[0].renderers.Where(q => q != a).Append(x).ToArray(); l[1].renderers = l[1].renderers.Where(q => q != b && q != a).Append(y).ToArray(); zone.SetLODs(l); foreach (var w in new[] { x, y }) Still(w);
+            foreach (var q in new[] { a, b, a ? r : null }.Where(q => q).Distinct().ToArray()) UnityEngine.Object.DestroyImmediate(q.gameObject);
+        }
+    }
+    // Zones with their coarse copies, then as few draw calls as the look allows. After the meshes stand, before Hole().
+    static void Join(Transform root) {
+        var fine = root.Find("HutFine"); Zones(fine); Yard(root.Find("HutYard")); var ride = new[] { "Stone", "Soft", "Boards" }; Ride(fine.Find("Nook").GetComponent<LODGroup>(), fine.GetComponentsInChildren<MeshRenderer>().Where(r => ride.Any(k => r.name == "HutFineRest_" + k)));
+        Ride(root.Find("HutYard/Terrace").GetComponent<LODGroup>(), root.Find("HutOuter").GetComponentsInChildren<MeshRenderer>());
+        { var room = root.Find("HutRoom"); var a = room.Find("HutRoom_Boards").GetComponent<MeshRenderer>(); var b = room.Find("HutRoom_Wet").GetComponent<MeshRenderer>(); var w = Weld(room, "HutRoom_BoardsWet", a, b); Still(w); UnityEngine.Object.DestroyImmediate(a.gameObject); UnityEngine.Object.DestroyImmediate(b.gameObject); w.name = "HutRoom_Boards"; }
+        var toys = root.Find("HutToys"); var medals = toys.GetComponentsInChildren<MeshRenderer>().Where(r => r.transform.parent.name.StartsWith("HutToyMedal")).ToArray();
+        if (medals.Length == 3) { var g = Group(toys, "HutToyMedals"); g.position = medals.Aggregate(Vector3.zero, (s, r) => s + r.bounds.center) / 3; var w = Weld(g, "HutToyMedals", medals); w.name = "Body"; foreach (var r in medals) UnityEngine.Object.DestroyImmediate(r.transform.parent.gameObject); AlpBuild.DetailIn(g.gameObject, Vector3.zero, 14, new Renderer[] { w }, null); }
     }
     static void Still(MeshRenderer r) => GameObjectUtility.SetStaticEditorFlags(r.gameObject, r.name.EndsWith("Sway") || r.name.EndsWith("_Far") ? 0 : StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic);
     // after hub_hut.py fine=..., hub_export.py and hub_fine_light.py: the baked meshes that lost pieces, and the new pieces, in the hut as it stands. Light() next.
     public static string Fine() {
         foreach (var f in new[] { "HutCorner", "HutRoom", "HutFine", "HutToys", "HutShared", "HutYard" }) { AssetDatabase.ImportAsset(H + f + ".fbx", ImportAssetOptions.ForceSynchronousImport); AlpBuild.Model(H + f + ".fbx", false); }
         AssetDatabase.ImportAsset(H + "hut_parts.json"); foreach (var f in new[] { "HutCorner", "HutRoom", "HutFine" }) AssetDatabase.ImportAsset(L + f + "_final.hdr", ImportAssetOptions.ForceSynchronousImport); foreach (var f in new[] { "hub_layout.json", "hub_lights.json", "Textures/HutProps.png" }) AssetDatabase.ImportAsset(H + f); AssetDatabase.ImportAsset(H + "HubCollision.fbx", ImportAssetOptions.ForceSynchronousImport); { var a = (TextureImporter)AssetImporter.GetAtPath(L + "HutRoom_final.hdr"); var t = (TextureImporter)AssetImporter.GetAtPath(L + "HutFine_final.hdr"); EditorUtility.CopySerialized(a, t); t.SaveAndReimport(); }
-        var s = AlpStage.Shop(); var root = GameObject.Find("Hub").transform; if (PrefabUtility.IsPartOfPrefabInstance(root)) PrefabUtility.UnpackPrefabInstance(root.gameObject, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction); long n = 0; foreach (var f in new[] { "HutCorner", "HutRoom", "HutFine", "HutYard" }) { var old = root.Find(f); int at = old ? old.GetSiblingIndex() : 2; if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); var g = Group(root, f); g.SetSiblingIndex(at); foreach (var r in Stand(g, f).ToArray()) { Still(r); n += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3; } if (f == "HutFine") Zones(g); if (f == "HutYard") Yard(g); } foreach (var l in root.Find("HutToys").GetComponentsInChildren<LODGroup>()) AlpBuild.DetailIn(l.gameObject, Vector3.zero, 14, l.GetLODs()[0].renderers, null);
-        int cut = Hole(root); AssetDatabase.SaveAssets(); PrefabUtility.SaveAsPrefabAssetAndConnect(root.gameObject, H + "Hut.prefab", InteractionMode.AutomatedAction); EditorSceneManager.SaveScene(s); return "corner, room and small things: " + n + " triangles with the coarse copies, " + cut + " cut out for the table";
+        var s = AlpStage.Shop(); var root = GameObject.Find("Hub").transform; if (PrefabUtility.IsPartOfPrefabInstance(root)) PrefabUtility.UnpackPrefabInstance(root.gameObject, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction); long n = 0; foreach (var f in Lit) { var old = root.Find(f); int at = old ? old.GetSiblingIndex() : 2; if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); var g = Group(root, f); g.SetSiblingIndex(at); foreach (var r in Stand(g, f).ToArray()) { Still(r); n += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3; } } foreach (var l in root.Find("HutToys").GetComponentsInChildren<LODGroup>()) AlpBuild.DetailIn(l.gameObject, Vector3.zero, 14, l.GetLODs()[0].renderers, null);
+        Join(root); int cut = Hole(root); AssetDatabase.SaveAssets(); PrefabUtility.SaveAsPrefabAssetAndConnect(root.gameObject, H + "Hut.prefab", InteractionMode.AutomatedAction); EditorSceneManager.SaveScene(s); return "corner, room and small things: " + n + " triangles with the coarse copies, " + cut + " cut out for the table";
     }
     static Transform Group(Transform p, string n) { var t = new GameObject(n).transform; t.SetParent(p, false); return t; }
     public static string Place() {
@@ -108,12 +137,12 @@ public static class HutBuild {
         foreach (var f in Lit.Concat(new[] { "HutShared" })) foreach (var r in Stand(Group(root, f), f)) {
             tris += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3; if (f != "HutShared") Still(r); log += " " + r.name + r.bounds.ToString("F1");
         }
-        Zones(root.Find("HutFine")); Yard(root.Find("HutYard")); var toys = Group(root, "HutToys"); var kinds = AssetDatabase.LoadAssetAtPath<GameObject>(H + "HutToys.fbx").GetComponentsInChildren<MeshFilter>().ToDictionary(q => q.sharedMesh.name); int count = 0;
+        var toys = Group(root, "HutToys"); var kinds = AssetDatabase.LoadAssetAtPath<GameObject>(H + "HutToys.fbx").GetComponentsInChildren<MeshFilter>().ToDictionary(q => q.sharedMesh.name); int count = 0;
         foreach (var t in Parts["toys"]) { int i = 0; foreach (var at in t["places"]) {
             var f = kinds[(string)t["name"]]; var g = Group(toys, f.sharedMesh.name + (i++ > 0 ? "_" + i : "")); g.localPosition = V(at["position"]); g.localRotation = Quaternion.Euler(0, (float)at["rotY"], 0); var b = Group(g, "Body"); b.localRotation = f.transform.rotation; b.localScale = f.transform.lossyScale; b.gameObject.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh;
             var r = b.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(M + (string)t["material"] + ".mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; AlpBuild.DetailIn(g.gameObject, Vector3.zero, (float)t["cullDistance"], new Renderer[] { r }, null); count++;
         } }
-        var solid = Group(root, "Solid"); foreach (var c in Parts["colliders"]) { var g = Group(solid, (string)c[0]); g.localPosition = V(c[1]); g.gameObject.AddComponent<BoxCollider>().size = V(c[2]); }
+        Join(root); var solid = Group(root, "Solid"); foreach (var c in Parts["colliders"]) { var g = Group(solid, (string)c[0]); g.localPosition = V(c[1]); g.gameObject.AddComponent<BoxCollider>().size = V(c[2]); }
         log = Table(root) + "\n" + log; AssetDatabase.SaveAssets();
         AlpBuild.Here(root, "AL_HutHere"); PrefabUtility.SaveAsPrefabAssetAndConnect(root.gameObject, H + "Hut.prefab", InteractionMode.AutomatedAction); EditorSceneManager.SaveScene(s); return "hut placed, triangles " + tris + ", toys " + count + "\n" + log;
     }
@@ -134,7 +163,7 @@ public static class HutBuild {
     public static string Bake(string which, bool final) {
         foreach (var w in Resources.FindObjectsOfTypeAll<ftRenderLightmap>()) w.Close(); Directory.CreateDirectory(L); AssetDatabase.Refresh(); var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorSceneManager.SaveScene(s, BakeScene(which)); bool inside = which == "in";
         var q = JObject.Parse(File.ReadAllText(H + "hub_lights.json")); var root = new GameObject("Hut").transform; root.position = AlpBuild.Hub; int n = 0;
-        foreach (var f in Lit) { bool room = Inside(f); if (inside && !room) continue; var g = room == inside ? MapGroup(Map(f), room && f != "HutFine" ? 2048 : 1024) : null; foreach (var r in Stand(root, f)) { if (r.name.EndsWith("_Far")) { UnityEngine.Object.DestroyImmediate(r.gameObject); continue; } Catch(r, g); n++; } }
+        foreach (var f in Lit) { bool room = Inside(f); if (inside && !room) continue; var g = room == inside ? MapGroup(Map(f), room && f != "HutFine" ? 2048 : 1024) : null; foreach (var r in Stand(root, f)) { if (r.name.EndsWith("_Far") || r.name.EndsWith("_Wet")) { UnityEngine.Object.DestroyImmediate(r.gameObject); continue; } Catch(r, g); n++; } }
         if (inside) foreach (var r in Stand(root, "HutBakeOnly")) Catch(r, null);
         else { // the slope throws its shadow on the terrace, but for the first piece, which lies over the terrace's edge
             var v = AssetDatabase.LoadAssetAtPath<GameObject>(AlpBuild.V + "VillageRun.prefab").transform; foreach (var kind in new[] { "Terrain", "Rocks" }) foreach (Transform t in v.Find(kind)) { int i = int.Parse(t.name.Substring(t.name.Length - 2)); if (i > 7 || t.name == "Terrain_00") continue; var o = new GameObject(t.name).transform; o.SetParent(root, false); o.localPosition = t.localPosition; o.localRotation = t.localRotation; o.localScale = t.localScale; o.gameObject.AddComponent<MeshFilter>().sharedMesh = t.GetComponent<MeshFilter>().sharedMesh; var r = o.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = t.GetComponent<MeshRenderer>().sharedMaterial; Catch(r, null); n++; }

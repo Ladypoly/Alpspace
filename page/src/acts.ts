@@ -23,10 +23,11 @@ export interface ActCall { tag: "alp:act"; id: number }
 export const readAct = (m: Record<string, unknown>): ActCall | null => (typeof m.id === "number" && IDS.has(m.id) ? { tag: "alp:act", id: m.id } : null);
 
 // a rider covers three metres and more between two reports: what counts is the way between them
+const GRACE = 2; // metres: brushing past the edge of the ring counts
 export function through(from: P, to: P, a: Act): boolean {
     const dx = to.x - from.x, dz = to.z - from.z, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((a.at.x - from.x) * dx + (a.at.z - from.z) * dz) / l)) : 0;
     const y = from.y + (to.y - from.y) * t - a.at.y;
-    return l < 60 * 60 && y > -3 && y < TALL && Math.hypot(from.x + dx * t - a.at.x, from.z + dz * t - a.at.z) < a.radius; // further than that is no ride: they were carried
+    return l < 60 * 60 && y > -3 && y < TALL && Math.hypot(from.x + dx * t - a.at.x, from.z + dz * t - a.at.z) < a.radius + GRACE; // further than that is no ride: they were carried
 }
 
 export function makeActs(w: { tell(message: string, value: number): unknown; shout(message: object): void; now(): number }) {
