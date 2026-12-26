@@ -116,6 +116,7 @@ export class Scorer {
         const name = (side ? "Boardslide" : "50-50") + (seconds > 3 ? " Marathon" : "");
         return this.add(name, Math.round((150 + 420 * seconds) / 10) * 10, 2, now, false);
     }
+    act(name: string, points: number, now: number): Landed { return this.add(name, points, 2, now, false); } // something big set off on the way: acts.ts
     lava(seconds: number, now: number): Landed | null { return seconds < .35 ? null : this.add("Lava Surf", Math.round((120 + 380 * seconds) / 10) * 10, 2, now, false); }
     crash(): "crash" { this.kept = this.pot; this.score += this.pot; this.pot = this.mult = 0; return "crash"; }
     // points banked by a combo that has just ended, else 0
@@ -177,11 +178,12 @@ export const DESIGNS: readonly Design[] = [
 ];
 const downs = (p: Progress) => Number(p.feats.includes("down:thaw")) + TRACKS.filter(({ id }) => p.feats.includes(`down:${id}`) || bestOn(p, id).race > 0 || bestOn(p, id).trick > 0).length;
 const golds = (p: Progress) => both(medals(p).race, 3) + both(medals(p).trick, 3);
-export const GEARS = DESIGNS.length * 2, SPOTS = 8, RACKS = GEARS / SPOTS; // the rack in the hut has four places for boards and four for skis
+export const GEARS = DESIGNS.length * 2; // every design as a board and as skis
 export const kindOf = (gear: number): Gear => (gear > 15 || (gear > 3 && gear < 8) ? "skis" : "board");
 export const designOf = (gear: number) => (gear < 8 ? gear % 4 : 4 + gear % 8);
 export const gearAt = (kind: Gear, design: number) => (design < 4 ? design : design + 4) + (kind === "board" ? 0 : design < 4 ? 4 : 8);
-export const gearOn = (rack: number, spot: number) => gearAt(spot < 4 ? "board" : "skis", rack * 4 + spot % 4);
+/** the designs earned, one bit each: what the wall in the hut is told */
+export const earnedSet = (p: Progress) => DESIGNS.reduce((set, _, i) => set + (skinOpen(p, i) ? 2 ** i : 0), 0);
 export const skinOpen = (p: Progress, design: number) => p.skins.includes(design) || DESIGNS[design].open(p);
 export const gearOpen = (p: Progress, gear: number) => skinOpen(p, designOf(gear));
 

@@ -7,7 +7,7 @@ public static class AlpBundle {
     const string Names = "Assets/Alpspace/bundles.json", State = "output/bundle_state.txt", Out = "SnippetBundles/";
     static void Say(string s) => File.AppendAllText(State, DateTime.Now.ToString("HH:mm:ss ") + s + "\n");
     public static string Make(string which) {
-        var path = which == "hut" ? "Assets/Alpspace/Hub/Hut.prefab" : AlpSlope.All.First(s => s.Key == which).Prefab; if (which != "hut" && AlpSlope.Now.Key != which) return "AlpSlope.Use that mountain first"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
+        var path = which == "hut" ? "Assets/Alpspace/Hub/Hut.prefab" : AlpSlope.Every.First(s => s.Key == which).Prefab; if (which != "hut" && AlpSlope.Now.Key != which) return "AlpSlope.Use that mountain first"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
         if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else if (which != "thaw") Relight(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }
     // some mountains have far things of their own that take the near ones' light: their own Finish does both. It is joined in by tools/city.sh, rails.sh, wave.sh, so it is looked for by name

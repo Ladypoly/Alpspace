@@ -33,6 +33,7 @@ Material:
     - _Foil: 0
     - _Glow: 0
     - _Spin: 0
+    - _Turn: 0
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

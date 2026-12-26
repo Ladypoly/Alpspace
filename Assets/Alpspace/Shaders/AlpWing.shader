@@ -1,7 +1,7 @@
 // The snow a moving board throws up: out and back from its edges, high on the outside of a turn, low on both sides when it runs straight,
 // a splash all round where a jump comes down. One small mesh per rider: every puff and lump flies its own arc here, over and over, with nothing to do for the processor.
 // The object's scale carries the numbers: x how much goes left, y how much goes right (0 to 1.4), z the speed in whole m/s and, after the point, how much sun there is.
-// Mesh: x and y the corner, z where along the edge (0 nose, 1 tail), red side (0 left, 1 right), green and blue two numbers of its own, alpha kind (0 lump, 1 soft puff).
+// Mesh: x and y the corner, z where along the edge (0 beside the bindings, 1 behind the tail), red side (0 left, 1 right), green and blue two numbers of its own, alpha kind (0 lump, 1 soft puff).
 Shader "Alpspace/Wing" {
 Properties { [NoScaleOffset] _Noise ("Noise R", 2D) = "gray" {} }
 SubShader {
@@ -24,7 +24,7 @@ SubShader {
             float turn = _Time.y / span + i.color.g, age = frac(turn), t = age * span; own = frac(own + floor(turn) * .381); // another throw every time round
             float push = (.35 + .75 * own) * lerp(.60, 1, smoothstep(0, .6, c)), reach = frac(own * 7.31);
             float outward = (.5 + 4.6 * much) * push * (.45 + .75 * reach), up = (1.2 + 5.4 * much) * push * lerp(1, .80, soft);
-            float3 p = float3(side * (.14 + outward * t * (1 - .3 * age)), up * t - 4.9 * t * t * lerp(1, .40, soft) + .02, lerp(.80, -.72, c) + (1 - c) * (2.5 + 5.5 * much) * t - speed * t * (.05 + lerp(.42, .50, soft) * t));
+            float3 p = float3(side * (.14 + outward * t * (1 - .3 * age)), up * t - 4.9 * t * t * lerp(1, .40, soft) + .02, lerp(.45, -.30, c) - speed * t * (.10 + lerp(.42, .50, soft) * t));
             float size = lerp(.014 + .034 * reach * reach, (.17 + .80 * age) * (.42 + .65 * saturate(much)) * (.65 + .7 * reach), soft) * step(frac(own * 3.7), .30 + much * .9);
             float3 mid = at + X * p.x + Y * p.y + Z * p.z, v = mid - _WorldSpaceCameraPos; float d = max(length(v), .01); v /= d;
             float3 R = normalize(cross(float3(0, 1, 0), v)), U = cross(v, R), ws = mid + (R * i.vertex.x + U * i.vertex.y) * size; o.pos = TransformWorldToHClip(ws);

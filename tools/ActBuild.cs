@@ -1,0 +1,127 @@
+using System; using System.Collections.Generic; using System.IO; using System.Linq; using Unity.VisualScripting; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering; using Newtonsoft.Json.Linq;
+
+// What riders set off on the way down, one per mountain: the thing at the side, the ring of light around the way past it, and what then happens further down.
+// Shapes and motion: tools/act_<map>.py -> Act/Act.bytes, in straight metres; sounds: tools/act_sound.py; the page's side: page/src/acts.ts and acts.json (tools/act_json.py).
+// bash tools/act.sh, then script run output/ActAll.cs ActBuild.Place ["wave"]: opens the mountain's workshop, stands everything on the curved run and saves the prefab. Again after AlpBend or a new Place.
+// ActBuild.Shots ["wave", "file.jpg", "-2.5,0.4,2,4"]: a rider's eye at these seconds (below 0: before). ActBuild.Check ["wave"]: the clip played by hand.
+public static class ActBuild {
+    const float Rest = 25; const string Shared = "Assets/Alpspace/Act/";
+    static readonly Dictionary<string, (int id, string air, float show, float loud)> Maps = new Dictionary<string, (int, string, float, float)> { ["slope"] = (0, "NONE", 11.7f, 1), ["ember"] = (10, "NONE", 11.2f, 1), ["city"] = (30, "NONE", 9.6f, 1), ["rails"] = (40, "RAILS", 9.8f, 1), ["wave"] = (50, "WAVE", 9, 1), ["abyss"] = (60, "ABYSS", 10.8f, 1) };
+    static readonly string[] Airs = { "NONE", "RAILS", "WAVE", "ABYSS" };
+    static Vector3 V3(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
+
+    class Pack { // Act.bytes
+        public JObject h; byte[] d; int at;
+        public Pack(string file) { d = File.ReadAllBytes(file); int n = BitConverter.ToInt32(d, 0); h = JObject.Parse(System.Text.Encoding.UTF8.GetString(d, 4, n)); at = 4 + n; }
+        public float[] F(JToken r) { var a = new float[(int)r[1]]; Buffer.BlockCopy(d, at + (int)r[0], a, 0, a.Length * 4); for (int i = 0; i < a.Length; i++) if (float.IsNaN(a[i]) || float.IsInfinity(a[i])) a[i] = 0; return a; }
+        public int[] I(JToken r) { var a = new int[(int)r[1]]; Buffer.BlockCopy(d, at + (int)r[0], a, 0, a.Length * 4); return a; }
+        public Vector3[] V(JToken r) { var a = F(r); return Enumerable.Range(0, a.Length / 3).Select(i => new Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])).ToArray(); }
+        public Vector4[] W(JToken r) { var a = F(r); return Enumerable.Range(0, a.Length / 4).Select(i => new Vector4(a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3])).ToArray(); }
+    }
+    static T Keep<T>(T o, string path) where T : UnityEngine.Object { var was = AssetDatabase.LoadAssetAtPath<T>(path); o.name = Path.GetFileNameWithoutExtension(path); if (was) { EditorUtility.CopySerialized(o, was); UnityEngine.Object.DestroyImmediate(o); EditorUtility.SetDirty(was); return was; } Directory.CreateDirectory(Path.GetDirectoryName(path)); AssetDatabase.CreateAsset(o, path); return o; }
+
+    // one part: its mesh and where its bones are, frame by frame. bend: every piece goes round the mountain's turns by itself, seen from the bent origin
+    static (Mesh, Texture2D) Part(Pack p, string key, string dir, Bend bend, Vector3 origin) {
+        var h = p.h[key]; int bones = (int)h["bones"], frames = (int)h["frames"]; var v = p.V(h["v"]); var n = p.V(h["n"]); var bone = p.W(h["bone"]); var uv = p.F(h["uv"]); var tri = p.I(h["tri"]); var col = p.V(h["col"]); var pos = p.W(h["pos"]); var turn = p.W(h["turn"]); var home = p.V(h["home"]);
+        if (bend != null) { var o = bend.At(origin); System.Threading.Tasks.Parallel.For(0, pos.Length, i => { var w = home[i] + origin; var y = Quaternion.Euler(0, bend.Yaw(w), 0); Vector3 q = pos[i]; float s = pos[i].w; q = bend.At(w) + y * (q - home[i]) - o; pos[i] = new Vector4(q.x, q.y, q.z, s); var t = y * new Quaternion(turn[i].x, turn[i].y, turn[i].z, turn[i].w); turn[i] = new Vector4(t.x, t.y, t.z, t.w); }); }
+        int good = 0, bad = 0; for (int i = 0; i < tri.Length; i += 3) { if (Vector3.Dot(Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]), n[tri[i]] + n[tri[i + 1]] + n[tri[i + 2]]) >= 0) good++; else bad++; } if (bad > good) for (int i = 0; i < tri.Length; i += 3) (tri[i], tri[i + 1]) = (tri[i + 1], tri[i]);
+        for (int i = 0; i < n.Length; i++) if (n[i].sqrMagnitude < .1f) n[i] = Vector3.up;
+        var far = new float[bones]; for (int i = 0; i < v.Length; i++) { foreach (int b in new[] { (int)(bone[i].x + .5f), (int)(bone[i].y + .5f) }) far[b] = Mathf.Max(far[b], v[i].magnitude); } var box = new Bounds(); bool any = false; for (int b = 0; b < bones; b++) for (int f = 0; f < frames; f += 2) { var q = pos[b * frames + f]; if (q.w < .02f || far[b] == 0) continue; var c = new Bounds(q, Vector3.one * (2 * far[b] * q.w)); if (any) box.Encapsulate(c); else { box = c; any = true; } }
+        var m = new Mesh { indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, Enumerable.Range(0, v.Length).Select(i => new Vector2(uv[i * 2], uv[i * 2 + 1])).ToList()); m.SetUVs(1, bone); m.SetColors(col.Select(c => new Color(c.x, c.y, c.z, 1)).ToArray());
+        var cuts = h["cuts"].Select(c => (int)c).ToArray(); m.subMeshCount = cuts.Length; int at = 0; for (int k = 0; k < cuts.Length; k++) { m.SetTriangles(tri.Skip(at).Take(cuts[k] * 3).ToArray(), k); at += cuts[k] * 3; } m.bounds = box;
+        var px = new Vector4[frames * bones * 2]; for (int b = 0; b < bones; b++) for (int f = 0; f < frames; f++) { px[b * 2 * frames + f] = pos[b * frames + f]; px[(b * 2 + 1) * frames + f] = turn[b * frames + f]; }
+        var t2 = new Texture2D(frames, bones * 2, TextureFormat.RGBAFloat, false, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0 }; t2.SetPixelData(px, 0); t2.Apply(false, false);
+        return (Keep(m, dir + key + ".asset"), Keep(t2, dir + key + "Bones.asset"));
+    }
+    static Mesh Soft(Pack p, string dir, Bend bend, Vector3 origin) {
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var u = Enumerable.Range(0, 4).Select(_ => new List<Vector4>()).ToArray(); var c = new List<Color>(); var t = new List<int>(); var box = new Bounds(); var o = bend.At(origin);
+        foreach (var q in p.h["soft"]) {
+            float F(string k) => (float)q[k]; var w = V3(q["at"]) + origin; var at = bend.At(w) - o; var fly = Quaternion.Euler(0, bend.Yaw(w), 0) * V3(q["v"]); int k0 = v.Count; float life = F("life"), drag = F("drag"), big = Mathf.Max(F("size"), F("grow"));
+            foreach (var e in new[] { (-1, -1), (-1, 1), (1, 1), (1, -1) }) { v.Add(at); n.Add(fly); u[0].Add(new Vector4(e.Item1, e.Item2, F("cell"), F("spin"))); u[1].Add(new Vector4(F("t0"), life, F("size"), F("grow"))); u[2].Add(new Vector4(drag, F("fall"), F("stretch"), F("glow"))); u[3].Add(new Vector4(F("hot"), 0)); var i = V3(q["tint"]); c.Add(new Color(i.x, i.y, i.z, F("alpha"))); }
+            t.AddRange(new[] { k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3 }); for (int s = 0; s <= 4; s++) { float a = life * s / 4; var pt = at + fly * ((1 - Mathf.Exp(-drag * a)) / drag) - Vector3.up * (.5f * F("fall") * a * a); var b = new Bounds(pt, Vector3.one * big * 1.6f); if (k0 == 0 && s == 0) box = b; else box.Encapsulate(b); }
+        }
+        var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); for (int i = 0; i < 3; i++) m.SetUVs(i, u[i]); m.SetUVs(3, u[3].Select(q => new Vector2(q.x, q.y)).ToList()); m.SetColors(c); m.SetTriangles(t, 0); m.bounds = box; return Keep(m, dir + "soft.asset");
+    }
+    // the ring lies on the snow as it is there; ground(x, z) in the ring's own metres
+    static Mesh Ring(string dir, Func<float, float, float> ground) {
+        const int N = 56, R = 6; const float Wide = 5.6f; var v = new List<Vector3>(); var n = new List<Vector3>(); var u = new List<Vector2>(); var k = new List<Vector2>(); var t = new List<int>();
+        for (int r = 0; r <= R; r++) for (int i = 0; i <= N; i++) { float f = Mathf.Lerp(.22f, 1, r / (float)R), a = i * 2 * Mathf.PI / N, x = Mathf.Sin(a) * f * Wide, z = Mathf.Cos(a) * f * Wide; v.Add(new Vector3(x, ground(x, z) + .10f, z)); n.Add(Vector3.up); u.Add(new Vector2(i / (float)N, f)); k.Add(Vector2.zero); }
+        for (int r = 0; r < R; r++) for (int i = 0; i < N; i++) { int a = r * (N + 1) + i, b = a + N + 1; t.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
+        int c0 = v.Count; for (int r = 0; r <= 2; r++) for (int i = 0; i <= N; i++) { float a = i * 2 * Mathf.PI / N, x = Mathf.Sin(a) * Wide * .93f, z = Mathf.Cos(a) * Wide * .93f; v.Add(new Vector3(x, ground(x, z) + .02f, z)); n.Add(Vector3.up); u.Add(new Vector2(i / (float)N, r / 2f)); k.Add(new Vector2(1, 0)); }
+        for (int r = 0; r < 2; r++) for (int i = 0; i < N; i++) { int a = c0 + r * (N + 1) + i, b = a + N + 1; t.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
+        // the spark: four long points, four short ones, a ridge along each
+        void Face(Vector3 a, Vector3 b, Vector3 c) { var q = Vector3.Cross(b - a, c - a).normalized; if (Vector3.Dot(q, a + b + c) < 0) { (b, c) = (c, b); q = -q; } int s = v.Count; foreach (var e in new[] { a, b, c }) { v.Add(e); n.Add(q); u.Add(new Vector2(0, e.x == 0 && e.y == 0 ? 1 : .25f)); k.Add(new Vector2(2, 5.2f)); } t.AddRange(new[] { s, s + 1, s + 2 }); }
+        var rim = Enumerable.Range(0, 16).Select(i => { float l = i % 2 == 1 ? .27f : i % 8 == 0 ? 1.35f : i % 4 == 0 ? .95f : .52f, a = i * Mathf.PI / 8; return new Vector3(Mathf.Sin(a) * l, Mathf.Cos(a) * l, 0); }).ToArray(); for (int i = 0; i < 16; i++) foreach (float s in new[] { -.24f, .24f }) Face(new Vector3(0, 0, s), rim[i], rim[(i + 1) % 16]);
+        int s0 = v.Count; for (int r = 0; r <= 4; r++) foreach (float x in new[] { -1f, 0, 1 }) { v.Add(new Vector3(0, 1, 0)); n.Add(Vector3.up); u.Add(new Vector2(x, r / 4f)); k.Add(new Vector2(3, 0)); }
+        for (int r = 0; r < 4; r++) for (int i = 0; i < 2; i++) { int a = s0 + r * 3 + i, b = a + 3; t.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
+        var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, u); m.SetUVs(1, k); m.SetTriangles(t, 0); m.bounds = new Bounds(Vector3.up * 22, new Vector3(20, 50, 20)); return Keep(m, dir + "ring.asset");
+    }
+    static MeshRenderer Show(Transform p, string name, Mesh m, params Material[] mats) { var g = new GameObject(name); g.transform.SetParent(p, false); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterials = mats; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return r; }
+    static void Voice(GameObject g, string file, float reach, float volume, int priority) {
+        var im = (AudioImporter)AssetImporter.GetAtPath(file); var st = im.defaultSampleSettings; if (st.loadType != AudioClipLoadType.CompressedInMemory || !im.forceToMono || !st.preloadAudioData) { im.forceToMono = true; im.loadInBackground = false; st.loadType = AudioClipLoadType.CompressedInMemory; st.compressionFormat = AudioCompressionFormat.Vorbis; st.quality = .6f; st.preloadAudioData = true; im.defaultSampleSettings = st; im.SaveAndReimport(); }
+        var a = g.AddComponent<AudioSource>(); a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(file); a.loop = false; a.playOnAwake = true; a.volume = volume; a.spatialBlend = 1; a.dopplerLevel = 0; a.minDistance = 9; a.maxDistance = reach; a.rolloffMode = AudioRolloffMode.Custom; a.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(new Keyframe(0, 1), new Keyframe(.1f, .9f), new Keyframe(.4f, .5f), new Keyframe(1, 0))); a.priority = priority;
+    }
+    static AnimationCurve Steps(params (float t, float v)[] k) { var c = new AnimationCurve(k.Select(q => new Keyframe(q.t, q.v)).ToArray()); for (int i = 0; i < c.length; i++) { AnimationUtility.SetKeyLeftTangentMode(c, i, AnimationUtility.TangentMode.Constant); AnimationUtility.SetKeyRightTangentMode(c, i, AnimationUtility.TangentMode.Constant); } return c; }
+    // one graph for all of them: "Act:go" with the number of the act, and the one it stands for plays its clip
+    static ScriptGraphAsset Graph() {
+        var g = new G(); g.vars["Which"] = null; g.vars["Clip"] = null; g.refs.Add("Which"); g.refs.Add("Clip"); var ani = typeof(Animation);
+        g.Hear("Act:go", v => g.If(g.F(typeof(Mathf), "Abs", new[] { typeof(float) }, v - g.V("Which")) < .5f, () => { g.Call(g.V("Clip"), ani, "Rewind", Type.EmptyTypes); g.Call(g.V("Clip"), ani, "Play", Type.EmptyTypes); }));
+        Directory.CreateDirectory(Shared); var path = Shared + "ActGo.asset"; var a = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !a; if (fresh) a = ScriptableObject.CreateInstance<ScriptGraphAsset>(); a.graph = g.g; if (fresh) AssetDatabase.CreateAsset(a, path); EditorUtility.SetDirty(a); AssetDatabase.SaveAssetIfDirty(a); return a;
+    }
+    static Slope Open(string key) { var s = AlpSlope.All.First(q => q.Key == key); if (s.Free) throw new Exception("not on the mountain with the lake"); AlpSlope.Use(s.Id); AlpStage.Shop(); ftLightmaps.RefreshFull(); Physics.SyncTransforms(); return s; } // Bakery hands the light out again, a workshop just opened has none
+    static float Ground(Vector3 from, float up, float down) { float y = float.NaN; foreach (var h in Physics.RaycastAll(from + Vector3.up * up, Vector3.down, up + down, 1 << 14)) if (float.IsNaN(y) || Mathf.Abs(h.point.y - from.y) < Mathf.Abs(y - from.y)) y = h.point.y; return y; }
+
+    public static string Place(string key) {
+        var s = Open(key); var it = Maps[key]; var world = AlpSlope.Root(s); var w = world.transform; string dir = s.Dir + "Act/"; var bend = Bend.Of(s.Dir); if (bend == null) throw new Exception("no turns for " + s.Name); if (PrefabUtility.IsPartOfPrefabInstance(world)) PrefabUtility.UnpackPrefabInstance(world, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        AlpBuild.Tex(dir + "Act.png", 1024, true, true, TextureWrapMode.Repeat, 6); AlpBuild.Tex("Assets/Alpspace/Shaders/ActPuffs.png", 512, false, true, TextureWrapMode.Clamp, 5);
+        var p = new Pack(dir + "Act.bytes"); Vector3 origin = V3(p.h["origin"]), stand = V3(p.h["at"]), ringAt = V3(p.h["ring"]); float yaw = (float)p.h["yaw"];
+        Material Mat(string name, string shader, params (string, string)[] tex) { var m = AlpBuild.Mat(dir, name, shader, tex); foreach (var a in Airs) if (a == it.air) m.EnableKeyword("_AIR_" + a); else m.DisableKeyword("_AIR_" + a); if (m.HasProperty("_Air")) m.SetFloat("_Air", Array.IndexOf(Airs, it.air)); m.enableInstancing = true; if (m.HasProperty("_Tint")) m.SetColor("_Tint", new Color(1, .55f, .03f)); EditorUtility.SetDirty(m); return m; }
+        Material Solid(string name, string key2, Texture2D bones, string sheet, float idle) { var m = Mat(name, "Alpspace/Act", ("_MainTex", sheet)); m.SetTexture("_Bones", bones); m.SetFloat("_Fps", (float)p.h[key2]["fps"]); m.SetFloat("_Frames", (float)p.h[key2]["frames"]); m.SetFloat("_Idle", idle); m.SetFloat("_Wrap", key == "slope" && idle == 0 ? .55f : 0); return m; }
+        var old = w.Find("Act"); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); var act = new GameObject("Act"); act.transform.SetParent(w, false); var root = act.transform;
+        var (tm, tb) = Part(p, "trigger", dir, null, Vector3.zero); var trig = Show(root, "Trigger", tm, Solid("Trigger", "trigger", tb, dir + "Act.png", 1)); trig.transform.localPosition = bend.At(stand); trig.transform.localRotation = Quaternion.Euler(0, yaw + bend.Yaw(stand), 0); AlpBuild.Detail(trig.gameObject, Vector3.up * 2, 330, new Renderer[] { trig }, null);
+        var at = bend.At(ringAt); var turn = Quaternion.Euler(0, bend.Yaw(ringAt), 0); int miss = 0; float g0 = Ground(w.TransformPoint(at), 5, 9) - w.TransformPoint(at).y; if (float.IsNaN(g0)) g0 = 0; at.y += g0; float On(float x, float z) { var q = w.TransformPoint(at + turn * new Vector3(x, 0, z)); float y = Ground(q, 5, 8); if (float.IsNaN(y)) { miss++; return 0; } return y - q.y; }
+        var ring = Show(root, "Ring", Ring(dir, On), Mat("Ring", "Alpspace/ActRing")); ring.transform.localPosition = at; ring.transform.localRotation = turn; AlpBuild.Detail(ring.gameObject, Vector3.up * 3, 420, new Renderer[] { ring }, null);
+        var hit = new GameObject("Struck"); hit.transform.SetParent(root, false); hit.transform.localPosition = bend.At(stand) + Vector3.up * 2; Voice(hit, dir + "Strike.wav", 260, .9f, 60); hit.SetActive(false);
+        var show = new GameObject("Show"); show.transform.SetParent(root, false); show.transform.localPosition = bend.At(origin); var (sm, sb) = Part(p, "show", dir, bend, origin); var mats = new List<Material> { Solid("Show", "show", sb, dir + "Act.png", 0) }; if (p.h["second"] != null) mats.Add(Solid("Show2", "show", sb, (string)p.h["second"], 0));
+        Show(show.transform, "Solid", sm, mats.ToArray()); Show(show.transform, "Soft", Soft(p, dir, bend, origin), Mat("Soft", "Alpspace/ActSoft", ("_MainTex", "Assets/Alpspace/Shaders/ActPuffs.png"))); Voice(show, dir + "Show.wav", 480, it.loud, 50); show.SetActive(false);
+        var clip = new AnimationClip { legacy = true, wrapMode = WrapMode.Once }; foreach (var path in new[] { "Trigger", "Ring", "Show/Solid", "Show/Soft" }) clip.SetCurve(path, typeof(MeshRenderer), "material._T", AnimationCurve.Linear(0, 0, Rest, Rest));
+        clip.SetCurve("Show", typeof(GameObject), "m_IsActive", Steps((0, 0), (.02f, 1), (it.show, 0), (Rest, 0))); clip.SetCurve("Struck", typeof(GameObject), "m_IsActive", Steps((0, 0), (.02f, 1), (6, 0), (Rest, 0))); clip = Keep(clip, dir + "Act.anim"); clip.legacy = true; clip.wrapMode = WrapMode.Once;
+        var play = act.AddComponent<Animation>(); play.AddClip(clip, "Act"); play.clip = clip; play.playAutomatically = false; play.cullingType = AnimationCullingType.AlwaysAnimate; var vars = act.AddComponent<Variables>(); vars.declarations.Set("Which", (float)it.id); vars.declarations.Set("Clip", play); act.AddComponent<ScriptMachine>().nest.SwitchToMacro(Graph()); EditorUtility.SetDirty(vars);
+        AssetDatabase.SaveAssets(); PrefabUtility.SaveAsPrefabAssetAndConnect(world, s.Prefab, InteractionMode.AutomatedAction); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+        return $"{s.Name}: act {it.id}, trigger {tm.triangles.Length / 3} tris at {bend.At(stand)}, ring {ring.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} tris at {at} (line off by {g0:0.00} m, {miss} points without snow), show {sm.triangles.Length / 3} tris in {mats.Count} draws, soft {p.h["soft"].Count()} cards; box {sm.bounds.center} {sm.bounds.size}";
+    }
+    // the clip as the graph plays it, put to these seconds by hand: is the right thing on, does the time arrive
+    public static string Check(string key) {
+        var s = Open(key); var act = AlpSlope.Root(s).transform.Find("Act"); var a = act.GetComponent<Animation>(); var log = s.Name + " " + a.clip.length + " s"; var b = new MaterialPropertyBlock();
+        foreach (float t in new[] { 0, .5f, 4, 12, 24.9f, 0 }) { a.clip.SampleAnimation(act.gameObject, t); act.Find("Trigger").GetComponent<MeshRenderer>().GetPropertyBlock(b); log += $"; {t}: show {act.Find("Show").gameObject.activeSelf}, struck {act.Find("Struck").gameObject.activeSelf}, _T {b.GetFloat("_T")}/{act.Find("Trigger").GetComponent<MeshRenderer>().sharedMaterial.GetFloat("_T")}"; }
+        foreach (var r in act.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(null); act.Find("Show").gameObject.SetActive(false); act.Find("Struck").gameObject.SetActive(false); return log;
+    }
+    static void At(Transform act, float t, float seconds) { var b = new MaterialPropertyBlock(); b.SetFloat("_T", Mathf.Max(t, 0)); foreach (var r in act.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(t < 0 ? null : b); act.Find("Show").gameObject.SetActive(t > 0 && t < seconds); }
+    // rider's eye at these seconds, 30 m/s: from the ring back to the racing line within 60 m. look: how far ahead, how high above the snow there
+    public static string Shots(string key, string file, string times, float speed, float ahead, float lift, float fov) {
+        var s = Open(key); var w = AlpSlope.Root(s).transform; var act = w.Find("Act"); var bend = Bend.Of(s.Dir); var p = new Pack(s.Dir + "Act/Act.bytes"); var ring = V3(p.h["ring"]); var line = JObject.Parse(File.ReadAllText(s.Dir + "course.json"))["line"].Select(V3).ToArray();
+        Vector3 Way(float z) { int k = Mathf.Clamp(Array.FindIndex(line, q => q.z > z), 1, line.Length - 1); var a = Vector3.Lerp(line[k - 1], line[k], Mathf.InverseLerp(line[k - 1].z, line[k].z, z)); a.x = Mathf.Lerp(ring.x, a.x, Mathf.SmoothStep(0, 1, Mathf.Abs(z - ring.z) / 60)); a.z = z; var b = w.TransformPoint(bend.At(a)); float y = Ground(b, 12, 25); if (!float.IsNaN(y)) b.y = y; return b; }
+        const int W = 960, H = 600; var ts = times.Split(',').Select(q => float.Parse(q, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); int cols = ts.Length > 1 ? 2 : 1, rows = (ts.Length + cols - 1) / cols; var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; var tex = new Texture2D(W * cols, H * rows, TextureFormat.RGB24, false);
+        var go = new GameObject("tmpcam") { hideFlags = HideFlags.HideAndDontSave }; var cam = go.AddComponent<Camera>(); cam.fieldOfView = fov; cam.nearClipPlane = .1f; cam.farClipPlane = 1500; cam.clearFlags = CameraClearFlags.Skybox; var log = "";
+        try { for (int i = 0; i < ts.Length; i++) { At(act, ts[i], Maps[key].show); float z = ring.z + ts[i] * speed; var e = Way(z) + Vector3.up * 1.7f; go.transform.SetPositionAndRotation(e, Quaternion.LookRotation(Way(z + ahead) + Vector3.up * lift - e)); cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, W, H), i % cols * W, (rows - 1 - i / cols) * H); log += $"{ts[i]}: z {z:0} "; } }
+        finally { At(act, -1, 1); RenderTexture.active = null; UnityEngine.Object.DestroyImmediate(go); UnityEngine.Object.DestroyImmediate(rt); }
+        tex.Apply(); File.WriteAllBytes(file, tex.EncodeToJPG(88)); UnityEngine.Object.DestroyImmediate(tex); return log;
+    }
+    // how far it is from a point (seen from the act's origin, straight metres) to whatever is drawn there, along these ways: for things that hang from meshes no Blender script has, such as the abyss's roof
+    public static string Reach(string key, string from, string ways) {
+        var s = Open(key); var w = AlpSlope.Root(s).transform; var bend = Bend.Of(s.Dir); var p = new Pack(s.Dir + "Act/Act.bytes"); Vector3 P(string t) { var a = t.Split(',').Select(q => float.Parse(q, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new Vector3(a[0], a[1], a[2]); }
+        var o = V3(p.h["origin"]) + P(from); var at = w.TransformPoint(bend.At(o)); var turn = Quaternion.Euler(0, bend.Yaw(o), 0); var made = new List<GameObject>(); var log = "from " + at;
+        try {
+            foreach (var r in w.GetComponentsInChildren<MeshRenderer>(true)) { var m = r.GetComponent<MeshFilter>()?.sharedMesh; if (!m || r.transform.IsChildOf(w.Find("Act")) || !r.sharedMaterial || r.sharedMaterial.renderQueue > 2500) continue; var b = r.bounds; b.Expand(120); if (!b.Contains(at)) continue; var g = new GameObject(m.name) { hideFlags = HideFlags.HideAndDontSave, layer = 31 }; g.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); g.transform.localScale = r.transform.lossyScale; g.AddComponent<MeshCollider>().sharedMesh = m; made.Add(g); }
+            Physics.SyncTransforms(); bool back = Physics.queriesHitBackfaces; Physics.queriesHitBackfaces = true;
+            foreach (var d in ways.Split(';')) log += Physics.Raycast(at, turn * P(d).normalized, out var hit, 400, 1 << 31) ? $"; {d}: {hit.distance:0.0} {hit.collider.name}" : $"; {d}: nothing"; Physics.queriesHitBackfaces = back;
+        } finally { foreach (var g in made) UnityEngine.Object.DestroyImmediate(g); }
+        return log + " of " + made.Count;
+    }
+    public static string Shaders() { AssetDatabase.Refresh(); return string.Join("; ", new[] { "Alpspace/Act", "Alpspace/ActSoft", "Alpspace/ActRing" }.Select(n => { var s = Shader.Find(n); if (!s) return n + " MISSING"; return n + " " + (ShaderUtil.ShaderHasError(s) ? "ERROR " + string.Join(" | ", ShaderUtil.GetShaderMessages(s).Select(m => m.message + " " + m.file + ":" + m.line)) : "ok"); })); }
+}
+public static class ActAll {
+    static readonly (string key, string file, string times)[] Views = { ("slope", "village", "-3,-0.8,2.4,3.4,4.4,5.8"), ("ember", "ember", "-2.5,-0.7,1.6,2.6,4.2,5.6"), ("city", "city", "-2.5,-0.7,1.4,2.6,3.7,4.7"), ("rails", "rails", "-2.5,-0.7,2.4,3.2,3.9,4.8"), ("wave", "wave", "-2.5,-0.7,1.9,3.0,3.4,3.8"), ("abyss", "abyss", "-2.5,-0.7,1.9,3.1,4.2,5.4") };
+    public static string Place(string keys) => ActBuild.Shaders() + "\n" + string.Join("\n", keys.Split(',').Select(k => ActBuild.Place(k) + "\n  " + ActBuild.Check(k)));
+    public static string Shots(string keys) => string.Join("\n", Views.Where(v => keys == "" || keys.Split(',').Contains(v.key)).Select(v => v.file + " " + ActBuild.Shots(v.key, "output/acts/u_" + v.file + ".jpg", v.times, 30, 45, 9, 70)));
+}

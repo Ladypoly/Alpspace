@@ -8,6 +8,12 @@ import railsCourse from "../../Assets/Alpspace/Rails/course.json" with { type: "
 import waveCourse from "../../Assets/Alpspace/Wave/course.json" with { type: "json" };
 import emberCourse from "../../Assets/Alpspace/Ember/course.json" with { type: "json" };
 import courseFile from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
+import abyssBend from "../../Assets/Alpspace/Abyss/bend.json" with { type: "json" };
+import cityBend from "../../Assets/Alpspace/City/bend.json" with { type: "json" };
+import emberBend from "../../Assets/Alpspace/Ember/bend.json" with { type: "json" };
+import railsBend from "../../Assets/Alpspace/Rails/bend.json" with { type: "json" };
+import villageBend from "../../Assets/Alpspace/Village/bend.json" with { type: "json" };
+import waveBend from "../../Assets/Alpspace/Wave/bend.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
@@ -16,9 +22,11 @@ import wavePace from "../../Assets/Alpspace/Ride/pace_frozen_wave.json" with { t
 import railsPace from "../../Assets/Alpspace/Ride/pace_runaway_express.json" with { type: "json" };
 import cityPace from "../../Assets/Alpspace/Ride/pace_whiteout_city.json" with { type: "json" };
 import emberPace from "../../Assets/Alpspace/Ride/pace_ember.json" with { type: "json" };
+import { STRAIGHT, makeBend } from "./bend.ts";
 import { wireBoard } from "./board.ts";
 import { wireCurling } from "./curlplay.ts";
 import { CARRY, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
+import { readAct } from "./acts.ts";
 import { readBeacon } from "./heat.ts";
 import { readShove } from "./run.ts";
 import { START, makeJukebox } from "./jukebox.ts";
@@ -29,7 +37,7 @@ import { wireToys } from "./toys.ts";
 import { ARRIVAL, makeTravel } from "./travel.ts";
 import { HAND, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, EMBER_MEDALS, GEARS, RACE_MEDALS, RAILS_MEDALS, SPOTS, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, EMBER_MEDALS, GEARS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -40,13 +48,13 @@ const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ butto
 const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const slopes: Slope[] = [
-    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
-    { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
-    { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
-    { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
-    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
-    { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
-    { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
+    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(courseFile), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
+    { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), bend: makeBend(emberBend), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
+    { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
+    { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse), bend: makeBend(cityBend), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
+    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse), bend: makeBend(railsBend), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
+    { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse), bend: makeBend(waveBend), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
+    { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse), bend: makeBend(abyssBend), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
 ];
 
 // the SDK arrives after this script, and the scene's objects after the SDK
@@ -111,8 +119,8 @@ async function boot() {
     for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name, s.free));
 
     // --- hands on things ---
-    for (let i = 0; i < SPOTS; i++) world.get(`Gear${i}`).On("click", () => game.pickGear(i));
-    if (world.has("GearMore")) world.get("GearMore").On("click", () => game.moreGear());
+    DESIGNS.forEach((_, i) => world.get(`Gear${i}`).On("click", () => game.pickGear(i)));
+    world.get("KindBoard").On("click", () => game.pickKind("board")); world.get("KindSkis").On("click", () => game.pickKind("skis"));
     for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]] as const) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;
@@ -146,6 +154,7 @@ async function boot() {
         const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
         if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
+        const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
     });
 

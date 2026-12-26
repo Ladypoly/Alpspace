@@ -12,8 +12,15 @@ public static class AlpSlope {
         new Slope { Id = "frozen_wave", Name = "Wave", Dir = "Assets/Alpspace/Wave/", Prefab = "Assets/Alpspace/Wave/FrozenWave.prefab", Shop = "Assets/Alpspace/WorkshopWave.unity", Key = "wave", N = 18, At = new Vector3(9000, 0, 0), Mood = 0 },
         new Slope { Id = "black_abyss", Name = "Abyss", Dir = "Assets/Alpspace/Abyss/", Prefab = "Assets/Alpspace/Abyss/BlackAbyss.prefab", Shop = "Assets/Alpspace/WorkshopAbyss.unity", Key = "abyss", N = 18, At = new Vector3(-9000, 0, 0), Mood = 0 },
     };
+    // being built: they have a workshop, but the game doesn't know them yet. Ready ones move up to All
+    public static readonly Slope[] Drafts = {
+        new Slope { Id = "midnight_fair", Name = "Fair", Dir = "Assets/Alpspace/Fair/", Prefab = "Assets/Alpspace/Fair/MidnightFair.prefab", Shop = "Assets/Alpspace/WorkshopFair.unity", Key = "fair", N = 20, At = new Vector3(3000, 0, -5500), Mood = 0 },
+        new Slope { Id = "dragon_rest", Name = "Dragon", Dir = "Assets/Alpspace/Dragon/", Prefab = "Assets/Alpspace/Dragon/DragonRest.prefab", Shop = "Assets/Alpspace/WorkshopDragon.unity", Key = "dragon", N = 20, At = new Vector3(-3000, 0, -5500), Mood = 0 },
+        new Slope { Id = "moon_drop", Name = "Moon", Dir = "Assets/Alpspace/Moon/", Prefab = "Assets/Alpspace/Moon/MoonDrop.prefab", Shop = "Assets/Alpspace/WorkshopMoon.unity", Key = "moon", N = 20, At = new Vector3(0, 0, -5500), Mood = 0 },
+    };
+    public static System.Collections.Generic.IEnumerable<Slope> Every => All.Concat(Drafts);
     // the mountain itself, never a part of it with the same name (the train mountain is called Rails and has Rails)
     public static GameObject Root(Slope s) { for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var c = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (!c.isLoaded) continue; var g = c.GetRootGameObjects().FirstOrDefault(q => q.name == s.Name); if (g) return g; } return null; }
-    public static Slope Now => All.First(s => s.Id == SessionState.GetString("alp.slope", "village"));
-    public static string Use(string id) { SessionState.SetString("alp.slope", All.First(s => s.Id == id).Id); Shader.SetGlobalFloat("_AlpMood", Now.Mood); return "working on " + Now.Name; }
+    public static Slope Now => Every.First(s => s.Id == SessionState.GetString("alp.slope", "village"));
+    public static string Use(string id) { SessionState.SetString("alp.slope", Every.First(s => s.Id == id).Id); Shader.SetGlobalFloat("_AlpMood", Now.Mood); return "working on " + Now.Name; }
 }

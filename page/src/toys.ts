@@ -2,7 +2,7 @@
 // their graphs do the cooking and pouring, and this page only passes on how far each one is, so that latecomers see it too.
 import type { Store } from "altspacevr-kit/sdk";
 
-export const PRESS = ["Bell", "Gong", "Log"] as const, STICKS = 3, MUGS = 3;
+export const PRESS = ["Bell", "Gong", "Log", "Globe", "Cuckoo"] as const, STICKS = 3, MUGS = 3;
 export const EATEN = 4, FRESH_AFTER = 2500, FORGOTTEN = 150_000; // a marshmallow is 0 white, 1 golden, 2 brown, 3 burning, 4 eaten
 const REST = 700, TAG = "alp:toy";
 export interface ToyWiring {

@@ -94,6 +94,10 @@ public static class AlpBuild {
         var l = g.GetComponent<LODGroup>(); if (!l) l = g.AddComponent<LODGroup>(); float s = 100 / (2 * near * Mathf.Tan(97 * .5f * Mathf.Deg2Rad)); l.fadeMode = LODFadeMode.None;
         l.SetLODs(far == null ? new[] { new LOD(s, full) } : new[] { new LOD(s, full), new LOD(0, far) }); l.localReferencePoint = at; float k = Mathf.Max(g.transform.lossyScale.x, .001f); l.size = 100 / k; return l;
     }
+    // The same for a switch nearer than about 40 metres: there Detail needs a height over 1, which Unity cuts to 1, and the switch would come at 44 metres.
+    public static LODGroup DetailIn(GameObject g, Vector3 at, float near, Renderer[] full, Renderer[] far) {
+        var l = Detail(g, at, near, full, far); var a = l.GetLODs(); a[0].screenRelativeTransitionHeight = .5f; l.SetLODs(a); l.size = near * Mathf.Tan(97 * .5f * Mathf.Deg2Rad) / Mathf.Max(g.transform.lossyScale.x, .001f); return l;
+    }
     // far rocks and props carry the baked light in their vertex colours: a copy of our own, filled by AlpLight.Finish
     static Mesh Lit(Mesh m) { Directory.CreateDirectory(D + "Light/Far"); var p = D + "Light/Far/" + m.name + ".asset"; var c = AssetDatabase.LoadAssetAtPath<Mesh>(p); if (!c) { c = UnityEngine.Object.Instantiate(m); c.name = m.name; AssetDatabase.CreateAsset(c, p); } else { EditorUtility.CopySerialized(m, c); c.name = m.name; EditorUtility.SetDirty(c); } return c; }
     const float FullDetail = 260;

@@ -19,6 +19,9 @@ LOOKS = {
     "Rails": dict(sc=1300.0, top=.72, tall=.90, wide=120.0, plain=.13),
     "Wave": dict(sc=1220.0, top=.70, tall=.70, wide=110.0, plain=.14),
     "Abyss": dict(sc=1220.0, top=.70, tall=.88, wide=110.0, plain=.42),
+    "Fair": dict(sc=1240.0, top=.70, tall=.88, wide=120.0, plain=.30),
+    "Dragon": dict(sc=1230.0, top=.70, tall=.88, wide=135.0, plain=.24),
+    "Moon": dict(sc=1330.0, top=.70, tall=.86, wide=120.0, plain=.40),
 }
 
 
@@ -65,19 +68,34 @@ class Run:
             t = (y + .55 * noise(x, y, .55, 61) + .10 * noise(x, y, .2, 62) + .30 * x) * 4.6
             t = t - np.floor(t)
             crag = np.where(t < .74, (t / .74) ** 2.2, 1 - ease(.74, 1.0, t)) * np.clip(.65 + .9 * noise(x, y, .24, 63), .05, 1.2)
+        if self.name == "Moon":  # no ridges: round hills, and craters of every size
+            crag = .30 + .55 * noise(x, y, .30, 64) + self.craters(x, y)
         back = ease(self.top - .03, self.top + .10, y)
         side = ease(self.plain, self.plain + .16, d + .05 * noise(x, y, .3, 5))
         rim = ease(.03, .13, d)  # beside the way the ground stands as high as the way's own banks
         out = (fall + .026 * rim) * (1 - .35 * side) + side * (.06 + .30 * crag) * (1 - ease(.90, 1.06, r))
         out = out + (1 - side) * .010 * noise(x, y, .12, 7)
+        if self.name == "Moon":
+            out = out + (1 - side) * .16 * self.craters(x + .31, y - .12) * ease(.09, .15, d)
         if self.name == "Abyss":  # a glacier, torn open across the fall
             out = out - .035 * self.torn(x, y)
         peak = np.exp(-(((x - xc) / .30) ** 2 + ((y - self.top - .13) / .10) ** 2))
         out = out + back * (.17 * peak * (.5 + .9 * crag) + .20 * (crag - .35) * ease(.05, .2, d))
         k = (1 - ease(self.wide * .8, self.wide * 1.1, np.abs(wx + xc * self.sc))) * ease(-30, 30, wz) * (1 - ease(1690, 1790, wz))
         real = (self.grid(self.h, wx, wz) - self.low) / self.sc * self.tall
+        if self.name == "Dragon":  # it lies on top, twice as high as it is
+            real = real + 1.9 * self.grid(ndi.gaussian_filter(np.clip(self.tops - self.h, 0, 30), .8), wx, wz) / self.sc
         h = out * (1 - k) + real * k
         return .035 + np.maximum(h, 0) * (1 - ease(.74, 1.09, r) * (1 - k * .6)) + ease(.80, .90, r) * ease(1.09, 1.0, r) * .05 * (ridged(x, y, .16, 41) - .5) * ease(.1, .3, h)
+
+    def craters(self, x, y):
+        """Rims up, floors down, in heights of a mountain."""
+        rng, out = np.random.default_rng(8), 0
+        for r in [.17, .14, .11] + [.075] * 7 + [.045] * 18 + [.028] * 40:
+            a, q = rng.uniform(0, 2 * np.pi), .95 * np.sqrt(rng.random())
+            d = np.hypot(x - q * np.cos(a), y - q * np.sin(a)) / r
+            out = out + r * 3.4 * (np.exp(-((d - 1) / .22) ** 2) - .9 * ease(1.0, .55, d))
+        return out
 
     def torn(self, x, y):
         """How deep the glacier is torn at a place, 0 to 1: cracks across the fall, and the great one the way goes down into."""
@@ -160,12 +178,40 @@ class Run:
             c = c * (1 - rock) + (np.array([.05, .36, .32]) + np.array([.10, .22, .18]) * ease(.0, .9, noise(X, Y, .04, 68))[..., None]) * rock
             sea = (ease(.20, .30, np.abs(X - xc)) * ease(-.45, -.70, Y + .1 * rough))[..., None]
             c = c * (1 - sea) + (np.array([.05, .20, .22]) + .05 * rough[..., None]) * sea
+        elif self.name == "Moon":
+            c = np.array([.64, .625, .65]) + .06 * rough[..., None] + .12 * ease(-.1, .5, noise(X, Y, .35, 74))[..., None] + .16 * ease(.34, .10, np.abs(X - xc))[..., None]
+            c = c * (1 - rock * .45)
         else:
             c = c * (1 - rock) + np.array([.46, .44, .43]) * (.85 + .22 * rough[..., None]) * rock
         k = ((1 - ease(self.wide * .8, self.wide * 1.1, np.abs(wx + xc * self.sc))) * ease(-30, 30, wz) * (1 - ease(1730, 1790, wz)))[..., None]
         own = np.stack([self.grid(self.c[..., q], wx, wz) for q in range(3)], -1)
         own = np.clip(own, 0, 1) * np.array([.84, .89, .96])
+        if self.name == "Moon":
+            own = own * np.array([1.0, .97, .95])
         c = c * (1 - k) + own * k
+        glow = np.zeros((n, n), np.float32)
+        if self.name == "Dragon":  # the creature itself, old ivory, with its shade beside it and its heart alight
+            over = self.tops - self.h
+            bone = self.grid((ndi.maximum_filter(np.where(over > 1.5, 1.0, 0.0), 2)).astype(float), wx, wz)[..., None] * k
+            shade = self.grid(ndi.gaussian_filter(np.where(over > 1.5, 1.0, 0.0), 1.2), wx - 9, wz - 9)[..., None] * k
+            c = c * (1 - .45 * shade * np.array([1, .85, .55]))
+            c = c * (1 - bone) + np.array([.93, .80, .56]) * (.92 + .16 * rough[..., None]) * bone
+            hx, _, hz = json.loads((ROOT / "Assets/Alpspace/Dragon/heart.json").read_text(encoding="utf-8"))
+            heart = np.exp(-((wx - hx) ** 2 + ((wz - hz) * .6) ** 2) / 17 ** 2)
+            c = c * (1 - heart[..., None]) + np.array([.16, .95, .42]) * heart[..., None]
+            glow = np.maximum(glow, heart * .9)
+        if self.name == "Fair":  # midnight: blue snow, dark rock
+            c = c * np.array([.40, .47, .70])
+        if self.name in ("Fair", "Moon"):
+            warm = np.zeros((n, n), np.float32)
+            for q in json.loads((ROOT / f"Assets/Alpspace/{self.name}/lamps.json").read_text(encoding="utf-8")):
+                px, py = (float(v) for v in self.spot(q[0], q[2]))
+                cv2.circle(warm, (int((px + R) / (2 * R) * n * 16), int((py + R) / (2 * R) * n * 16)), 40, 1.0, -1, cv2.LINE_AA, 4)
+            wide = np.clip(ndi.gaussian_filter(warm, 5) * 2.2, 0, 1)
+            tint = np.array([1.0, .72, .34]) if self.name == "Fair" else np.array([.30, .92, .95])
+            on = np.clip(warm + .55 * wide, 0, 1)
+            c = c * (1 - on[..., None] * .85) + tint * on[..., None] * .85
+            glow = np.maximum(glow, np.clip(warm * .9 + wide * .30, 0, 1))
         if self.name == "Abyss":
             t = ndi.gaussian_filter(self.torn(X, Y), 1.0)[..., None]
             rim = np.clip(ndi.gaussian_filter(t[..., 0], 7) * 1.8, 0, 1)[..., None]
@@ -194,11 +240,11 @@ class Run:
         if self.name == "Wave":
             rock = rock * 0 + 1  # no tree grows at sea
         ok = (d > self.plain - .03) & (rock[..., 0][ij[0], ij[1]] < .5) & (noise(qx, qy, .16, 71) > .0)
-        for a, b in np.stack([qx, qy], 1)[ok]:
+        for a, b in np.stack([qx, qy], 1)[ok & (self.name != "Moon")]:
             cv2.circle(dots, (int((a + R) / (2 * R) * n * 16), int((b + R) / (2 * R) * n * 16)), 21, 1.0, -1, cv2.LINE_AA, 4)
-        c = c * (1 - dots[..., None] * .8) + np.array([.10, .20, .15]) * dots[..., None] * .8
+        c = c * (1 - dots[..., None] * .8) + np.array([.10, .20, .15]) * (.55 if self.name == "Fair" else 1) * dots[..., None] * .8
         lit = np.clip(1 + .30 * dx - .22 * dy, .55, 1.12)[..., None]
-        return (np.clip(c * lit, 0, 1) * 255 + .5).astype(np.uint8), np.zeros((n, n), np.float32)
+        return (np.clip(c * lit, 0, 1) * 255 + .5).astype(np.uint8), glow.astype(np.float32)
 
 
 if __name__ == "__main__":

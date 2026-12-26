@@ -3,11 +3,13 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { makeGame, type Mode, type Wiring } from "../src/game.ts";
 import { readBeacon, type Beacon } from "../src/heat.ts";
+import { ACTS, readAct } from "../src/acts.ts";
 import { readShove } from "../src/run.ts";
 import { makeTravel } from "../src/travel.ts";
 import { KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
 import { placeOf, readCourse } from "../src/slopes.ts";
+import { STRAIGHT } from "../src/bend.ts";
 import { ABYSS_MEDALS, CITY_MEDALS, EMBER_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "../src/tricks.ts";
 
 const file = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Village/course.json", import.meta.url), "utf8")), pace = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/pace.json", import.meta.url), "utf8"));
@@ -15,8 +17,8 @@ const ember = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ember/cours
 const thaw = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Thaw/course.json", import.meta.url), "utf8"));
 const city = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/City/course.json", import.meta.url), "utf8"));
 const [rails, wave, abyss] = ["Rails", "Wave", "Abyss"].map(n => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${n}/course.json`, import.meta.url), "utf8")));
-const slopes = [{ id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(file), pace, times: RACE_MEDALS, homes: [], ghosts: "Pace" }, { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(ember), course: readCourse(ember), pace, times: EMBER_MEDALS, homes: [], ghosts: "PaceE" }, { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thaw), course: readCourse(thaw), pace, times: RACE_MEDALS, homes: [], ghosts: "", free: true }, { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(city), course: readCourse(city), pace, times: CITY_MEDALS, homes: [], ghosts: "PaceC" },
-    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(rails), course: readCourse(rails), pace, times: RAILS_MEDALS, homes: [], ghosts: "PaceR" }, { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(wave), course: readCourse(wave), pace, times: WAVE_MEDALS, homes: [], ghosts: "PaceW" }, { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyss), course: readCourse(abyss), pace, times: ABYSS_MEDALS, homes: [], ghosts: "PaceA" }];
+const slopes = [{ id: "village", index: 0, name: "VILLAGE RUN", at: placeOf({}), course: readCourse(file), bend: STRAIGHT, pace, times: RACE_MEDALS, homes: [], ghosts: "Pace" }, { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(ember), course: readCourse(ember), bend: STRAIGHT, pace, times: EMBER_MEDALS, homes: [], ghosts: "PaceE" }, { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thaw), course: readCourse(thaw), bend: STRAIGHT, pace, times: RACE_MEDALS, homes: [], ghosts: "", free: true }, { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(city), course: readCourse(city), bend: STRAIGHT, pace, times: CITY_MEDALS, homes: [], ghosts: "PaceC" },
+    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(rails), course: readCourse(rails), bend: STRAIGHT, pace, times: RAILS_MEDALS, homes: [], ghosts: "PaceR" }, { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(wave), course: readCourse(wave), bend: STRAIGHT, pace, times: WAVE_MEDALS, homes: [], ghosts: "PaceW" }, { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyss), course: readCourse(abyss), bend: STRAIGHT, pace, times: ABYSS_MEDALS, homes: [], ghosts: "PaceA" }];
 const courses = [file, ember, thaw, city, rails, wave, abyss];
 const still = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false };
 
@@ -44,7 +46,7 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
             world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
             tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, myName: () => `Rider ${i}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
             idle: () => all.filter((_, k) => k !== i && !all[k].gone() && !riders.includes(k)).length,
-            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got); if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
+            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got), act = got.tag === "alp:act" && readAct(got); if (act) all[k].game.acted(act.id); else if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
         } as unknown as Wiring);
         return { game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
     });
@@ -114,6 +116,8 @@ for (const { id, index, name, ghosts } of slopes.slice(3)) test(`${name} is race
     r.all[0].game.pickSlope(index); void r.all[0].game.start(0); await r.run(4000); assert.ok((r.all[1].text.get("Welcome") ?? "").includes(name)); void r.all[1].game.start(0); await r.run(30_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "ride"));
     await r.run(120_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "done")); const { game, told, log } = r.all[0];
     assert.ok(game.progress[id as "city"].race > 40); assert.equal(game.progress.race, 0); assert.ok(told.some(([m, v]) => m === "World:slope" && v === index)); assert.ok(told.some(([m]) => m === `${ghosts}:go`)); assert.ok(!log.some(l => l.includes("BACK ON TRACK")));
+    const act = ACTS[id as "city"]![0]; for (const p of r.all) assert.deepEqual(p.told.filter(([m]) => m === "Act:go"), [["Act:go", act.id]], "seen by both, once"); // the second rider comes by while it rests
+    assert.ok(log.some(l => l.includes(act.word))); assert.ok(!r.all[1].log.some(l => l.includes(act.word)), "paid to the one who set it off");
 }));
 test("a run on one mountain never meets a group on the other", () => together(2, async r => {
     r.all[0].game.pickSlope(1); void r.all[0].game.start(1); r.all[1].game.pickSlope(0); void r.all[1].game.start(1); await r.run(36_000); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);

@@ -27,3 +27,8 @@ for k in range(26):
     f0 = R.uniform(170, 420); st = R.uniform(0, .5); g = np.clip((t - st) / .15, 0, 1) * np.clip((s - .3 - t) / 1.6, 0, 1); p = np.cumsum(f0 * (1 + .25 * np.clip((t - st) / .5, 0, 1)) * slow(s, 5, .97, 1.03)) / SR; buzz = signal.sawtooth(2 * np.pi * p); c = R.uniform(600, 1100); y += g * (band(buzz, c * .8, c * 1.25) + .5 * band(buzz, 2.4 * c, 3 * c))
 claps = at(s, *((q, R.uniform(.3, 1), band(noise(.03), 700, 5000) * np.exp(-T(.03) * 170)) for q in R.uniform(.1, 3.6, 170))); bells = at(s, *((q, R.uniform(.2, .5), bell(R.choice((760, 905, 1010)), .3, ((1, 1), (1.48, .8), (2.5, .3)), 14)) for q in np.arange(.2, 3.3, .17)))
 save('HutCheer', room(y / np.abs(y).max() + .5 * claps + .35 * bells, .6, .2), -16)
+# cuckoo: the clock's two bellows pipes, a falling third three times, wooden door before and after
+def pipe(f, d): t = T(d); return (np.sin(2 * np.pi * f * t) + .16 * np.sin(4 * np.pi * f * t) + .05 * np.sin(6 * np.pi * f * t) + .10 * band(noise(d), f * .8, f * 1.4)) * np.clip(t / .025, 0, 1) * np.clip((d - t) / .05, 0, 1)
+clack = band(noise(.05), 500, 2600) * np.exp(-T(.05) * 110); s = 4.0; save('HutCuckoo', room(at(s, (.02, .7, clack), (3.45, .6, clack), *((q + o, g, pipe(f, d)) for q in (.35, 1.35, 2.35) for o, f, d, g in ((0, 784, .20, 1), (.30, 622, .34, .9)))), .3, .12), -20)
+# snow globe: a shake, then a small music box
+note = lambda f, d=1.1: bell(f, d, ((1, 1), (2.76, .28), (5.4, .10)), 4.5); s = 5.2; save('HutGlobe', room(at(s, (0, .25, band(noise(.35), 2500, 9000) * slow(.35, 26, .2, 1)), *((.35 + .30 * i, .9 - .03 * i, note(f)) for i, f in enumerate((1047, 1319, 1568, 2093, 1760, 1568, 1319, 1568, 1175, 1319, 1047)))), .5, .18), -22)

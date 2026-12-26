@@ -1,5 +1,6 @@
 // The mountains to choose from. Each has its own place, sky, course, medal times and records.
 // They stand 3 km apart, so riders on different ones never meet; positions in a course are seen from that mountain's own start.
+import type { Bend } from "./bend.ts";
 import type { Course, P } from "./run.ts";
 
 export type SlopeId = "village" | "ember" | "thaw" | "city" | "rails" | "wave" | "abyss";
@@ -8,11 +9,13 @@ export interface Slope {
     index: number; // what the scene's graphs and the other pages know it by
     name: string;
     at: P; // where it stands, seen from the first one
-    course: Course;
+    course: Course; // in straight metres: down the hill is always +z
+    bend: Bend; // how the mountain winds: where those metres are in the scene
     pace: { seconds: number; z: number[] };
     times: readonly [number, number, number]; // bronze, silver, gold
     homes: number[][]; // where each board waits
     ghosts: string; // its pace riders' graph
+    pull?: number; // how strongly things fall there, in m/s², if not as on earth
     free?: boolean; // no track, no gates, no clock: every gate in the hut leads to a free ride
 }
 interface CourseFile {
