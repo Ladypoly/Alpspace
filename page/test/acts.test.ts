@@ -31,10 +31,10 @@ test("the way between two reports counts, not the reports", () => {
     const a = ACTS.wave![0];
     assert.ok(through(near(a.at, 4, 1, -9), near(a.at, 4, 1, 9), a));
     assert.ok(through(near(a.at, 0, 8, -2), near(a.at, 0, 8, 1), a), "jumped over it");
-    assert.ok(!through(near(a.at, 9, 1, -9), near(a.at, 9, 1, 9), a));
+    assert.ok(!through(near(a.at, 12, 1, -9), near(a.at, 12, 1, 9), a));
     assert.ok(!through(near(a.at, 0, 30, -2), near(a.at, 0, 30, 1), a));
     assert.ok(!through(near(a.at, 0, 1, -200), near(a.at, 0, 1, 200), a), "carried past it");
-    assert.ok(!through(near(a.at, 9, 1, 0), near(a.at, 9, 1, 0), a), "standing still beside it");
+    assert.ok(!through(near(a.at, 12, 1, 0), near(a.at, 12, 1, 0), a), "standing still beside it");
 });
 test("it plays once for everyone, pays who set it off, and rests", () => {
     const r = room(3), a = ACTS.city![0], go = (i: number) => r.all[i].moved("city", near(a.at, 1, 1, -4), near(a.at, 1, 1, 4));

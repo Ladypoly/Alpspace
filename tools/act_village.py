@@ -2,8 +2,8 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Village'; begin(); snow = Snow(NAME)
-O = np.array([-76., float(snow(-76., 2300.)), 2300.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
-TRIG = np.array([-21., 2030.]); STAND = np.array([-30.5, float(snow(-30.5, 2033)), 2033]); YAW = -28.
+O = np.array([-76., float(snow(-76., 2362.)), 2362.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
+TRIG = np.array([-9., 2076.]); STAND = np.array([-28., float(snow(-28., 2078)), 2078]); YAW = -28.
 Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
 
 def timber(a, b, c, long_=(1., 1., .10), white=.60): return lambda n: snowy(n, n.mix(n.ramp(n.noise(3.2, 8., .65, n.at(long_), .7), (.25, a), (.52, b), (.75, c)), (.80, .52, .26), n.math('MULTIPLY', n.edge(.05), .7)), white)
@@ -64,6 +64,7 @@ S = Show(12., 20); t = S.t; soft = Soft(); r = np.random.default_rng(5); GO = 1.
 A = STAND + np.array([1.8, 3.4, -3.4]) - O; B = np.array([-46., 0, -28.]); B[1] = float(ground(B[0], B[2])) + 6
 for k in range(4): a = np.clip((t - .05 - .30 * k) / 1.55, 0, 1); p = A + (B - A) * a[:, None] + np.stack([0 * a, 13 * np.sin(a * math.pi), 0 * a], -1); d = np.gradient(p, axis=0) + 1e-6 * (B - A); S.put(P['ring'], S.bones(p, (1.0 + 10.5 * a ** 1.2) * ((a > 0) & (a < 1)) * (1 - smooth(.72, 1., a)), look(np.where(np.linalg.norm(d, axis=1, keepdims=True) > 1e-4, d, B - A)), light=1.), turn=quat((1, 0, 0), 90))
 # --- the crack runs along the slope ---
+D = 1.2; t = S.t - D # it waits until who set it off flies over the lip and looks down on it
 N_ = 11; zz = np.linspace(-62, 64, N_ + 1); xx = -47 + 4.5 * np.sin(np.arange(N_ + 1) * 1.9); lift = lambda x, z, h=.0: np.array([x, float(ground(x, z)) + h, z])
 for k in range(N_): a, b = lift(xx[k], zz[k], .25), lift(xx[k + 1], zz[k + 1], .25); d = b - a; L = np.linalg.norm(d); x = float(xx[k]); nrm = np.array([-(float(ground(x + 2, zz[k])) - float(ground(x - 2, zz[k]))) / 4, 1, 0]); m = qmul(along(d, nrm), quat((0, 1, 0), 180)); g = smooth(.75 + k * .06, .90 + k * .06, t) * gone; S.put(P['crack'], S.bones((a + b) / 2, g, m), scale=(L * 1.06, 9 * 1., 16.))
 # --- how far down the slope something is: starts slow, runs, and lies still before the run ---
@@ -81,8 +82,8 @@ for k in range(5): # firs it takes along
     z0 = -48 + k * 24 + r.uniform(-4, 4); p, v, s = down(-30 + r.uniform(-4, 6), z0, GO + .75 + .1 * k, 1., r.uniform(20, 26)); p[:, 1] += 3.6 * np.sin(np.pi * np.clip(s, 0, 1)) + 2.4 * smooth(.02, .3, s); S.put(P['fir'], S.bones(p, np.where(t > GO, 1., 0) * smooth(GO - .4, GO, t) * gone, qmul(quat((0, 1, 0), 40 * s * r.uniform(-1, 1)), quat((.25, 0, -1), 78 * smooth(.0, .22, s) + 150 * s * (k % 2))), None), scale=r.uniform(.75, 1.1))
 # the cloud over it: thrown forward and up, light behind it, glitter that hangs in the air
 snowy_ = (.93, .96, 1.)
-for k in range(12): p = lift(-46, -58 + k * 10.6, 1.); soft.add(p, (5, 5, 1), 0.8 + k * .06, 2.2, 3, 14, 1., 1., 0, 0, snowy_, .7)
-for k in range(30): wave = k % 3; z0 = -58 + (k * 37 % 120); x0 = (-30, -14, 2)[wave] + r.uniform(-4, 4); t0 = GO + (.55, 1.15, 1.85)[wave] + r.uniform(0, .5); soft.add(lift(x0, z0, 2.5), (r.uniform(9, 16), r.uniform(8, 14) + 3 * wave, r.uniform(0, 5)), t0, r.uniform(3.6, 5.2), 10, r.uniform(25, 38), .75, .6, 0, 0, snowy_, .86)
+for k in range(12): p = lift(-46, -58 + k * 10.6, 1.); soft.add(p, (5, 5, 1), D + 0.8 + k * .06, 2.2, 3, 14, 1., 1., 0, 0, snowy_, .7)
+for k in range(30): wave = k % 3; z0 = -58 + (k * 37 % 120); x0 = (-30, -14, 2)[wave] + r.uniform(-4, 4); t0 = D + GO + (.55, 1.15, 1.85)[wave] + r.uniform(0, .5); soft.add(lift(x0, z0, 2.5), (r.uniform(9, 16), r.uniform(8, 14) + 3 * wave, r.uniform(0, 5)), t0, r.uniform(3.6, 5.2), 10, r.uniform(25, 38), .75, .6, 0, 0, snowy_, .86)
 for k in range(16): soft.add(lift(r.uniform(4, 22), r.uniform(-55, 62), r.uniform(8, 20)), (r.uniform(-1, 1), -.9, r.uniform(-1, 1)), 4.8 + r.uniform(0, 2.8), r.uniform(2, 3.4), .34, .12, .3, .1, .03, 1., (1., .86, .55), 1., 3)
 soft.add(A, (0, 0, 0), 0., 1.3, 4, 15, 1, 0, 0, 1., (1., .68, .25), .55, 3, 0)
 if 'near' in ARG:

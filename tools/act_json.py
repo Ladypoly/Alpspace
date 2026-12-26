@@ -8,4 +8,4 @@ for name, (word, sub, seconds) in WORDS.items():
     for part in ('trigger', 'show'):
         for k, v in h[part].items():
             if isinstance(v, list) and len(v) == 2 and k not in ('cuts', 'tri'): a = np.frombuffer(body, '<f4', v[1], v[0]); bad[part + '.' + k] = int((~np.isfinite(a)).sum())
-    json.dump(dict(acts=[dict(at=[round(float(x), 2) for x in h['ring']], radius=6, word=word, sub=sub, seconds=seconds)]), open(f'{ROOT}/Assets/Alpspace/{name}/acts.json', 'w', newline='\n')); print(name, h['ring'], 'second' in h and h['second'], h['show']['cuts'], {k: v for k, v in bad.items() if v})
+    json.dump(dict(acts=[dict(at=[round(float(x), 2) for x in h['ring']], radius=dict(Village=11).get(name, 6), word=word, sub=sub, seconds=seconds)]), open(f'{ROOT}/Assets/Alpspace/{name}/acts.json', 'w', newline='\n')); print(name, h['ring'], 'second' in h and h['second'], h['show']['cuts'], {k: v for k, v in bad.items() if v})
