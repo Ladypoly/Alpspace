@@ -38,11 +38,11 @@ SubShader {
                 float2 p = i.ws.xz, s2 = float2(-.0135, .0177); half away = 1 - saturate(length(_WorldSpaceCameraPos - i.ws) * .011), sun = saturate(lit.g * 1.6 - .25);
                 half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .19), e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .031 + .31); half d2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .19 + s2).r, e2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .031 + .31 + s2 * .7).r;
                 half grain = clamp((d.r - d2) * .30 * away + (e.r - e2) * .26, -.13, .13), glint = frac(d.a * 7 + dot(v, half3(31, 17, 23)));
-                c = half3(.93, .92, .95) * MoonKnee(lit * .80, .54, .30) * (1 + grain * (.22 + .62 * sun) + (d.r - .5) * .04 * away) + half3(1, .97, .92) * (d.a * smoothstep(.88, 1, glint) * away * sun * 1.6);
+                c = half3(.93, .92, .95) * MoonKnee(lit * .80, .54, .30) * (1 + grain * (.22 + .62 * sun) + (d.r - .5) * .04 * away) + half3(1, .97, .92) * (d.a * smoothstep(.88, 1, glint) * saturate(1.2 - length(_WorldSpaceCameraPos - i.ws) * .04) * sun * .8);
             }
             c = lerp(c, t.rgb * a * 1.45, t.a);
             // in the rocket the ribs rush past the head at 40 m/s: at full contrast that is a strobe over the whole view, so what is near grows even, as fast things do to the eye
-                        if (_Calm > 0 && i.n.w < .5) c *= pow(.105 / max(MoonLum(c), .004), _Calm * (1 - smoothstep(12, 58, length(_WorldSpaceCameraPos - i.ws)))); // light and dark come together, the colours stay
+                        if (_Calm > 0 && i.n.w < .5) c *= pow(.105 / max(MoonLum(c), .02), _Calm * (1 - smoothstep(12, 58, length(_WorldSpaceCameraPos - i.ws)))); // light and dark come together, the colours stay
             return half4(lerp(c, i.air.rgb, i.air.a * (1 - t.a * .8)), 1);
         }
         ENDHLSL

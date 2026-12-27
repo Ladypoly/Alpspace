@@ -2,6 +2,15 @@
 #define MOON_KIT
 // Moon Drop's own light: no air, a hard white sun, and from the other side the shine of the ringed planet. The sun stands where it stands on every winter mountain, so boards and riders are lit from the right side.
 #include "../Shaders/Alp.hlsl"
+// Everything on the moon is reckoned in full numbers. Headsets reckon "half" with sixteen bits, a PC with thirty-two: so nothing may look different there from what was checked here.
+#undef half
+#undef half2
+#undef half3
+#undef half4
+#define half float
+#define half2 float2
+#define half3 float3
+#define half4 float4
 #define MOON_SUN float3(-0.5505, 0.4204, 0.7206)
 #define MOON_PLANET float3(0.6556, 0.3746, 0.6556)
 #define MOON_SUNLIGHT half3(1.12, 1.06, .98)

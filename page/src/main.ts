@@ -217,7 +217,7 @@ async function boot() {
         });
         world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
     }
-    toys = await wireToys({ store, tell, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
+    toys = await wireToys({ store, tell, origin: HUB, buzz: side => { if (words !== KEYS) world.buzz(.16, .05, side); }, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
 
     // --- the misted panes of the travelling cabin, drawn on with a finger: window.ts and tools/MistBuild.cs ---
     if (world.has("Panes")) {

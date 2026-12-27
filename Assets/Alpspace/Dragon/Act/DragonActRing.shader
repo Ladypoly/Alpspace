@@ -18,17 +18,17 @@ SubShader {
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             bool waits = _T < .001; float back = smoothstep(_Back - 1.6, _Back - .1, _T), hit = waits ? 0 : saturate(_T / .7), here = waits ? 1 : max(1 - hit, back); if (!waits && back > 0) hit = 0;
-            float3 p = i.vertex.xyz; float k = i.kind.x; half lit = 1;
+            float3 p = i.vertex.xyz; float k = i.kind.x, gone = 1; half lit = 1;
             if (k > 2.5) {
                 float3 mid = TransformObjectToWorld(float3(0, 0, 0)), to = _WorldSpaceCameraPos - mid; float l = max(length(to.xz), .01); float3 side = float3(to.z, 0, -to.x) / l; lit = smoothstep(14, 40, l); // only a sign from afar
-                float high = (34 + l * .06) * i.uv.y * (waits ? 1 : back > 0 ? back : 1 + hit * .15); float3 at = mid + side * (i.uv.x * (.8 + l * .013) * (1 + hit * .5)) + float3(0, high, 0); p = TransformWorldToObject(at);
+                float high = 20 * i.uv.y * (waits ? 1 : back > 0 ? back : 1 + hit * .15); float3 at = mid + side * (i.uv.x * (.22 + min(l, 220) * .0035) * (1 + hit * .5)) + float3(0, high, 0); p = TransformWorldToObject(at);
             } else if (k > 1.5) {
-                float3 mid = TransformObjectToWorld(float3(0, i.kind.y + .35 * sin(_Time.y * 1.7) + hit * 5, 0)), eye = TransformWorldToObjectDir(_WorldSpaceCameraPos - mid, false); float l = length(mid - _WorldSpaceCameraPos);
+                float3 mid = TransformObjectToWorld(float3(0, i.kind.y * .62 + .2 * sin(_Time.y * 1.7) + hit * 5, 0)), eye = TransformWorldToObjectDir(_WorldSpaceCameraPos - mid, false); float l = length(mid - _WorldSpaceCameraPos);
                 float a = atan2(-eye.x, eye.z) + .75 * sin(_Time.y * 1.6) + hit * 9, s = sin(a), c = cos(a), beat = 1 + .07 * sin(_Time.y * 3.1); // turned to the rider, swaying
-                float size = max(1.0, l * .021) * beat * (waits ? 1 : back > 0 ? back : 1 + hit * .5); lit = .72 + .28 * abs(i.normal.x * c + i.normal.z * s); p = float3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) * size; p.y += i.kind.y + .35 * sin(_Time.y * 1.7) + hit * 5;
+                float size = .40 * beat * (waits ? 1 : back > 0 ? back : 1 + hit * .5); gone = 1 - smoothstep(90, 150, l); lit = .72 + .28 * abs(i.normal.x * c + i.normal.z * s); p = float3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) * size; p.y += i.kind.y * .62 + .2 * sin(_Time.y * 1.7) + hit * 5;
             } else { p.xz *= 1 + hit * .22; if (k > .5) p.y += i.uv.y * (2.3 + .45 * sin(i.uv.x * 25.13 + _Time.y * 1.4) + hit * .8) * (waits ? 1 : back > 0 ? back : 1); }
             float3 ws = TransformObjectToWorld(p); float d = length(ws - _WorldSpaceCameraPos); o.pos = TransformWorldToHClip(ws); o.uv = float4(i.uv, k, 0); o.fog = DragonFog(ws);
-            o.on = half4(here * (k > 2.5 ? lit : k > 1.5 ? 1 : smoothstep(2, 9, d)), hit, lit, 0); return o; // the curtain opens before the eyes
+            o.on = half4(here * (k > 2.5 ? lit : k > 1.5 ? gone : smoothstep(2, 9, d)), hit, lit, 0); return o; // the curtain opens before the eyes
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);

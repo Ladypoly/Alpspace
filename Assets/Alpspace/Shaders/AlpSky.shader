@@ -27,6 +27,11 @@ SubShader {
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float3 d = normalize(i.d);
+            // Five mountains bring a sky of their own and hide this one by depth alone. Where a headset gets that wrong, a bright day would flash through the night: so over them this sky is as dark as theirs.
+            float3 here = _WorldSpaceCameraPos; float up = saturate(d.y * 1.4);
+            if (here.z < -3800) return half4(abs(here.x) < 1500 ? half3(.002, .002, .005) : here.x > 0 ? lerp(half3(.064, .096, .206), half3(.022, .031, .083), up) : lerp(half3(.199, .126, .174), half3(.021, .024, .065), up), 1); // the moon, the fair, the dragon
+            if (here.x > 7500) return half4(lerp(half3(.224, .260, .249), half3(.181, .189, .176), up), 1); // the wave
+            if (here.x < -4500 && here.x > -7500) return half4(lerp(half3(.409, .338, .369), half3(.221, .226, .388), up), 1); // the railway
             half3 c = AlpSky(d);
             UNITY_BRANCH if (AlpSpring() > .5) { // spring: a clear sky; the mountain brings its own clouds, and the peaks round it are real
                 half s0 = saturate(dot(d, ALP_SUN)); c += half3(1, .96, .86) * (smoothstep(.99955, .99975, s0) * 4 + pow(s0, 1400) * 1.2 + pow(s0, 160) * .22);

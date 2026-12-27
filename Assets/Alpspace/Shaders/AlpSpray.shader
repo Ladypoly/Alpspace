@@ -6,7 +6,7 @@
 Shader "Alpspace/Spray" {
 Properties { [NoScaleOffset] _Noise ("Noise R", 2D) = "gray" {} }
 SubShader {
-    Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-11" }
+    Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-11" "DisableBatching"="True" }
     Pass {
         Blend One OneMinusSrcAlpha ZWrite Off Cull Off
         HLSLPROGRAM
@@ -30,12 +30,12 @@ SubShader {
                 p = float3(s * lerp(.05 + .15 * wing, .20, water), .01, lerp(lerp(.45, -.70, wing), .80, max(front, water))) + v * t; float g = lerp(6, 4.9, water); p.y -= g * t * t; v.y -= 2 * g * t; p.z -= water * speed * .55 * t * t;
                 float hop = step(p.y, 0); p.y = lerp(p.y, -p.y * .45, hop); v.y = lerp(v.y, -v.y * .45, hop);
                 float3 dir = X * v.x + Y * v.y + Z * v.z, mid = at + X * p.x + Y * p.y + Z * p.z, look = mid - _WorldSpaceCameraPos; float d = length(look); half hot = 1 - age;
-                on = step(frac(own * 3.7), much * lerp(.50, .75, water)); float wide = lerp((.0024 + d * .0011) * (.5 + hot), .007 + .016 * b * c + d * .0006, water) * on;
-                ws = mid - dir * (q.y * lerp(lerp(.011, .022, b), .010, water)) * on + normalize(cross(look, dir) + 1e-5) * q.x * wide;
-                half3 c3 = lerp(half3(.95, .16, .02), lerp(half3(1.25, .50, .06), half3(1.5, 1.2, .72), saturate(hot * 2.4 - 1.4)), saturate(hot * 2)); tint = lerp(half4(c3, .92) * saturate(hot * 4), half4(lit * .95, 1) * .75 * saturate(hot * 3), water) * saturate(age * 14); torn = water;
+                on = step(frac(own * 3.7), much * lerp(.34, .75, water)); float wide = lerp((.0008 + min(d, 14) * .00045) * (.5 + hot), .007 + .016 * b * c + d * .0006, water) * on;
+                ws = mid - dir * (q.y * lerp(min(.0035, .045 / max(length(v), .01)), .010, water)) * on + normalize(cross(look, dir) + 1e-5) * q.x * wide;
+                half3 c3 = lerp(half3(.95, .16, .02), lerp(half3(1.0, .42, .06), half3(1.0, .80, .46), saturate(hot * 2.4 - 1.4)), saturate(hot * 2)); tint = lerp(half4(c3, .92) * (saturate(hot * 4) * (1 - smoothstep(18, 40, d))), half4(lit * .95, 1) * .75 * saturate(hot * 3), water) * saturate(age * 14); torn = water;
             } else if (kind < 1.5) { // the light they throw on the ground and on the board
-                half blink = .92 + .08 * sin(_Time.y * 9); on = (1 - water) * much; float s = lerp(.10, .30, i.color.r); /* a faint warm spot at the edge, that holds still */ float3 look = normalize(at - _WorldSpaceCameraPos), R = normalize(cross(float3(0, 1, 0), look));
-                ws = i.color.r > .5 ? at + Z * .5 + (X * q.x + Z * q.y * 1.5) * s : at + (R * q.x + cross(look, R) * q.y) * s; tint = half4(half3(1.1, .46, .10) * blink * lerp(.40, .22, i.color.r), 0) * on;
+                on = (1 - water) * much; float s = lerp(.035, .12, i.color.r); /* a faint warm spot at the edge, that holds still */ float3 look = normalize(at - _WorldSpaceCameraPos), R = normalize(cross(float3(0, 1, 0), look));
+                ws = i.color.r > .5 ? at + Z * .5 + (X * q.x + Z * q.y * 1.5) * s : at + (R * q.x + cross(look, R) * q.y) * s; tint = half4(half3(1.1, .46, .10) * lerp(.22, .12, i.color.r), 0) * on;
             } else if (kind < 2.5) { // a wall of water to each side: out from the nose, highest beside the knees, falling back behind
                 float u = q.z, h = much * (.30 + min(speed, 30) * .040) * smoothstep(-.10, .26, u) * pow(1 - u, .7), wave = sin(u * 19 - _Time.y * 17 + q.x * 2) * .5 + sin(u * 41 - _Time.y * 29) * .3; h *= 1 + wave * .22;
                 float along = .86 + q.y * h * .95 * saturate(1 - u * 2.6) - u * (1.5 + speed * .115); on = water * much; // at the nose it is thrown forward too

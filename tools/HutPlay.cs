@@ -6,7 +6,7 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // bash tools/hutplay.sh, then script run output/HutPlayAll.cs RideBuild.HutPlay
 public static partial class RideBuild {
     const string HP = "Assets/Alpspace/HutPlay/";
-    static readonly string[] HutSounds = { "HutKnock", "HutSlide", "HutBell", "HutGong", "HutFlare", "HutSizzleLoop", "HutToast", "HutMunch", "HutPour", "HutPlop", "HutSip", "HutCheer", "HutCuckoo", "HutGlobe" };
+    static readonly string[] HutSounds = { "HutKnock", "HutSlide", "HutBell", "HutGong", "HutFlare", "HutSizzleLoop", "HutToast", "HutMunch", "HutPour", "HutPlop", "HutSip", "HutCheer", "HutCuckoo", "HutGlobe", "HutDog", "HutDogThump", "HutDogPurr", "HutDogSneeze", "HutDogChomp" };
     static Dictionary<string, (Mesh mesh, Matrix4x4 at)> shapes; static JObject play; static Material inside, outdoors, burns;
 
     static void PlayImport() {
@@ -109,10 +109,44 @@ public static partial class RideBuild {
     }
     static void ToyGraph(G g) {
         g.Hear("Bell:hit", v => { Again(g, g.V("Bell")); Sound(g, g.V("BellOut"), g.V("BellC"), 1f); }); g.Hear("Gong:hit", v => { Again(g, g.V("Gong")); Sound(g, g.V("GongOut"), g.V("GongC"), 1f); }); g.Hear("Cuckoo:hit", v => { foreach (var n in new[] { "Cuckoo", "Shutter" }) Again(g, g.V(n)); Sound(g, g.V("CuckooOut"), g.V("CuckooC"), 1f); }); g.Hear("Globe:hit", v => { Again(g, g.V("Globe")); Sound(g, g.V("GlobeOut"), g.V("GlobeC"), 1f); }); g.Hear("Log:hit", v => { Again(g, g.V("Flare")); Sound(g, g.V("FireOut"), g.V("FlareC"), 1f); });
-        // stroked, the dog lifts its head and wags: AlpHut.shader moves it, counted from this moment on; the kettle blows off steam
-        g.Hear("Dog:hit", v => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { StrT, FloT }, new X((object)"_AlpDog"), Now(g)); Sound(g, g.V("DogOut"), g.V("DogC"), 1f); });
         g.Hear("Kettle:hit", v => { Again(g, g.V("Kettle")); Sound(g, g.V("KettleOut"), g.V("KettleC"), 1f); });
         g.Hear("Podium:cheer", v => { Active(g, g.V("Confetti"), v > .5f); g.If(v > .5f, () => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { StrT, FloT }, new X((object)"_AlpCheer"), Now(g)); Sound(g, g.V("PodiumOut"), g.V("CheerC"), 1f); }); });
+    }
+    // The dog by the fire. A hand that strokes it wakes it: head up, eyes half shut while the hand is in its fur, and the more it is stroked the harder the tail beats.
+    // Asleep, a touch on the nose makes it sneeze. The page says the same for a click, for a marshmallow and for what friends do: Dog:hit 1 stroked, 2 nose, 3 fed.
+    // It passes this player's own hand on to the others (s, n). AlpHut.shader bends the dog by _AlpDogPose; every player sees it look at them.
+    static readonly Vector3 DogNose = new Vector3(-1.526f, .144f, -10.339f), DogHead = new Vector3(-1.62f, .30f, -10.42f), DogPalm = new Vector3(0, .02f, .09f);
+    static void DogGraph(G g) {
+        Type Mf = typeof(Mathf), V4 = typeof(Vector4); X K(object o) => new X(o); void Vec4(string name, X a, X b, X c, X d) => g.Call(null, typeof(Shader), "SetGlobalVector", new[] { StrT, V4 }, K(name), g.F(V4, ".ctor", new[] { FloT, FloT, FloT, FloT }, a, b, c, d));
+        X Sin(X a) => g.F(Mf, "Sin", new[] { FloT }, a); void Bark(string clip, X loud) => Sound(g, g.V("Out"), g.V(clip), loud);
+        g.Each<UV.Start>(() => { Vec4("_AlpDogPose", 0f, 0f, 0f, 0f); Vec4("_AlpDogHand", 0f, -99f, 0f, 0f); });
+        g.Hear("Dog:hit", v => g.Set("Kind", v));
+        g.Each<UV.Update>(() => {
+            var now = g.Let(Now(g)); var dt = g.Let(Delta(g));
+            g.If(g.Len(g.VSub(Head(g), At(g, g.V("Me")))) < 3.2f, () => { foreach (var h in new[] { "L", "R" }) {
+                var at = g.Let(g.Fn(g.V(h), TraT, "TransformPoint", new[] { VecT }, K(DogPalm))); var p = g.Let(g.Fn(g.V("Me"), TraT, "InverseTransformPoint", new[] { VecT }, at));
+                var x = g.Let(g.Get(p, VecT, "x") / .72f); var y = g.Let((g.Get(p, VecT, "y") - .05f) / (g.V("Up") * .18f + .36f)); var z = g.Let(g.Get(p, VecT, "z") / .52f);
+                g.If(x * x + y * y + z * z < 1f, () => {
+                    var way = g.Let(g.Len(g.VSub(at, g.V("At" + h)))); g.If(way < .4f, () => { g.Set("Way", g.V("Way") + way); g.Set("Felt", now); g.Set("Spot", at); });
+                    g.If((g.V("Way") > .05f) & (now - g.V("Said") > .45f), () => { g.Set("Way", 0f); g.Set("Said", now); g.If((g.V("Up") < .3f) & (g.Len(g.VSub(at, K(DogNose + Hub))) < .13f), () => { g.Set("Kind", 2f); g.Tell(K("n:1")); }, () => { g.Set("Kind", 1f); g.Tell(K("s:" + (h == "L" ? 0 : 1))); }); });
+                });
+                g.Set("At" + h, at);
+            } });
+            g.If(g.V("Kind") > .5f, () => {
+                var kind = g.Let(g.V("Kind")); g.Set("Kind", 0f);
+                g.If(kind > 2.5f, () => { Bark("Chomp", 1f); g.Set("Joy", 1f); }, () => g.If(kind > 1.5f, () => { Bark("Sneeze", 1f); g.Set("Sneezed", now); }, () => g.If(g.V("Up") < .1f, () => Bark("Wake", 1f))));
+                g.Set("Joy", g.Clamp(g.V("Joy") + .16f, 0f, 1f)); g.Set("To", now + g.V("Joy") * 3f + 3f);
+            });
+            g.If((now < g.V("To")) | (g.V("Up") > .001f), () => {
+                var awake = g.Let(now < g.V("To")); g.Set("Up", g.V("Up") + g.Clamp(g.Pick(awake, 1f, 0f) - g.V("Up"), dt * -1.1f, dt * 2.6f)); var up = g.Let(g.V("Up")); g.Set("Joy", g.Clamp(g.V("Joy") - dt * .05f, 0f, 1f)); var joy = g.Let(g.V("Joy"));
+                g.Set("Amp", g.Lerp(g.V("Amp"), g.Pick(awake & (up > .6f), joy * .5f + .5f, 0f), g.Clamp(dt * 5f, 0f, 1f))); var amp = g.Let(g.V("Amp")); g.Set("Beat", g.V("Beat") + dt * (joy * 1.5f + 3.2f));
+                g.If(g.V("Beat") > 1f, () => { g.Set("Beat", g.V("Beat") - 1f); g.If(amp > .2f, () => Bark("Thump", amp * .7f)); });
+                g.If((joy > .75f) & awake & (now > g.V("Hum")), () => { g.Set("Hum", now + 5.5f); Bark("Purr", .8f); });
+                var felt = g.Let(now - g.V("Felt")); var s = g.Let(now - g.V("Sneezed")); var blink = g.Let(g.F(Mf, "Repeat", new[] { FloT, FloT }, now, 3.7f) < .13f);
+                Vec4("_AlpDogPose", up * up * ((X)3f - up * 2f), amp * Sin(g.V("Beat") * Mathf.PI), g.Pick(up < .25f, 0f, g.Pick(blink, 0f, g.Pick((up < .6f) | (felt < .8f) | (s < .8f), 1f, 2f))), g.Pick(s < .9f, Sin(s * (2 * Mathf.PI / .9f)) * .22f, 0f));
+                g.Set("Deep", g.Lerp(g.V("Deep"), g.Pick(felt < .12f, 1f, 0f), g.Clamp(dt * 12f, 0f, 1f))); var spot = g.Let(g.V("Spot")); Vec4("_AlpDogHand", g.Get(spot, VecT, "x"), g.Get(spot, VecT, "y"), g.Get(spot, VecT, "z"), g.V("Deep"));
+            });
+        });
     }
     static void Held(G g) { // both events only come to whoever holds it
         { var e = g.Add(new OnGrab()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.Set("Held", 1f); } { var e = g.Add(new OnRelease()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.Set("Held", 0f); }
@@ -140,12 +174,13 @@ public static partial class RideBuild {
             for (int i = 0; i < 4; i++) Active(g, g.V("M" + i), g.Abs(v - (float)i) < .5f); Active(g, g.V("Burn"), g.Abs(v - 3f) < .5f);
             g.If((v > .5f) & (g.Abs(v - g.V("Stage")) > .5f), () => g.If(v > 3.5f, () => Sound(g, g.V("Out"), g.V("Munch"), 1f), () => g.If(v > 2.5f, () => Sound(g, g.V("Out"), g.V("Flare"), .7f), () => Sound(g, g.V("Out"), g.V("Toast"), .8f)))); g.If(v < .5f, () => { g.Set("Heat", 0f); g.Set("Away", 0f); }); g.Set("Stage", v); g.Set("Said", v);
         });
-        Pulled(g, () => g.If((g.V("Said") < 3.5f) & (g.V("Held") > .5f), () => Say(g, 4)));
+        void Feed() { Say(g, 4); TellAt(g, g.V("Dog"), new X((object)"f:1")); } X ToDog() => g.Len(g.VSub(At(g, g.V("Tip")), new X((object)(DogHead + Hub))));
+        Pulled(g, () => g.If((g.V("Said") < 3.5f) & (g.V("Held") > .5f), () => g.If(ToDog() < 1.1f, Feed, () => Say(g, 4))));
         g.Each<UV.Update>(() => g.If(g.V("Held") > .5f, () => {
             var tip = g.Let(At(g, g.V("Tip"))); var warm = g.Let(g.Clamp(((X)1.05f - g.Len(g.VSub(tip, g.V("Fire")))) * 2f, 0f, 1f)); g.Put(g.V("Sizzle"), AudT, "volume", warm * .6f); g.Set("Heat", g.V("Heat") + warm * Delta(g));
             var far = g.Let(g.Len(g.VSub(tip, Head(g)))); g.If(far > .30f, () => g.Set("Away", 1f)); // a new one isn't eaten before the stick has left the mouth
-            g.If(g.Abs(g.V("Said") - g.V("Stage")) < .5f, () => g.If(g.V("Stage") < 3.5f, () => g.If((far < .17f) & (g.V("Away") > .5f), () => Say(g, 4), () => {
-                g.If((g.V("Heat") > 13f) & (g.V("Stage") < 2.5f), () => Say(g, 3), () => g.If((g.V("Heat") > 8.5f) & (g.V("Stage") < 1.5f), () => Say(g, 2), () => g.If((g.V("Heat") > 4f) & (g.V("Stage") < .5f), () => Say(g, 1)))); })));
+            g.If(g.Abs(g.V("Said") - g.V("Stage")) < .5f, () => g.If(g.V("Stage") < 3.5f, () => g.If((far < .17f) & (g.V("Away") > .5f), () => Say(g, 4), () => g.If(ToDog() < .24f, Feed, () => {
+                g.If((g.V("Heat") > 13f) & (g.V("Stage") < 2.5f), () => Say(g, 3), () => g.If((g.V("Heat") > 8.5f) & (g.V("Stage") < 1.5f), () => Say(g, 2), () => g.If((g.V("Heat") > 4f) & (g.V("Stage") < .5f), () => Say(g, 1)))); }))));
         }, () => g.If(g.V("Heat") > 0f, () => { g.Put(g.V("Sizzle"), AudT, "volume", 0f); g.If(g.V("Stage") < .5f, () => g.Set("Heat", 0f)); })));
     }
     static void MugGraph(G g, string id) {
@@ -225,6 +260,7 @@ public static partial class RideBuild {
           Run(t.gameObject, "Curling", CurlGraph, links.ToArray());
           var slate = Quaternion.LookRotation(new Vector3(Mathf.Cos(8 * Mathf.Deg2Rad), -Mathf.Sin(8 * Mathf.Deg2Rad), 0)); Words(root, "AL_CurlScore", P(play["points"]["score"][0]) - slate * Vector3.forward * .019f, .86f, ink, new Vector2(.64f, .32f)).localRotation = slate; }
 
+        Transform Hand(string n) => s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).FirstOrDefault(q => q.name == n) ?? throw new Exception("no " + n);
         // ---- bell, gong, fire, podium ----
         { var toys = G(root, "Toys", Vector3.zero); var links = new List<(string, object)>(); Vector3 At0(string n) => P(Piece(n)["places"][0]["position"]);
           Transform Press(string n, Vector3 at, Vector3 centre, Vector3 size) { var t = G(toys, "AL_" + n, at, 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = centre; c.size = size; return t; }
@@ -253,7 +289,9 @@ public static partial class RideBuild {
             links.Add(("CuckooOut", Voice(toys, "CuckooOut", at, 16))); links.Add(("CuckooC", Clip("HutCuckoo"))); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
           // the dog by the fire and the kettle on it: where they are says the hut (cosy.json, tools/hub_cosy.py)
           { var cosy = File.Exists("Assets/Alpspace/Hub/cosy.json") ? JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/cosy.json")) : new JObject();
-            if (cosy["dog"] is JObject d) { var at = P(d["at"]); var size = P(d["size"]); Press("Dog", at, Vector3.up * size.y / 2, size).localRotation = Quaternion.Euler(0, (float)(d["yaw"] ?? 0f), 0); links.Add(("DogOut", Voice(toys, "DogOut", at + Vector3.up * .3f, 12))); links.Add(("DogC", Clip("HutDog"))); } else foreach (var n in new[] { "DogOut", "DogC" }) links.Add((n, null));
+            if (cosy["dog"] is JObject d) { var at = P(d["at"]); var size = P(d["size"]); size.y = .62f; /* with its head up */ var dog = Press("Dog", at, Vector3.up * size.y / 2, size); dog.localRotation = Quaternion.Euler(0, (float)(d["yaw"] ?? 0f), 0);
+                var own = new List<(string, object)> { ("Me", dog), ("Out", Voice(toys, "DogOut", at + Vector3.up * .3f, 12)), ("L", Hand("AL_HandL")), ("R", Hand("AL_HandR")), ("Wake", Clip("HutDog")), ("Thump", Clip("HutDogThump")), ("Purr", Clip("HutDogPurr")), ("Sneeze", Clip("HutDogSneeze")), ("Chomp", Clip("HutDogChomp")), ("AtL", Vector3.zero), ("AtR", Vector3.zero), ("Spot", Vector3.zero), ("Felt", -99f), ("Sneezed", -99f) };
+                own.AddRange(new[] { "Kind", "Up", "Joy", "To", "Amp", "Beat", "Hum", "Way", "Said", "Deep" }.Select(n => (n, (object)0f))); Run(dog.gameObject, "Dog", DogGraph, own.ToArray()); }
             if (cosy["kettle"] is JObject q) { var at = P(q["at"]); Press("Kettle", at, Vector3.up * .1f, new Vector3(.34f, .34f, .34f)); var puff = G(toys, "Whistle", P(q["spout"] ?? q["at"]));
                 var jets = new List<(Vector3, float, float, float, float, float, int)>(); for (int i = 0; i < 9; i++) jets.Add((new Vector3(R1(-.02f, .02f), .03f + .02f * i, R1(-.02f, .02f)), .07f + .012f * i, .10f + .016f * i, 1, i / 9f, .34f, 0)); Fx(puff, "Cards", Cards("Whistle", new Bounds(new Vector3(0, .3f, 0), new Vector3(1, 1.4f, 1)), jets.ToArray()), new Vector3(0, -60, 0));
                 var on = new AnimationCurve(new Keyframe(0, -60), new Keyframe(.25f, 0), new Keyframe(2.9f, -60)); for (int i = 0; i < 3; i++) AnimationUtility.SetKeyRightTangentMode(on, i, AnimationUtility.TangentMode.Constant); links.Add(("Kettle", Moves(puff.gameObject, "Whistle", ("Cards", "localPosition.y", on)))); links.Add(("KettleOut", Voice(toys, "KettleOut", at + Vector3.up * .2f, 12))); links.Add(("KettleC", Clip("HutKettle"))); } else foreach (var n in new[] { "Kettle", "KettleOut", "KettleC" }) links.Add((n, null)); }
@@ -265,7 +303,7 @@ public static partial class RideBuild {
           foreach (var at in Piece("PlayStick")["places"]) { var id = "Stick" + k++; var (t, h) = Carried(root, "AL_" + id, at, .12f, "stick", q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.direction = 2; c.center = new Vector3(0, 0, .06f); c.radius = .022f; c.height = .40f; c.excludeLayers = 1 << 20; /* sticks don't push each other */ });
               var knob = G(t, "Knob", new Vector3(.80f, 0, 0), 20).gameObject.AddComponent<SphereCollider>(); knob.radius = .02f; knob.excludeLayers = 1 << 20; Shape(t, "Look", "PlayStick", outdoors, Vector3.zero); var tip = G(t, "Tip", new Vector3(.832f, .002f, 0)); var l = new List<(string, object)> { ("Handle", h), ("Tip", tip) };
               for (int i = 0; i < 4; i++) { var m = Shape(tip, "Mallow" + i, "PlayMallow" + i, outdoors, Vector3.zero); m.gameObject.SetActive(i == 0); l.Add(("M" + i, m.gameObject)); } var b = Fx(tip, "Burn", burn, Vector3.zero); b.SetActive(false);
-              l.AddRange(new (string, object)[] { ("Burn", b), ("Fire", Hub + f0), ("Held", 0f), ("Heat", 0f), ("Away", 0f), ("Stage", 0f), ("Said", 0f), ("Out", Voice(tip, "Out", Vector3.zero, 9)), ("Sizzle", Voice(tip, "Sizzle", Vector3.zero, 6, 0, "HutSizzleLoop")), ("Toast", Clip("HutToast")), ("Flare", Clip("HutFlare")), ("Munch", Clip("HutMunch")) }); Run(t.gameObject, id, g => StickGraph(g, id), l.ToArray()); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
+              l.AddRange(new (string, object)[] { ("Burn", b), ("Fire", Hub + f0), ("Dog", root.Find("Toys/AL_Dog").gameObject), ("Held", 0f), ("Heat", 0f), ("Away", 0f), ("Stage", 0f), ("Said", 0f), ("Out", Voice(tip, "Out", Vector3.zero, 9)), ("Sizzle", Voice(tip, "Sizzle", Vector3.zero, 6, 0, "HutSizzleLoop")), ("Toast", Clip("HutToast")), ("Flare", Clip("HutFlare")), ("Munch", Clip("HutMunch")) }); Run(t.gameObject, id, g => StickGraph(g, id), l.ToArray()); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
 
           // ---- cocoa ----
           var steam = Cards("Steam", small, (new Vector3(0, .02f, 0), .05f, .08f, 1, .1f, .26f, 0), (new Vector3(.01f, .04f, .01f), .06f, .09f, 1, .45f, .22f, 0), (new Vector3(-.01f, .06f, 0), .07f, .10f, 1, .8f, .18f, 0)); var tap = Point("tap"); var stream = Shape(root, "Stream", "PlayPour", inside, tap + new Vector3(0, .094f, 0)); stream.gameObject.SetActive(false); k = 0;

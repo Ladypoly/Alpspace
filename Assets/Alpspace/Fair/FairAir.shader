@@ -19,7 +19,7 @@ SubShader {
                 half own = i.color.b * 6.28; float3 p = i.vertex.xyz + (float3(.35, -.75, -.25) * t + float3(sin(t * .7 + own), sin(t * .9 + own * 2) * .3, cos(t * .6 + own)) * .45) / _Box.xyz; float3 q = frac(p - cam / _Box.xyz) - .5; ws = cam + q * _Box.xyz; half edge = max(abs(q.x), max(abs(q.y), abs(q.z))); float l = length(ws - cam);
                 size = lerp(.010, .022, i.color.r) * (1 + .02 * l); o.col = half3(.42, .50, .66) * ((1 - smoothstep(.34, .5, edge)) * smoothstep(1.2, 3.5, l) * .65);
             }
-            float4 c = TransformWorldToHClip(ws); c.xy += i.uv * float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11) * size; o.pos = c; return o;
+            float4 c = TransformWorldToHClip(ws); if (_Kind < .5) c = AlpSkyClip(c, 25); c.xy += i.uv * float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11) * size; o.pos = c; return o;
         }
         half4 frag(V i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); half a = saturate(1 - dot(i.uv, i.uv)); return half4(i.col * (a * a), 0); }
         ENDHLSL

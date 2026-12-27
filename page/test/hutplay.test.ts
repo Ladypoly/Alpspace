@@ -109,3 +109,14 @@ test("toys: only stages that exist, and a ring goes to everyone once", async t =
     hooks.get("Bell click")!(null); hooks.get("Bell click")!(null); assert.equal(out.length, 1); toys.hear({ i: 1 }); toys.hear({ i: "9" }); assert.ok(told.includes("Gong:hit=1"));
     hooks.get("Stick1 browser-message")!("stage:2"); assert.ok(told.includes("Stick1:look=2"));
 });
+
+test("the dog: a click near its nose, a hand from its own graph, a marshmallow, and what friends do", async () => {
+    const hooks = new Map<string, (d: unknown) => void>(), told: string[] = [], out: Record<string, unknown>[] = []; let t = 10_000;
+    const toys = await wireToys({ store: shared().page(), has: n => n === "Dog", isHost: () => false, tell: (m, v) => told.push(`${m}=${v}`), shout: m => out.push(m as Record<string, unknown>), on: (n, e, run) => void hooks.set(`${n} ${e}`, run), now: () => t, origin: { x: 0, z: -1250 } });
+    const click = (x: number, z: number) => hooks.get("Dog click")!({ point: { x, z } }), says = (s: string) => hooks.get("Dog browser-message")!(s), last = () => out.at(-1)?.k;
+    click(-1.5, -1260.3); assert.equal(told.at(-1), "Dog:hit=2"); assert.equal(last(), 2);
+    t += 1000; click(-1.5, -1260.3); assert.equal(told.at(-1), "Dog:hit=1", "awake it is only stroked");
+    t += 100; says("s:1"); assert.equal(out.length, 2, "not every move goes round"); t += 1000; says("s:1"); assert.equal(out.length, 3); assert.equal(told.length, 2, "its graph has done that already");
+    says("f:1"); assert.equal(told.at(-1), "Dog:hit=3"); assert.equal(last(), 3);
+    t += 1000; toys.hear({ i: 5, k: 3 }); assert.equal(told.at(-1), "Dog:hit=3"); t += 1000; toys.hear({ i: 5, k: "x" }); assert.equal(told.at(-1), "Dog:hit=1"); toys.hear({ i: 1, k: 3 }); assert.equal(told.at(-1), "Gong:hit=1");
+});

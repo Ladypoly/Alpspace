@@ -23,8 +23,8 @@ SubShader {
             }
             half4 col = i.color; float turn = own * 6.28, a = 1, wide = 1, tall = 1;
             if (kind < .5) { // a lamp's shine
-                float how = i.color.a; if (how > .62) { float p = frac(own - t * 1.1); a = .45 + .65 * smoothstep(0, .16, p) * exp(-p * 3.2); } else if (how > .37) { float p = frac(t * .75 + own); a = .25 + 1.0 * smoothstep(.0, .20, p) * smoothstep(.55, .20, p); } else if (how > .12) { float s = t * .9 + own * 90, i0 = floor(s), k = smoothstep(0, 1, s - i0); a = lerp(Hash(i0 + own * 7), Hash(i0 + 1 + own * 7), k); a = lerp(.40, 1, smoothstep(.25, .75, a)); /* a tired lamp swells and sinks: nothing on this map may flash */ }
-                turn = 0; o.k.x = 0; float l = length(ws - cam); a *= smoothstep(max(size * 1.6, .6), max(size * 7, 2.5), l); /* gone before it could fill the view: one that is only cut off up close flashes over the whole picture as the rider goes through */ ws += normalize(cam - ws) * min(min(size * .35, 2.5), l * .3); size = max(size, l * .004); a *= lerp(1, .6, saturate(l / 900)); col = half4(col.rgb * a, 0);
+                // Every lamp on this mountain burns steadily: nothing blinks, swells or sinks. A shine is never wider than three degrees of the view and is gone before the rider reaches it, so none can light up the picture in passing.
+                turn = 0; o.k.x = 0; float l = length(ws - cam); size = min(size, l * .026); a = .62 * smoothstep(5, 26, l) * lerp(1, .6, saturate(l / 900)); ws += normalize(cam - ws) * min(size * .35, 1.5); size = max(size, l * .003); col = half4(col.rgb * a, 0);
             } else if (kind < 1.5) { // vapour that rises out of the deep and breathes
                 float high = i.color.a * 60, p = frac(t * .055 + own * 7.13), breath = .55 + .45 * sin(t * .55 + ws.z * .03 + ws.x * .02);
                 ws.y += p * high; ws.x += sin(t * .23 + own * 40 + p * 3) * size * .5; size *= .65 + 1.15 * p; float l = length(ws - cam); a = smoothstep(0, .22, p) * smoothstep(1, .45, p) * (.10 + .24 * breath) * smoothstep(3, 14, l) * smoothstep(size * .4, size * 1.1, l) * (1 - smoothstep(420, 620, l)); turn += t * .05 * (own > .5 ? 1 : -1);
@@ -42,7 +42,7 @@ SubShader {
             if (i.k.x > 2.5) { half e = 1 - i.uv.y * i.uv.y; return i.col * (e * e * smoothstep(0, .10, i.uv.x) * smoothstep(1, .25, i.uv.x)); }
             if (i.k.x > 1.5) return i.col;
             if (i.k.x > .5) { half2 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, (i.uv * .49 + .5 + i.k.yz) * .5).rg; return half4(i.col.rgb * (t.g * .75 + .35), i.col.a) * t.r; }
-            half r = saturate(1 - dot(i.uv, i.uv)); half c = r * r; return half4(i.col.rgb * (c * c * .55 + c * c * c * c * c * c * 1.8), 0);
+            half r = saturate(1 - dot(i.uv, i.uv)); half c = r * r; return half4(i.col.rgb * (c * c * .45 + c * c * c * c * c * c * .9), 0);
         }
         ENDHLSL
     }

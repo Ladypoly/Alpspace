@@ -21,7 +21,7 @@ SubShader {
             half h = i.col.a, wave = .80 + .20 * sin(_Time.y * .8 - h * 3 + i.ws.z * .11);
             half3 hue = i.col.rgb, core = hue * hue; half3 c = lerp(hue * 1.05 + .12, core * .30, smoothstep(0, .95, h)) * (.38 + in1 * .95) * wave;
             c += hue * (in2 * in2 * .9 * (1 - h * .5)) + (hue * .6 + .4) * (f * f * f * .85);
-            half3 m = MoonMirror(r); half s = saturate(dot(r, MOON_SUN)); s *= s; s *= s; s *= s; s *= s; half face = frac(dot(round(n * 7), half3(.37, .73, .19)) * 3.1); c = c * (.62 + .62 * face) + m * .55 + s * half3(1, .95, .9) * .8;
+            half3 m = MoonMirror(r); half s = saturate(dot(r, MOON_SUN)); s *= s; s *= s; s *= s; s *= s; half face = .5 + .5 * sin(dot(n, half3(3.7, 5.3, 2.9))); c = c * (.62 + .62 * face) + m * .55 + s * half3(1, .95, .9) * .8;
             return half4(lerp(c, i.air.rgb, i.air.a * .6), 1);
         }
         ENDHLSL

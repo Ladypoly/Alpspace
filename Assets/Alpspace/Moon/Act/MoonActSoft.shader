@@ -40,7 +40,7 @@ SubShader {
             UNITY_BRANCH if (i.lies.x > .5) { half4 q = ActFlat(i.uv, i.own.xyz, i.lies, i.col, i.fog); return half4(ActOut(q.rgb), q.a); }
             half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv); half a = t.a * i.col.a, g = i.own.x;
             half sun = (t.r * i.sun.x + t.g * i.sun.y * .8 + t.b * i.sun.z) * i.sun.w; half3 c = i.col.rgb * (ACT_SHADE * (1.0 + .7 * t.g) + ACT_SUNLIGHT * sun) + half3(1.5, .38, .05) * (i.own.y * (1 - t.g) * .8);
-            half3 fire = i.col.rgb * (1.75 * (.45 + .75 * t.g)); c = lerp(lerp(c, i.fog.rgb, i.fog.a), fire * (1 - .5 * i.fog.a), g);
+            half3 fire = i.col.rgb * (1.0 * (.45 + .75 * t.g)); c = lerp(lerp(c, i.fog.rgb, i.fog.a), fire * (1 - .5 * i.fog.a), g);
             return half4(ActOut(c) * a, a * (1 - g * .55));
         }
         ENDHLSL
