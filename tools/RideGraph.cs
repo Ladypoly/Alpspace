@@ -92,7 +92,7 @@ public static class RideGraph {
     public const string Path = "Assets/Alpspace/Ride/Ride.asset"; public const int RailLayer = 7, RideLayer = 13, SlopeLayer = 14, Ground = 1 | 1 << SlopeLayer; public const float Hip = .9f, Park = 12.6f, Line = 27f; public const float Hop = 3.2f, Full = 6.6f, Fall = 1.4f, Gap = .9f; /* a tapped jump and a full one in m/s; how hard the air pulls down, in the mountain's own gravity, and over a gap with no snow in sight below. The same numbers as AIR in tools/slopes/slopelib.py */ // boards wait just outside the gates and roll up to the line
     public static readonly Dictionary<string, object> Vars = new Dictionary<string, object> {
         // who and what the page wants
-        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["Soft"] = 0f, ["Tail"] = Vector3.zero, ["TWas"] = Vector3.zero, ["Drawn"] = 0f, ["Way"] = Vector3.forward, ["Hill"] = Vector3.forward, ["Wall"] = Vector3.zero, ["Shoved"] = 0f, ["Brush"] = 0f, ["Turn"] = 0f, ["Kick"] = 0f, ["Flew"] = 0f, ["Heap"] = 0f, ["Power"] = 0f, ["Sunny"] = 1f, ["Dug"] = 0f, ["Down"] = 0f,
+        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["Soft"] = 0f, ["Tail"] = Vector3.zero, ["TWas"] = Vector3.zero, ["Drawn"] = 0f, ["Way"] = Vector3.forward, ["Hill"] = Vector3.forward, ["HillF"] = Vector3.forward, ["Wall"] = Vector3.zero, ["Shoved"] = 0f, ["Brush"] = 0f, ["Turn"] = 0f, ["Kick"] = 0f, ["Flew"] = 0f, ["Heap"] = 0f, ["Power"] = 0f, ["Sunny"] = 1f, ["Dug"] = 0f, ["Down"] = 0f,
         // the ride's own state. St: 0 on snow, 1 in the air, 2 on a rail, 3 carried to a checkpoint
         ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .15f, ["Fire"] = 0f, ["Roll"] = 0f, ["RollAt"] = 0f, ["RollV"] = 0f, ["PRoll"] = 0f, ["Tilted"] = 0f, ["Blind"] = 0f, ["NoTilt"] = 0f, ["Probe"] = 0f, ["Pull"] = 9.8f, ["Gap"] = Gap, ["AtZ"] = 0f, ["UpSet"] = Vector3.up, ["FS"] = Vector3.forward, ["DFlip"] = 0f, ["DRoll"] = 0f, ["VUp"] = Vector3.up, ["VF"] = Vector3.forward, ["VT"] = 0f, ["QWas"] = Quaternion.identity, ["Nudge"] = 0f, ["Rest"] = Quaternion.identity, ["Behind"] = 0f, ["Charge"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
         ["NoGround"] = 0f, ["RailCool"] = 0f, ["Spin"] = 0f, ["SpinAt"] = 0f, ["FlipAt"] = 0f, ["SpinV"] = 0f, ["Flip"] = 0f, ["FlipV"] = 0f, ["Bank"] = 0f, ["Down"] = 0f, ["Rep"] = 0f, ["RailT"] = 0f, ["Slip"] = 0f, ["SpSpin"] = 0f, ["SpFlip"] = 0f,
@@ -189,7 +189,7 @@ public static class RideGraph {
             g.If(V("St") > 2.5f, () => {
                 var way = g.Let(g.VSub(V("To"), pos)); var far = g.Let(g.Len(way));
                 g.Set("N", g.Norm(g.Turn(V("N"), Vector3.up, dt * 5f)));
-                g.If(far < 1.2f, () => { g.Set("St", 1f); g.Set("F", V("ToW")); g.Set("Vel", g.VMul(V("ToW"), 13f)); /* already rolling: nobody starts again from nothing */ g.Set("Jumped", 0f); g.Set("Air", 0f); g.Put(body, RB, "detectCollisions", true); g.Tell(g.Text("there:{0}", g.Int(far))); },
+                g.If(far < 1.2f, () => { g.Set("St", 1f); g.Set("HillF", V("Hill")); g.Set("F", V("ToW")); g.Set("Vel", g.VMul(V("ToW"), 13f)); /* already rolling: nobody starts again from nothing */ g.Set("Jumped", 0f); g.Set("Air", 0f); g.Put(body, RB, "detectCollisions", true); g.Tell(g.Text("there:{0}", g.Int(far))); },
                     () => { g.Set("Vel", g.VMul(g.Norm(way), g.Clamp(far * 3f, 2f, 55f))); });
             }, () => {
                 var bump = g.Let(g.Len(g.VSub(V("Vel"), was)));
@@ -287,10 +287,12 @@ public static class RideGraph {
                         g.Set("Spin", g.Mv(V("Spin"), 0f, dt * 300f)); g.Set("Flip", g.Mv(V("Flip"), 0f, dt * 300f)); g.Set("Roll", g.Mv(V("Roll"), 0f, dt * 300f));
                         g.Set("Bank", g.Mv(V("Bank"), steer * g.Clamp(s0 * -1.3f, -30f, 0f), dt * 110f));
                         // snow thrown off the edge: how hard it digs in decides how much, the turn decides which way. Always a little dust in the wake
-                        g.Put(V("Carve"), Au, "volume", g.Clamp(s0 * .008f + V("Slip") * .018f + brake * .3f, 0f, .75f)); g.Put(V("Carve"), Au, "pitch", g.Lerp(.75f, 1.25f, s0 / 45f));
+                        g.Set("HillF", V("Hill")); g.Put(V("Carve"), Au, "volume", g.Clamp(s0 * .008f + V("Slip") * .018f + brake * .3f, 0f, .75f)); g.Put(V("Carve"), Au, "pitch", g.Lerp(.75f, 1.25f, s0 / 45f));
                         Charge(() => { });
                     }, () => {
                         g.If(V("St") < .5f, () => { g.Set("St", 1f); Zero("Air", "SpinV", "FlipV", "RollV", "Fire"); Off(); g.Put(V("Carve"), Au, "volume", 0f); });
+                        { var h0 = g.Let(V("HillF")); var h1 = g.Let(g.Turn(h0, V("Hill"), dt * .7f)); g.Set("HillF", h1); var v0 = g.Let(V("Vel")); // the run winds, and a jump winds with it: a straight flight over a bend ends in the wall beside it
+                            g.Set("Vel", g.VAdd(g.VMul(h1, g.Dot(v0, h0)), g.VMul(g.Cross(Vector3.up, h1), g.Dot(v0, g.Cross(Vector3.up, h0))), g.VMul(Vector3.up, g.Get(v0, V3, "y")))); }
                         g.Set("Air", V("Air") + dt); var sink = g.Let(V("Pull") * g.Pick(seen, -Fall, V("Gap") * -1f)); var gust = g.Let(g.Clamp(V("Lift"), 0f, 1f)); var across = g.Let(g.Clamp(V("Lift") - 1f, 0f, 1f)); var over = g.Let(g.Cross(Vector3.up, V("Hill"))); var vx = g.Let(g.Dot(V("Vel"), over)); // 1: up and on down the hill, 2: up and across, the way they were going
                         g.Set("Vel", g.VAdd(V("Vel"), g.VMul(Vector3.up, g.Lerp(sink, g.Clamp((5f - g.Get(V("Vel"), V3, "y")) * 4f, sink, 30f), gust) * dt), g.VMul(V("Hill"), g.Clamp((3f + (gust - across) * 13f - g.Dot(V("Vel"), V("Hill"))) * 3f, 0f, 12f + gust * 12f) * dt), g.VMul(over, g.Pick(across > .5f, g.Pick(vx > 0f, 1f, -1f) * g.Clamp((11f - g.Abs(vx)) * 3f, 0f, 14f), vx * gust * -2.5f) * dt))); // thrown back up the hill by a knock: the air brings them round
                         // only letting go jumps, never a bump: the button still works for a quarter second past an edge, and a tap just before landing is kept

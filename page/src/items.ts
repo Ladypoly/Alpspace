@@ -86,7 +86,7 @@ export function makeItems(w: ItemWiring) {
                 if (to >= SLOTS) { const m = men[to - SLOTS]; if (!m || m.back) return; burst(m); if (from === slot) { w.pay("Snowman", 300); w.boost(.1); w.pop("SNOWMAN!", "+300", 1.1, 2); } return; }
                 if (to !== slot || w.now() < safe) return;
                 const how = high > JUMPED ? 1 : shield ? 2 : 0, who = w.name(w.rider(from) ?? ""); safe = w.now() + (how === 1 ? 1 : SAFE);
-                if (how === 1) { w.pay("Dodge", 300); w.boost(.06); w.sound("trick1"); w.pop("DODGED!", "+300", 1.1, 2); }
+                if (how === 1) { w.pay("Dodge", 300); w.boost(.06); w.sound("trick1"); w.pop("DODGED!", "+300", 1.1, 3); }
                 else if (how === 2) { guard(false); void w.tell("Snow:pop", slot); w.pop("SHIELD!", `${who} got nothing`, 1.2, 3); }
                 else { w.slow(HIT); void w.tell("Snow:face", 1); w.buzz(1, .25); w.pop("SPLAT!", who, 1.3, 3); }
                 w.shout({ tag: "alp:struck", by: from, how });
@@ -100,7 +100,7 @@ export function makeItems(w: ItemWiring) {
         },
         struck(uid: string, m: Record<string, unknown>) {
             if (!on || m.by !== slot || w.now() - thrown > TOLD || ![0, 1, 2].includes(m.how as number)) return; const who = w.name(uid);
-            if (m.how === 0) { w.pay("Bullseye", 500); w.boost(.12); w.sound("trick1"); w.pop(`HIT ${who.toUpperCase()}!`, "+500", 1.4, 3); } else w.pop(m.how === 1 ? `${who} jumped it` : `${who} has a shield`, "", 1.2, 1);
+            if (m.how === 0) { w.pay("Bullseye", 500); w.boost(.12); w.sound("trick1"); w.pop(`HIT ${who.toUpperCase()}!`, "+500", 1.4, 3); } else w.pop(m.how === 1 ? `${who} jumped it` : `${who} has a shield`, "", 1.2, 2);
         },
         guarded(uid: string, m: Record<string, unknown>) { const i = m.by; if (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < SLOTS && i !== slot && w.rider(i) === uid) void w.tell("Snow:shield", i * 10 + (m.on === true ? 1 : 0)); },
         // does the shield take this one? It is gone then

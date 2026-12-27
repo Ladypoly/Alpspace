@@ -44,8 +44,8 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
         const saved = new Map<string, unknown>(), told: [string, number][] = [];
         const game: ReturnType<typeof makeGame> = makeGame({
             world, slopes, slots: 8, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
-            tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, myName: () => `Rider ${i}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
-            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got), act = got.tag === "alp:act" && readAct(got); if (act) all[k].game.acted(act.id); else if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
+            tell: (m: string, v: number) => void told.push([m, v]), words: KEYS, me: () => `u${i}`, myName: () => `Rider ${i}`, nameOf: (uid: string) => `Rider ${uid.slice(1)}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
+            shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got), act = got.tag === "alp:act" && readAct(got), it = all[k].game.items; if (got.tag === "alp:ball") it.ball(`u${i}`, got); else if (got.tag === "alp:struck") it.struck(`u${i}`, got); else if (got.tag === "alp:guard") it.guarded(`u${i}`, got); else if (act) all[k].game.acted(act.id); else if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
         } as unknown as Wiring);
         return { game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
     });
@@ -146,4 +146,20 @@ test("one rider runs into another: the other one's board gets the other half, an
     const [x, z] = ["px", "pz"].map(k => b.told.filter(([m]) => m === `Ride${slot(1)}:${k}`).at(-1)![1]); assert.deepEqual([x, z], [4.5, -1.2]);
     c.game.shoved("u1", { tag: "alp:shove", to: slot(2), by: slot(0), x: 5, z: 0 }); assert.equal(pushes(2), 0, "said by one who does not ride that board");
     for (const bad of [{ to: 1, by: 1, x: 0, z: 0 }, { to: 9, by: 1, x: 0, z: 0 }, { to: 1, by: 2, x: 400, z: 0 }, { to: 1, by: 2, x: NaN, z: 0 }, { to: "1", by: 2, x: 0, z: 0 }, {}]) assert.equal(readShove(bad), null);
+}));
+test("a snowball in a race: the one hit is slowed and says so, the thrower is paid, a third sees it fly; a shield takes the next", { timeout: 60000 }, () => together(3, async r => {
+    const plan = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/items.json", import.meta.url), "utf8")).village, run = slopes[0] as { items?: unknown }; run.items = plan;
+    try {
+        for (const p of r.all) { start(p, 0); await r.run(300); }
+        await r.reach("ride"); const [a, b, c] = r.all, slot = (i: number) => r.riders.indexOf(i), told = (i: number, m: string) => r.all[i].told.filter(([t]) => t === m).map(([, v]) => v);
+        const at = (p: number[], dz = 0) => `p:${Math.round((p[0] + HUB.x) * 10)}:${Math.round((p[1] + HUB.y) * 10)}:${Math.round((p[2] + dz + HUB.z) * 10)}`;
+        a.game.items.throw(); assert.equal(told(0, "Snow:aim").length, 0, "nothing in the hand yet");
+        for (const p of [a, b]) for (const dz of [-6, -2, 2]) p.game.hear(at(plan.rows[0][p === a ? 0 : 1], dz)); // each takes another one of the first row
+        assert.equal(a.game.items.balls(), 3); assert.equal(b.game.items.shielded(), true); await r.run(300); assert.deepEqual(told(0, "Snow:shield"), [slot(1) * 10 + 1]); assert.deepEqual(told(2, "Snow:shield"), [slot(1) * 10 + 1]);
+        const shot = async (to: number, high = 90) => { a.game.items.throw(); assert.ok(told(0, "Snow:mask").at(-1)! & 2 ** slot(to)); a.game.items.hear(`aim:${slot(to)}`); await r.run(300); for (const p of r.all) p.game.items.hear(`land:${slot(0)}:${slot(to)}:${high}`); await r.run(700); };
+        await r.run(2500); // its hint has been read
+        await shot(1); assert.equal(b.game.items.shielded(), false); assert.equal(told(1, "Snow:face").length, 0); assert.ok(a.log.some(l => l.includes("has a shield")), a.log.slice(-5).join("\n")); assert.deepEqual(told(2, "Snow:shield").at(-1), slot(1) * 10);
+        await shot(2); assert.deepEqual(told(1, "Snow:fly").at(-1), slot(0) * 100 + slot(2)); assert.equal(told(2, "Snow:face").length, 1); assert.equal(told(1, "Snow:face").length, 0); assert.ok(a.log.some(l => l.includes("HIT RIDER 2!"))); assert.ok(c.log.some(l => l.includes("SPLAT!")));
+        await r.run(4200); await shot(2, 200); assert.equal(told(2, "Snow:face").length, 1, "jumped over"); assert.ok(c.log.some(l => l.includes("DODGED!"))); assert.equal(a.game.items.balls(), 0);
+    } finally { delete run.items; }
 }));
