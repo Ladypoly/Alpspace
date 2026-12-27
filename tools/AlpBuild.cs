@@ -156,7 +156,7 @@ public static class AlpBuild {
         Physics.SyncTransforms(); var log = "";
         for (int i = 0; i < list.Length; i++) {
             var q = list[i].Split(',').Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 7.7f && q[2] < 0 && q[2] > -13.6f ? Hub.y + 1.5f : 2900, p.z), Vector3.down, out var hit, 3100, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 2900, p.z), Vector3.down, 2000, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
+            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 7.7f && q[2] < 0 && q[2] > -13.6f ? Hub.y + 1.5f : 2900, p.z), Vector3.down, out var hit, 3100, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 2900, p.z), Vector3.down, 3100, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
             p.y += q[1]; go.transform.SetPositionAndRotation(p, Quaternion.Euler(q[4], q[3], 0)); cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, w, h), (i % cols) * w, (rows - 1 - i / cols) * h);
         }
