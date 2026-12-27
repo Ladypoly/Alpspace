@@ -26,8 +26,11 @@ SubShader {
             half2 g = t.ba * 2 - 1; half3 q = m.y > .75 ? half3(g.x, 0, g.y) : m.x > m.z ? half3(0, g.y, g.x) : half3(g.x, g.y, 0);
             half3 f = normalize(n + q * .9), v = normalize(_WorldSpaceCameraPos - i.ws), baked = AlpBakedLight(i.light);
             UNITY_BRANCH if (abs(i.col.b - .5) < .12) {
-                half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21); half2 to = half2(-.45, .89); half e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, (p + to * .10) * .21).r, w = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .043 + .31).r;
-                half smooth = saturate(dot(n, ALP_SUN)), seen = RailSeen(baked, smooth); half close = saturate(1.2 - i.fog.a * 60), k = saturate(.72 + (d.r - e) * .5 * close * (.3 + .7 * seen) + (w - .5) * .14); half3 light = baked * lerp(half3(.80, .86, .97), half3(1.05, 1.03, 1.0), k);
+                half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21); half2 to = half2(-.45, .89); half e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21 + to * .018).r, w = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .043 + .31).r;
+                half smooth = saturate(dot(n, ALP_SUN)), seen = RailSeen(baked, smooth), calm = lerp(.4, 1, smoothstep(.45, .85, n.y)); float dist = length(_WorldSpaceCameraPos - i.ws); half near = saturate(1.2 - dist / 70), close = saturate(1.3 - dist / 26), ripple = 0;
+                half r1 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13).r, r2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13 + to * .016).r; float2 wq = float2(p.x * .31 + p.y * .95, p.x * .95 - p.y * .31) * float2(.46, .075); // the slope's own ripples and drifts run on over it
+                UNITY_BRANCH if (close > .01) ripple = (SAMPLE_TEXTURE2D_LOD(_Detail, sampler_Detail, wq, 0).r - SAMPLE_TEXTURE2D_LOD(_Detail, sampler_Detail, wq + float2(.030, 0), 0).r) * 1.5 * close;
+                half k = saturate(.62 + ((d.r - e) * .75 * near + (r1 - r2) * .70 + ripple * 1.1) * calm * (.45 + .55 * seen) + ((w - .5) * .80 + (r1 - .5) * .25) * calm); half3 light = baked * lerp(half3(.44, .56, .84), half3(1.05, .99, .91), k);
                 half back = saturate(dot(-v, ALP_SUN)); back *= back; back *= back; half glint = frac(d.a * 7.0 + dot(v, half3(31, 17, 23)));
                 half3 s = half3(.97, .96, .98) * light + half3(1, .80, .52) * (d.a * smoothstep(.86, 1, glint) * seen * (1.6 + back * 3)) + half3(1, .52, .20) * back * (.05 + seen * .12);
                 return RailOut(s, i.fog);

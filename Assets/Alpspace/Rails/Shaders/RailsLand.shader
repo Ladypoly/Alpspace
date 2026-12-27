@@ -15,7 +15,8 @@ SubShader {
         V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); float3 ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(RailReach(ws)); o.uv = i.uv; o.ws = ws; o.n = TransformObjectToWorldNormal(i.normal); o.fog = AlpFog(ws); return o; }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv); half3 m = abs(normalize(i.n)); float2 p = m.y > .62 ? i.ws.xz : m.x > m.z ? i.ws.zy : i.ws.xy;
+            half3 m = abs(normalize(i.n)); half4 t = SAMPLE_TEXTURE2D_BIAS(_MainTex, sampler_MainTex, i.uv, smoothstep(.88, .60, m.y) * 5); // the picture is laid on from above: on steep walls it is drawn out to streaks, there only its broad tone counts
+            float2 p = m.y > .62 ? i.ws.xz : m.x > m.z ? i.ws.zy : i.ws.xy;
             half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .043), e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .0117 + .3);
             half g = lerp(.80 + d.r * .22 + e.r * .20, .15 + d.b * .85 + e.b * .95, t.a); half near = saturate(i.fog.a * 1.5);
             // stone close by: snow lies on its ledges, level bands that the big picture is too coarse for

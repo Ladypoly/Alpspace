@@ -55,6 +55,20 @@ half3 AlpBakedLight(float2 uv)
     return half3(.62, .62, .66);
 #endif
 }
+// The same always from the finest picture: snow that lies on many small patches of the lightmap would else take the dark between them, as lines close by and as black patches far off.
+half3 AlpBakedLightFine(float2 uv)
+{
+#if defined(LIGHTMAP_ON)
+    half4 t = SAMPLE_TEXTURE2D_LOD(unity_Lightmap, samplerunity_Lightmap, uv, 0);
+    #if defined(UNITY_LIGHTMAP_FULL_HDR)
+    return t.rgb;
+    #else
+    return DecodeLightmap(t, half4(LIGHTMAP_HDR_MULTIPLIER, LIGHTMAP_HDR_EXPONENT, 0, 0));
+    #endif
+#else
+    return half3(.62, .62, .66);
+#endif
+}
 #define ALP_SUNLIGHT lerp(AlpMix(half3(.96, .77, .53), half3(.70, .335, .165)), half3(.86, .775, .64), AlpSpring())
 #define ALP_SHADELIGHT lerp(AlpMix(half3(.17, .24, .43), half3(.105, .105, .235)), half3(.175, .245, .40), AlpSpring())
 #define ALP_FARLIGHT 1.5 // far meshes carry the lightmap's light in their vertex colours, divided by this
