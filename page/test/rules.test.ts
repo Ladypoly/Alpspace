@@ -122,7 +122,7 @@ test("a finished rider stands in the finish area, and one who slides on over the
 test("on First Thaw a rider may go anywhere: far to the side is still the mountain, and so is the lake", () => {
     const thaw = readCourse(JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Thaw/course.json", import.meta.url), "utf8"))), run = new Run(thaw);
     for (const [x, y, z] of thaw.line) for (const [dx, dy, gone] of [[0, 0, false], [650, 60, false], [-650, -25, false], [0, -200, true], [900, 0, true]] as const) assert.equal(run.lost({ x: x + dx, y: y + dy, z }), gone, `z ${z}, ${dx} to the side`);
-    const [x, y, z] = thaw.line.at(-1)!; assert.equal(run.over({ x, y, z: z + 300 }), false); assert.equal(run.over({ x, y, z: z + 700 }), true); assert.equal(run.soft({ x, y, z: z + 60 }), 2); assert.equal(run.soft({ x: 0, y: 0, z: 100 }), 0);
+    const [x, y, z] = thaw.line.at(-1)!; assert.equal(run.over({ x, y, z: z + 300 }), false); assert.equal(run.over({ x, y, z: z + 700 }), true); assert.equal(run.under({ x, y, z: z + 60 }), 2); assert.equal(run.under({ x: 0, y: 0, z: 100 }), 0);
 });
 test("a rider who fell through the world is carried back, one in a big jump is not", () => {
     const point = ([x, y, z]: number[]) => ({ x, y, z });

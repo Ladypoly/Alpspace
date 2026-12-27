@@ -129,10 +129,9 @@ export class Scorer {
         if (!points) return null;
         return this.add(airName(spin, flip, grabs, special?.name, roll) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
     }
-    rail(seconds: number, spin: number, now: number): Landed | null {
+    rail(seconds: number, now: number): Landed | null { // always crosswise: the graph turns the board
         if (seconds < .35) return null;
-        const side = Math.abs(((spin % 180) + 180) % 180 - 90) < 45;
-        const name = (side ? "Boardslide" : "50-50") + (seconds > 3 ? " Marathon" : "");
+        const name = "Boardslide" + (seconds > 3 ? " Marathon" : "");
         return this.add(name, Math.round((150 + 420 * seconds) / 10) * 10, 2, now, false);
     }
     act(name: string, points: number, now: number): Landed { return this.add(name, points, 2, now, false); } // something big set off on the way: acts.ts

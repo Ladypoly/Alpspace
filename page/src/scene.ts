@@ -3,7 +3,7 @@ import type { P } from "./run.ts";
 
 export const HUB: P = { x: 0, y: 560, z: -1250 };
 export const HAND = { LEFT: 0, RIGHT: 1 } as const;
-export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 5, trick3: 6, special: 7, unlock: 8, medal: 9, beep: 10, go: 11, gate: 12, miss: 13, click: 14, cowbell: 15 } as const;
+export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 5, trick3: 6, special: 7, unlock: 8, medal: 9, beep: 10, go: 11, gate: 12, miss: 13, click: 14, cowbell: 15, splash: 16 } as const;
 
 type Extra = { SendHapticImpulse?(amp: number, seconds: number, side: unknown): Promise<void>; IsVR?(): Promise<boolean> };
 export type Scene = BS.Scene & Extra;

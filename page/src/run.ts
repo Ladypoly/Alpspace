@@ -1,4 +1,5 @@
 // Where a rider is on the course: gates, checkpoints, cowbells and the finish. No app calls in here.
+import { LAKE } from "./bare.ts";
 export interface P { x: number; y: number; z: number }
 export interface Course {
     start: number;
@@ -12,7 +13,7 @@ export interface Course {
     lava?: number[][][]; // the same for lava
     cracks?: number[][][]; // the same for bottomless gaps, with the height of their edge
     open?: { wide: number; low: number }; // a mountain to ride all over: how far from the line, to the side and below, is still on it
-    slow?: { x: number; z: number; cell: number; rows: string[] }; // squares of bare ground, "1", from this corner on
+    bare?: (at: P) => number; // ground without snow: bare.ts
     lake?: number; // how high its water stands
     sides?: [number, number][]; // from where to where across the hill the course goes, for each point of the line
 }
@@ -128,11 +129,10 @@ export class Run {
     // on bare ice? Judged by where the rider is, as the snow has no other way to say it
     onIce(at: P): boolean { return this.within(this.course.ice, at); }
     onLava(at: P): boolean { return this.within(this.course.lava, at); }
-    // what is under the board where the snow has gone: 1 grass, 2 the lake, which carries whoever comes with speed
-    soft(at: P): 0 | 1 | 2 {
-        const { slow, lake } = this.course; if (!slow) return 0;
-        if (lake !== undefined && at.y < lake + .9 && at.z > this.course.finish - 40) return 2;
-        return slow.rows[Math.floor((at.z - slow.z) / slow.cell)]?.[Math.floor((at.x - slow.x) / slow.cell)] === "1" ? 1 : 0;
+    // what is under the board where the snow has gone (the words in bare.ts); the lake carries whoever comes with speed
+    under(at: P): number {
+        const { bare, lake } = this.course;
+        return lake !== undefined && at.y < lake + .9 && at.z > this.course.finish - 40 ? LAKE : bare?.(at) ?? 0;
     }
     // seven metres below the edge nobody climbs out again
     private fell(at: P): boolean { return this.within(this.course.cracks, at, 7); }

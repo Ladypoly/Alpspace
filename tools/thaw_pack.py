@@ -180,12 +180,10 @@ marks = [i for i in range(26, len(line) - 14, 30)]
 lips = [dict(position=[float((a + b) / 2), round(sample(h, (a + b) / 2, z), 2), float(z)], side=1) for a, b, z, *_ in ft.LIPS]
 lips += [dict(position=[float(x), round(sample(h, x, z), 2), float(z)], side=1) for x, z, *_ in ft.DROPS]
 sides = [[float(z), round(float(ft.centre(np.array([z]))[0]), 1), 760.0] for z in range(-120, 5100, 60)]
-# grass, gravel and shallow water as [z, x, half width] is too coarse here: rows of cells instead, 24 m each, 1 = slow
-soft = [[int(at(snow, [x], [z])[0] < .4 and sample(h, x, z) < -1080 and at(m["rock"], [x], [z])[0] < .5) for x in np.arange(-756, 757, 24)] for z in np.arange(3000, 4860, 24)]
 course = dict(id="first_thaw", name="First Thaw", hub=[0, 560, -1250], at=[0, 0, 0], start=ft.START, finish=ft.FINISH, line=ways["middle"], ways=ways, ice=[], halfWidth=[round(float(q), 1) for q in ft.width(np.array(line)[:, 2])], cracks=[],
               gates=[], checkpoints=[dict(position=place(i, .6), yaw=yaw(i)) for i in marks], bells=[], towers=[], houses=[], arches=[], rails=[], decks=[], lips=sorted(lips, key=lambda q: q["position"][2]),
               sections=[dict(name=n, start=a, end=b) for n, a, b in (("Summit", 22, 700), ("Hanging Glacier", 700, 1130), ("The Towers", 1130, 1640), ("Sun Bowl", 1640, 2500), ("Larch Woods", 2500, 3300), ("Snowmelt", 3300, 4080), ("Lake", 4080, 4256))],
-              open=dict(wide=780, low=170, sides=sides), slow=dict(x=-768, z=2988, cell=24, rows=["".join(map(str, r)) for r in soft]), lake=LAKE)
+              open=dict(wide=780, low=170, sides=sides), lake=LAKE)
 course = json.loads(json.dumps(course), object_hook=lambda d: [d['x'], d['y'], d['z']] if set(d) == {'x', 'y', 'z'} else d)  # places are lists, as in the other courses
 json.dump(course, open(ft.ROOT / "Assets/Alpspace/Thaw/course.json", "w"), separators=(",", ":"))
 mid = np.array(ways["middle"])

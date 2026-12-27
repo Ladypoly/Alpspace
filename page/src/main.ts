@@ -1,3 +1,4 @@
+import { GROUND, readGround } from "./bare.ts";
 import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents } from "altspacevr-kit/features";
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
 import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
@@ -19,6 +20,7 @@ import stations from "../../Assets/Alpspace/Ride/stations.json" with { type: "js
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import itemPlans from "../../Assets/Alpspace/Ride/items.json" with { type: "json" };
 import fightPlan from "../../Assets/Alpspace/Hub/snowfight.json" with { type: "json" };
+import bareFile from "../../Assets/Alpspace/Ride/bare.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import abyssPace from "../../Assets/Alpspace/Ride/pace_black_abyss.json" with { type: "json" };
@@ -66,14 +68,14 @@ const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: 
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const slopes: Slope[] = [
     { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf(courseFile), course: readCourse(courseFile), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
-    { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse), bend: makeBend(emberBend), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
-    { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse), bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
-    { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse), bend: makeBend(cityBend), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
+    { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse, bareFile.ember), bend: makeBend(emberBend), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
+    { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse, bareFile.thaw), bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
+    { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse, bareFile.city), bend: makeBend(cityBend), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
     { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse), bend: makeBend(railsBend), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
-    { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse), bend: makeBend(waveBend), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
+    { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse, bareFile.wave), bend: makeBend(waveBend), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
     { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse), bend: makeBend(abyssBend), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
     { id: "fair", index: 7, name: "MIDNIGHT FAIR", at: placeOf(fairCourse), course: readCourse(fairCourse), bend: makeBend(fairBend), pace: fairPace, times: FAIR_MEDALS, homes: homes.fair, ghosts: "PaceF" },
-    { id: "dragon", index: 8, name: "DRAGON'S REST", at: placeOf(dragonCourse), course: readCourse(dragonCourse), bend: makeBend(dragonBend), pace: dragonPace, times: DRAGON_MEDALS, homes: homes.dragon, ghosts: "PaceD" },
+    { id: "dragon", index: 8, name: "DRAGON'S REST", at: placeOf(dragonCourse), course: readCourse(dragonCourse, bareFile.dragon), bend: makeBend(dragonBend), pace: dragonPace, times: DRAGON_MEDALS, homes: homes.dragon, ghosts: "PaceD" },
     { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
 ];
 
@@ -183,6 +185,7 @@ async function boot() {
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
         const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
+        const floor = readTagged(detail.data, GROUND), under = floor && readGround(floor); if (under) game.grounded(from.uid, under);
         const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
         const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
