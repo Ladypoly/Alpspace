@@ -185,16 +185,56 @@ class Show:
 CACHE = {}
 class Soft:
     """Cards that look at the rider: snow, steam, fire, light. glow: 0 a cloud in the sun, 1 pure light. hot: lit from below by lava. cell 3 is a soft round light."""
-    def __init__(self): self.c = []; self.keep = None
+    def __init__(self): self.c = []; self.keep = None; self.many, self.give, self.near = 48, .48, 6.5 # cards at once; what is left of a cloud over 4 m; how big one may be where riders are
     def add(self, at, v=(0, 0, 0), t0=0., life=2., size=2., grow=6., drag=1.2, fall=0., stretch=0., glow=0., tint=(1, 1, 1), alpha=.9, cell=None, spin=None, hot=0.):
         k = len(self.c); self.c.append(dict(at=list(map(float, at)), v=list(map(float, v)), drag=float(max(drag, .01)), t0=float(t0), life=float(life), size=float(size), grow=float(grow), fall=float(fall), stretch=float(stretch), glow=float(glow), tint=list(map(float, tint)), alpha=float(alpha), cell=int(k % 3 if cell is None else cell), spin=float(rng.uniform(-.35, .35) if spin is None else spin), hot=float(hot)))
-    LIES = dict(shadow=1, mark=2, shock=3, track=4)
+    LIES = dict(shadow=1, mark=2, shock=3, track=4); FIRST = {2: 0, 4: 1, 3: 2} # where two meet, the first of them stays and the other one fades out before it
     def lay(self, kind, at, size, t0, hit, ground, after=.5, tint=(1., .16, .01), alpha=.95, wide=None, yaw=0., n=6):
-        """Laid on the snow (AlpActFlat.hlsl), no draw of its own. shadow: grows until hit; mark: strokes and a ring that closes in until hit; track: arrows down a strip, yaw degrees to the right; shock: runs outwards from t0 to hit. ground(x, z): heights as at has them"""
-        wide = size if wide is None else wide; nx, ny = int(np.clip(round(wide / 2.4), 3, 12)), int(np.clip(round(size / 2.4), 3, 44)); a = math.radians(yaw); ex, ey = np.meshgrid(np.linspace(-1, 1, nx + 1) * wide / 2, np.linspace(-1, 1, ny + 1) * size / 2); x, z = at[0] + ex * math.cos(a) + ey * math.sin(a), at[-1] - ex * math.sin(a) + ey * math.cos(a); y = np.asarray(ground(x, z), float); m = np.nanmean(y); y = np.where(np.isfinite(y), y, m); life = hit - t0 + (after if kind != 'shock' else 0)
-        self.c.append(dict(lies=self.LIES[kind], at=[float(at[0]), float(m), float(at[-1])], v=[0, 0, 0], nx=nx, ny=ny, ys=[round(float(q), 2) for q in y.ravel()], yaw=float(yaw), wide=float(wide), size=float(size), grow=float(size), t0=float(t0), life=float(life), hit=float((hit - t0) / life), spin=float(n), tint=list(map(float, tint)), alpha=float(alpha), drag=1., fall=0., stretch=0., glow=1., cell=3, hot=0., xz=[x.ravel().tolist(), z.ravel().tolist()]))
-    def flat(self, t): return [(c, (t - c['t0']) / c['life']) for c in self.c if 'lies' in c and 0 < t - c['t0'] < c['life']]
-    def thin(self, most=60, seconds=26., step=.1):
+        """Laid on the snow (AlpActFlat.hlsl), no draw of its own. shadow: grows until hit; mark: strokes and a ring that closes in until hit; track: arrows down a straight strip, yaw degrees to the right, that something falls on at once; shock: runs outwards from t0 to hit. ground(x, z): heights as at has them"""
+        a = math.radians(yaw)
+        if kind == 'track': d = np.array([math.sin(a), math.cos(a)]) * size / 2; return self.path([at[0] - d[0], at[0] + d[0]], [at[-1] - d[1], at[-1] + d[1]], [hit, hit], ground, wide, None, after, tint, alpha, t0)
+        k = int(np.clip(round(size / 1.6), 4, 14)); ex, ey = np.meshgrid(np.linspace(-1, 1, k + 1), np.linspace(-1, 1, k + 1)); one = np.ones(ex.shape); life = hit - t0 + (after if kind != 'shock' else 0)
+        self.sheet(kind, at[0] + ex * size / 2, at[-1] + ey * size / 2, ex, ey, t0 * one, life * one, (hit - t0) / life * one, 0 * one, one, ground, size / 2, tint, alpha, n, (float(at[0]), float(at[-1])))
+    def path(self, x, z, when, ground, wide, lead=1.4, after=.55, tint=(1., .16, .01), alpha=.9, t0=None):
+        """The track of something that comes down the way x, z and is there at these seconds: one sheet from end to end, however it bends. It lights up lead seconds before (or all at once at t0) and stays as a groove for after seconds"""
+        x, z, when = (np.asarray(q, float) for q in (x, z, when)); s = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(z)))]; ok = np.r_[True, np.diff(s) > 1e-4]; x, z, when, s = x[ok], z[ok], when[ok], s[ok]; L = float(s[-1]); k = max(3, int(math.ceil(L / 1.8))); q = np.linspace(0, L, k + 1); hw = wide / 2; m = max(3, int(round(wide / 1.5)))
+        soft = lambda a: np.interp(q[:, None] + np.linspace(-3, 3, 9), s, a).mean(1) if L > 40 else np.interp(q, s, a); cx, cz, w = soft(x), soft(z), np.interp(q, s, when); dx, dz = np.gradient(cx, q), np.gradient(cz, q); l = np.hypot(dx, dz); dx, dz = dx / l, dz / l; bend = np.abs(np.gradient(np.unwrap(np.arctan2(dx, dz)), q)); hw = min(hw, .85 / max(float(bend.max()), 1e-6)) # never as wide as the bend is tight: it cannot fold over itself
+        ex = np.tile(np.linspace(-1, 1, m + 1), (k + 1, 1)); X, Z = cx[:, None] + ex * hw * dz[:, None], cz[:, None] - ex * hw * dx[:, None]; one = np.ones(ex.shape); W = w[:, None] * one; T = np.maximum(W - lead, 0) if t0 is None else t0 * one; end = min(4., L * .25); fade = smooth(0, end, q) * (1 - smooth(L - end, L, q)); life = W - T + after
+        self.sheet('track', X, Z, ex, q[:, None] * one, T, life, (W - T) / life, np.arctan2(dx, dz)[:, None] * one, fade[:, None] * one, ground, hw, tint, alpha, 5, (cx, cz, T[:, 0], (T + life)[:, 0]))
+    def sheet(self, kind, x, z, ex, ey, t0, life, hit, yaw, much, ground, hw, tint, alpha, n, mid):
+        y = np.asarray(ground(x, z), float); m = np.nanmean(y); y = np.where(np.isfinite(y), y, m); f = lambda a: np.asarray(a, float).ravel()
+        self.c.append(dict(lies=self.LIES[kind], at=[float(x.mean()), float(m), float(z.mean())], v=[0, 0, 0], nx=x.shape[1] - 1, ny=x.shape[0] - 1, x=f(x), z=f(z), ys=f(y), ex=f(ex), ey=f(ey), T=f(t0), L=f(life), H=f(hit), yaw=f(yaw), much=f(much), hw=float(hw), size=1., grow=1., t0=float(t0.min()), life=float((t0 + life).max() - t0.min()), spin=float(n), tint=list(map(float, tint)), alpha=float(alpha), drag=1., fall=0., stretch=0., glow=1., cell=3, hot=0., mid=mid))
+    def within(self, c, x, z, a, b): # how far inside this sheet points are, where it is seen at the same time as they are (from a to b)
+        if len(c['mid']) == 2: d = c['hw'] - np.hypot(x - c['mid'][0], z - c['mid'][1]); return np.where((a < c['t0'] + c['life'] - .05) & (b > c['t0'] + .05), d, -99.)
+        X, Z, A, B = c['mid']; d = np.hypot(x[:, None] - X, z[:, None] - Z); i = d.argmin(1); k = np.arange(len(x)); return np.where((a < B[i] - .05) & (b > A[i] + .05), c['hw'] - d[k, i], -99.)
+    def part(self):
+        """Never two sheets on one another: the lesser one (FIRST; of two alike the one that strikes later) fades out over a metre before the other begins"""
+        lies = [c for c in self.c if 'lies' in c and c['lies'] > 1]; rank = lambda c: (self.FIRST[c['lies']], c['t0'] + c['life'], c['at'][0]); lies.sort(key=rank); cut = 0
+        for i, c in enumerate(lies):
+            if 'whole' in c: continue
+            c['whole'] = True; keep = np.ones(len(c['x'])); a, b = c['T'], c['T'] + c['L']
+            for o in lies[:i]:
+                if math.hypot(o['at'][0] - c['at'][0], o['at'][2] - c['at'][2]) > np.ptp(o['x']) + np.ptp(o['z']) + np.ptp(c['x']) + np.ptp(c['z']): continue
+                keep = np.minimum(keep, 1 - smooth(-1.4, 0., self.within(o, c['x'], c['z'], a, b)))
+            c['much'] = c['much'] * keep; cut += int((keep < .5).sum())
+        return cut
+    def flat(self, t): return [(c, np.clip((t - c['T']) / c['L'], 0, 1)) for c in self.c if 'lies' in c and 0 < t - c['t0'] < c['life']]
+    def tame(self, snow, o):
+        """What is thrown up stays a sight beside or ahead of the riders. The bigger a cloud or a light was meant, the more it gives way: a cloud of 14 m becomes 9, of 26 m 14.5; a light of 20 m 9, of 60 m 21. Then none may be more than about 30 degrees of the view of someone riding within nine metres of the line (the floor under it, 5 m, has the shader's near fade). Once per card."""
+        o = np.asarray(o, float); was = now = 0.
+        for c in self.c:
+            if 'lies' in c or 'tame' in c: continue
+            big = max(c['size'], c['grow']); light = c['glow'] > .5; k = 1. if big <= 4 else (4 + (big - 4) * (.30 if light else self.give)) / big; was = max(was, big)
+            a = np.linspace(.03, .75, 6) * c['life']; e = (1 - np.exp(-c['drag'] * a)) / c['drag']; v = np.array(c['v']) * k ** .5; p = np.array(c['at']) + o + v * e[:, None] - np.array([0, .5, 0]) * (c['fall'] * a * a)[:, None]
+            y = np.interp(p[:, 2], snow.line[:, 2], snow.line[:, 1]); gap = float(np.hypot(np.maximum(np.abs(p[:, 0] - snow.mid(p[:, 2])) - 9, 0), np.maximum(p[:, 1] - y - 4, 0)).min()); most = c.get('most', max(5. if light else self.near, .55 * gap))
+            if big * k > most: k = most / big
+            c['size'], c['grow'], c['v'], c['tame'] = c['size'] * k, c['grow'] * k, list(map(float, v)), True; c['stretch'] *= .9; now = max(now, big * k)
+            if light and big > 6: c['alpha'] *= .80
+        return was, now
+    def ready(self, name, o): # before it is saved or pictured, once
+        snow = Snow(name); was, now = self.tame(snow, o); less = self.thin(self.many); cut = self.part()
+        if was: print(f'{name}: biggest card {was:.0f} m, now {now:.0f} m; {less} fewer, for never more than {self.many} at once; {cut} points of the sheets on the snow give way to another sheet')
+    def thin(self, most=48, seconds=26., step=.1):
         """Never more than most cards at once: where they crowd, the one with the nearest companion of its own kind goes, and that one grows for both. The same for everybody, and no other random number changes."""
         def at(c, t): a = t - c['t0']; e = math.exp(-c['drag'] * a); return np.array(c['at']) + np.array(c['v']) * (1 - e) / c['drag'] - np.array([0, .5 * c['fall'] * a * a, 0])
         kind = lambda c: (round(c['glow'], 1), tuple(round(q, 1) for q in c['tint']), c.get('cell'), c['size'] < 1.2)
@@ -210,7 +250,7 @@ class Soft:
                     if best is None or d < best[0]: best = (d, a, b)
             if best is None: return out
             _, a, b = best; b['at'] = [float(q) for q in (np.array(a['at']) + np.array(b['at'])) / 2] if abs(a['t0'] - b['t0']) < .25 else b['at']
-            if b['size'] >= 1.2: b['size'] *= 1.10; b['grow'] = min(b['grow'] * 1.12, 34.); b['alpha'] = min(.95, b['alpha'] * 1.04)
+            if b['size'] >= 1.2: b['size'] = min(b['size'] * 1.06, b['grow'] if b['grow'] > b['size'] else 1e9); b['grow'] = min(b['grow'] * 1.06, 16.) if b['grow'] < 16 else b['grow']; b['alpha'] = min(.95, b['alpha'] * 1.04)
             self.c = [c for c in self.c if c is not a]; out += 1
     def alive(self, t):
         out = []
@@ -228,8 +268,8 @@ def save(name, origin, trigger, show, soft, danger=None, b='', **more):
     def push(a, t): b = np.ascontiguousarray(a).astype(t).tobytes(); blob.append(b); r = [at[0], int(np.asarray(a).size)]; at[0] += len(b); return r
     for key, s in (('trigger', trigger), ('show', show)):
         v, n, uv, col, bo, tri = s.arrays(); m = s.mats(); tri = tri[np.argsort(m, kind='stable')]; head[key] = dict(cuts=[int((m == k).sum()) for k in range(int(m.max()) + 1)], fps=s.fps, frames=s.n, bones=len(s.pos), verts=len(v), tris=len(tri), v=push(v, '<f4'), n=push(n, '<f4'), uv=push(uv, '<f4'), col=push(col, '<f4'), bone=push(bo, '<f4'), tri=push(tri, '<i4'), pos=push(np.array(s.pos), '<f4'), turn=push(np.array(s.turn), '<f4'), home=push(np.array(s.home), '<f4'))
-    cut = soft.thin(); print(f'{name}{b}: {cut} soft cards fewer, for never more than 60 at once') if cut else None
-    head['soft'] = [{k: v for k, v in c.items() if k != 'xz'} for c in soft.c]; j = json.dumps(head).encode(); open(d + f'Act{b}.bytes', 'wb').write(struct.pack('<i', len(j)) + j + b''.join(blob)); most = max(len(soft.alive(t)) for t in np.arange(0, show.seconds, .1)) if soft.c else 0
+    soft.ready(name, origin)
+    head['soft'] = [{k: push(v, '<f4') if isinstance(v, np.ndarray) else v for k, v in c.items() if k not in ('mid', 'whole', 'tame', 'most')} for c in soft.c]; j = json.dumps(head).encode(); open(d + f'Act{b}.bytes', 'wb').write(struct.pack('<i', len(j)) + j + b''.join(blob)); most = max(len(soft.alive(t)) for t in np.arange(0, show.seconds, .1)) if soft.c else 0
     print(f'{name}{b}: {len(more["hits"])} hits, {sum(2 * c["nx"] * c["ny"] for c in soft.c if "lies" in c)} tris on the snow; trigger {head["trigger"]["tris"]} tris, {head["trigger"]["bones"]} bones; show {head["show"]["tris"]} tris, {head["show"]["verts"]} verts, {head["show"]["bones"]} bones, {head["show"]["frames"]} frames; cards {len(soft.c)}, at most {most} at once'); return head
 
 # --- pictures: on the bent mountain, as riders see it ---
@@ -245,7 +285,7 @@ class View:
         s = Soft()
         for c in soft.c:
             d = dict(c)
-            if 'lies' in c: d['pts'] = self.at(np.stack([c['xz'][0], c['ys'], c['xz'][1]], -1)); s.c.append(d); continue
+            if 'lies' in c: d['pts'] = self.at(np.stack([c['x'], c['ys'], c['z']], -1)); s.c.append(d); continue
             d['at'] = list(self.at(c['at'])); d['v'] = list(qrot(quat((0, 1, 0), float(self.yaw(np.array(c['at'])))), np.array(c['v']))); s.c.append(d)
         return s
     def world(self, kinds=('Terrain', 'Solid', 'Props', 'Rocks', 'Trees', 'Basalt', 'Mass', 'Mid'), tint=None, span=(-120, 420)):
@@ -291,11 +331,11 @@ def shot(path, eye, at, show, soft, t, im, puffs=None, fov=80, size=(960, 540), 
             d = p - e; l = np.linalg.norm(d); d = d / l; r = np.cross([0, 1, 0], d); r /= max(np.linalg.norm(r), 1e-6); up = np.cross(d, r); a = c['spin'] * u * 3; m_ = 0
             if c['stretch'] > 0: along = w - d * (w @ d); m_ = np.linalg.norm(along); up = along / max(m_, 1e-6); r = np.cross(up, d); a = 0
             x, y = r * math.cos(a) + up * math.sin(a), up * math.cos(a) - r * math.sin(a); k = len(V); hx, hy = s / 2, s / 2 + c['stretch'] * m_ / 2; cx, cy = c['cell'] % 2, c['cell'] // 2
-            for q0, q1 in ((-1, -1), (-1, 1), (1, 1), (1, -1)): V.append(p + x * hx * q0 + y * hy * q1); U.append(((cx + .5 + q0 * .49) / 2, (cy + .5 + q1 * .49) / 2)); C.append(np.array(c['tint']) * (1 + 2.5 * c['glow'])); A.append(c['alpha'] * fade * float(smooth(4, 16, l)))
+            for q0, q1 in ((-1, -1), (-1, 1), (1, 1), (1, -1)): V.append(p + x * hx * q0 + y * hy * q1); U.append(((cx + .5 + q0 * .49) / 2, (cy + .5 + q1 * .49) / 2)); C.append(np.array(c['tint']) * (1 + 2.5 * c['glow'])); A.append(c['alpha'] * fade * float(smooth(3, 9, l) * smooth(.8 * s, 2 * s, l)))
             T += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
         for c, u in soft.flat(t): # only roughly: Unity draws them right
             if 'pts' not in c: continue
-            k, w_, h_ = len(V), c['nx'], c['ny']; V += [p + np.array([0, .3, 0]) for p in c['pts']]; g_ = np.stack(np.meshgrid(np.linspace(-1, 1, w_ + 1), np.linspace(-1, 1, h_ + 1)), -1).reshape(-1, 2); r_ = np.linalg.norm(g_, axis=1); U += [(.75 + q[0] * .2, .75 + q[1] * .2) for q in g_]; C += [np.array(c['tint']) * (0. if c['lies'] == 1 else 1.6)] * len(g_); A += list(.85 * np.where(c['lies'] == 4, .7, np.clip(1.15 - r_, 0, 1)) * (1 if c['lies'] < 3 else 1 - u)); T += [q for j in range(h_) for i in range(w_) for a_ in [k + j * (w_ + 1) + i] for q in ((a_, a_ + w_ + 1, a_ + w_ + 2), (a_, a_ + w_ + 2, a_ + 1))]
+            k, w_, h_ = len(V), c['nx'], c['ny']; V += [p + np.array([0, .3, 0]) for p in c['pts']]; r_ = np.hypot(c['ex'], c['ey']) if c['lies'] < 4 else np.abs(c['ex']); U += [(.75, .75)] * len(r_); C += [np.array(c['tint']) * (0. if c['lies'] == 1 else 1.6)] * len(r_); A += list(np.where(c['lies'] == 4, .30 + .45 * (np.modf(c['ey'] / 6.5 + r_ * .42)[0] < .5), np.clip(1.15 - r_, 0, 1)) * c['much'] * (r_ < .97) * ((u > 0) & (u < 1)) * np.where(u < c['H'], 1, .3)); T += [q for j in range(h_) for i in range(w_) for a_ in [k + j * (w_ + 1) + i] for q in ((a_, a_ + w_ + 1, a_ + w_ + 2), (a_, a_ + w_ + 2, a_ + 1))]
         if V:
             m = bpy.data.materials.get('softm')
             if not m:
@@ -314,6 +354,16 @@ def begin(): bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene
 def puffs(): i = bpy.data.images.load(ROOT + '/Assets/Alpspace/Shaders/ActPuffs.png'); i.alpha_mode = 'CHANNEL_PACKED'; i.colorspace_settings.name = 'Non-Color'; return i
 def curve(xs, ys, x):  # a smooth line through points
     xs, ys, x = map(lambda a: np.asarray(a, float), (xs, ys, x)); d = np.gradient(ys, xs); i = np.clip(np.searchsorted(xs, x) - 1, 0, len(xs) - 2); h = xs[i + 1] - xs[i]; t = np.clip((x - xs[i]) / h, 0, 1); return (2 * t ** 3 - 3 * t ** 2 + 1) * ys[i] + (t ** 3 - 2 * t ** 2 + t) * h * d[i] + (3 * t ** 2 - 2 * t ** 3) * ys[i + 1] + (t ** 3 - t ** 2) * h * d[i + 1]
+def weld(S, o, pts, wide, high, ground, scale, light=None, over=0., flip=False):
+    """A long thing out of one model that is 1 long in x: bent along the points (seen from the act) and lying on the ground, one skin from end to end. Each point is a bone; scale, light: per point and frame"""
+    D = Show(.1); D.put(o, 0); v, n, uv, col, _, tri = D.arrays(); P = np.array(pts, float); K = len(P); up = np.array([0, 1., 0])
+    if flip: v, n = v * [-1, 1, -1], n * [-1, 1, -1]
+    a, b = v[:, 0] < -.499, v[:, 0] > .499; key = lambda m: np.unique(np.round(v[m][:, [2, 1]], 4), axis=0); A, B = key(a), key(b); assert len(A) == len(B), 'its two ends differ'
+    for i in np.where(b)[0]: j = int(np.abs(B - v[i, [2, 1]]).sum(1).argmin()); v[i, 2], v[i, 1] = A[j]
+    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); N_ = np.cross(T, up); N_ /= np.linalg.norm(N_, axis=1, keepdims=True); wide = np.broadcast_to(np.asarray(wide, float), (K,)); first = S.bones(np.repeat(P[:, None], S.n, 1), scale, light=light); s = np.clip(v[:, 0] + .5, 0, 1)[:, None]
+    for k in range(K - 1):
+        mix = lambda q: q[k] * (1 - s) + q[k + 1] * s; mid = mix(P); side = mix(N_); w = wide[k] * (1 - s) + wide[k + 1] * s; p = mid + side * v[:, 2:3] * w; p[:, 1] = np.asarray(ground(p[:, 0], p[:, 2]), float) + over + v[:, 1] * high; m = mix(T) * n[:, :1] + up * n[:, 1:2] + side * n[:, 2:]; m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-6)
+        bone = np.zeros((len(v), 4)); bone[:, 0], bone[:, 1], bone[:, 2] = first + k, first + k + 1, s[:, 0]; S.raw(p - mid, m, uv, col, tri.astype(int), bone)
 def rings(points, mat=None, name='x', caps=True):  # points[ring][around] -> a skin
     bm = bmesh.new(); R = [[bm.verts.new(p) for p in r] for r in points]; n = len(R[0])
     for a, b in zip(R, R[1:]):
@@ -350,7 +400,7 @@ def cached(P, name, bake, **kw):  # models with their UVs and the picture: baked
 class Ride:
     """The act as it will be seen: the trigger where it stands, the rider coming down their line at a steady speed; second 0 is the moment they pass the trigger."""
     def __init__(self, name, origin, trigger, place, yaw, show, soft, im, line, tint=None, kinds=None, speed=30., span=(-160, 420), z0=None):
-        if os.environ.get('THIN'): soft.thin()
+        soft.ready(name, origin)
         self.V = V = View(name, origin); self.im, self.line, self.speed, self.name = im, line, speed, name; self.z0 = place[2] if z0 is None else z0; V.world(tint=tint, span=span, **(dict(kinds=kinds) if kinds else {})); self.show, self.soft, self.pf = V.bent(show), V.soft(soft), puffs(); self.raw = (show, soft, trigger)
         rel = np.array(place, float) - V.o; h = V.at(rel); y = yaw + float(V.yaw(rel)); t = Show(trigger.seconds, trigger.fps); [setattr(t, k, getattr(trigger, k)) for k in ('v', 'nor', 'uv', 'col', 'bone', 'tri', 'count', 'mat')]; q = quat((0, 1, 0), y); P = np.array(trigger.pos); t.pos = list(np.concatenate([qrot(q, P[..., :3]) + h, P[..., 3:]], -1)); t.turn = list(qmul(q, np.array(trigger.turn))); self.trigger, self.home, self.yaw = t, h, y
     def x(self, z): return self.line(z) if callable(self.line) else self.line
@@ -431,6 +481,8 @@ class Danger:
         w = self.free(); lanes = (-14, -10, -6, -3, 0, 3, 6, 10, 14); own = [self.ride(v, 0, a) for v in (22, 27, 32, 37) for a in lanes]; after = [self.ride(v, d, a) for v in (22, 27, 32) for d in (1., 1.5, 2, 2.5, 3, 4, 5, 6) for a in lanes]
         print(f'{self.name}: {len(self.hits)} hazards, announced {min(self.warn):.1f} s or more before; narrowest way past {w[0]:.1f} m (second {w[1]}, z {w[2]}); who set it off and never dodges: {100 * np.mean([h > 0 for h, _ in own]):.0f}% hit, {np.mean([c for _, c in own]):.1f} close calls; 1 to 6 s behind: {100 * np.mean([h > 0 for h, _ in after]):.0f}% hit, {np.mean([c for _, c in after]):.1f} close'); assert w[0] >= 8, 'no way past'
 
+def reach(o): # how far a model goes from its middle
+    v = np.empty(len(o.data.vertices) * 3, 'f'); o.data.vertices.foreach_get('co', v); return float(np.percentile(np.linalg.norm(v.reshape(-1, 3), axis=1), 90))
 def FRONT(places, z0, put): return [(z0 + put[k][0], put[k][1]) if k in put else p for k, p in enumerate(places)] # some of the follow() places come down in front of who set it off instead: metres after the ring, second. At 28 to 42 m/s it lies there when they come
 
 # --- ways to move ---
@@ -456,14 +508,15 @@ class Stage:
     def ground(self, x, z): return self.snow(np.asarray(x) + self.o[0], np.asarray(z) + self.o[2]) - self.o[1]
     def on(self, x, z, h=0.): return np.array([x - self.o[0], float(self.snow(x, z)) + h - self.o[1], z - self.o[2]]) # x, z of the mountain -> a place on its snow, seen from the act
     def line(self, z, aside=0.): return float(self.snow.mid(z)) + aside
-    def struck(self, size=34, tint=(1., .72, .28)): self.soft.lay('shock', (self.ring[0] - self.o[0], self.ring[1] - self.o[2] + 6), size, 0., .8, self.ground, tint=tint) # the ring answers
+    def struck(self, size=17, tint=(1., .72, .28)): self.soft.lay('shock', (self.ring[0] - self.o[0], self.ring[1] - self.o[2] + 6), size, 0., .8, self.ground, tint=tint) # the ring answers
     def boomed(self, at, t, size=1., snow_=(.93, .96, 1.), fire=(1., .55, .12), n=4, shock=True):
         burst(self.soft, at, t, n, 3.4 * size, 10 * size, 11 * size ** .5, 8 * size ** .5, 1.6, snow_); flash(self.soft, np.asarray(at) + [0, 1.5, 0], t, 15 * size, fire, .38)
-        if shock: self.soft.lay('shock', at, 17 * size, t, t + .55, self.ground, tint=fire)
+        if shock: self.soft.lay('shock', at, 9.5 * size, t, t + .55, self.ground, tint=fire)
+    BY = .78 # how big things are that fall on the run or come up out of it, against how big the scripts have them: the blow (page) and the mark go with it
     def lob(self, o, src, x, z, hit, fly, r=4.2, size=1., g=13., say='HIT!', lie=1.6, push=8., deep=.0, drain=.12, trail=None, light=1.5, sink=.25, boom=1., snow_=(.93, .96, 1.), fire=(1., .55, .12), real=True, turn=None, lead=1.9, rest=None, smoke=None, sparks=None):
-        """o flies from src (seen from the act) and comes down at x, z of the mountain at second hit. The blow reaches r; then it lies there, half as wide, for lie seconds"""
-        S, t = self.S, self.t; to = self.on(x, z); end = to + [0, size * sink, 0]; v = (end - src) / fly + [0, .5 * g * fly, 0]; t0 = hit - fly; q = np.clip(t - t0, 0, fly); p = np.asarray(src) + v * q[:, None] - [0, 1, 0] * (.5 * g * q * q)[:, None]; gone = hit + lie; p[:, 1] -= size * 1.6 * smooth(gone, gone + .8, t); tr = turn if turn is not None else quat(self.r.normal(size=3), 230 * q + self.r.uniform(0, 360)); b = S.bones(p, ((t > t0) & (t < gone + .8)) * smooth(-.02, .12, t - t0), tr, light=light - (light * .45) * smooth(hit, gone, t)); S.put(o, b, scale=size)
-        m = max(0., hit - lead); self.soft.lay('mark', (to[0], to[2]), 2 * r + 1.6, m, hit, self.ground, after=.3, tint=self.mark); self.boomed(to, hit, boom, snow_, fire)
+        """o flies from src (seen from the act) and comes down at x, z of the mountain at second hit. The blow reaches r; then it lies there, half as wide, for lie seconds: what tumbled has dug itself in by then, no higher than a rider's chest"""
+        size *= self.BY; r *= .82; boom *= .9; rest = None if rest is None else rest * .82; S, t = self.S, self.t; to = self.on(x, z); end = to + [0, size * sink, 0]; v = (end - src) / fly + [0, .5 * g * fly, 0]; t0 = hit - fly; q = np.clip(t - t0, 0, fly); p = np.asarray(src) + v * q[:, None] - [0, 1, 0] * (.5 * g * q * q)[:, None]; gone = hit + lie; p[:, 1] -= size * 1.6 * smooth(gone, gone + .8, t) + (max(0., size * (sink + reach(o)) - 1.25) * smooth(hit, hit + .16, t) if turn is None else 0); tr = turn if turn is not None else quat(self.r.normal(size=3), 230 * q + self.r.uniform(0, 360)); b = S.bones(p, ((t > t0) & (t < gone + .8)) * smooth(-.02, .12, t - t0), tr, light=light - (light * .45) * smooth(hit, gone, t)); S.put(o, b, scale=size)
+        m = max(0., hit - lead); self.soft.lay('mark', (to[0], to[2]), 2 * r + 1.6, m, hit, self.ground, after=.04, tint=self.mark); self.boomed(to, hit, boom, snow_, fire)
         if trail is not None: self.soft.add(src, v, t0 + .04, fly * 1.08, 3.6 * size ** .5, 2.4 * size ** .5, .002, g, .10, .95, trail, .8, 3, 0)
         if smoke is not None: # a trail that hangs in the air, and a column over the place
             for u in np.linspace(.12, .93, 5): i = min(int((t0 + u * fly) * S.fps), S.n - 1); self.soft.add(p[i], v * .05 + [0, 1, 0], t0 + u * fly, 1.5, 1.3 * size, 3.4 * size, 1., -.3, 0, .05, smoke, .62)
@@ -477,9 +530,9 @@ class Stage:
         return b
     def poke(self, objs, x, z, hit, stay=1.2, r=3.6, size=1., tall=9., say='HIT!', push=8., deep=0., drain=.12, light=None, yaw=None, tilt=0., boom=.8, snow_=(.93, .96, 1.), fire=(1., .55, .12), high=None, lead=1.9, wobble=0., real=True, down=.5, second=None):
         """objs stand up out of the snow at second hit and go back after stay"""
-        S, t = self.S, self.t; to = self.on(x, z); up = pop(t, hit - .06, .26, .14) * (1 - smooth(hit + stay, hit + stay + down, t)); yaw = self.r.uniform(0, 360) if yaw is None else yaw; turn = qmul(quat((0, 1, 0), yaw), quat((1, 0, .3), tilt + wobble * np.sin(t * 9 + x) * up)); b = S.bones(to + np.stack([0 * t, (up - 1) * tall * size, 0 * t], -1), (up > .004) * 1., turn, light=light)
+        size *= self.BY; r *= .82; boom *= .9; S, t = self.S, self.t; to = self.on(x, z); up = pop(t, hit - .06, .26, .14) * (1 - smooth(hit + stay, hit + stay + down, t)); yaw = self.r.uniform(0, 360) if yaw is None else yaw; turn = qmul(quat((0, 1, 0), yaw), quat((1, 0, .3), tilt + wobble * np.sin(t * 9 + x) * up)); b = S.bones(to + np.stack([0 * t, (up - 1) * tall * size, 0 * t], -1), (up > .004) * 1., turn, light=light)
         for o in objs if isinstance(objs, (list, tuple)) else [objs]: S.put(o, b, scale=size)
-        m = max(0., hit - lead); self.soft.lay('mark', (to[0], to[2]), 2 * r + 1.6, m, hit, self.ground, after=.3, tint=self.mark); self.boomed(to, hit, boom, snow_, fire, 3)
+        m = max(0., hit - lead); self.soft.lay('mark', (to[0], to[2]), 2 * r + 1.6, m, hit, self.ground, after=.04, tint=self.mark); self.boomed(to, hit, boom, snow_, fire, 3)
         if real: self.danger.add(t, to, r, max(hit, 1.25), max(hit, 1.25) + stay + down * .4, say, m, high=high if high is not None else tall * size * .8, push=push, deep=deep, drain=drain)
         return b
     def roller(self, o, R, lane, t0, out, z0, pace, z1, last, say='HIT!', fly=.85, roll=True, hop=1., weave=3.2, wide=None, r=None, push=8., deep=0., drain=.12, puffs_=True, axle=0., arc=9., rush=7., high=None, scale=1., light=None, shatter=None, real=True, boom=True, alpha=.88, lift=None):
@@ -496,9 +549,7 @@ class Stage:
         b = S.bones(pos, smooth(t0 - .02, t0 + .06, t) * (t < end), turn, light=light)
         for q in o if isinstance(o, (list, tuple)) else [o]: S.put(q, b, scale=scale)
         if real: self.danger.add(t, pos, (r or R + .5), max(1.25, land + .1), end, say, 0., high=R + .4 if high is None else high, push=push, deep=deep, drain=drain)
-        zs = np.arange(z0 + 5, min(z1, float(z[t <= end].max())) - 12, 27.)
-        for q0 in zs: # what it will come down, shown before it does
-            i, i2 = int(np.argmax(z >= q0)), int(np.argmax(z >= q0 + 25)); i2 = i2 if i2 > i else S.n - 1; d = np.array([x[i2] - x[i], z[i2] - z[i]]); L = float(np.hypot(*d)); at = float(t[(i + i2) // 2]); self.soft.lay('track', ((x[i] + x[i2]) / 2 - self.o[0], (z[i] + z[i2]) / 2 - self.o[2]), L, max(at - 1.7, 0.), at + .25, self.ground, after=.35, wide=wide or 2 * R, yaw=math.degrees(math.atan2(d[0], d[1])), tint=self.lit, alpha=alpha, n=5)
+        m = (t >= land - .05) & (t <= end) & (z < z1); self.soft.path(x[m] - self.o[0], z[m] - self.o[2], t[m], self.ground, wide or 2 * R, tint=self.lit, alpha=alpha) # what it will come down, shown before it does: one groove from where it lands to where it breaks
         if puffs_:
             for q in times[:-1:2]:
                 if q < end - .2: i = min(int(q * S.fps), S.n - 1); burst(self.soft, [x[i] - self.o[0], hi[i] - self.o[1], z[i] - self.o[2]], q, 1, 2.4, 7, 6, 3, 1.1, alpha=.8)
@@ -515,9 +566,9 @@ class Stage:
             f = smooth(down - .34 + .015 * k, down + .02 * k, t); f = f - .10 * np.sin(np.clip((t - down) / .35, 0, 1) * math.pi) * (k / n); stand = -7 * smooth(rise + .3, down - .3, t) - (16 * smooth(down - .55, down - .34, t)) + sway * (k / n) * np.sin(t * 3.1 - k * .75 + ph) * 1.6 - 7 * k * smooth(rise + .3, rise + 1., t); lie = 90 - math.degrees(math.atan2(gy[k + 1] - gy[k], h)); q = qmul(quat((0, 1, 0), yaw), quat((1, 0, 0), stand * (1 - f) + lie * f)); S.bones(p - qrot(q, np.tile([0., k * h, 0], (S.n, 1))), on_, q, np.tile(to, (S.n, 1)), light); p = p + qrot(q, np.tile([0., h, 0], (S.n, 1)))
         def bend(v): f = np.clip(v[:, 1] / h - .5, 0, n - 1 - 1e-6); i = f.astype(int); return first + i, first + np.minimum(i + 1, n - 1), smooth(0, 1, f - i)
         for q in o if isinstance(o, (list, tuple)) else [o]: S.put(q, first, scale=size, second=bend)
-        self.soft.lay('track', (to[0] + d[0] * L / 2, to[2] + d[2] * L / 2), L, rise + .1, down, self.ground, after=.3, wide=2 * r + 2, yaw=yaw, tint=self.lit, alpha=.92, n=4); burst(self.soft, to, rise, 3, 3.2, 9, 9, 6, 1.5, snow_)
+        self.soft.lay('track', (to[0] + d[0] * L / 2, to[2] + d[2] * L / 2), L, rise + .1, down, self.ground, after=.04, wide=2 * r + 2, yaw=yaw, tint=self.lit, alpha=.92, n=4); burst(self.soft, to, rise, 3, 3.2, 9, 9, 6, 1.5, snow_)
         for q in (.35, .85): burst(self.soft, to + d * L * q + [0, gy[int(q * n)] - to[1], 0], down, 2, 3 * boom, 10 * boom, 9, 8, 1.5, snow_)
-        flash(self.soft, to + d * L * .6 + [0, 1.5, 0], down, 15 * boom, fire, .35); self.soft.lay('shock', to + d * L * .6, 20 * boom, down, down + .55, self.ground, tint=fire)
+        flash(self.soft, to + d * L * .6 + [0, 1.5, 0], down, 15 * boom, fire, .35); self.soft.lay('shock', to + d * L * .6, 11 * boom, down, down + .55, self.ground, tint=fire)
         if real:
             m = max(1, int(math.ceil(L / (2 * r * .95)))); assert down - rise >= 1.3 - 1e-6 and down >= 1.4, (say, rise, down)
             for k in range(m): e = to + d * L * (k + .5) / m; e[1] = float(np.interp((k + .5) / m * n, range(n + 1), gy)); self.danger.add(t, e, r + .5, down, down + max(stay, .25), say, rise + .1, high=2 * r + .4, push=push, deep=deep, drain=drain)

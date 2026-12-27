@@ -1,9 +1,10 @@
-// Drawing with chalk on the two boards of the hut. Take a stick from the tray, then hold the trigger or the mouse button and draw; in VR a stick
-// held against the board draws by itself. The eraser rubs, taken a second time it wipes the whole board. Points are millimetres from a board's
+// Drawing with chalk on the two boards of the hut. A stick taken from the ledge draws where its end touches a board (its graph says so, tools/ChalkBuild.cs);
+// with one in the hand, or picked with a press on the ledge from afar, one can also point at a board and hold the trigger or the mouse button. The sponge
+// rubs, and a press on the sponge's place wipes the whole board while one has it. Points are millimetres from a board's
 // upper left corner. Every page keeps all strokes; whoever comes later asks, and the host's page answers. A board nobody touches is wiped after a while.
 import { aimFilter } from "altspacevr-kit/math";
 
-export const PENS = 5, ERASER = 4, TAG = "alp:chalk", MOST_POINTS = 6000, LONGEST = 600, FORGOTTEN = 20 * 60_000, PUT_DOWN = 90_000, SEND_EVERY = 100;
+export const PENS = 5, ERASER = 4, TAG = "alp:chalk", MOST_POINTS = 6000, LONGEST = 600, FORGOTTEN = 20 * 60_000, PUT_DOWN = 90_000, SEND_EVERY = 100, SAME_PRESS = 600; // what is held in earnest is never put down for its owner; one press can take a stick and press the ledge
 const STEP = 4, CHARS = 3300, TAP = 400, ASK_AGAIN = 3000, PER_SENDER = 24_000, WINDOW = 10_000;
 export interface Spot { x: number; y: number }
 export interface Stroke { id: string; board: number; pen: number; pts: number[] }
@@ -45,7 +46,7 @@ export interface ChalkWiring {
 export function wireChalk(w: ChalkWiring) {
     const now = w.now ?? (() => performance.now()), all: Stroke[][] = w.boards.map(() => []), touched = w.boards.map(() => now()), heardAt = w.boards.map(() => -Infinity), loud = w.boards.map(() => 0), shown = w.boards.map(() => false);
     const filter = aimFilter(), held = new Set<number>(), spent = new Map<string, { since: number; points: number }>();
-    let pen: { board: number; kind: number; side: number; used: number } | null = null, aimed: { board: number; at: Spot; raw: Spot; side: number } | null = null, line: Stroke | null = null, sent = 0, count = 0, lastPress = -Infinity, touching = false, asked = 0, askedAt = -Infinity, answered = false, answer: Bit[] = [];
+    let pen: { board: number; kind: number; side: number; used: number; real: number | null } | null = null, aimed: { board: number; at: Spot; raw: Spot; side: number } | null = null, line: Stroke | null = null, sent = 0, count = 0, lastPress = -Infinity, touching = false, asked = 0, askedAt = -Infinity, answered = false, answer: Bit[] = [];
 
     const look = (b: number) => { const on = all[b].length > 0 || pen?.board === b; if (on !== shown[b]) { shown[b] = on; w.open(b, on); } };
     const sound = (b: number, v: number) => { if (loud[b] !== v) { loud[b] = v; void w.tell(`Chalk:draw${b}`, v); } };
@@ -73,11 +74,13 @@ export function wireChalk(w: ChalkWiring) {
         line.pts.push(at.x, at.y); w.paint(line, n / 2); trim(b); if (n % 10 === 0) w.buzz?.(pen.side);
     }
     function start(b: number, pts: number[]) { line = { id: `${w.me}-${(count++).toString(36)}`, board: b, pen: pen!.kind, pts }; sent = 0; all[b].push(line); w.paint(line, 0); sound(b, pen!.kind === ERASER ? .5 : 1); look(b); }
-    function show() { void w.tell("Chalk:tray", pen ? pen.board * 10 + pen.kind + 1 : 0); void w.tell("Chalk:hand", pen ? pen.side * 10 + pen.kind + 1 : 0); w.boards.forEach((_, b) => { look(b); w.hint(b, pen?.board === b ? pen.kind : null); }); }
-    function drop() { if (!pen) return; end(); w.cursor(pen.board, pen.kind, null); pen = null; show(); }
+    function show() { w.boards.forEach((_, b) => { look(b); w.hint(b, pen?.board === b ? pen.kind : null); }); }
+    function away() { if (!pen) return; end(); touching = false; w.cursor(pen.board, pen.kind, null); pen = null; show(); }
+    function drop() { if (pen?.real != null) void w.tell("Chalk:drop", 1); away(); }
+    function grip(board: number, kind: number, side: number) { if (line && pen?.side !== side) return false; if (pen?.real != null && pen.kind === kind && pen.side === side) return true; end(); if (pen) w.cursor(pen.board, pen.kind, null); pen = { board, kind, side, used: now(), real: now() }; filter.reset(); show(); return true; }
     function take(board: number, kind: number, side: number) {
         if (pen?.board === board && pen.kind === kind) { if (kind === ERASER && all[board].length) { end(); wipe(board); pen.used = now(); return; } drop(); return; }
-        end(); if (pen) w.cursor(pen.board, pen.kind, null); pen = { board, kind, side, used: now() }; filter.reset(); show();
+        end(); if (pen) w.cursor(pen.board, pen.kind, null); pen = { board, kind, side, used: now(), real: null }; filter.reset(); show();
     }
     // one part of the answer to a page that came late; a message holds 4 KB
     function reply() { const s: Bit[] = []; let n = 0; while (answer.length && n + answer[0][4].length + 60 < CHARS) { const q = answer.shift()!; n += q[4].length + 60; s.push(q); } w.shout({ tag: TAG, s }); }
@@ -86,7 +89,10 @@ export function wireChalk(w: ChalkWiring) {
 
     return {
         take, drop, pen: () => pen, strokes: (b: number) => all[b],
-        tray(board: number, x: number, side = aimed?.side ?? 1) { take(board, nearestPiece(w.boards[board], x), side); },
+        tray(board: number, x: number, side = aimed?.side ?? 1) {
+            if (pen?.real != null) { if (pen.kind === ERASER && nearestPiece(w.boards[board], x) === ERASER && now() - pen.real > SAME_PRESS && all[board].length) { end(); wipe(board); pen.used = now(); } return; }
+            take(board, nearestPiece(w.boards[board], x), side);
+        },
         aim(board: number, p: { x: number; y: number } | null, side: number) {
             const raw = p && onSlate(w.boards[board], p);
             if (!raw) { if (aimed?.board === board) { aimed = null; if (!touching) end(); if (pen?.board === board) w.cursor(board, pen.kind, null); } filter.reset(); return; }
@@ -102,10 +108,12 @@ export function wireChalk(w: ChalkWiring) {
         },
         /** the stick in the hand touches the board (VR); null once it lets go */
         touch(board: number, at: Spot | null) { if (at && pen) { carry(board); if (!touching) end(); touching = true; put(at); } else if (touching) { touching = false; end(); } },
-        /** what the scene's graph says: grab:<board>:<x in mm>:<hand>, touch:<board>:<x>:<y>, lift */
+        /** what a stick in my hand says: took:<board>:<kind>:<hand>, touch:<board>:<x in mm>:<y>:<kind>:<hand>, lift:<hand>, gone:<board>:<kind>:<hand>. With one in each hand they take turns */
         said(text: string) {
-            const [what, a, b, c] = text.split(":"), board = Number(a); if (what === "lift") { this.touch(0, null); return; } if (!w.boards[board]) return;
-            if (what === "grab") this.tray(board, Number(b) / 1000, Number(c)); else if (what === "touch") this.touch(board, onSlate(w.boards[board], { x: Number(b) / 1000, y: Number(c) / 1000 }));
+            const [what, ...rest] = text.replace(/"/g, "").split(":"), n = rest.map(Number); if (n.some(v => !Number.isFinite(v))) return; if (what === "lift") { if (pen?.side === n[0]) this.touch(0, null); return; }
+            if (!w.boards[n[0]]) return; const [kind, side] = what === "touch" ? n.slice(3) : n.slice(1); if (!(kind >= 0 && kind < PENS) || side === undefined) return;
+            if (what === "took") grip(n[0], kind, side); else if (what === "gone") { if (pen?.real != null && pen.side === side) away(); }
+            else if (what === "touch" && grip(n[0], kind, side)) this.touch(n[0], onSlate(w.boards[n[0]], { x: n[1] / 1000, y: n[2] / 1000 }));
         },
         hear(m: Record<string, unknown>, from: string) {
             if (m.need) { if (w.isHost()) { answer = all.flat().flatMap(s => { const out: Bit[] = []; for (let i = 0; i < s.pts.length / 2; i += 400) out.push([s.id, s.board, s.pen, i, packPoints(s.pts.slice(i * 2, (i + 400) * 2))]); return out; }); w.shout({ tag: TAG, s: [] }); } return; }
@@ -117,7 +125,7 @@ export function wireChalk(w: ChalkWiring) {
             const t = now(); send(); if (answer.length) reply();
             if (!answered && asked < 4 && t - askedAt > ASK_AGAIN && !w.isHost()) { asked++; askedAt = t; w.shout({ tag: TAG, need: 1 }); }
             w.boards.forEach((_, b) => { if (loud[b] && line?.board !== b && t - heardAt[b] > 260) sound(b, 0); if (all[b].length && w.isHost() && t - touched[b] > FORGOTTEN) wipe(b); });
-            if (pen && !line && t - pen.used > PUT_DOWN) drop();
+            if (pen && pen.real === null && !line && t - pen.used > PUT_DOWN) drop();
         },
     };
 }

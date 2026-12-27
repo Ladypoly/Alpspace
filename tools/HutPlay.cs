@@ -49,8 +49,12 @@ public static partial class RideBuild {
         var a = g.AddComponent<Animation>(); a.AddClip(c, n); a.clip = c; a.playAutomatically = false; a.cullingType = AnimationCullingType.AlwaysAnimate; return a;
     }
     static AnimationCurve Swing(float degrees, float seconds, float beats, float delay = 0) { var c = new AnimationCurve(); int n = Mathf.CeilToInt(beats * 8); for (int i = 0; i <= n; i++) { float t = i / (float)n; c.AddKey(new Keyframe(delay + t * seconds, degrees * Mathf.Sin(t * beats * 2 * Mathf.PI) * Mathf.Exp(-t * 3.2f) * (1 - t))); } for (int i = 0; i < c.length; i++) c.SmoothTangents(i, 0); return c; }
+    class Own { public float v; public Own(float v) { this.v = v; } } // a number each object has for itself, while many share one graph
+    static void Links(G w, Variables vs, IEnumerable<(string, object)> links) {
+        foreach (var (k, o) in links) if (o is UnityEngine.Object) { w.vars[k] = null; w.refs.Add(k); vs.declarations.Set(k, o); } else if (o is Own q) { w.vars[k] = 0f; w.refs.Add(k); vs.declarations.Set(k, q.v); } else { w.vars[k] = o; w.g.variables.Set(k, o); }
+    }
     static void Run(GameObject g, string graph, Action<G> build, params (string, object)[] links) {
-        var w = new G(); var vs = g.AddComponent<Variables>(); foreach (var (k, o) in links) if (o is UnityEngine.Object) { w.vars[k] = null; w.refs.Add(k); vs.declarations.Set(k, o); } else { w.vars[k] = o; w.g.variables.Set(k, o); }
+        var w = new G(); var vs = g.AddComponent<Variables>(); Links(w, vs, links);
         build(w); Directory.CreateDirectory(HP + "Graphs"); g.AddComponent<ScriptMachine>().nest.SwitchToMacro(KeepGraph(w, HP + "Graphs/" + graph + ".asset")); EditorUtility.SetDirty(vs);
     }
     static ScriptGraphAsset KeepGraph(G g, string path) { var a = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !a; if (fresh) a = ScriptableObject.CreateInstance<ScriptGraphAsset>(); a.graph = g.g; if (fresh) AssetDatabase.CreateAsset(a, path); EditorUtility.SetDirty(a); AssetDatabase.SaveAssetIfDirty(a); return a; }
@@ -113,6 +117,20 @@ public static partial class RideBuild {
     static void Held(G g) { // both events only come to whoever holds it
         { var e = g.Add(new OnGrab()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.Set("Held", 1f); } { var e = g.Add(new OnRelease()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.Set("Held", 0f); }
     }
+    // For what comes from a spawner: the graph sits on the one that stays and on every copy, and the hand holds the first for a moment before it has the copy. A copy lies
+    // under nothing. If a second one is wanted too soon there is no copy, and the hand would hang on the one that stays: it lets go again.
+    static void Taken(G g, Action<X> copy) {
+        g.vars["Held"] = 0f; g.g.variables.Set("Held", 0f); g.vars["Stuck"] = 0f; g.g.variables.Set("Stuck", 0f);
+        UV.NullCheck Alone() { var n = g.Add(new UV.NullCheck()); g.Wire(n.input, g.Get(g.V("Me"), TraT, "parent")); g.Do(n.enter, null); return n; }
+        { var e = g.Add(new OnGrab()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); var n = Alone(); g.On(n, n.ifNull); g.Set("Held", 1f); copy(g.Let(g.Pick(new X(e.isLeft), 0f, 1f))); }
+        { var e = g.Add(new OnGrab { coroutine = true }); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); var n = Alone(); g.On(n, n.ifNotNull); g.Set("Stuck", 1f); var w = g.Add(new UV.WaitForSecondsUnit()); w.defaultValues[w.seconds.key] = .6f; g.Do(w.enter, w.exit); g.If(g.V("Stuck") > .5f, () => LetGo(g, g.V("Self"))); }
+        { var e = g.Add(new OnRelease()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.Set("Stuck", 0f); }
+    }
+    static void Left(G g, Action body) { var e = g.Add(new OnRelease()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); g.If(g.V("Held") > .5f, () => { g.Set("Held", 0f); body(); }); }
+    static void LetGo(G g, X what) { var u = g.Add(new ReleaseGrab()); g.Wire(u.target, what); g.Do(u.inputTrigger, u.outputTrigger); }
+    static void TellAt(G g, X page, X text) { var u = g.Add(new SendPageMessage()); g.Wire(u.target, page); g.Wire(u.message, text); g.Do(u.inputTrigger, u.outputTrigger); } // the page knows no copies: what they say goes to an object it does know
+    static void SetOn(G g, X other, string name, X v) { var u = g.Add(new SetVariable { kind = VariableKind.Object }); u.defaultValues[u.name.key] = name; g.Wire(u.@object, other); g.Wire(u.input, v); g.Do(u.assign, u.assigned); }
+    static X Join(G g, X a, X b) => g.F(StrT, "Concat", new[] { StrT, StrT }, a, b);
     static void Pulled(G g, Action body) { var e = g.Add(new OnGunTrigger()); g.Wire(e.banterHeldEvents, g.V("Handle")); g.On(e, e.trigger); body(); }
     // The holder's copy cooks and says "stage:n"; the page passes it on, and every copy, the holder's too, looks like what the page says.
     static void Say(G g, float stage) { g.Set("Said", stage); g.Tell(new X((object)("stage:" + (int)stage))); }
@@ -146,12 +164,35 @@ public static partial class RideBuild {
         }, () => g.If(g.V("Pouring") > .5f, () => { g.Set("Pouring", 0f); Active(g, g.V("Stream"), false); })));
     }
 
+    // How a hand holds each thing: where on it the handle sits (along: the handle's z runs along the thing's x), where the wrist is seen from there, and how far each
+    // finger is bent (three joints, spread) as BSPointHandPose has it. The right hand; the left is its mirror image, so each thing must look the same mirrored in the
+    // handle's x. The fingers were laid onto the models with the SDK's own hand; output/HandLook.cs shows every grip from all sides
+    class Grip { public Vector3 at, pos, turn; public bool along; public Vector4 thumb, index, middle, ring, little; }
+    static Vector4 V4(float a, float b, float c, float d = 0) => new Vector4(a, b, c, d);
+    static readonly Dictionary<string, Grip> Grips = new Dictionary<string, Grip> {
+        ["chalk"] = new Grip { at = new Vector3(0, .007f, 0), along = true, pos = new Vector3(.0022f, -.0529f, -.0353f), turn = new Vector3(-26, 17.4f, 0), thumb = V4(.202f, .025f, 0, -.063f), index = V4(.224f, .256f, .169f), middle = V4(.215f, .314f, .197f), ring = V4(.36f, .42f, .26f), little = V4(.38f, .44f, .28f) }, // like a pen, 3.5 cm of it stand out
+        ["sponge"] = new Grip { at = new Vector3(0, .02f, 0), pos = new Vector3(.004f, .016f, .049f), turn = new Vector3(0, 180, 90), thumb = V4(.302f, .145f, .166f, -.152f), index = V4(.097f, .15f, .144f), middle = V4(.102f, .131f, .128f), ring = V4(.111f, .083f, .094f), little = V4(.073f, .022f, .02f) }, // flat under the palm, the felt clear of the fingers
+        ["ball"] = new Grip { pos = new Vector3(.0425f, -.004f, -.015f), thumb = V4(.038f, .084f, .085f), index = V4(.316f, .089f, .105f), middle = V4(.242f, .114f, .103f), ring = V4(.256f, .087f, .087f), little = V4(.274f, .182f, .142f) }, // 10 cm across, in the cup of the hand
+        ["mug"] = new Grip { at = new Vector3(0, .046f, 0), along = true, pos = new Vector3(-.017f, 0, -.0375f), turn = new Vector3(0, 90, 0), thumb = V4(-.087f, .222f, .067f), index = V4(.221f, .133f, .107f), middle = V4(.242f, .13f, .111f), ring = V4(.219f, .116f, .096f), little = V4(.185f, .132f, .096f) }, // round its side, the ear away from the palm, upright with the thumb up
+        ["stick"] = new Grip { along = true, pos = new Vector3(.006f, .0172f, -.0122f), turn = new Vector3(60, 0, 0), thumb = V4(.204f, .092f, .147f, .194f), index = V4(.17f, .271f, .169f), middle = V4(.354f, .366f, .26f), ring = V4(.441f, .284f, .229f), little = V4(.416f, .62f, .411f) }, // in the fist, forward and up
+    };
+    static GameObject Handle(Transform t, string n, string grip, Action<Transform> collider) {
+        var q = Grips[grip]; var h = G(t, n, q.at, 20); h.localRotation = q.along ? Quaternion.LookRotation(Vector3.right) : Quaternion.identity; Id(h); collider(h); var b = h.gameObject.AddComponent<BSGrabHandle>(); Set(b, ("grabType", (int)BSGrabType.Point), ("grabRadius", 0f));
+        var c = b.CustomPointPose; c.enabled = true; c.separateLeft = false; c.right = new BSPointHandPose { position = q.pos, rotation = q.turn, thumb = q.thumb, index = q.index, middle = q.middle, ring = q.ring, little = q.little }; c.left = c.right.Copy(true); EditorUtility.SetDirty(b); h.gameObject.AddComponent<BSHeldEvents>(); return h.gameObject;
+    }
     // a thing to carry: still until somebody takes it, back in its place a while after they let go. The app holds it still at rest (kinematicIfNotOwned);
     // Play mode without local multiplayer does not, there the sticks fall off their rack
-    static (Transform root, GameObject handle) Carried(Transform p, string n, JToken at, float mass, Action<Transform> collider, BSGrabType type, float radius) {
+    static (Transform root, GameObject handle) Carried(Transform p, string n, JToken at, float mass, string grip, Action<Transform> collider) {
         var t = G(p, n, P(at["position"])); t.localRotation = Quaternion.Euler(0, (float)at["rotY"], 0); Id(t); var b = t.gameObject.AddComponent<Rigidbody>(); b.mass = mass; b.interpolation = RigidbodyInterpolation.Interpolate; b.linearDamping = .2f; b.angularDamping = .6f; t.gameObject.AddComponent<BSWorldObject>();
         Set(t.gameObject.AddComponent<BSSyncedObject>(), ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", true), ("takeOwnershipOnProximity", false), ("takeFromHand", true), ("kinematicIfNotOwned", true), ("resetAfterSeconds", 14f));
-        var h = G(t, "Handle" + n.Substring(3), Vector3.zero, 20); Id(h); collider(h); Set(h.gameObject.AddComponent<BSGrabHandle>(), ("grabType", (int)type), ("grabRadius", radius)); h.gameObject.AddComponent<BSHeldEvents>(); return (t, h.gameObject);
+        return (t, Handle(t, "Handle" + n.Substring(3), grip, collider));
+    }
+    // A thing there is always another one of: whoever takes it gets a copy of their own, seen by all, and the first stays where it is. A copy let go of is gone
+    // after so many seconds. Its handle is a trigger, so that a shelf full of them doesn't push itself apart; then weight and inertia have to be given by hand.
+    static (Transform root, GameObject handle, Rigidbody body) Spawned(Transform p, string n, Vector3 at, Quaternion turn, float mass, int most, float back, string grip, Action<Transform> collider) {
+        var t = G(p, n, at); t.localRotation = turn; Id(t); var b = t.gameObject.AddComponent<Rigidbody>(); b.mass = mass; b.interpolation = RigidbodyInterpolation.Interpolate; b.linearDamping = .1f; b.angularDamping = .6f; b.automaticCenterOfMass = false; b.centerOfMass = Grips[grip].at; b.automaticInertiaTensor = false; b.inertiaTensor = Vector3.one * mass * .003f; b.isKinematic = true; t.gameObject.AddComponent<BSWorldObject>();
+        Set(t.gameObject.AddComponent<BSSyncedObject>(), ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", true), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", true), ("resetAfterSeconds", back));
+        Set(t.gameObject.AddComponent<BSSpawnerObject>(), ("maxSpawned", most), ("forceKinematic", true)); return (t, Handle(t, "Handle" + n, grip, collider), b);
     }
 
     public static string HutPlay() {
@@ -221,14 +262,14 @@ public static partial class RideBuild {
 
           // ---- marshmallows ----
           var burn = Cards("Burn", small, (new Vector3(0, -.012f, 0), .085f, .15f, 0, .2f, 1.1f, 1), (new Vector3(.01f, -.01f, .01f), .06f, .11f, 0, .7f, 1, 3), (new Vector3(0, .03f, 0), .34f, .34f, .5f, .3f, .45f, 0), (new Vector3(0, .05f, 0), .006f, .010f, .25f, .1f, 1, 0), (new Vector3(.01f, .05f, 0), .006f, .010f, .25f, .6f, 1, 0)); int k = 0; var f0 = fire + Vector3.up * .28f;
-          foreach (var at in Piece("PlayStick")["places"]) { var id = "Stick" + k++; var (t, h) = Carried(root, "AL_" + id, at, .12f, q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.radius = .022f; c.height = .40f; c.excludeLayers = 1 << 20; /* sticks don't push each other */ q.localRotation = Quaternion.Euler(0, 0, -90); q.localPosition = new Vector3(.06f, 0, 0); }, BSGrabType.Cylinder, .014f);
+          foreach (var at in Piece("PlayStick")["places"]) { var id = "Stick" + k++; var (t, h) = Carried(root, "AL_" + id, at, .12f, "stick", q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.direction = 2; c.center = new Vector3(0, 0, .06f); c.radius = .022f; c.height = .40f; c.excludeLayers = 1 << 20; /* sticks don't push each other */ });
               var knob = G(t, "Knob", new Vector3(.80f, 0, 0), 20).gameObject.AddComponent<SphereCollider>(); knob.radius = .02f; knob.excludeLayers = 1 << 20; Shape(t, "Look", "PlayStick", outdoors, Vector3.zero); var tip = G(t, "Tip", new Vector3(.832f, .002f, 0)); var l = new List<(string, object)> { ("Handle", h), ("Tip", tip) };
               for (int i = 0; i < 4; i++) { var m = Shape(tip, "Mallow" + i, "PlayMallow" + i, outdoors, Vector3.zero); m.gameObject.SetActive(i == 0); l.Add(("M" + i, m.gameObject)); } var b = Fx(tip, "Burn", burn, Vector3.zero); b.SetActive(false);
               l.AddRange(new (string, object)[] { ("Burn", b), ("Fire", Hub + f0), ("Held", 0f), ("Heat", 0f), ("Away", 0f), ("Stage", 0f), ("Said", 0f), ("Out", Voice(tip, "Out", Vector3.zero, 9)), ("Sizzle", Voice(tip, "Sizzle", Vector3.zero, 6, 0, "HutSizzleLoop")), ("Toast", Clip("HutToast")), ("Flare", Clip("HutFlare")), ("Munch", Clip("HutMunch")) }); Run(t.gameObject, id, g => StickGraph(g, id), l.ToArray()); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
 
           // ---- cocoa ----
           var steam = Cards("Steam", small, (new Vector3(0, .02f, 0), .05f, .08f, 1, .1f, .26f, 0), (new Vector3(.01f, .04f, .01f), .06f, .09f, 1, .45f, .22f, 0), (new Vector3(-.01f, .06f, 0), .07f, .10f, 1, .8f, .18f, 0)); var tap = Point("tap"); var stream = Shape(root, "Stream", "PlayPour", inside, tap + new Vector3(0, .094f, 0)); stream.gameObject.SetActive(false); k = 0;
-          foreach (var at in Piece("PlayMug")["places"]) { var id = "Mug" + k++; var (t, h) = Carried(root, "AL_" + id, at, .25f, q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.radius = .045f; c.height = .094f; c.center = new Vector3(0, .047f, 0); }, BSGrabType.Cylinder, .045f);
+          foreach (var at in Piece("PlayMug")["places"]) { var id = "Mug" + k++; var (t, h) = Carried(root, "AL_" + id, at, .25f, "mug", q => { var c = q.gameObject.AddComponent<CapsuleCollider>(); c.radius = .045f; c.height = .094f; c.center = new Vector3(0, .001f, 0); });
               Shape(t, "Look", "PlayMug", inside, Vector3.zero); var co = Shape(t, "Cocoa", "PlayCocoa", inside, new Vector3(0, .074f, 0)); var fl = Shape(t, "Float", "PlayMallow0", inside, new Vector3(.010f, .080f, .004f)); fl.localRotation = Quaternion.Euler(12, 40, 80); var stm = Fx(t, "Steam", steam, new Vector3(0, .09f, 0)); foreach (var o in new[] { co.gameObject, fl.gameObject, stm }) o.SetActive(false);
               Run(t.gameObject, id, g => MugGraph(g, id), ("Handle", h), ("Me", t), ("Cocoa", co.gameObject), ("Float", fl.gameObject), ("Steam", stm), ("Stream", stream.gameObject), ("Tap", Hub + tap), ("Bowl", Hub + Point("mallows")), ("Held", 0f), ("Stage", 0f), ("Said", 0f), ("Wait", 0f), ("Pouring", 0f), ("Out", Voice(t, "Out", Vector3.zero, 7)), ("Pour", Clip("HutPour")), ("Plop", Clip("HutPlop")), ("Sip", Clip("HutSip")));
               AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); } }

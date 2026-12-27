@@ -14,7 +14,7 @@ SubShader {
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half3 mist : TEXCOORD1; half3 shape : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            float3 d = normalize(i.vertex.xyz); float t = _Time.y; o.pos = TransformObjectToHClip(i.vertex.xyz); o.mist = AlpMist(d);
+            float3 d = normalize(i.vertex.xyz); float t = _Time.y; o.pos = AlpOnlyInside(TransformObjectToHClip(i.vertex.xyz)); o.mist = AlpMist(d);
             float side = sin(i.uv.x * 6.2831853); // the fog streams backwards on both sides
             o.uv = float4(i.uv.x * 3 + cos(i.uv.x * 6.2831853) * .08 - t * .004, i.uv.y * 2.2 + t * .010, i.uv.x * 7 + side * .05 + t * .006, i.uv.y * 5 + t * .022);
             o.shape = half3(1 - smoothstep(.25, .85, abs(d.y)), d.y, 0); return o;

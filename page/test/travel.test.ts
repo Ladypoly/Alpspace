@@ -57,6 +57,10 @@ test("a group from the gondola rides together in a cabin of its own, even to a s
     assert.equal(w.went.join(" "), "( ? )"); assert.ok(w.clock() >= 4500, `${w.clock()} ms`); assert.ok(w.said.includes("Tip: With Anna")); assert.deepEqual(w.cabins, [cabinAt(cab.no).x]); assert.ok(cab.no >= 1); t.out(); assert.equal(w.cabins.at(-1), 0);
     assert.deepEqual(cabOf("g.anna.1.0", 0, "").no, cab.no, "the same for every one of them"); assert.notEqual(new Set(["g.a", "g.b", "g.c", "g.d"].map(g => cabOf(g, 0, "").no)).size, 1);
 });
+test("whoever has arrived sits in the cabin until the others have, too, and the board says for whom", async () => {
+    const w = world({ hut: 0, thaw: 0, ember: 0 }), t = makeTravel(w.wiring, false), cab = { ...cabOf("g.anna.1.0", 2, "With Anna"), hold: () => (w.clock() < 20_000 ? "WAITING FOR BEN" : "") };
+    assert.equal(await w.run(t.to("ember", undefined, undefined, cab)), true); assert.ok(w.clock() >= 20_000 && w.clock() < 22_000, `${w.clock()} ms`); assert.equal(w.said.filter(s => s === "Trip: WAITING FOR BEN").length, 1);
+});
 test("a ride ends in fog: the cabin brakes, the gondola stands in its station with shut doors, the fog goes, the doors open", async () => {
     const w = world({ hut: 9000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(4, undefined, STEP)); assert.equal(w.went.join(" "), "( arrival ) ( podium )"); assert.equal(t.inside(), false);
     assert.deepEqual(w.told.filter(m => /^(Mist|Dock)/.test(m[0])), [["Mist:to", 1], ["Dock:shut", 1], ["Mist:set", 1], ["Mist:to", 0], ["Dock:open", 1]]);

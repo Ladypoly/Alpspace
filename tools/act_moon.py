@@ -164,7 +164,7 @@ def meteor_(k, x, z, hit, s, r_=4.6, boom=1.4, **kw):
     v_ = (B_.on(x, z) - src) / fly
     for q, (sz, col) in enumerate(((7.5, (1., .34, .06)), (4.6, (1., .74, .34)))): B_.soft.add(src - v_ * (.035 + .02 * q), v_ + [0, 2, 0], hit - fly + .02, fly, sz * s / 2, sz * s / 1.6, .002, 4., .16, 1., col, .85, 3, 0) # it drags its fire behind it
     B_.soft.add(B_.on(x, z, 1.), (0, 0, 0), hit, 2.6, 13, 17, 1, 0, 0, 1., AMB, .5, 3, 0)
-for k, (z, hit) in enumerate(FRONT(B_.follow(13, 46, 186, 21.5, .3), TRIG2[1], {2: (98, 2.6), 6: (156, 4.2)})): meteor_(k, B_.line(z, (-8, 6, 1, -4, -14, 3, -2, -10, 1, 15, -6, 8, -13)[k]), z, hit, 3.6 if k in (2, 6) else rb.uniform(1.9, 2.5))
+for k, (z, hit) in enumerate(FRONT(B_.follow(13, 46, 186, 21.5, .3), TRIG2[1], {2: (98, 2.6), 6: (156, 4.2)})): meteor_(k, B_.line(z, (-8, 6, 7.5, -6.5, -14, 6, -7.5, -10, 6.5, 15, -6.5, 8, -13)[k]), z, hit, 3.6 if k in (2, 6) else rb.uniform(1.9, 2.5))
 for k, (aside, d, hit) in enumerate(((22, 58, 1.35), (-23, 84, 2.1), (25, 118, 3.3), (-24, 150, 4.6))): meteor_(k, B_.line(TRIG2[1] + d, aside), TRIG2[1] + d, hit, 3., 5., 1.8)
 for k in range(9): a, b = rb.uniform(-160, 160), rb.uniform(120, 330); B_.soft.add(np.array([a + 90, 120 + rb.uniform(-20, 50), b + 60]), (-75, -52, -60), .15 + k * .55, 1.3, 2.6, 1.2, .02, 0, .22, 1., (1., .72, .40), .95, 3, 0) # the ones that only pass by
 flash(B_.soft, B_.on(STAND2[0], STAND2[2], 5.), .02, 20, HOT, .4); B_.struck(tint=AMB); B_.danger.report()

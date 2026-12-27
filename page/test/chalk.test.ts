@@ -5,10 +5,10 @@ import * as K from "../src/chalk.ts";
 
 let clock = 0;
 function page(me: string, host: boolean, wire: (m: Record<string, unknown>, from: string) => void) {
-    const log = { painted: 0, redrawn: 0, open: [false, false], tray: 0, sound: [0, 0], sent: 0 };
+    const log = { painted: 0, redrawn: 0, open: [false, false], let: 0, sound: [0, 0], sent: 0 };
     const chalk = K.wireChalk({
         boards: plan.boards, me, isHost: () => host, shout: m => { const text = JSON.stringify(m); assert.ok(text.length < 4000, `${text.length} letters don't fit into a message`); log.sent++; wire(JSON.parse(text), me); },
-        tell: (m, v) => { if (m === "Chalk:tray") log.tray = v; if (m.startsWith("Chalk:draw")) log.sound[Number(m.slice(-1))] = v; },
+        tell: (m, v) => { if (m === "Chalk:drop") log.let++; if (m.startsWith("Chalk:draw")) log.sound[Number(m.slice(-1))] = v; },
         paint: (s, from) => { log.painted += s.pts.length / 2 - from; }, redraw: () => { log.redrawn++; }, cursor: () => {}, open: (b, on) => { log.open[b] = on; }, hint: () => {}, now: () => clock,
     });
     return { chalk, log, run(ms: number) { for (let t = 0; t < ms; t += K.SEND_EVERY) { clock += K.SEND_EVERY; chalk.tick(); } } };
@@ -31,7 +31,7 @@ test("chalk: left on the board is left for who looks at it", () => {
     const s = plan.boards[0]; assert.deepEqual(K.onSlate(s, { x: s.x + s.width / 2, y: s.y + s.height / 2 }), { x: 0, y: 0 }); assert.equal(K.onSlate(s, { x: s.x + s.width, y: s.y }), null);
 });
 test("chalk: what one draws, all have; the words fade while there is a drawing", () => {
-    const r = room(), a = r.join("ann", true), b = r.join("bob"); a.chalk.take(0, 1, 1); assert.equal(a.log.tray, 2); assert.equal(a.log.open[0], true); assert.equal(b.log.open[0], false);
+    const r = room(), a = r.join("ann", true), b = r.join("bob"); a.chalk.take(0, 1, 1); assert.equal(a.chalk.pen()?.kind, 1); assert.equal(a.log.open[0], true); assert.equal(b.log.open[0], false);
     draw(a, 0, .4); assert.equal(b.log.sound[0], .7); b.run(500); assert.equal(b.log.sound[0], 0); assert.equal(a.chalk.strokes(0).length, 1); assert.ok(a.chalk.strokes(0)[0].pts.length > 60); assert.deepEqual(ends(a, 0), ends(b, 0)); assert.equal(b.log.open[0], true); assert.equal(b.chalk.strokes(0)[0].pen, 1);
 });
 test("chalk: nothing is drawn without a stick, and none without holding the button", () => {
@@ -46,9 +46,18 @@ test("chalk: the eraser taken twice wipes the board for all, and the words come 
     b.chalk.take(0, K.ERASER, 1); assert.equal(a.chalk.strokes(0).length + b.chalk.strokes(0).length, 0); a.chalk.drop(); b.chalk.drop(); assert.deepEqual([...a.log.open, ...b.log.open], [false, false, false, false]);
 });
 test("chalk: a tap leaves a dot where a device tells nothing about holding", () => { const a = room().join("ann", true); clock += 5000; a.chalk.click(0, at(0, .5, .5)); assert.equal(a.chalk.pen()?.kind, 0); a.chalk.click(0, at(0, .5, .5)); assert.equal(a.chalk.strokes(0).length, 1); });
-test("chalk: in VR the stick draws where it touches, and goes over to the other board", () => {
-    const a = room().join("ann", true); a.chalk.said(`grab:0:${Math.round(plan.boards[0].pieces[2].x * 1000)}:0`); assert.deepEqual([a.chalk.pen()?.kind, a.chalk.pen()?.side], [2, 0]);
-    const say = (b: number, x: number) => { const p = at(b, x, .5); a.chalk.said(`touch:${b}:${Math.round(p.x * 1000)}:${Math.round(p.y * 1000)}`); }; for (let i = 0; i < 10; i++) say(0, .2 + i * .02); a.chalk.said("lift"); say(0, .9); a.chalk.said("lift"); say(1, .5); a.chalk.said("lift"); assert.deepEqual([a.chalk.strokes(0).length, a.chalk.strokes(1).length], [2, 1]);
+const say = (p: ReturnType<typeof page>, b: number, x: number, kind: number, side: number) => { const q = at(b, x, .5); p.chalk.said(`touch:${b}:${Math.round(q.x * 1000)}:${Math.round(q.y * 1000)}:${kind}:${side}`); };
+test("chalk: a stick in the hand draws where it touches, and goes over to the other board", () => {
+    const a = room().join("ann", true); a.chalk.said("took:0:2:0"); assert.deepEqual([a.chalk.pen()?.kind, a.chalk.pen()?.side], [2, 0]);
+    for (let i = 0; i < 10; i++) say(a, 0, .2 + i * .02, 2, 0); a.chalk.said("lift:0"); say(a, 0, .9, 2, 0); a.chalk.said("lift:0"); say(a, 1, .5, 2, 0); a.chalk.said("lift:0"); assert.deepEqual([a.chalk.strokes(0).length, a.chalk.strokes(1).length], [2, 1]);
+    a.run(K.PUT_DOWN * 2); assert.equal(a.chalk.pen()?.kind, 2, "nobody takes it out of the hand"); a.chalk.said("gone:0:2:0"); assert.equal(a.chalk.pen(), null); assert.equal(a.log.let, 0); a.chalk.said("took:0:1:1"); a.chalk.drop(); assert.deepEqual([a.chalk.pen(), a.log.let], [null, 1]);
+});
+test("chalk: a stick in one hand, the sponge in the other: they take turns, and neither cuts the other's line", () => {
+    const a = room().join("ann", true); a.chalk.said("took:0:1:1"); a.chalk.said("took:0:4:0"); for (let i = 0; i < 6; i++) { say(a, 0, .2 + i * .02, 1, 1); say(a, 0, .8 + i * .02, 4, 0); } a.chalk.said("lift:0"); assert.equal(a.chalk.strokes(0).length, 1); a.chalk.said("lift:1"); say(a, 0, .3, 4, 0); assert.deepEqual(a.chalk.strokes(0).map(s => s.pen), [1, 4]);
+    a.chalk.said("gone:0:1:1"); assert.equal(a.chalk.pen()?.kind, 4); for (const bad of ["touch:0:x:1:1:1", "took:0:9:1", "took:5:1:1", "touch:0:1:1", "lift", ""]) a.chalk.said(bad); assert.equal(a.chalk.pen()?.kind, 4);
+});
+test("chalk: one press can grab the stick and hit the ledge too: it stays in the hand; with the sponge a later press there wipes the board", () => {
+    const a = room().join("ann", true), x = plan.boards[0].pieces; a.chalk.take(0, 0, 1); draw(a, 0, .4); a.chalk.tray(0, x[K.ERASER].x); a.chalk.said("took:0:4:1"); a.chalk.tray(0, x[K.ERASER].x); assert.equal(a.chalk.pen()?.kind, 4); assert.equal(a.chalk.strokes(0).length, 1); clock += 2000; a.chalk.tray(0, x[0].x); assert.equal(a.chalk.pen()?.kind, 4); a.chalk.tray(0, x[K.ERASER].x); assert.equal(a.chalk.strokes(0).length, 0);
 });
 test("chalk: a full board drops its oldest lines, a forgotten one is wiped, a forgotten stick goes back", () => {
     const a = room().join("ann", true); a.chalk.take(0, 0, 1); for (let i = 0; i < 80; i++) draw(a, 0, .05 + (i % 40) * .03, 100); const n = a.chalk.strokes(0).reduce((s, q) => s + q.pts.length / 2, 0); assert.ok(n <= K.MOST_POINTS && n > K.MOST_POINTS * .9, String(n));

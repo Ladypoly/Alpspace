@@ -25,7 +25,7 @@ SubShader {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float f = clamp(_T * _Fps, 0, _Frames - 1.001); float3 v = i.vertex.xyz, n = i.normal; float l = Bone(i.bone.x, f, v, n);
             UNITY_BRANCH if (i.bone.z > .001) { float3 u = i.vertex.xyz, m = i.normal; Bone(i.bone.y, f, u, m); v = lerp(v, u, i.bone.z); n = lerp(n, m, i.bone.z); }
-            float3 ws = TransformObjectToWorld(v); float3 to = _WorldSpaceCameraPos - ws; float d = length(to); o.pos = TransformWorldToHClip(ws); o.own = i.vertex.xyz; o.n = TransformObjectToWorldDir(n, false); o.v = to / max(d, .01); o.on = half3(saturate(l - .02), i.bone.w > 1 ? smoothstep(3, 15, d) : smoothstep(6, 40, d), i.bone.w); return o;
+            float3 ws = TransformObjectToWorld(v); float3 to = _WorldSpaceCameraPos - ws; float d = length(to); o.pos = TransformWorldToHClip(ws); o.own = i.vertex.xyz; o.n = TransformObjectToWorldDir(n, false); o.v = to / max(d, .01); o.on = half3(saturate(l - .02), i.bone.w > 1 ? smoothstep(9, 34, d) * .75 : smoothstep(6, 40, d), i.bone.w); return o;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);

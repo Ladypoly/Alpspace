@@ -8,6 +8,7 @@ for k, (z, u, yw) in enumerate(vc.HOUSES):
     chalet(HOUSE_KINDS[k], z, u, 13 + k % 3 * 2, 9.5 + k % 2 * 1.5, 5.4 + k % 2, .30, yw + (90 if k % 3 == 1 else 0), 0, seed=20 + k)
 
 # the mill chute: plank walls, frames over the top, six steel ridges
+from flume_rail import rail
 g0, g1 = vc.FLUME
 zz = np.arange(g0 + 2, 1572, 6.0)
 for i in range(len(zz)):
@@ -34,18 +35,10 @@ for i in range(len(zz)):
         for k in range(-3, 4):
             g.box([xa + k * 4.6, ya + top - .5, za - .1], (2.6, .8, .12), "steel", RED if k % 2 else YEL)
 for r in COURSE["rails"]:
-    if r["id"].startswith("flume"):
-        p = np.array(r["points"])
-        for i in range(len(p) - 1):
-            g = props[chunk(p[i][2])]
-            M = frame(p[i + 1] - p[i])
-            w2, dn = .34, .75
-            A, Bq = p[i], p[i + 1]
-            top = [A - M[:, 0] * w2 / 2, Bq - M[:, 0] * w2 / 2, Bq + M[:, 0] * w2 / 2, A + M[:, 0] * w2 / 2]
-            g.poly(top, "steel", (.95, .30, .12) if r["id"][-1] in "05" else (.75, .33, .18), Bq - A)
-            for s in (-1, 1):
-                q = [A + M[:, 0] * s * w2 / 2, Bq + M[:, 0] * s * w2 / 2, Bq + M[:, 0] * s * .5 - [0, dn, 0], A + M[:, 0] * s * .5 - [0, dn, 0]]
-                g.poly(q if s > 0 else q[::-1], "steel", (.45, .2, .14), Bq - A)
+    if r["id"].startswith("flume"):  # one closed body each (in the finished models: tools/slopes/weld_rails.py)
+        v, faces = rail(r["points"], (.95, .30, .12) if r["id"][-1] in "05" else (.75, .33, .18))
+        for f in faces:
+            props[chunk(r["points"][f["seg"]][2])].face(v[f["v"]], f["uv"], f["tint"])
 
 banner_arch(vc.START + 6, 11, 6.2, 3, RED, title="VILLAGE RUN", back="ALPSPACE")
 banner_arch(vc.FINISH, 24, 8.5, 2, YEL, title="FINISH", ink=(1, .72, .10), plate=(.035, .035, .05))

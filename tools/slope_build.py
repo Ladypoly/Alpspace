@@ -739,7 +739,7 @@ def geo_object(name, g, mat):
     for poly, q, t in zip(o.data.polygons, g.uv, g.tint):
         for j, li in enumerate(poly.loop_indices):
             uv.data[li].uv = q[len(q) - 1 - j]
-            col.data[li].color = (*t, 1)
+            col.data[li].color = (*(t[len(q) - 1 - j] if np.ndim(t) == 2 else t), 1)  # one tint for the face, or one for each corner
     o.data.materials.append(MAT[mat])
     return o
 

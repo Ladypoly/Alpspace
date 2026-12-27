@@ -20,12 +20,12 @@ SubShader {
             float3 p = i.vertex.xyz; float k = i.kind.x; half lit = 1;
             if (k > 2.5) {
                 float3 mid = TransformObjectToWorld(float3(0, 0, 0)), to = _WorldSpaceCameraPos - mid; float l = max(length(to.xz), .01); float3 side = float3(to.z, 0, -to.x) / l; lit = smoothstep(14, 40, l); // only a sign from afar
-                float high = (34 + l * .06) * i.uv.y * (waits ? 1 : back > 0 ? back : 1 + hit); float3 at = mid + side * (i.uv.x * (.8 + l * .013) * (1 + hit * 2)) + float3(0, high, 0); p = TransformWorldToObject(at);
+                float high = (34 + l * .06) * i.uv.y * (waits ? 1 : back > 0 ? back : 1 + hit * .15); float3 at = mid + side * (i.uv.x * (.8 + l * .013) * (1 + hit * .5)) + float3(0, high, 0); p = TransformWorldToObject(at);
             } else if (k > 1.5) {
                 float3 mid = TransformObjectToWorld(float3(0, i.kind.y + .35 * sin(_Time.y * 1.7) + hit * 5, 0)), eye = TransformWorldToObjectDir(_WorldSpaceCameraPos - mid, false); float l = length(mid - _WorldSpaceCameraPos);
                 float a = atan2(-eye.x, eye.z) + .75 * sin(_Time.y * 1.6) + hit * 9, s = sin(a), c = cos(a), beat = 1 + .07 * sin(_Time.y * 3.1); // turned to the rider, swaying
-                float size = max(1.0, l * .021) * beat * (waits ? 1 : back > 0 ? back : 1 + hit * 1.6); lit = .72 + .28 * abs(i.normal.x * c + i.normal.z * s); p = float3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) * size; p.y += i.kind.y + .35 * sin(_Time.y * 1.7) + hit * 5;
-            } else { p.xz *= 1 + hit * .55; if (k > .5) p.y += i.uv.y * (2.3 + .45 * sin(i.uv.x * 25.13 + _Time.y * 1.4) + hit * 3.2) * (waits ? 1 : back > 0 ? back : 1); }
+                float size = max(1.0, l * .021) * beat * (waits ? 1 : back > 0 ? back : 1 + hit * .5); lit = .72 + .28 * abs(i.normal.x * c + i.normal.z * s); p = float3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) * size; p.y += i.kind.y + .35 * sin(_Time.y * 1.7) + hit * 5;
+            } else { p.xz *= 1 + hit * .22; if (k > .5) p.y += i.uv.y * (2.3 + .45 * sin(i.uv.x * 25.13 + _Time.y * 1.4) + hit * .8) * (waits ? 1 : back > 0 ? back : 1); }
             float3 ws = TransformObjectToWorld(p); float d = length(ws - _WorldSpaceCameraPos); o.pos = TransformWorldToHClip(ws); o.uv = float4(i.uv, k, 0); o.fog = AlpFog(ws);
             o.on = half4(here * (k > 2.5 ? lit : k > 1.5 ? 1 : smoothstep(2, 9, d)), hit, lit, 0); return o; // the curtain opens before the eyes
         }

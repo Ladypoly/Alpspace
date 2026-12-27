@@ -132,10 +132,10 @@ for k in range(24): tt = T0 + .15 + k * (T1 - T0) / 24; p = stack(tt, 3.1, 4.9);
 # --- the rails lay themselves before it, on a lit track; sparks and snow under the wheels ---
 n_ = int((sL - s0 - 4) / PIECE); ends = s0 + 4 + PIECE * (np.arange(n_) + .5); there = .12 + .05 * np.arange(n_)
 for d, t0 in zip(ends, there): c = at(d); q = look(at(d + 3) - at(d - 3)); up = pop(t, t0, .3, .3) * (1 - smooth(9.6 + t0, 10.4 + t0, t)); S.put(P['piece'], S.bones(c + np.stack([0 * t, -.22 + 2.6 * np.sin(np.pi * np.clip((t - t0) / .34, 0, 1)), 0 * t], -1), up, q))
-for d in np.arange(s0 + 14, sL - 6, 22.): c, e = at(d - 11), at(d + 11); m_ = (c + e) / 2; q = T0 + (d - s0) / speed; soft.lay('track', (m_[0], m_[2]), float(np.hypot(e[0] - c[0], e[2] - c[2])) + .5, .08 + (d - s0) / 400, q, A_.ground, after=52 / speed + .2, wide=8.6, yaw=math.degrees(math.atan2(e[0] - c[0], e[2] - c[2])), tint=A_.lit, alpha=.92, n=5)
+d = np.arange(s0 + 3, sL - 3, 1.); w_ = at(d); soft.path(w_[:, 0], w_[:, 2], T0 + (d - s0) / speed, A_.ground, 8., None, 52 / speed + .3, A_.lit, .90, .08)
 for k in range(7): d = nose - 3.6 - 7.6 * k; on_ = t[(d > s0 + 9) & (d < sL)]; danger.add(t, at(d) + [0, 1.2, 0], 4.1, max(1.45, float(on_[0])), float(on_[-1]), 'WRONG TRACK!', .15, high=5.4, push=8.8, drain=.15, every=.2)
 for k in range(9): q = T0 + .5 + k * .42; d = s0 + (q - T0) * speed - 6; side = 1 if k % 2 else -1; e = at(d + 1) - at(d - 1); f = np.array([e[2], 0, -e[0]]) / np.hypot(e[0], e[2]) * side; [soft.add(at(d) + f * 2., f * 9 + [0, 7, 0] + e * 3, q, 1.5, 2.6, 9., 1.3, 4., 0, 0, (.93, .96, 1.), .85) for _ in (0,) if d < sL]
-flash(soft, A + [6, 4, 3], T0 - .15, 34, (1., .70, .30), .5); soft.lay('shock', (A[0] + 14, A[2] + 9), 44, T0 - .1, T0 + .7, A_.ground, tint=(1., .72, .35)); flash(soft, B + [-6, 4, 0], T1 - .1, 34, (1., .70, .30), .5)
+flash(soft, A + [6, 4, 3], T0 - .15, 34, (1., .70, .30), .5); soft.lay('shock', (A[0] + 14, A[2] + 9), 18, T0 - .1, T0 + .7, A_.ground, tint=(1., .72, .35)); flash(soft, B + [-6, 4, 0], T1 - .1, 34, (1., .70, .30), .5)
 # the hole goes on throwing rocks at whoever comes after
 r = np.random.default_rng(12)
 for k, (z, aside, hit) in enumerate(((1500, 8, 3.5), (1528, -6, 4.5), (1514, 15, 5.2), (1610, -14, 4.9), (1576, -12, 6.9), (1594, 9, 7.7), (1668, -1, 6.4))): A_.lob(P[f'rock{k % 4}'], A + [3, 4, 2], A_.line(z, aside), z, hit, 1.75, 4.4, 2.8 if k in (3, 6) else r.uniform(1.5, 1.9), say='ROCKED!', lie=2.3 if k in (3, 6) else 1.6, trail=(.62, .55, .52), light=1., boom=1.1, fire=(1., .62, .25))

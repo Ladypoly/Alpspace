@@ -23,7 +23,7 @@ SubShader {
             float3 way = normalize(float3(0, -fall, -fast)), across = cross(way, d); across /= max(length(across), .05); float2 c = i.uv - .5;
             float r = veil ? 1 : (.015 + .030 * size * size) * (1 + l * .06), drawn = veil ? 1 : 2.5;
             ws += veil ? way * c.x * 6.5 + across * c.y * 2.3 : way * c.x * r * drawn * 2 + across * c.y * r * 2;
-            o.pos = TransformWorldToHClip(ws); half3 m = AlpMist(d); o.col = half4(veil ? m * 1.10 : lerp(half3(1.02, 1.04, 1.08), m * 1.12, saturate(l * .055)), a * (veil ? .55 : .96 * saturate(1.25 - l * .05)));
+            o.pos = AlpOnlyInside(TransformWorldToHClip(ws)); half3 m = AlpMist(d); o.col = half4(veil ? m * 1.10 : lerp(half3(1.02, 1.04, 1.08), m * 1.12, saturate(l * .055)), a * (veil ? .55 : .96 * saturate(1.25 - l * .05)));
             o.uv = float3(i.uv, veil ? 1 + ph : 0); return o;
         }
         half4 frag(V i) : SV_Target {

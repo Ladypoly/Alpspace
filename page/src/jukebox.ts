@@ -5,7 +5,7 @@ import type { Store } from "altspacevr-kit/sdk";
 import { SONGS, after, forMode, idOf, songOf, type Song } from "./songs.ts";
 
 export const PATH = "alp.song", LOUD = [0, .1, .2, .32, .5, .75] as const, START = 3;
-const NEXT_EVERY = 1500, POLL = 700, PATIENCE = 12_000; // ms without a sound from a stream until the built-in song stands in
+const NEXT_EVERY = 1500, POLL = 700, PATIENCE = 12_000, AGAIN = [2000, 5000, 15_000, 60_000]; // ms without a sound from a stream until the built-in song stands in; ms until a stream that gave up is tried again, the last one for good
 export interface JukeboxWiring {
     store: Pick<Store, "share" | "watch" | "read">;
     riding?(): number | null; // the mode this player is riding in, null in the hut
@@ -23,7 +23,7 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
-    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false;
+    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity;
     const draw = () => w.say(`${song.title}\n<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`);
     function apply() {
         const file = (ride ?? song).file;
@@ -43,6 +43,8 @@ export async function makeJukebox(w: JukeboxWiring) {
         if (!streams) return;
         void streams.update(now()); const v = streams.view(), id = v.track?.id ?? "";
         const file = (ride ?? song).file; if (!file) return;
+        // the player gives up for good when the deck is late with one answer, as it is now and then while the world is still loading: ask again
+        if (v.playing) tries = 0; if (v.wanted || !level) retry = Infinity; else if (retry === Infinity) retry = now() + AGAIN[Math.min(tries, AGAIN.length - 1)]; else if (now() >= retry) { retry = Infinity; tries++; apply(); }
         if (v.playing || !level) { silent = now(); if (stand) { stand = false; apply(); } } else if (!stand && now() - silent > PATIENCE) { stand = true; apply(); }
         // a song has run out: the player went on to the next by itself. In the hut whoever hears it first says so to everyone; on the way down it starts again
         if (v.wanted && v.playing && id !== heard) { heard = id; if (id !== file) { if (ride) { streams.choose(file); heard = file; } else { const s = songOf(id, songs); if (s) share(s); } } }

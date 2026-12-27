@@ -28,6 +28,7 @@ Material:
     - _Hover: 0
     - _Lean: 0
     - _Lift: 0.8
+    - _Probe: 0
     - _Spin: 0.12
     m_Colors: []
   m_BuildTextureStacks: []

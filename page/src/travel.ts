@@ -16,7 +16,7 @@ export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOC
 export interface Stop { name: "Dock" | "Station"; yaw: number; seat(i: number): P; put?: P }
 export const DOCK_STOP: Stop = { name: "Dock", yaw: BOARD_YAW + 180, seat: i => boardAt(i) };
 export const stationAt = (at: P): Stop => ({ name: "Station", yaw: 0, put: at, seat: i => { const s = inside_(i); return { x: at.x - s.side, y: at.y + .05, z: at.z - s.along }; } }); // its doors look down the course (+z)
-export interface Cab { no: number; place: number; line: string } // which cabin, where in it, and what its board says first
+export interface Cab { no: number; place: number; line: string; hold?(): string /* what the board says while others still load; nothing once all are there */ } // which cabin, where in it, and what its board says first
 export const cabOf = (group: string, place: number, line: string): Cab => { let h = 7; for (const c of group) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { no: 1 + h % CARS, place, line }; };
 export const cabinAt = (no: number): P => ({ x: no * APART_BY, y: SEAT.y - .05, z: 1250 });
 const seatIn = (c: Cab): P => { const s = inside_(c.place), at = cabinAt(c.no); return { x: at.x + s.side, y: SEAT.y, z: at.z + s.along }; };
@@ -59,7 +59,11 @@ export function makeTravel(w: TravelWiring, aboard = true) {
             show(Math.max(shown, over ? 100 : Math.min(98, Math.floor(place.progress() * 100)))); // the last bit is unpacking
             await w.wait(LOOK); stayed += LOOK;
         }
-        await load; if (ok) { show(100); await w.wait(700); }
+        await load; if (ok) show(100);
+        for (let said = ""; ok && cab?.hold; stayed += LOOK) { // nobody gets out before the last one has arrived
+            const still = cab.hold(); if (!still) break; if (still !== said) w.say("Trip", said = still); if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]); await w.wait(LOOK);
+        }
+        if (ok) await w.wait(700);
         return ok;
     }
     // true once it stands. The player may then still be where they were, or in the cabin: the caller takes them on.

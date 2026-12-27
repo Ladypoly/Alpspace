@@ -32,6 +32,7 @@ Material:
     - _Flutter: 1
     - _Foil: 0.55
     - _Glow: 0
+    - _Probe: 0
     - _Spin: 0
     - _Turn: 0.75
     m_Colors: []

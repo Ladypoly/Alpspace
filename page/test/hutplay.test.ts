@@ -30,7 +30,7 @@ function box(store: ReturnType<ReturnType<typeof shared>["page"]>) {
     const player = { play: () => { wanted = true; log.playing = track; }, pause: () => { wanted = false; log.playing = ""; }, choose: (id: string) => { track = id; return true; }, volume: (v: number) => { log.level = v; }, update: async () => {}, next() {}, previous() {}, dispose: async () => {},
         view: () => ({ wanted, playing: wanted, loading: false, track: { id: track, url: "" } }) };
     const kept = new Map<string, unknown>();
-    return { log, runsOut() { track = track === "b.mp3" ? "c.mp3" : "b.mp3"; tick(); }, tick: () => tick(), wait(ms: number) { clock += ms; },
+    return { log, runsOut() { track = track === "b.mp3" ? "c.mp3" : "b.mp3"; tick(); }, fails() { wanted = false; log.playing = ""; }, tick: () => tick(), wait(ms: number) { clock += ms; },
         made: makeJukebox({ store, riding: () => log.riding, say: t => { log.text = t; }, press: b => log.pressed.push(b), built: g => { log.built = g; }, streams: Promise.resolve(player), storage: { read: k => kept.get(k), write: (k, v) => kept.set(k, v) }, first: START, songs: three, now: () => clock, every: run => { tick = run; } }) };
 }
 test("jukebox: next is for everybody, loudness for oneself, and a joiner hears the running song", async () => {
@@ -47,6 +47,11 @@ test("jukebox: next is for everybody, loudness for oneself, and a joiner hears t
     assert.equal(readLevel(99, 3), 3); assert.equal(readLevel("2", 3), 3);
 });
 
+test("jukebox: a stream that gives up is tried again, later each time, and never while muted", async () => {
+    const a = box(shared().page()), A = await a.made; await Promise.resolve(); a.wait(9000); A.next(); assert.equal(a.log.playing, "b.mp3");
+    for (const pause of [2000, 2000]) { a.tick(); a.fails(); a.tick(); assert.equal(a.log.playing, "", "not at once"); a.wait(pause + 1); a.tick(); assert.equal(a.log.playing, "b.mp3"); }
+    a.tick(); for (let i = 0; i < 9; i++) A.quieter(); a.tick(); a.wait(90_000); a.tick(); a.tick(); assert.equal(a.log.playing, "", "muted stays muted");
+});
 test("curling: a straight shot at the right power reaches the rings, soft ones and hard ones stay on the table", () => {
     let best = 0;
     for (let p = 0; p <= 20; p++) { const s = C.run(none(), 0, ...C.aimed(0, p / 20)), at = s.rest[0]!; assert.ok(at[0] > .5 && at[0] <= C.END, `${at[0]}`); best = Math.max(best, C.pointsAt(at)); }

@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh, numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
-import hub_dog, hub_lean, hub_lib as B, hub_corner as K, hub_room as RM, hub_more as HM, hub_wear as WR, hub_ware as W
+import hub_pet, hub_lean, hub_lib as B, hub_corner as K, hub_room as RM, hub_more as HM, hub_wear as WR, hub_ware as W
 from hub_lib import V, Part, rbox, sheet, sweep, tube, lathe, nz, rnd, circ
 from hub_hq import P3, to, win, finish, clamp, lerp, hewn, roundlog, thin, mesh_ob, kill, cubesphere, evaluated
 from hub_fort import read
@@ -200,14 +200,24 @@ def sidetable():
 
 # ---------------------------------------------------------------- the dog
 DOG = (-1.980, -10.645, 40)      # middle of its floor print, the way its nose points: here all of it lies on the hide (its cut-out shape measured), face half to the spawn
-DOGTRIS = 2900
-def dogframe(): return T4((DOG[0], DOG[1], .054)) @ RZ(DOG[2]) @ Matrix.Diagonal((hub_dog.K, -hub_dog.K, hub_dog.K, 1)) @ T4((.02, -.10, 0))
+DOGTRIS = 6000
+def dogframe(): return T4((DOG[0], DOG[1], .054)) @ RZ(DOG[2]) @ Matrix.Diagonal((hub_pet.K, -hub_pet.K, hub_pet.K, 1)) @ T4((.02, -.10, 0))
 def dog():
-    """A Saint Bernard asleep, chin on its paws; kept in output/cosy/dog as long as tools/hub_dog.py stays the same."""
-    src = open(hub_dog.__file__, 'rb').read(); at = os.path.join(ROOT, 'output', 'cosy', 'dog', hashlib.md5(src).hexdigest()[:10] + '.npz')
-    if not os.path.exists(at): q = hub_dog.build(DOGTRIS, os.path.join(HUB, 'Textures', 'HutPet.png')); os.makedirs(os.path.dirname(at), exist_ok=True); np.savez(at, *q)
+    """A Saint Bernard asleep, chin on its paws; kept in output/cosy/dog as long as tools/hub_pet.py stays the same."""
+    src = open(hub_pet.__file__, 'rb').read(); at = os.path.join(ROOT, 'output', 'cosy', 'dog', hashlib.md5(src).hexdigest()[:10] + '.npz')
+    if not os.path.exists(at): q = hub_pet.build(DOGTRIS, os.path.join(HUB, 'Textures', 'HutPet.png')); os.makedirs(os.path.dirname(at), exist_ok=True); np.savez(at, *q)
     z = np.load(at); v, g, uv, lm, c, n = [z[f'arr_{i}'] for i in range(6)]; t = lambda a: [[tuple(float(x) for x in p) for p in f] for f in a]
     q = P3([V(*map(float, p)) for p in v], [[int(i) for i in f] for f in g], t(lm), t(uv), t(c), sheet='HutPet', ang=180, n=[V(*map(float, p)) for p in n]); new.setdefault(('Corner', 'Pet'), []).append(q.x(dogframe()))
+
+
+def farpet(pet):
+    """The copy of the dog for whoever is far away."""
+    far = pet.copy(); far.data = pet.data.copy(); bpy.context.scene.collection.objects.link(far); far.name = 'HutFineCorner_Pet_Far'; m = far.modifiers.new('d', 'DECIMATE'); m.ratio = .30; dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(far.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); far.modifiers.clear(); far.data = me; return far
+def dogplace(pet):
+    """Where it lies, for the graphs and the shader (cosy.json)."""
+    D = T4((DOG[0], DOG[1], .052)) @ RZ(DOG[2]); E = dogframe(); u = lambda p: [round(p[0], 3), round(p[2], 3), round(p[1], 3)]; f = D.to_3x3() @ V(1, 0, 0)
+    v = [q.co for q in pet.data.vertices]; I_ = D.inverted(); v = [I_ @ q for q in v]; lo, hi = [V(*[g(q[k] for q in v) for k in range(3)]) for g in (min, max)]
+    return dict(at=u(D @ V((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0)), yaw=-DOG[2], size=u(hi - lo), head=u(E @ V(*hub_pet.HC)), tail=u(E @ V(*hub_pet.TAIL[8])), neck=u(E @ V(*hub_pet.NECK)), skull=u(E @ V(*hub_pet.SKULL)), look=round(90 - math.degrees(math.atan2(f.y, f.x)), 1))
 
 
 # ---------------------------------------------------------------- by the fire
@@ -294,18 +304,17 @@ def main():
         if z == 'All': WR.join(shared['HutAll_' + s], mk(z + s, ps)); continue
         n = f'HutFine{z}_{s}'; lit[n] = mk(z + s, ps)
         if s in ('Boards', 'Stone', 'Timber'): WR.crisp(lit[n], ps)
-    pet = lit.pop('HutFineCorner_Pet'); fine['HutFineCorner_Pet'] = pet; pet.name = 'HutFineCorner_Pet'; pet.data.materials[0].name = 'HutPet'; far = pet.copy(); far.data = pet.data.copy(); coll.objects.link(far); far.name = 'HutFineCorner_Pet_Far'
+    pet = lit.pop('HutFineCorner_Pet'); fine['HutFineCorner_Pet'] = pet; pet.name = 'HutFineCorner_Pet'; pet.data.materials[0].name = 'HutPet'
     missing = [n for n in lit if n not in fine]; assert not missing, missing
-    WR.DENS = 85 / 2048; M_ = {k: v for k, v in fine.items() if 'Pet' not in k}; place(M_, lit, pet); m = far.modifiers.new('d', 'DECIMATE'); far.data = pet.data.copy(); m.ratio = .30; dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(far.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); far.modifiers.clear(); far.data = me; fine['HutFineCorner_Pet_Far'] = far
+    WR.DENS = 85 / 2048; M_ = {k: v for k, v in fine.items() if 'Pet' not in k}; place(M_, lit, pet); hub_pet.relight(pet); fine['HutFineCorner_Pet_Far'] = farpet(pet)
     print('[cosy] lean', {n: hub_lean.lean(o) for n, o in fine.items() if n.split('_')[1] in ('Stone', 'Boards', 'Soft') and not n.endswith('_Far')}, flush=True)
     rezone(fine); outside()
     B.export_fbx(sorted(fine.values(), key=lambda o: o.name), os.path.join(HUB, 'HutFine.fbx')); B.export_fbx(sorted(shared.values(), key=lambda o: o.name), os.path.join(HUB, 'HutShared.fbx')); now = count(fine) | count(shared); print('[cosy] triangles', {n: (was.get(n, 0), v) for n, v in now.items() if was.get(n) != v}, 'near +', sum(v - was.get(n, 0) for n, v in now.items() if not n.endswith('_Far')))
     p = os.path.join(HUB, 'hut_parts.json'); d = json.load(open(p)); d['materials'].update(HutFineCorner_Pet='HutPet', HutFineCorner_Pet_Far='HutPet'); c = [q for q in d['colliders'] if not q[0].startswith('cosy_')]; c += [['cosy_chair', [CHAIR[0], .5, CHAIR[1]], [.84, 1.0, .88]], ['cosy_books', [-7.48, .37, -4.87], [.26, .74, 1.5]]]; d['colliders'] = c; json.dump(d, open(p, 'w'), indent=1)
     p = os.path.join(HUB, 'hub_lights.json'); d = json.load(open(os.path.join(BASE, 'hub_lights.json'))); d['lights'] = d['lights'] + lamps; mood(d); json.dump(d, open(p, 'w'), indent=1)
-    M = T4((CHAIR[0], CHAIR[1], 0)) @ RZ(CHAIR[2]); c = M @ V(0, -.10, .49); D = T4((DOG[0], DOG[1], .052)) @ RZ(DOG[2]); E = dogframe(); u = lambda p: [round(p[0], 3), round(p[2], 3), round(p[1], 3)]; f = D.to_3x3() @ V(1, 0, 0)
-    v = [q.co for q in pet.data.vertices]; I_ = D.inverted(); v = [I_ @ q for q in v]; lo, hi = [V(*[g(q[k] for q in v) for k in range(3)]) for g in (min, max)]
+    M = T4((CHAIR[0], CHAIR[1], 0)) @ RZ(CHAIR[2]); c = M @ V(0, -.10, .49); u = lambda p: [round(p[0], 3), round(p[2], 3), round(p[1], 3)]
     json.dump(dict(note='hut coordinates in Unity axes. seat: at = top of the cushion, yaw = the way one looks, off = where one stands afterwards. dog: at = middle of its floor print, box of the given size [w, h, d] above it, turned by yaw; head, tail = where they lie; neck, skull = where the shader bends it once stroked (_AlpDog); look = yaw its nose points to',
-        seat=dict(name='armchair', at=u(c), yaw=180 - CHAIR[2], off=[.75, -.15]), kettle=kettle(), dog=dict(at=u(D @ V((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0)), yaw=-DOG[2], size=u(hi - lo), head=u(E @ V(*hub_dog.HC)), tail=u(E @ V(*hub_dog.TAIL[8])), neck=u(E @ V(*hub_dog.NECK)), skull=u(E @ V(*hub_dog.SKULL)), look=round(90 - math.degrees(math.atan2(f.y, f.x)), 1))), open(os.path.join(HUB, 'cosy.json'), 'w'), indent=1)
+        seat=dict(name='armchair', at=u(c), yaw=180 - CHAIR[2], off=[.75, -.15]), kettle=kettle(), dog=dogplace(pet)), open(os.path.join(HUB, 'cosy.json'), 'w'), indent=1)
 
 
 def part(o, test):

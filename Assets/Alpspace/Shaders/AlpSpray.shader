@@ -24,18 +24,18 @@ SubShader {
             float kind = floor(i.color.a * 5 + .5); float3 q = i.vertex.xyz, p = 0, ws; float4 uv = float4(q.xy, 0, 0); half4 tint = 0; half torn = 0, high = 0, on = 1;
             half3 lit = ALP_SUNLIGHT * (.25 + .85 * saturate(sunny)) + ALP_SHADELIGHT * .9;
             if (kind < .5) { // a spark: a thin line along its own flight, that hops once more where it falls back. On the lake the same cards are drops
-                float life = lerp(.26, .62, i.color.r), turn = _Time.y / life + i.color.g, age = frac(turn), t = age * life, own = frac(i.color.b + floor(turn) * .381), a = frac(own * 7.31), b = frac(own * 13.7), c = frac(own * 29.3);
-                float s = a < .5 ? -1 : 1, front = step(b, .42), wing = frac(a * 2); // a good part flies out ahead of the nose, where the rider sees it; the rest streams back
-                float3 v = lerp(float3(s * lerp(.6 + 4.2 * wing, .3 + 2.6 * wing, front), lerp(1.2 + 4.2 * c * c, 2.2 + 3.0 * c, front), lerp(-speed * (.14 + .40 * b), 3.5 + 5.5 * c - 2.5 * wing, front)), float3(s * (1.0 + 2.6 * wing), 2.0 + 3.4 * c, 2.6 - speed * .10 * wing), water);
+                float life = lerp(lerp(.14, .34, i.color.r), lerp(.26, .62, i.color.r), water), turn = _Time.y / life + i.color.g, age = frac(turn), t = age * life, own = frac(i.color.b + floor(turn) * .381), a = frac(own * 7.31), b = frac(own * 13.7), c = frac(own * 29.3);
+                float s = a < .5 ? -1 : 1, front = step(b, .42) * water, wing = frac(a * 2); // sparks only stream back, low along the snow and never into the view
+                float3 v = lerp(float3(s * (.25 + 1.3 * wing), .5 + 1.5 * c * c, -speed * (.18 + .35 * b)), float3(s * (1.0 + 2.6 * wing), 2.0 + 3.4 * c, 2.6 - speed * .10 * wing), water);
                 p = float3(s * lerp(.05 + .15 * wing, .20, water), .01, lerp(lerp(.45, -.70, wing), .80, max(front, water))) + v * t; float g = lerp(6, 4.9, water); p.y -= g * t * t; v.y -= 2 * g * t; p.z -= water * speed * .55 * t * t;
                 float hop = step(p.y, 0); p.y = lerp(p.y, -p.y * .45, hop); v.y = lerp(v.y, -v.y * .45, hop);
                 float3 dir = X * v.x + Y * v.y + Z * v.z, mid = at + X * p.x + Y * p.y + Z * p.z, look = mid - _WorldSpaceCameraPos; float d = length(look); half hot = 1 - age;
-                on = step(frac(own * 3.7), much * lerp(1, .75, water)); float wide = lerp((.0052 + d * .0013) * (.5 + hot), .007 + .016 * b * c + d * .0006, water) * on;
-                ws = mid - dir * (q.y * lerp(lerp(.018, .040, b), .010, water)) * on + normalize(cross(look, dir) + 1e-5) * q.x * wide;
+                on = step(frac(own * 3.7), much * lerp(.50, .75, water)); float wide = lerp((.0024 + d * .0011) * (.5 + hot), .007 + .016 * b * c + d * .0006, water) * on;
+                ws = mid - dir * (q.y * lerp(lerp(.011, .022, b), .010, water)) * on + normalize(cross(look, dir) + 1e-5) * q.x * wide;
                 half3 c3 = lerp(half3(.95, .16, .02), lerp(half3(1.25, .50, .06), half3(1.5, 1.2, .72), saturate(hot * 2.4 - 1.4)), saturate(hot * 2)); tint = lerp(half4(c3, .92) * saturate(hot * 4), half4(lit * .95, 1) * .75 * saturate(hot * 3), water) * saturate(age * 14); torn = water;
             } else if (kind < 1.5) { // the light they throw on the ground and on the board
-                half blink = .72 + .28 * sin(_Time.y * 61 + sin(_Time.y * 37) * 2); on = (1 - water) * much; float s = lerp(.42, 1.7, i.color.r) * (.75 + .25 * blink); float3 look = normalize(at - _WorldSpaceCameraPos), R = normalize(cross(float3(0, 1, 0), look));
-                ws = i.color.r > .5 ? at + Z * .5 + (X * q.x + Z * q.y * 1.5) * s : at + (R * q.x + cross(look, R) * q.y) * s; tint = half4(half3(1.1, .46, .10) * blink * lerp(.85, .60, i.color.r), 0) * on;
+                half blink = .92 + .08 * sin(_Time.y * 9); on = (1 - water) * much; float s = lerp(.10, .30, i.color.r); /* a faint warm spot at the edge, that holds still */ float3 look = normalize(at - _WorldSpaceCameraPos), R = normalize(cross(float3(0, 1, 0), look));
+                ws = i.color.r > .5 ? at + Z * .5 + (X * q.x + Z * q.y * 1.5) * s : at + (R * q.x + cross(look, R) * q.y) * s; tint = half4(half3(1.1, .46, .10) * blink * lerp(.40, .22, i.color.r), 0) * on;
             } else if (kind < 2.5) { // a wall of water to each side: out from the nose, highest beside the knees, falling back behind
                 float u = q.z, h = much * (.30 + min(speed, 30) * .040) * smoothstep(-.10, .26, u) * pow(1 - u, .7), wave = sin(u * 19 - _Time.y * 17 + q.x * 2) * .5 + sin(u * 41 - _Time.y * 29) * .3; h *= 1 + wave * .22;
                 float along = .86 + q.y * h * .95 * saturate(1 - u * 2.6) - u * (1.5 + speed * .115); on = water * much; // at the nose it is thrown forward too

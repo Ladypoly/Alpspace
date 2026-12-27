@@ -1,6 +1,6 @@
 // Everything built on the moon: painted steel, foil, wood, windows that glow by themselves (the sheet's alpha), a breath of frost on top.
 Shader "Alpspace/MoonProp" {
-Properties { [NoScaleOffset] _MainTex ("Trim sheet, own light in alpha", 2D) = "white" {} [NoScaleOffset] _Detail ("Snow R, ice G, rock B, glint A", 2D) = "gray" {} _Bright ("Brightness", Range(0,3)) = 1.1 }
+Properties { [NoScaleOffset] _MainTex ("Trim sheet, own light in alpha", 2D) = "white" {} [NoScaleOffset] _Detail ("Snow R, ice G, rock B, glint A", 2D) = "gray" {} _Bright ("Brightness", Range(0,3)) = 1.1 _Calm ("Contrast taken away near the eye", Range(0,1)) = 0 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
     Pass {
@@ -11,7 +11,7 @@ SubShader {
         #pragma multi_compile _ LIGHTMAP_ON
         #include "MoonKit.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); TEXTURE2D(_Detail); SAMPLER(sampler_Detail);
-        CBUFFER_START(UnityPerMaterial) half _Bright; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half _Bright, _Calm; CBUFFER_END
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 col : TEXCOORD1; half4 air : TEXCOORD2; half4 n : TEXCOORD3; float3 ws : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
@@ -41,6 +41,8 @@ SubShader {
                 c = half3(.93, .92, .95) * MoonKnee(lit * .80, .54, .30) * (1 + grain * (.22 + .62 * sun) + (d.r - .5) * .04 * away) + half3(1, .97, .92) * (d.a * smoothstep(.88, 1, glint) * away * sun * 1.6);
             }
             c = lerp(c, t.rgb * a * 1.45, t.a);
+            // in the rocket the ribs rush past the head at 40 m/s: at full contrast that is a strobe over the whole view, so what is near grows even, as fast things do to the eye
+                        if (_Calm > 0 && i.n.w < .5) c *= pow(.105 / max(MoonLum(c), .004), _Calm * (1 - smoothstep(12, 58, length(_WorldSpaceCameraPos - i.ws)))); // light and dark come together, the colours stay
             return half4(lerp(c, i.air.rgb, i.air.a * (1 - t.a * .8)), 1);
         }
         ENDHLSL
@@ -54,7 +56,7 @@ SubShader {
         #pragma fragment metaFrag
         #define ALP_META_COLOR(t, c) t.rgb * c.rgb
         #include "../Shaders/AlpMeta.hlsl"
-        CBUFFER_START(UnityPerMaterial) half _Bright; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half _Bright, _Calm; CBUFFER_END
         ENDHLSL
     }
     UsePass "Universal Render Pipeline/Unlit/DepthOnly"

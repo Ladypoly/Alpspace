@@ -36,9 +36,9 @@ public static partial class RideBuild {
     // one gondola of its own for all mountains: the page stands it behind the start of the chosen one. Its doors look down the course
     static void Station(Transform root) {
         var ink = new Color(1, .96f, .86f); var s = G(root, "AL_Station", new Vector3(0, -120, 0)); Id(s); Material inside = AssetDatabase.LoadAssetAtPath<Material>(C + "Cabin.mat"), outside = AssetDatabase.LoadAssetAtPath<Material>(C + "Gondola.mat") ?? inside;
-        var car = G(s, "Car", Vector3.zero); var right = G(car, "Right", Vector3.zero); var left = G(car, "Left", Vector3.zero); DockPart(car, "Cabin_Room", inside); DockPart(car, "Gondola_Shell", outside); DockPart(right, "Gondola_Door", outside); DockPart(left, "Gondola_DoorL", outside); Fog(car); Rime(car); RouteArrived(car, true); { var b = G(car, "Board", new Vector3(0, 2.26f, 1.86f)); b.localEulerAngles = new Vector3(-11, 0, 0); Words(b, "AL_StationTrip", new Vector3(0, .135f, -.030f), 1.15f, new Color(1, .84f, .5f), new Vector2(1.6f, .14f), ""); } right.localPosition = Vector3.right * .86f; left.localPosition = Vector3.left * .86f;
+        var car = G(s, "Car", Vector3.zero); var right = G(car, "Right", Vector3.zero); var left = G(car, "Left", Vector3.zero); DockPart(car, "Cabin_Room", inside); DockPart(car, "Gondola_Shell", outside); DockPart(right, "Gondola_Door", outside); DockPart(left, "Gondola_DoorL", outside); Fog(car); MistStanding(car, right, left); RouteArrived(car, true); { var b = G(car, "Board", new Vector3(0, 2.26f, 1.86f)); b.localEulerAngles = new Vector3(-11, 0, 0); Fit(Words(b, "AL_StationTrip", new Vector3(0, .135f, -.030f), 1.15f, new Color(1, .84f, .5f), new Vector2(1.6f, .14f), "")); } right.localPosition = Vector3.right * .86f; left.localPosition = Vector3.left * .86f;
         DockPart(s, "Gondola_Stand", outside); DockPart(s, "Gondola_Mast", outside);
-        var sign = G(s, "Sign", new Vector3(-1.85f, 1.75f, -3.3f)); sign.localRotation = Quaternion.LookRotation(new Vector3(-.5f, 0, .87f)); Words(sign, "AL_StationSign", new Vector3(0, 0, -.03f), 1.9f, ink, new Vector2(1.6f, .88f));
+        var sign = G(s, "Sign", new Vector3(-1.85f, 1.75f, -3.3f)); sign.localRotation = Quaternion.LookRotation(new Vector3(-.5f, 0, .87f)); Fit(Words(sign, "AL_StationSign", new Vector3(0, 0, -.03f), 1.9f, ink, new Vector2(1.6f, .88f)));
         void Wall(string n, Vector3 at, Vector3 size) { var t = G(s, n, at); t.gameObject.AddComponent<BoxCollider>().size = size; }
         Wall("Floor", new Vector3(0, -.15f, -.95f), new Vector3(3.2f, .3f, 6.4f)); Wall("Front", new Vector3(0, 1.3f, 2.3f), new Vector3(3.2f, 2.8f, .2f)); foreach (var x in new[] { -1f, 1f }) { Wall("Side", new Vector3(x * 1.6f, 1.3f, 0), new Vector3(.2f, 2.8f, 4.6f)); Wall("Post", new Vector3(x * 1.22f, 1.3f, -2.33f), new Vector3(.66f, 2.8f, .16f)); }
         var shut = G(s, "Shut", new Vector3(0, 1.2f, -2.33f)); shut.gameObject.AddComponent<BoxCollider>().size = new Vector3(1.9f, 3, .16f); shut.gameObject.SetActive(false);
@@ -47,7 +47,6 @@ public static partial class RideBuild {
         var sm = s.gameObject.AddComponent<ScriptMachine>(); sm.nest.SwitchToMacro(SaveDock(R + "Graphs/Station.asset", "Station")); var v = s.GetComponent<Variables>().declarations; v.Set("Car", car); v.Set("Left", left); v.Set("Right", right); v.Set("Shut", shut.gameObject);
         G(root, "Mist", Vector3.zero).gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(SaveMist(R + "Graphs/Mist.asset"));
     }
-    static MeshRenderer Rime(Transform car) { var r = DockPart(car, "Cabin_Frost", AssetDatabase.LoadAssetAtPath<Material>(C + "Frost.mat")); if (r) r.transform.localScale = Vector3.one; return r; } // ice at the edges of the windows
     static void Fog(Transform car) { var m = AssetDatabase.LoadAssetAtPath<Material>(C + "Mist.mat"); if (m) DockPart(car, "Gondola_Mist", m); else Debug.Log("the gondola lacks its fog"); }
     // where that gondola stands on each mountain: behind the row of boards, on snow, clear of everything
     public static string Spots() { AlpStage.All(); return StationSpots(); }
@@ -77,15 +76,15 @@ public static partial class RideBuild {
         var o = hubj["cableCar"]; var ink = new Color(1, .96f, .86f); var dock = G(root, "Dock", P(o["gondola"])); dock.localEulerAngles = new Vector3(0, 90, 0); // its front window looks up the slope behind the hut, its doors at the terrace
         Material inside = AssetDatabase.LoadAssetAtPath<Material>(C + "Cabin.mat"), outside = AssetDatabase.LoadAssetAtPath<Material>(C + "Gondola.mat") ?? inside;
         var car = G(dock, "Car", Vector3.zero); var near = new List<Renderer>(); void Has(Renderer r) { if (r) near.Add(r); }
-        Has(DockPart(car, "Cabin_Room", inside)); Has(DockPart(car, "Gondola_Shell", outside)); Fog(car); Has(Rime(car)); var right = G(car, "Right", Vector3.zero); var left = G(car, "Left", Vector3.zero); Has(DockPart(right, "Gondola_Door", outside)); Has(DockPart(left, "Gondola_DoorL", outside));
+        Has(DockPart(car, "Cabin_Room", inside)); Has(DockPart(car, "Gondola_Shell", outside)); Fog(car); Has(MistStanding(car)); var right = G(car, "Right", Vector3.zero); var left = G(car, "Left", Vector3.zero); Has(DockPart(right, "Gondola_Door", outside)); Has(DockPart(left, "Gondola_DoorL", outside)); Has(PaneShow(right, "PaneRight", PaneMesh("PaneRight", 1))); Has(PaneShow(left, "PaneLeft", PaneMesh("PaneLeft", 2)));
         right.localPosition = Vector3.right * .86f; left.localPosition = Vector3.left * .86f;
         // inside: where it goes and when, on the board over the front window, and the button under it
-        var board = G(car, "Board", new Vector3(0, 2.26f, 1.86f)); board.localEulerAngles = new Vector3(-11, 0, 0); near.Add(Words(board, "AL_DockInfo", new Vector3(0, 0, -.026f), .95f, ink, new Vector2(1.66f, .34f)).GetComponent<Renderer>());
+        var board = G(car, "Board", new Vector3(0, 2.26f, 1.86f)); board.localEulerAngles = new Vector3(-11, 0, 0); near.Add(Fit(Words(board, "AL_DockInfo", new Vector3(0, 0, -.026f), .95f, ink, new Vector2(1.66f, .34f))).GetComponent<Renderer>());
         var go = G(car, "AL_DockLeave", new Vector3(0, .98f, 1.98f), 5); Id(go); { var c = go.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.8f, .32f, .2f); } Plate(go, "Leave", .74f, .24f, Vector3.zero); Words(go, "AL_DockLeaveText", new Vector3(0, 0, -.02f), 1.05f, new Color(1, .84f, .25f), new Vector2(.7f, .2f), "LEAVE NOW");
         var far = DockPart(car, "Gondola_Far", outside); AlpBuild.Detail(car.gameObject, new Vector3(0, 1.5f, 0), 24, near.ToArray(), far ? new Renderer[] { far } : null);
         // the platform and its sign
         var stand = DockPart(dock, "Gondola_Stand", outside); var sign = G(dock, "AL_DockBoard", new Vector3(-1.85f, 1.75f, -3.3f), 5); sign.localRotation = Quaternion.LookRotation(new Vector3(-.5f, 0, .87f)); Id(sign); { var c = sign.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(1.9f, 1.15f, .3f); }
-        Words(sign, "AL_DockSign", new Vector3(0, 0, -.03f), 1.75f, ink, new Vector2(1.6f, .88f));
+        Fit(Words(sign, "AL_DockSign", new Vector3(0, 0, -.03f), 1.75f, ink, new Vector2(1.6f, .88f)));
         // stepping in, by foot or by a click on the doorway
         var here = G(dock, "AL_DockIn", new Vector3(0, 1.2f, .1f)); Page<BSColliderEvents>(here); { var c = here.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(2.7f, 2.2f, 3.9f); }
         var click = G(dock, "AL_DockGo", new Vector3(0, 1.3f, -2.62f), 5); Id(click); { var c = click.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(3.2f, 2.6f, .3f); }
