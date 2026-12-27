@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ASTRAY, Astray, ROOM, Run } from "../src/run.ts";
+import { ASTRAY, Astray, ROOM, Run, sidesOf } from "../src/run.ts";
 import { readCourse } from "../src/slopes.ts";
 
 const DIRS = ["Village", "Ember", "City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon"];
@@ -36,4 +36,14 @@ test("who leaves twice comes back to where they left last", () => {
     const a = new Astray(), p = (z: number) => ({ x: 0, y: 0, z }); a.leave(0); let t = 0, z = 0, r = 0;
     const go = (metres: number, seconds: number) => { for (let i = 0; i < seconds * 10 && r < 2; i++) { t += .1; z += 3; r = a.out(p(z), metres, t); } };
     go(ROOM + 5, 2.5); go(0, 3); const left = z; go(ROOM + 5, 3); assert.equal(r, 2); assert.ok(a.from! > left && a.from! < left + 5);
+});
+test("who is back on the course and jumps there is not told off again", () => {
+    const a = new Astray(), p = (z: number) => ({ x: 0, y: 0, z }); a.leave(0); let t = 0, z = 0;
+    const go = (metres: number, seconds: number, flying = false) => { let r = 0; for (let i = 0; i < seconds * 10; i++) { t += .1; z += 3; r = Math.max(r, a.out(p(z), metres, t, flying)); } return r; };
+    assert.equal(go(ROOM + 5, 2), 1); assert.equal(go(0, 1), 0); assert.equal(go(0, 2, true), 0); assert.equal(go(ROOM + 5, 1, true), 1);
+});
+test("the floor of the run counts as course, also where it reaches past the usual width", () => {
+    const line = [[0, 0, 0], [0, 0, 5]];
+    assert.deepEqual(sidesOf(line, [10, 10], undefined, undefined, [[-6, 25], [-30, 9]]), [[-30, 25], [-30, 25]]);
+    assert.deepEqual(sidesOf(line, [10, 10]), [[-10, 10], [-10, 10]]);
 });

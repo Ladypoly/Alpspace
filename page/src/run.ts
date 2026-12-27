@@ -21,7 +21,7 @@ export const GATE_PENALTY = 2;
 // A race stays on its course: this many metres beside it are still fine, and so long in seconds may somebody be further out before they are taken back to where they left it.
 export const ROOM = 8, ASTRAY = 3;
 // the course from side to side: the floor of the main line and seven strides round every way, whichever reaches further, carried on for twenty metres so a turn of the wall is no trap
-export function sidesOf(line: number[][], half?: number[], ways?: Record<string, number[][]>, bells?: number[][]): [number, number][] | undefined {
+export function sidesOf(line: number[][], half?: number[], ways?: Record<string, number[][]>, bells?: number[][], floor?: number[][]): [number, number][] | undefined {
     if (!half || half.length !== line.length) return undefined;
     const all = line.map(([x, , z], i): [number, number] => {
         let lo = x - half[i], hi = x + half[i];
@@ -30,7 +30,7 @@ export function sidesOf(line: number[][], half?: number[], ways?: Record<string,
             const at = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (z - a[2]) / (b[2] - a[2] || 1))); lo = Math.min(lo, at - 14); hi = Math.max(hi, at + 14);
         }
         for (const b of bells ?? []) if (Math.abs(b[2] - z) < 40) { lo = Math.min(lo, b[0] - 4); hi = Math.max(hi, b[0] + 4); } // a cowbell hangs a little off the way: worth a look in a race too
-        return [lo, hi];
+        const f = floor?.[i]; return f ? [Math.min(lo, f[0]), Math.max(hi, f[1])] : [lo, hi]; // and as far as the floor of the run itself reaches (tools/course_floor.py)
     });
     return all.map((_, i) => { const near = all.slice(Math.max(0, i - 4), i + 5); return [Math.min(...near.map(q => q[0])), Math.max(...near.map(q => q[1]))]; });
 }
@@ -86,7 +86,7 @@ export class Astray {
     // 0 on the course, 1 beside it, 2 for too long
     out(at: P, metres: number, now: number, flying = false): 0 | 1 | 2 {
         const passed = flying ? 0 : Math.min(.5, Math.max(0, now - this.last)); this.last = Math.max(this.last, now); // a jump goes straight on where the course bends: only the snow beside it counts
-        if (flying) return this.from === null ? 0 : 1;
+        if (flying) return this.from === null || metres <= ROOM ? 0 : 1; // over the course again: a jump there is no second way out
         if (metres <= ROOM) { this.inside += passed; this.spent = Math.max(0, this.spent - passed * .5); if (!this.spent) this.from = null; return 0; }
         if (this.from === null || this.inside > 1.5) this.from = at.z; // back to where they left it last, not to a corner long behind them
         this.inside = 0; this.spent += passed; return this.spent > ASTRAY ? 2 : 1;
