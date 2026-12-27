@@ -176,7 +176,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 793d417155bb4a2429d71d7d5fa40c6a, type: 3}
---- !u!1001 &6441306384776295640
+--- !u!1001 &4322224332548320914
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -228,6 +228,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7117483871616176991, guid: 5af6805c118403b4482fc5e3657a296d, type: 3}
+      propertyPath: Id
+      value: xc2kvz00jU-x-eUNkTrGOg
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -238,4 +242,4 @@ SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 936863805388059776}
-  - {fileID: 6441306384776295640}
+  - {fileID: 4322224332548320914}
