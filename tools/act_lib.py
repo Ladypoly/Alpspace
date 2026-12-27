@@ -185,7 +185,7 @@ class Show:
 CACHE = {}
 class Soft:
     """Cards that look at the rider: snow, steam, fire, light. glow: 0 a cloud in the sun, 1 pure light. hot: lit from below by lava. cell 3 is a soft round light."""
-    def __init__(self): self.c = []
+    def __init__(self): self.c = []; self.keep = None
     def add(self, at, v=(0, 0, 0), t0=0., life=2., size=2., grow=6., drag=1.2, fall=0., stretch=0., glow=0., tint=(1, 1, 1), alpha=.9, cell=None, spin=None, hot=0.):
         k = len(self.c); self.c.append(dict(at=list(map(float, at)), v=list(map(float, v)), drag=float(max(drag, .01)), t0=float(t0), life=float(life), size=float(size), grow=float(grow), fall=float(fall), stretch=float(stretch), glow=float(glow), tint=list(map(float, tint)), alpha=float(alpha), cell=int(k % 3 if cell is None else cell), spin=float(rng.uniform(-.35, .35) if spin is None else spin), hot=float(hot)))
     LIES = dict(shadow=1, mark=2, shock=3, track=4)
@@ -194,6 +194,24 @@ class Soft:
         wide = size if wide is None else wide; nx, ny = int(np.clip(round(wide / 2.4), 3, 12)), int(np.clip(round(size / 2.4), 3, 44)); a = math.radians(yaw); ex, ey = np.meshgrid(np.linspace(-1, 1, nx + 1) * wide / 2, np.linspace(-1, 1, ny + 1) * size / 2); x, z = at[0] + ex * math.cos(a) + ey * math.sin(a), at[-1] - ex * math.sin(a) + ey * math.cos(a); y = np.asarray(ground(x, z), float); m = np.nanmean(y); y = np.where(np.isfinite(y), y, m); life = hit - t0 + (after if kind != 'shock' else 0)
         self.c.append(dict(lies=self.LIES[kind], at=[float(at[0]), float(m), float(at[-1])], v=[0, 0, 0], nx=nx, ny=ny, ys=[round(float(q), 2) for q in y.ravel()], yaw=float(yaw), wide=float(wide), size=float(size), grow=float(size), t0=float(t0), life=float(life), hit=float((hit - t0) / life), spin=float(n), tint=list(map(float, tint)), alpha=float(alpha), drag=1., fall=0., stretch=0., glow=1., cell=3, hot=0., xz=[x.ravel().tolist(), z.ravel().tolist()]))
     def flat(self, t): return [(c, (t - c['t0']) / c['life']) for c in self.c if 'lies' in c and 0 < t - c['t0'] < c['life']]
+    def thin(self, most=60, seconds=26., step=.1):
+        """Never more than most cards at once: where they crowd, the one with the nearest companion of its own kind goes, and that one grows for both. The same for everybody, and no other random number changes."""
+        def at(c, t): a = t - c['t0']; e = math.exp(-c['drag'] * a); return np.array(c['at']) + np.array(c['v']) * (1 - e) / c['drag'] - np.array([0, .5 * c['fall'] * a * a, 0])
+        kind = lambda c: (round(c['glow'], 1), tuple(round(q, 1) for q in c['tint']), c.get('cell'), c['size'] < 1.2)
+        out = 0
+        while True:
+            on = [(sum('lies' not in c and 0 < t - c['t0'] < c['life'] for c in self.c), t) for t in np.arange(0, seconds, step)]; n, t = max(on, key=lambda q: q[0])
+            if n <= most: return out
+            here = [c for c in self.c if 'lies' not in c and 0 < t - c['t0'] < c['life']]; pos = [at(c, t) for c in here]; best = None
+            for i, a in enumerate(here):
+                for j, b in enumerate(here):
+                    if i == j or kind(a) != kind(b): continue
+                    d = np.linalg.norm(pos[i] - pos[j]) / (a['grow'] + b['grow'] + 1) + abs(a['t0'] - b['t0']) * .5 + (.15 * (a['size'] + a['grow']) / 20) + (self.keep(pos[i]) if self.keep else 0) # small ones close to each other first, those at the front last
+                    if best is None or d < best[0]: best = (d, a, b)
+            if best is None: return out
+            _, a, b = best; b['at'] = [float(q) for q in (np.array(a['at']) + np.array(b['at'])) / 2] if abs(a['t0'] - b['t0']) < .25 else b['at']
+            if b['size'] >= 1.2: b['size'] *= 1.10; b['grow'] = min(b['grow'] * 1.12, 34.); b['alpha'] = min(.95, b['alpha'] * 1.04)
+            self.c = [c for c in self.c if c is not a]; out += 1
     def alive(self, t):
         out = []
         for c in self.c:
@@ -210,6 +228,7 @@ def save(name, origin, trigger, show, soft, danger=None, b='', **more):
     def push(a, t): b = np.ascontiguousarray(a).astype(t).tobytes(); blob.append(b); r = [at[0], int(np.asarray(a).size)]; at[0] += len(b); return r
     for key, s in (('trigger', trigger), ('show', show)):
         v, n, uv, col, bo, tri = s.arrays(); m = s.mats(); tri = tri[np.argsort(m, kind='stable')]; head[key] = dict(cuts=[int((m == k).sum()) for k in range(int(m.max()) + 1)], fps=s.fps, frames=s.n, bones=len(s.pos), verts=len(v), tris=len(tri), v=push(v, '<f4'), n=push(n, '<f4'), uv=push(uv, '<f4'), col=push(col, '<f4'), bone=push(bo, '<f4'), tri=push(tri, '<i4'), pos=push(np.array(s.pos), '<f4'), turn=push(np.array(s.turn), '<f4'), home=push(np.array(s.home), '<f4'))
+    cut = soft.thin(); print(f'{name}{b}: {cut} soft cards fewer, for never more than 60 at once') if cut else None
     head['soft'] = [{k: v for k, v in c.items() if k != 'xz'} for c in soft.c]; j = json.dumps(head).encode(); open(d + f'Act{b}.bytes', 'wb').write(struct.pack('<i', len(j)) + j + b''.join(blob)); most = max(len(soft.alive(t)) for t in np.arange(0, show.seconds, .1)) if soft.c else 0
     print(f'{name}{b}: {len(more["hits"])} hits, {sum(2 * c["nx"] * c["ny"] for c in soft.c if "lies" in c)} tris on the snow; trigger {head["trigger"]["tris"]} tris, {head["trigger"]["bones"]} bones; show {head["show"]["tris"]} tris, {head["show"]["verts"]} verts, {head["show"]["bones"]} bones, {head["show"]["frames"]} frames; cards {len(soft.c)}, at most {most} at once'); return head
 
@@ -331,6 +350,7 @@ def cached(P, name, bake, **kw):  # models with their UVs and the picture: baked
 class Ride:
     """The act as it will be seen: the trigger where it stands, the rider coming down their line at a steady speed; second 0 is the moment they pass the trigger."""
     def __init__(self, name, origin, trigger, place, yaw, show, soft, im, line, tint=None, kinds=None, speed=30., span=(-160, 420), z0=None):
+        if os.environ.get('THIN'): soft.thin()
         self.V = V = View(name, origin); self.im, self.line, self.speed, self.name = im, line, speed, name; self.z0 = place[2] if z0 is None else z0; V.world(tint=tint, span=span, **(dict(kinds=kinds) if kinds else {})); self.show, self.soft, self.pf = V.bent(show), V.soft(soft), puffs(); self.raw = (show, soft, trigger)
         rel = np.array(place, float) - V.o; h = V.at(rel); y = yaw + float(V.yaw(rel)); t = Show(trigger.seconds, trigger.fps); [setattr(t, k, getattr(trigger, k)) for k in ('v', 'nor', 'uv', 'col', 'bone', 'tri', 'count', 'mat')]; q = quat((0, 1, 0), y); P = np.array(trigger.pos); t.pos = list(np.concatenate([qrot(q, P[..., :3]) + h, P[..., 3:]], -1)); t.turn = list(qmul(q, np.array(trigger.turn))); self.trigger, self.home, self.yaw = t, h, y
     def x(self, z): return self.line(z) if callable(self.line) else self.line

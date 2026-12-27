@@ -128,6 +128,7 @@ B2 = Stage(NAME, O2, TRIG2, snow, 11.5, lit=(1., .36, .0)); C, soft2, danger2 = 
 # the first ones bound ahead of who opened the gate, the slow ones meet those who come after
 for k, (lane, t0, pace) in enumerate(zip((-17, 15, -9, 6, 0, -12, 9, -3), (.08, .30, .52, 1.05, 1.7, 2.4, 3.1, 3.9), (27, 26, 24.5, 20, 19, 18.5, 18, 18.5))): B2.roller(P['wheel'], CR, lane, t0, out, 657 + 3 * (k % 3), pace, 842 - 5 * (k % 4), 9.6 + .12 * k, 'CHEESED!', puffs_=k % 2 == 0, shatter=[P['wedge']])
 flash(soft2, out, .05, 22, (1., .75, .3), .5); burst(soft2, out - np.array([0, 3, 0]), .05, 5, 4, 13, 8, 8, 1.6); B2.struck(); danger2.report()
+soft.keep = lambda p: 1.2 * float(np.clip((p[0] + 25) / 60, 0, 1)) # the powder at the avalanche's front edge stays, behind it one cloud does for two
 if 'near' in ARG:
     light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME, trigger, S, soft, IM, [('t', (4.5, 3.6, -13), (0, 3.6, 0), 0, 50), ('t', (-9, 3.5, -7), (0, 3.6, 0), .5, 50), ('t', (1.5, 3., -7.5), (0, 2.7, -2), 0, 45), ('sc', (75, 14, -50), (0, 8, 0), 2.6, 75), ('sc', (75, 14, -50), (0, 8, 0), 3.8, 75), ('sc', (75, 14, -50), (0, 8, 0), 5.2, 75)])
 if 'look' in ARG:
