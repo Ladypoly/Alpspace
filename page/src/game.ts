@@ -127,16 +127,16 @@ export function makeGame(w: Wiring) {
         world.say("DockSign", sign({ dock, aboard, away, mine: { mode: want, course: slope.index }, course: i => w.slopes[i]?.name ?? "", mode: i => MODE_NAMES[i] ?? "", most: GROUP }));
         world.say("DockInfo", aboard && dock ? `<b>${w.slopes[dock.course]?.name ?? ""}   ${MODE_NAMES[dock.mode]}</b>\n${dock.riders} of ${GROUP}   <color=#FFD640>Leaves in ${Math.ceil(dock.left / 1000)}</color>` : "");
     }
-    let chosen = false, pointed = false;
+    let chosen = false, pointed = false, inCar = false;
     const point = (on: boolean) => { if (on !== pointed) world.show("DockArrow", pointed = on); };
-    function gate(m: Mode) { if (phase !== "hut" || busy || aboard) return; if (!chosen || want !== m) world.sound("gate"); want = m; chosen = true; point(true); signs(); }
+    function gate(m: Mode) { if (phase !== "hut" || busy || aboard) return; if (!chosen || want !== m) world.sound("gate"); want = m; chosen = true; if (inCar) { boarded(); if (aboard) return; } point(true); signs(); } // whoever came back and still stands in the gondola rides from there
     // stepping in, and out again before it leaves
     function boarded() {
-        if (phase !== "hut" || busy || aboard || w.travel.busy()) return;
+        inCar = true; if (phase !== "hut" || busy || aboard || w.travel.busy()) return;
         if (freeSlot(want) < 0) { world.sound("miss"); world.say("DockSign", "All eight boards are out.\nOne is back in a minute."); return; }
         aboard = true; heats.dock(want, slope.index); world.sound("click"); world.show("DockLeave", true); point(false); signs();
     }
-    function steppedOut() { if (!aboard) return; aboard = false; world.show("DockLeave", false); if (heats.aboard()) heats.leave(); signs(); }
+    function steppedOut() { inCar = false; if (!aboard) return; aboard = false; world.show("DockLeave", false); if (heats.aboard()) heats.leave(); signs(); }
     // a click on the gondola or its sign does the same, from anywhere on the terrace, seated and with one hand
     async function stepIn() {
         if (phase !== "hut" || busy || aboard || w.travel.busy()) return; if (now() < awayUntil) { world.sound("miss"); return; }
@@ -148,7 +148,7 @@ export function makeGame(w: Wiring) {
     async function depart() {
         const trip = heats.trip(); if (!trip || busy) return;
         const mates = heats.group(), place = mates.map(r => r.uid).sort().indexOf(w.me()); if (trip.course !== slope.index) pickSlope(trip.course, true);
-        busy = true; aboard = false; chosen = false; mode = trip.mode; phase = "boarding"; world.show("DockLeave", false); world.sound("go"); leaves(); await wait(DOORS);
+        busy = true; aboard = false; chosen = false; inCar = false; mode = trip.mode; phase = "boarding"; world.show("DockLeave", false); world.sound("go"); leaves(); await wait(DOORS);
         if (!await w.travel.to(slope.id, undefined, undefined, cabOf(trip.id, place, mates.length > 1 ? `With ${names(mates)}` : MODE_NAMES[mode]))) { heats.leave(); phase = "hut"; await homeward(); indoors(); busy = false; hut(); world.say("Welcome", "The slope did not arrive.\nPlease try the gondola again."); return; }
         const at = slope.station; if (!at) { await mount(CARRY); return; }
         world.say("StationSign", `<b>${slope.name}</b>\n${MODE_NAMES[mode]}`); world.say("StationTrip", "ARRIVING"); await w.travel.alight(stationAt(there({ x: at[0], y: at[1], z: at[2] })), place, slope.index);

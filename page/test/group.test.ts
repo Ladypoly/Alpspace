@@ -163,3 +163,10 @@ test("a snowball in a race: the one hit is slowed and says so, the thrower is pa
         await r.run(4200); await shot(2, 200); assert.equal(told(2, "Snow:face").length, 1, "jumped over"); assert.ok(c.log.some(l => l.includes("DODGED!"))); assert.equal(a.game.items.balls(), 0);
     } finally { delete run.items; }
 }));
+
+test("who comes back in the gondola and picks a gate from there rides again, without stepping out first", () => together(1, async r => {
+    const [a] = r.all; start(a, 2); await r.run(25_000); assert.equal(r.phases()[0], "ride");
+    a.drop(); await r.run(300); a.game.boarded(); await r.run(6000); assert.deepEqual([r.phases()[0], a.game.aboard()], ["hut", false]); // arriving in the car is no wish to leave again
+    a.game.gate(0); assert.equal(a.game.aboard(), true); await r.run(9000); assert.notEqual(r.phases()[0], "hut");
+    a.drop(); await r.run(300); a.game.boarded(); await r.run(6000); a.game.steppedOut(); a.game.gate(1); assert.equal(a.game.aboard(), false);
+}));
