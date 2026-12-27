@@ -164,21 +164,21 @@ def body(o, g, far=False):
             g.disc("seven", p + V(0, 0, .009), V(-1, 0, 0), V(0, 1, 0), .157, 24, dome=.006, n=V(0, 0, 1))
     for a, b in ((25, 26), (27, 28)):  # beside the doors
         at, w, _ = outward(a, b, o)
-        g.quads([[at(0, y, 0), at(w, y, 0)] for y in (-.054, .652, HEAD)], "red", red, flip=True)
+        g.quads([[at(0, y, 0), at(w, y, 0)] for y in (-.054, .652)], "red", red, flip=True)  # the window's sheet goes on above the belt
     # belt: gilded bead, cream band, drip sill
     g.sweep(o, [(0, .650), (.010, .653), (.014, .661), (.010, .669), (.003, .672)], "brass", 0, 26)
     g.sweep(o, [(0, .650), (.010, .653), (.014, .661), (.010, .669), (.003, .672)], "brass", 27, 34)
     for a, b in ((0, 26), (27, 34)):
         g.sweep(o, [(.003, .671), (.003, .760)], "cream", a, b)
-        g.sweep(o, [(.0036, .686), (.0036, .691)], "red", a, b)
-        g.sweep(o, [(.0036, .741), (.0036, .746)], "red", a, b)
+        g.sweep(o, [(.0055, .686), (.0055, .691)], "red", a, b)
+        g.sweep(o, [(.0055, .741), (.0055, .746)], "red", a, b)
         g.sweep(o, [(.003, .760), (.018, .762), (.024, .769), (.024, .780), (.018, .788), (0, .803)], "oak", a, b, WALNUT, caps=b == 26 or a == 27)
     m, rad = OPEN
     for a, b in WINDOWS:
         at, w, cuts = outward(a, b, o)
         g.opening(at, 0, w, SILL, HEAD, m, rad, cuts, "cream", [
             (.016, .008, "brass", (1, 1, 1), (.1, .4)), (.006, .010, "brass", (1, 1, 1), (.4, .7)), (.004, .010, "rubber", (1, 1, 1), (.1, .2)),
-            (-.012, .008, "rubber", (1, 1, 1), (.2, .6)), (-.022, -.004, "rubber", (1, 1, 1), (.6, .9)), (-.024, -GLASS, "oak", (.62, .52, .48), (.2, .5))], (1, .99, .97), cs=3)
+            (-.012, .008, "rubber", (1, 1, 1), (.2, .6)), (-.017, -.004, "rubber", (1, 1, 1), (.6, .9)), (-.019, -GLASS, "oak", (.62, .52, .48), (.2, .5))], (1, .99, .97), cs=3)
     for t in (0, 1, 2, 3, 9, 10, 16, 17, 18, 19):
         M, p = stand(o, t), o.at(t, (SILL + HEAD) / 2, .004)
         g.box(p, (.036, HEAD - SILL - .02, .016), "red", red, M, .005, skip="z- y- y+")
@@ -188,7 +188,7 @@ def body(o, g, far=False):
     g.sweep(o, [(0, HEAD - .008), (.012, HEAD - .006), (.018, HEAD + .004), (.012, HEAD + .014), (.003, HEAD + .017)], "brass", 0, 34)
     g.sweep(o, [(.003, HEAD + .016), (.003, 2.335)], "red", 0, 34, red)
     for y in (2.106, 2.316):
-        g.sweep(o, [(.0036, y), (.0036, y + .005)], "gold", 0, 34)
+        g.sweep(o, [(.0055, y), (.0055, y + .005)], "gold", 0, 34)
     g.sweep(o, [(.003, 2.334), (.010, 2.338), (.026, 2.352), (.030, 2.362), (.030, 2.398), (.024, 2.404), (.012, 2.402)], "steel", 0, 34, (.70, .72, .78))
     # enamel name boards on the long sides
     for a in (0, 16):
@@ -306,12 +306,12 @@ def leaf(left=False):
     g.poly([V(x0, y0, zo), V(x1, y0, zo), V(x1, y0, zi), V(x0, y0, zi)], "dark")
     g.box(((x0 + x1) / 2, -.010, DZ), (w - .06, .036, .012), "steel", STEEL_DARK, bevel=.002, skip="y+")  # runs in the floor channel
     for x in (x0 + .17, x1 - .17):  # hangers and rollers on the bar
-        g.box((x, 2.105, DZ - .017), (.060, .110, .008), "steel", (.85, .85, .9), bevel=.002)
+        g.box((x, 2.105, DZ - .0205), (.060, .110, .008), "steel", (.85, .85, .9), bevel=.002)
         g.lathe([(0, -.012), (.030, -.012), (.034, -.008), (.028, -.003), (.028, .003), (.034, .008), (.030, .012), (0, .012)], (x, 2.194, DZ), 14, "brass", R=rot("x", 90))
-        g.box((x, 2.170, DZ - .0165), (.034, .070, .008), "steel", (.85, .85, .9), bevel=.002)
-        bolt(g, V(x, 2.194, DZ - .020), (0, 0, -1), .012)
+        g.box((x, 2.170, DZ - .0225), (.034, .070, .009), "steel", (.85, .85, .9), bevel=.002)
+        bolt(g, V(x, 2.194, DZ - .026), (0, 0, -1), .012)
         for dx in (-.017, .017):
-            bolt(g, V(x + dx, 2.080, DZ - .021), (0, 0, -1), .007)
+            bolt(g, V(x + dx, 2.080, DZ - .0245), (0, 0, -1), .007)
     # a brass bar to pull, and a flat cup inside, so that nothing catches when the leaf slides
     x = .043 * sg
     g.tube([(x, .98, zo - .001), (x, .985, zo - .030), (x, 1.02, zo - .038), (x, 1.36, zo - .038), (x, 1.395, zo - .030), (x, 1.40, zo - .001)], .0115, 8, "brass", cap=False)
@@ -319,7 +319,7 @@ def leaf(left=False):
         g.lathe([(.022, 0), (.022, .005), (.014, .010)], (x, y, zo), 12, "brass", R=facing((0, 0, -1)))
     g.room = 1.0
     g.box((x, 1.19, zi + .001), (.050, .22, .006), "brass", bevel=.002, skip="z-")
-    g.box((x, 1.19, zi + .0045), (.028, .17, .001), "rubber", bevel=0, skip="z-")
+    g.box((x, 1.19, zi + .0065), (.028, .17, .001), "rubber", bevel=0, skip="z-")
     g.room = 0.0
     c = outer(w / 2, .455, -.009)
     if left:
@@ -419,12 +419,12 @@ def stand_():
         g.box((0, -.016, (z0 + z1) / 2), (2 * hw - .062, .032, z1 - z0), "pine", (t, t * .92, t * .85), bevel=.004, sub=(k % 2, 2), skip="y- x- x+", off=(r.random(), 0))
         for x in (-hw + .10, 0, hw - .10):
             for dz in (0,):
-                p = V(x, .0004, (z0 + z1) / 2 + dz)
+                p = V(x, .0025, (z0 + z1) / 2 + dz)
                 g.poly([p + V(math.cos(q) * .006, 0, math.sin(q) * .006) for q in np.arange(6) / 6 * -2 * math.pi], "steel", STEEL_DARK)
     for sx in (-1, 1):
-        g.box((sx * (hw - .015), -.055, (zf + zb) / 2), (.032, .115, zf - zb), "dark", (.9, .92, 1.05), bevel=.005)
+        g.box((sx * (hw - .013), -.055, (zf + zb) / 2), (.034, .115, zf - zb), "dark", (.9, .92, 1.05), bevel=.005)
     g.box((0, -.065, zb + .004), (2 * hw, .10, .022), "dark", (.9, .92, 1.05), bevel=.005)
-    g.quads([[V(-hw, -.012, zb - .0075), V(hw, -.012, zb - .0075)], [V(-hw, -.060, zb - .0075), V(hw, -.060, zb - .0075)]], "rivet", v=[1, 0], flip=False)
+    g.quads([[V(-hw, -.012, zb - .0095), V(hw, -.012, zb - .0095)], [V(-hw, -.060, zb - .0095), V(hw, -.060, zb - .0095)]], "rivet", v=[1, 0], flip=False)
     # the step
     g.quads([[V(-.85, -.220, zb - .36), V(.85, -.220, zb - .36)], [V(-.85, -.220, zb - .23), V(.85, -.220, zb - .23)], ], "grate", u=[0, 1.7], v=[0, 1], flip=True)
     g.quads([[V(-.85, -.220, zb - .23), V(.85, -.220, zb - .23)], [V(-.85, -.220, zb - .10), V(.85, -.220, zb - .10)], ], "grate", u=[.6, 2.3], v=[0, 1], flip=True)
@@ -432,7 +432,7 @@ def stand_():
         g.box((0, -.240, z), (1.74, .048, .012), "steel", (.8, .8, .85), bevel=.004)
     for sx in (-1, 1):
         g.box((sx * .862, -.235, zb - .20), (.018, .085, .40), "dark", (.9, .92, 1.05), bevel=.005)
-        beam(g, (sx * .862, -.10, zb + .01), (sx * .862, -.23, zb - .10), .018, .05, "dark", (.9, .92, 1.05), .004)
+        beam(g, (sx * .862, -.10, zb + .01), (sx * .862, -.23, zb - .10), .023, .05, "dark", (.9, .92, 1.05), .004)
         g.box((sx * .84, -.94, zb - .30), (.07, 1.40, .07), "oak", (.70, .62, .58), bevel=.008, skip="y- y+")
     # what it stands on: oak posts far down into the snow, boarded all round, so that uneven ground never shows a gap
     dark = (.70, .62, .58)

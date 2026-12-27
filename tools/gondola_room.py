@@ -199,16 +199,16 @@ def build():
     g = Geo()
     # ==== walls: one skin from the floor to the ceiling ============================================================
     g.sweep(O, [(-.030, 0), (-.030, .070), (-.026, .078), (-.016, .084), (-.012, .098), (0, .10)], "oak", 27, 34 + 26, (.55, .46, .42), True)
-    g.sweep(O, [(-.0305, .012), (-.0305, .060)], "brass", 27, 60, (.80, .78, .76), True)
+    g.sweep(O, [(-.032, .012), (-.032, .060)], "brass", 27, 60, (.80, .78, .76), True)
     bays = [(k + f, k + f + .5) for k in (0, 1, 2, 16, 17, 18) for f in (0, .5)] + [(3, 6), (6, 9), (10, 13), (13, 16), (19, 22), (22, 25), (28, 31), (31, 34)] + [(9, 9 + 1 / 3), (9 + 1 / 3, 9 + 2 / 3), (9 + 2 / 3, 10)]
     for a, b in bays:
         at, w, cuts = inward(a, b)
         g.panel(at, 0, w, .098, .722, cuts, "oak", [(0, 0), (.044, 0), (.049, -.008), (.055, -.011), (.063, -.011), (.105, -.0005), (.110, -.0005)], OAK, upright=True)
     for a, b in ((25, 26), (27, 28)):
         at, w, _ = inward(a, b)
-        g.quads([[at(0, .098, 0), at(w, .098, 0)], [at(0, HEAD, 0), at(w, HEAD, 0)]], "oak", OAK, flip=True)
+        g.quads([[at(0, .098, 0), at(w, .098, 0)], [at(0, .790, 0), at(w, .790, 0)]], "oak", OAK, flip=True)
     g.sweep(O, [(0, .712), (-.010, .716), (-.014, .728), (-.030, .742), (-.050, .752), (-.058, .762), (-.060, .775), (-.057, .788), (-.048, .797), (0, .801)], "oak", 27, 60, WALNUT, True)
-    g.sweep(O, [(-.0605, .770), (-.0605, .780)], "gold", 27, 60, inside=True)
+    g.sweep(O, [(-.062, .770), (-.062, .780)], "gold", 27, 60, inside=True)
     m, rad = OPEN
     for a, b in WINDOWS:
         at, w, cuts = inward(a, b)
@@ -223,8 +223,8 @@ def build():
     # header: red lacquer between gilded beads
     g.sweep(O, [(0, HEAD - .006), (-.012, HEAD - .004), (-.017, HEAD + .003), (-.014, HEAD + .011)], "brass", 0, 34, inside=True)
     g.sweep(O, [(-.014, HEAD + .010), (-.014, HEAD + .072)], "red", 0, 34, inside=True)
-    g.sweep(O, [(-.0148, HEAD + .020), (-.0148, HEAD + .024)], "gold", 0, 34, inside=True)
-    g.sweep(O, [(-.0148, HEAD + .060), (-.0148, HEAD + .064)], "gold", 0, 34, inside=True)
+    g.sweep(O, [(-.0163, HEAD + .020), (-.0163, HEAD + .024)], "gold", 0, 34, inside=True)
+    g.sweep(O, [(-.0163, HEAD + .060), (-.0163, HEAD + .064)], "gold", 0, 34, inside=True)
     g.sweep(O, [(-.014, HEAD + .071), (-.026, HEAD + .076), (-.032, HEAD + .086), (-.028, HEAD + .096), (-.016, HEAD + .100)], "brass", 0, 34, inside=True)
     cove = [(-.012 - .44 * (1 - math.cos(a)), HEAD + .10 + (TOP - HEAD - .10) * math.sin(a)) for a in np.linspace(0, math.pi / 2, 8)]
     g.sweep(O, cove, "cream", 0, 34, (1.02, 1.0, .98), True)

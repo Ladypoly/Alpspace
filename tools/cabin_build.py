@@ -357,6 +357,7 @@ for o in (O_CAB, O_REST, O_FROST, O_OUT, O_FOG, O_SNOW, *GONDOLA):
     p = np.array([v.co for v in o.data.vertices])
     said(o.name, "triangles", tris(o), "vertices", len(p), "from", p.min(0).round(2), "to", p.max(0).round(2))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "output", "gondola", "gondola.blend"))
-export_fbx([O_CAB, O_REST, O_FROST, O_OUT, O_FOG, O_SNOW], os.path.join(OUT, "Cabin.fbx"))
+if "outside" not in sys.argv:  # "outside": only the gondola's own file; the room's keeps the light baked for it
+    export_fbx([O_CAB, O_REST, O_FROST, O_OUT, O_FOG, O_SNOW], os.path.join(OUT, "Cabin.fbx"))
 export_fbx(list(GONDOLA), os.path.join(OUT, "Gondola.fbx"))
 print("lamps", LAMPS)
