@@ -25,6 +25,10 @@ test("too early, beside it, over it: no hit; just past it: a close call, once", 
     assert.deepEqual(ride([still({})], { y: 5 }).map(m => m.kind), ["close"], "jumped it");
     assert.deepEqual(ride([still({})], { y: 30 }), []);
 });
+test("many lumps passing at once are one close call, a later one counts again", () => {
+    const beside = [500, 510, 520, 530, 540, 620].map(z => still({ from: 0, every: 9, p: [[5, 0, z], [5, 0, z]] })), got = ride(beside, {});
+    assert.deepEqual(got.map(m => m.kind), ["close", "close"]); assert.ok(got[1].t - got[0].t > 2);
+});
 test("fast ones don't slip through between two reports", () => { for (let z = 440; z < 445; z += .4) assert.equal(ride([still({ r: 2, from: 0, p: [[0, 0, 500], [0, 0, 500], [0, 0, 500], [0, 0, 500]] })], { speed: 45, z0: z, seconds: 2.5 }).filter(m => m.kind === "hit").length, 1); });
 test("never twice within three seconds, and no close call right after a hit", () => {
     const row = [500, 520, 540, 560, 600, 640].map(z => still({ from: 0, every: 9, p: [[0, 0, z], [0, 0, z]] })), got = ride(row, {}).filter(m => m.kind === "hit").map(m => m.t);

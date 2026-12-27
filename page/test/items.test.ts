@@ -63,7 +63,7 @@ for (const [id, dir] of Object.entries({ village: "Village", ember: "Ember", cit
     const mid = (z: number) => { const i = Math.max(1, c.line.findIndex((q: number[]) => q[2] >= z)), [a, b] = [c.line[i - 1], c.line[i]]; return a[0] + (b[0] - a[0]) * (z - a[2]) / (b[2] - a[2]); };
     const zs = p.rows.map(r => r[1][2]); zs.slice(1).forEach((z, i) => assert.ok(z - zs[i] > 85, `rows ${zs[i]} and ${z}`));
     for (const [x, , z] of [...p.rows.flat(), ...p.men]) {
-        assert.ok(z > c.start + 80 && z < c.finish - 90, `z ${z}`); assert.ok(Math.abs(x - mid(z)) < 14, `x ${x} at ${z}, line ${mid(z)}`);
+        assert.ok(z > c.start + 80 && z < c.finish - 90, `z ${z}`); const half = c.halfWidth[c.line.findIndex((q: number[]) => q[2] >= z)]; assert.ok(Math.abs(x - mid(z)) < half - 1, `x ${x} at ${z}, line ${mid(z)}, half ${half}`);
         for (const l of c.lips) assert.ok(z < l.position[2] - 12 || z > l.position[2] + 50, `lip at ${l.position[2]}, item at ${z}`); for (const k of c.cracks ?? []) assert.ok(z < k[0][0] - 25 || z > k.at(-1)[0] + 40, `crack at ${k[0][0]}, item at ${z}`);
     }
 });

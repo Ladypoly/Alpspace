@@ -12,6 +12,7 @@ export type Met = { kind: "hit"; hit: Hit; x: number; z: number; speed: number }
 export const SLOWED = .65, SUNK = .5, CRAWL = 14; // how much of the speed a hit takes for about a second (the graph gives most of it back); one that buries, as the deep snow after it brakes as well; below CRAWL m/s it takes little
 export const GRACE = 3, SLACK = 3.5, HARDEST = 9, DEEP = 1.6; // seconds between two hits; metres that make a close call; m/s, below what the graph calls a crash; the graph's word for snow that brakes and still sprays
 const STILL = 4, START = 80, END = 100, LATE = .05, SPAN = .13, STEPS = 3; // a report is a little old when it comes, and the next one a tenth of a second away: judged along the way between
+const AGAIN = 2; // seconds between two close calls: an avalanche passes in many lumps and is one
 const HEAD = 2, KINDER = 1.5; // metres a rider reaches up; seconds after being carried back
 
 export function place(h: Hit, t: number): P | null {
@@ -34,7 +35,7 @@ export function inward(push: { x: number; z: number }, at: P, beside: (at: P) =>
 }
 
 export function makeHazards(range: { start: number; finish: number }) {
-    let last: { at: P; t: number } | null = null, struck = -Infinity, calm = -Infinity; const near = new Map<string, number>();
+    let last: { at: P; t: number } | null = null, struck = -Infinity, calm = -Infinity, told = -Infinity; const near = new Map<string, number>();
     return {
         // at: where the rider was reported, now: seconds
         judge(loose: readonly Loose[], at: P, now: number, rider: { speed: number; carried: boolean }): Met | null {
@@ -54,9 +55,9 @@ export function makeHazards(range: { start: number; finish: number }) {
                     seen.add(key); if (!near.has(key)) near.set(key, now);
                 }
             }
-            for (const key of near.keys()) if (!seen.has(key)) { near.delete(key); if (now - struck > GRACE && !met) met = { kind: "close" }; } // it is past, and did nothing
+            for (const key of near.keys()) if (!seen.has(key)) { near.delete(key); if (now - struck > GRACE && now - told > AGAIN) { told = now; met = { kind: "close" }; } } // it is past, and did nothing
             return met;
         },
-        fresh() { last = null; near.clear(); struck = -Infinity; calm = -Infinity; },
+        fresh() { last = null; near.clear(); struck = calm = told = -Infinity; },
     };
 }

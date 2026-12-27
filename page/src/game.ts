@@ -157,7 +157,7 @@ export function makeGame(w: Wiring) {
     let offCar = () => {};
     const homeward = (leave?: () => Promise<void>, step?: P & { yaw: number }) => { awayUntil = 0; return w.travel.home(w.turn(), leave, step); };
     // from here on the board: in the cabin, or at the hut's door
-    async function mount(how: typeof BLINK) { const on = await seat(how); w.travel.out(); if (!on) await ashore(); else if (mode === 2) heats.leave(); busy = false; }
+    async function mount(how: typeof BLINK) { const on = await seat(how); w.travel.out(); if (!on) await ashore(); else if (mode === 2) heats.leave(); busy = false; if (on) await jumpedOff(); }
     function pickSlope(i: number, quiet = false) {
         const to = w.slopes[i]; if (!to || phase !== "hut" || ((busy || aboard) && !quiet)) return;
         if (to !== slope) { slope = to; course = to.course; if (!to.free) { table = progress.slope = i; save(); } coach = teach(); run = new Run(course); w.picked?.(i); }
@@ -286,8 +286,10 @@ export function makeGame(w: Wiring) {
         const rode = w.travel.inside(); if (rode) await w.travel.alight(DOCK_STOP, w.turn());
         const on = await seat(rode ? BLINK : CARRY, async () => { if (phase !== "boarding") await off(); });
         w.travel.out(); if (!on) await ashore();
-        switching = false; busy = false;
+        switching = false; busy = false; if (on) await jumpedOff();
     }
+    // whoever got off while they were still being put on the board: nobody heard it then, and the clock would run on without them
+    async function jumpedOff() { if (slot >= 0 && mounts.riding() !== slot) await left(); }
     // off the board for any reason but a restart: back to the hut's terrace, points kept
     async function left() {
         if (switching || phase === "hut" || phase === "boarding") return;
