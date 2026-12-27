@@ -1,6 +1,7 @@
 """The controls on the hut's map table: a hewn board that follows the round rim and grows out of it, with a red arrow at each end and a
 dark plate between them for the mountain's name (tools/table_map.py paints it). Made with the hut's own pieces and sheets.
 blender -b --factory-startup --python-exit-code 1 --python tools/hub_table.py      writes Assets/Alpspace/Hub/HutTable.fbx, output/hub/table_keys.png"""
+import json
 import math
 import os
 import sys
@@ -21,7 +22,7 @@ LEAN, ROUND = math.radians(45), 1.335  # the board leans back this far; the circ
 EDGE, HIGH = 1.236, .8455  # where its upper edge meets the rim: distance from the table's middle, height
 MID = (0, L.TABLE[1] - 1.315, .766)
 parts = []
-OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(L.ROOT, "Assets/Alpspace/Hub/HutTable.fbx")
+OUT = sys.argv[sys.argv.index("--") + 1] if sys.argv[-1] != "--" else os.path.join(L.ROOT, "Assets/Alpspace/Hub/HutTable.fbx")
 
 
 def metal(p, seed, tint=1.0, reg="brass", a=.95, k=1.0, ang=40):
@@ -131,6 +132,47 @@ for a in (-.27, .27):  # brackets under it, out from the table's body
     d = V(math.sin(a), -math.cos(a), 0)
     c = V(L.TABLE[0], L.TABLE[1], 0)
     parts.append(hewn([c + d * 1.375 + V(0, 0, .672), c + d * 1.09 + V(0, 0, .640)], .080, .075, "beam_a", 9 + int(a * 10), wane=(.004, .012), wob=.002, caps=(True, False)))
+
+# to the right of it a plaque for a switch (tools/hub_fort.py keeps its place in snowfight.json): flat face to write on, on a board that follows the rim
+AT, PW, PH = .88, .75, .32
+first = len(parts)
+back = sliced(hewn([V(-.43, .027, 0), V(.43, .027, 0)], .054, .235, "beam_b", 8, wane=(.006, .018), wob=.003, seg=.3, tint=.90))
+
+
+def round_on(q):
+    e = 1 - max(0.0, min(1.0, (abs(q.x) - .33) / .10))
+    e = .10 + .90 * e * e * (3 - 2 * e)
+    down, out, a = (.1125 - q.z) * e, -q.y * e, q.x / ROUND + AT
+    r = EDGE + out * math.cos(LEAN) + down * math.sin(LEAN)
+    return V(L.TABLE[0] + r * math.sin(a), L.TABLE[1] - r * math.cos(a), HIGH + out * math.sin(LEAN) - down * math.cos(LEAN))
+
+
+back.v = [round_on(p) for p in back.v]
+flat = [hewn([V(-PW / 2 - .045, .030, 0), V(PW / 2 + .045, .030, 0)], .075, PH + .085, "beam_b", 11, wane=(.006, .014), wob=.002, seg=.3, tint=.96)]
+outer, inner = box(PW + .034, PH + .034, .024), box(PW, PH, .014)
+flat += [metal(q, 9, (1.15, .92, .66), k=.6) for q in solid2d([outer, inner[::-1]], -.021, -.006, .004)]
+flat += [paint(q, NIGHT, 10, .55) for q in solid2d([box(PW + .006, PH + .006, .015)], -.012, -.006, 0)]
+for x in (-1, 1):
+    for z in (-1, 1):
+        flat.append(metal(lathe([(.0065, 0), (.006, .003), (0, .0045)], 8).rot("X", 90).mv(x * (PW / 2 - .012 + .021), -.020, z * (PH / 2 - .012 + .021)), 8, .8))
+d = V(math.sin(AT), -math.cos(AT), 0)
+low = V(0, 0, 1) * -math.cos(LEAN) + d * math.sin(LEAN)  # down along the face
+face = d * math.cos(LEAN) + V(0, 0, 1) * math.sin(LEAN)  # out of it
+mid = V(L.TABLE[0], L.TABLE[1], HIGH) + d * EDGE + low * (PH / 2 + .052) + face * .030
+turn = Matrix((V(0, 0, 1).cross(d) * 1.0, -face, -low)).transposed().to_4x4()
+for q in flat:
+    q.x(Matrix.Translation(mid) @ turn)
+parts += [back] + flat
+c = V(L.TABLE[0], L.TABLE[1], 0)
+for a in (AT - .20, AT + .20):
+    d_ = V(math.sin(a), -math.cos(a), 0)
+    parts.append(hewn([c + d_ * 1.40 + V(0, 0, .628), c + d_ * 1.09 + V(0, 0, .640)], .070, .065, "beam_a", 9 + int(a * 10), wane=(.004, .012), wob=.002, caps=(True, False)))
+text = mid + face * (.012 + .010)
+j = os.path.join(L.ROOT, "Assets/Alpspace/Hub/snowfight.json")
+if os.path.exists(j) and sys.argv[-1] == "--":
+    note = json.load(open(j))
+    note["switch"] = dict(at=[round(text.x, 3), round(text.z, 3), round(text.y, 3)], yaw=round(-math.degrees(AT), 1), pitch=round(math.degrees(LEAN), 1), w=PW, h=PH)
+    json.dump(note, open(j, "w"), indent=1)
 
 obs, mats = [], {}
 for sheet in sorted({p.sheet for p in parts}):

@@ -1,0 +1,62 @@
+{
+ "note": "hut coordinates in Unity axes. seat: at = top of the cushion, yaw = the way one looks, off = where one stands afterwards. dog: at = middle of its floor print, box of the given size [w, h, d] above it, turned by yaw; head, tail = where they lie; neck, skull = where the shader bends it once stroked (_AlpDog); look = yaw its nose points to",
+ "seat": {
+  "name": "armchair",
+  "at": [
+   -6.602,
+   0.49,
+   -5.441
+  ],
+  "yaw": 102,
+  "off": [
+   0.75,
+   -0.15
+  ]
+ },
+ "kettle": {
+  "at": [
+   -3.409,
+   0.515,
+   -9.722
+  ],
+  "spout": [
+   -3.577,
+   0.659,
+   -9.802
+  ]
+ },
+ "dog": {
+  "at": [
+   -1.965,
+   0.052,
+   -10.688
+  ],
+  "yaw": -40,
+  "size": [
+   1.28,
+   0.333,
+   0.704
+  ],
+  "head": [
+   -1.668,
+   0.202,
+   -10.321
+  ],
+  "tail": [
+   -2.144,
+   0.096,
+   -11.158
+  ],
+  "neck": [
+   -1.88,
+   0.23,
+   -10.449
+  ],
+  "skull": [
+   -1.732,
+   0.23,
+   -10.358
+  ],
+  "look": 50.0
+ }
+}

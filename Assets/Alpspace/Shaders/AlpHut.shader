@@ -17,6 +17,9 @@ Properties {
     _BoxMax ("Room box max (world)", Vector) = (9,5.6,-1.5,0)
     [Toggle(_SKY)] _Sky ("Mirrors the sky instead (outdoors)", Float) = 0
     [Toggle(_SWAY)] _Sway ("Moves in the wind by vertex alpha", Float) = 0
+    [Toggle(_BREATH)] _Breath ("Asleep: vertex alpha above .5 rises with the breath, below .5 twitches now and then; head (red), tail (green) and lids (blue) move for four seconds after the global time _AlpDog", Float) = 0
+    _Head ("Foot of the neck (world), w: the way it looks, radians", Vector) = (0,0,0,0)
+    _Skull ("Back of the skull (world)", Vector) = (0,0,0,0)
     [Toggle(_CLOTH)] _Cloth ("Soft rim of cloth and fur", Float) = 0
     [Toggle(_ALPHATEST_ON)] _Clip ("Cut out by alpha (fur)", Float) = 0
     _Cutoff ("Cut-out edge", Range(0,1)) = 0.4
@@ -36,6 +39,7 @@ SubShader {
         #pragma multi_compile _ LIGHTMAP_ON
         #pragma shader_feature_local _SHINE
         #pragma shader_feature_local_vertex _SWAY
+        #pragma shader_feature_local_vertex _BREATH
         #pragma shader_feature_local_fragment _SKY
         #pragma shader_feature_local_fragment _CLOTH
         #pragma shader_feature_local_fragment _ALPHATEST_ON
@@ -44,18 +48,44 @@ SubShader {
         #include "AlpShine.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); TEXTURE2D(_Detail); SAMPLER(sampler_Detail); TEXTURECUBE(_Cube); SAMPLER(sampler_Cube);
         CBUFFER_START(UnityPerMaterial)
-        half4 _DetailMask, _Cube_HDR; float4 _CubePos, _BoxMin, _BoxMax; float _DetailTile; half _DetailAmount, _MetalDetail, _Cutoff, _GlowAll, _GlowStrength;
+        half4 _DetailMask, _Cube_HDR; float4 _CubePos, _BoxMin, _BoxMax, _Head, _Skull; float _DetailTile; half _DetailAmount, _MetalDetail, _Cutoff, _GlowAll, _GlowStrength;
         CBUFFER_END
+        float _AlpDog; // _Time.y at which the dog was last stroked, 0: never
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 col : TEXCOORD1; half4 fog : TEXCOORD2; float3 ws : TEXCOORD3; half3 n : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
+        // turns v up by `nod` and to the side by `turn`, both radians, as seen from a body that looks ahead
+        float3 Nod(float3 v, float3 ahead, float3 side, float nod, float turn) {
+            float2 c, s; sincos(float2(nod, turn), s, c); float x = dot(v, ahead), y = dot(v, side), x1 = x * c.x - v.y * s.x;
+            return ahead * (x1 * c.y - y * s.y) + side * (x1 * s.y + y * c.y) + float3(0, x * s.x + v.y * c.x, 0);
+        }
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            o.ws = TransformObjectToWorld(i.vertex.xyz);
+            o.ws = TransformObjectToWorld(i.vertex.xyz); o.n = TransformObjectToWorldNormal(i.normal); o.uv = float4(i.uv, AlpLightUV(i.light)); o.col = i.color;
             #if defined(_SWAY)
             float t = _Time.y * 2.6 - o.ws.x * 2.2;
             o.ws += float3(.08, .04, .42) * ((sin(t) + .4 * sin(t * 2.1 + o.ws.y * 1.7)) * i.color.a * (.35 + _AlpWind)); // both sides of a cloth move alike
             #endif
-            o.pos = TransformWorldToHClip(o.ws); o.n = TransformObjectToWorldNormal(i.normal);
-            o.uv = float4(i.uv, AlpLightUV(i.light)); o.col = i.color; o.fog = AlpFog(o.ws);
+            #if defined(_BREATH)
+            float b = frac(_Time.y * .19), tw = frac(_Time.y * .071); // in for two seconds, out for two, a rest; the ear every fourteen
+            b = smoothstep(0, .38, b) * (1 - smoothstep(.42, .86, b)); tw = saturate(1 - abs(tw - .5) * 22) * sin(_Time.y * 34);
+            o.ws += TransformObjectToWorldNormal(i.normal) * (saturate(i.color.a * 2 - 1) * b * .017 + saturate(1 - i.color.a * 2) * tw * .008);
+            // Stroked: neck and head come up off the paws and turn to whoever looks, the eyes open, the tail beats the hide 4.3 times a second.
+            // Colour here is no tint: r neck (0 to .5) and head (.5 to 1), g tail, b eyelids (next picture of the strip at the top of the coat).
+            float a = _Time.y - _AlpDog, on = (_AlpDog > 0 && a > 0 && a < 4) ? 1 : 0; float up = on * smoothstep(0, .4, a) * (1 - smoothstep(3.1, 3.9, a));
+            float wag = on * step(.95, a) * (1 - smoothstep(3.2, 3.4, a)) * (1 - .26 * (a - .95)) * abs(sin((a - .95) * 13.509));
+            float3 ahead = float3(sin(_Head.w), 0, cos(_Head.w)), side = float3(ahead.z, 0, -ahead.x);
+            #if defined(USING_STEREO_MATRICES)
+            float3 eye = .5 * (unity_StereoWorldSpaceCameraPos[0] + unity_StereoWorldSpaceCameraPos[1]); // the same for both eyes
+            #else
+            float3 eye = _WorldSpaceCameraPos;
+            #endif
+            float3 to = eye - _Skull.xyz; float turn = up * (.70 * dot(to, side) / max(.3, length(to.xz)) + .03 * sin(a * 3)), wn = saturate(i.color.r * 2), wh = saturate(i.color.r * 2 - 1);
+            o.n = Nod(o.n, ahead, side, -.50 * up * wh, .6 * turn * wh); o.n = Nod(o.n, ahead, side, .92 * up * wn, .4 * turn * wn);
+            o.ws.y -= up * .45 * wn * wn * (1 - wh) * max(0, o.ws.y - _Skull.y); // the nape stretches, else it stands behind the head as a hump
+            o.ws = _Skull.xyz + Nod(o.ws - _Skull.xyz, ahead, side, -.50 * up * wh, .6 * turn * wh); o.ws = _Head.xyz + Nod(o.ws - _Head.xyz, ahead, side, .92 * up * wn, .4 * turn * wn);
+            o.ws.y += wag * .13 * pow(i.color.g, 1.5);
+            o.uv.x += step(.5, i.color.b) * .1875 * (step(.33, up) + step(.66, up)) * (1 - step(1.90, a) * step(a, 2.04)); o.col = .5;
+            #endif
+            o.pos = TransformWorldToHClip(o.ws); o.fog = AlpFog(o.ws);
             return o;
         }
         // x below .5 stays, above it a soft shoulder: sun patches keep their colour instead of burning out
@@ -107,10 +137,15 @@ SubShader {
         HLSLPROGRAM
         #pragma vertex metaVert
         #pragma fragment metaFrag
+        #pragma shader_feature_local _BREATH
+        #if defined(_BREATH)
+        #define ALP_META_COLOR(t, c) t.rgb
+        #else
         #define ALP_META_COLOR(t, c) t.rgb * c.rgb * 2
+        #endif
         #include "AlpMeta.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        half4 _DetailMask, _Cube_HDR; float4 _CubePos, _BoxMin, _BoxMax; float _DetailTile; half _DetailAmount, _MetalDetail, _Cutoff, _GlowAll, _GlowStrength;
+        half4 _DetailMask, _Cube_HDR; float4 _CubePos, _BoxMin, _BoxMax, _Head, _Skull; float _DetailTile; half _DetailAmount, _MetalDetail, _Cutoff, _GlowAll, _GlowStrength;
         CBUFFER_END
         ENDHLSL
     }
