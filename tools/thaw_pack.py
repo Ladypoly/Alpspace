@@ -180,7 +180,7 @@ marks = [i for i in range(26, len(line) - 14, 30)]
 lips = [dict(position=[float((a + b) / 2), round(sample(h, (a + b) / 2, z), 2), float(z)], side=1) for a, b, z, *_ in ft.LIPS]
 lips += [dict(position=[float(x), round(sample(h, x, z), 2), float(z)], side=1) for x, z, *_ in ft.DROPS]
 sides = [[float(z), round(float(ft.centre(np.array([z]))[0]), 1), 760.0] for z in range(-120, 5100, 60)]
-course = dict(id="first_thaw", name="First Thaw", hub=[0, 560, -1250], at=[0, 0, 0], start=ft.START, finish=ft.FINISH, line=ways["middle"], ways=ways, ice=[], halfWidth=[round(float(q), 1) for q in ft.width(np.array(line)[:, 2])], cracks=[],
+course = dict(id="first_thaw", name="First Thaw", hub=[0, 2560, -1250], at=[0, 0, 0], start=ft.START, finish=ft.FINISH, line=ways["middle"], ways=ways, ice=[], halfWidth=[round(float(q), 1) for q in ft.width(np.array(line)[:, 2])], cracks=[],
               gates=[], checkpoints=[dict(position=place(i, .6), yaw=yaw(i)) for i in marks], bells=[], towers=[], houses=[], arches=[], rails=[], decks=[], lips=sorted(lips, key=lambda q: q["position"][2]),
               sections=[dict(name=n, start=a, end=b) for n, a, b in (("Summit", 22, 700), ("Hanging Glacier", 700, 1130), ("The Towers", 1130, 1640), ("Sun Bowl", 1640, 2500), ("Larch Woods", 2500, 3300), ("Snowmelt", 3300, 4080), ("Lake", 4080, 4256))],
               open=dict(wide=780, low=170, sides=sides), lake=LAKE)

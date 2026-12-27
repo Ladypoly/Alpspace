@@ -55,7 +55,7 @@ public static partial class RideBuild {
         foreach (var q in AlpSlope.All) {
             float best = 1e9f; Vector3 at = default; bool any = false;
             for (float z = RideGraph.Park - 9; z >= RideGraph.Park - 13; z -= 1) for (int k = 0; k < 9; k++) { float x = (k + 1) / 2 * (k % 2 == 0 ? 1.5f : -1.5f); var o = q.At + new Vector3(x, 0, z); float lo = 1e9f, hi = -1e9f; bool ok = true;
-                foreach (var dx in new[] { -1.8f, 0, 1.8f }) foreach (var dz in new[] { -2.4f, 0, 2.4f, 4.4f }) { float y; try { y = Snow(o.x + dx, o.z + dz, q.At.y + 900) - q.At.y; } catch { ok = false; break; } lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); }
+                foreach (var dx in new[] { -1.8f, 0, 1.8f }) foreach (var dz in new[] { -2.4f, 0, 2.4f, 4.4f }) { float y; try { y = Snow(o.x + dx, o.z + dz, q.At.y + 2900) - q.At.y; } catch { ok = false; break; } lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); }
                 if (!ok) continue; int hits = Physics.OverlapBox(AlpBuild.Hub + q.At + new Vector3(x, hi + 1.9f, z + .9f), new Vector3(2, 1.6f, 3.4f)).Count(c => !c.isTrigger); float bad = (hi - lo) * 4 + Mathf.Abs(x) * .3f + Mathf.Abs(z - RideGraph.Park + 9) * .3f + hits * 30; if (bad < best) { best = bad; any = true; at = new Vector3(x, hi + .12f, z); } }
             log += $"{q.Key}: {(any ? at.ToString("F1") + " cost " + best.ToString("F1") : "NOWHERE")}\n"; if (any) all.Add(string.Format(CultureInfo.InvariantCulture, "\"{0}\":[{1:0.##},{2:0.##},{3:0.##}]", q.Id == "village" ? "village" : q.Key, at.x, at.y, at.z));
         }

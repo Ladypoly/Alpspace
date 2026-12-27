@@ -15,7 +15,14 @@ def roof_y(x): return WALL_H + (IX - abs(x)) * math.tan(PITCH)      # underside 
 EAVE_X, ROOF_Z0, ROOF_Z1 = 9.2, -14.6, 0.9
 DX, DZ0, DZ1 = 10.0, -1.2, 11.0          # terrace deck half width, back, front
 FIRE = (-4.1, -9.1)      # room made smaller by hub_snug.py: it moves the models, the numbers here are where they stand since
-TABLE = (0.0, -7.2); TABLE_R, TABLE_H = 1.25, 0.82
+TABLE = (0.0, -7.2); TABLE_R, TABLE_H = 1.25, 0.82      # the round table under the chandelier, where one sits together
+MAP, MAP_YAW = (4.5, 6.4), 40      # the table with the mountains: out on the terrace, on the way from the door to the gondola. Turn clockwise from above; who chooses stands on its hut side and looks over it at the gondola
+STOOLS = [(round(1.62 * math.cos(math.radians(54 + 72 * k)), 3), round(1.62 * math.sin(math.radians(54 + 72 * k)), 3)) for k in range(5)]      # stumps round TABLE, from its middle
+def at_map(x, z):
+    """From the map table's own axes (z away from who stands at its controls) -> hut-local (x, z)."""
+    q = FL.turn(x, z, MAP_YAW); return MAP[0] + q[0], MAP[1] + q[1]
+ROOF_POST = 1.72      # the four posts of the little roof over it, out from its middle along both axes
+# the three gates are gone since the mode is set at the table; hub_flow.py still knows where they stood (hub_tableout.py takes them out)
 GATES = {'gateRace': -6.0, 'gateTricks': 0.0, 'gateFreeride': 6.0}; GATE_Z = 8.6      # as hub_yard.py models them, like PODIUM below; where they stand now: hub_flow.py
 BOWL = (-6.9, 3.0); CABLE = (12.1, 2.6); DOCK, DOCK_Y = (13.6, 13.4), .12      # CABLE: where hub_yard.py models the station; DOCK: where it stands since the hut lies on its cliff (hub_bowl.py moves it), middle of the walk-in gondola, its door to -x
 CAP = (0.0, -2.0, 24.0)
@@ -80,9 +87,9 @@ def solids():
     s += [box(7.49, -4.45, .42, 5.1, 0, 2.3, 0, 'rack'), box(0, -12.95, 2.0, .35, .95, 2.3, 0, 'trophies')]
     s += [box(-5.5, -4.2, .8, .8, 0, .95, 0, 'barrel_table')]
     t = -math.degrees(math.atan2(SHOW_R[1], SHOW_R[0])); s += [box(show(r, 0)[0], show(r, 0)[2], .13, .13, 0, 2.62, t, 'show_post') for r in (-SHOW_POST, SHOW_POST)] + [box(*SHOW, .55, .55, 0, .16, a, 'show_drum') for a in (0, 45)]
-    for k, x in GATES.items():
-        o = {'gateRace': 1.85, 'gateTricks': 1.85, 'gateFreeride': 2.0}[k]
-        s += [box(*FL.at(k, sg * o), .6, .7, 0, 3.0, FL.MOVES[k][2], k + '_leg') for sg in (-1, 1)]
+    s += [box(TABLE[0] + x, TABLE[1] + z, .30, .30, 0, .44, a, 'round_stool') for x, z in STOOLS for a in (0, 45)]
+    s += [box(*MAP, 2.4, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (0, 90)] + [box(*MAP, 2.3, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (45, 135)]
+    s += [box(*at_map(a * ROOF_POST, b * ROOF_POST), .24, .24, 0, 2.9, MAP_YAW, 'map_post') for a in (-1, 1) for b in (-1, 1)]
     # terrace rails, open at the gondola and along the whole front
     import hub_terrace      # its rail, seats and lookout, and the old left rail with the way out to it
     s += hub_terrace.solids() + [box(9.9, .2, .16, 2.6, 0, 1.05, 0, 'rail'), box(9.9, 7.3, .16, 7.2, 0, 1.05, 0, 'rail')]
@@ -139,7 +146,8 @@ def layout():
         'version': 1,
         'spawn': dict(position=V(0, 0, -11.2), forward=FW, clearRadius=1.5),
         'door': dict(position=V(0, 0, -1.4), forward=FW, width=DOOR_W, height=DOOR_H),
-        'mapTable': dict(position=V(TABLE[0], TABLE_H, TABLE[1]), forward=BK, topHeight=TABLE_H, radius=TABLE_R),
+        'mapTable': dict(position=V(MAP[0], TABLE_H, MAP[1]), yaw=MAP_YAW, forward=V(*(lambda q: (q[0], 0, q[1]))(FL.turn(0, -1, MAP_YAW))), topHeight=TABLE_H, radius=TABLE_R, post=ROOF_POST),
+        'roundTable': dict(stools=[V(TABLE[0] + x, .465, TABLE[1] + z) for x, z in STOOLS], position=V(TABLE[0], TABLE_H, TABLE[1]), topHeight=TABLE_H, radius=TABLE_R),
         'specialsBoard': dict(position=V(-2.63, 1.85, -13.02), forward=FW, width=3.0, height=1.7),
         'leaderboard': dict(position=V(2.33, 1.85, -13.02), forward=FW, width=2.4, height=1.7),
         'trophyShelf': dict(position=V(0, 1.12, -12.96), forward=FW, width=1.9, height=1.3, depth=.32),
@@ -157,7 +165,6 @@ def layout():
         'summitFrontEdge': [V(x, snow_y(x, 22), 22) for x in range(-22, 23, 2)],
         'podium': [dict(place=p, position=V(x, y, z), forward=facing(-1, 0, 'podium')) for p, x, y, z in podium_spots()],
         'solids': solids()}
-    for k, x in GATES.items(): L[k] = dict(position=V(FL.at(k)[0], 0, FL.at(k)[1]), yaw=FL.MOVES[k][2], forward=facing(0, -1, k), padSize=V(2.6, 2.4), clearWidth=2.7, clearHeight=2.6, mode=k[4:].lower())
     return L
 
 if __name__ == '__main__':

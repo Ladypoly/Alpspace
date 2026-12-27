@@ -1,7 +1,7 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering;
 // The Frozen Wave: what only this mountain needs in Unity. bash tools/wave.sh, then output/wave/WaveAll.cs: WaveBuild.Import, Place, Light, AlpLight.Bake, (wait), AlpLight.Finish, Shots, Cost, Weight.
 public static class WaveBuild {
-    const string D = "Assets/Alpspace/Wave/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Wave", L = D + "Light/"; static Vector3 At => new Vector3(0, 560, -1250) + AlpSlope.Now.At; const int N = 18;
+    const string D = "Assets/Alpspace/Wave/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Wave", L = D + "Light/"; static Vector3 At => new Vector3(0, 2560, -1250) + AlpSlope.Now.At; const int N = 18;
     static readonly System.Globalization.CultureInfo C = System.Globalization.CultureInfo.InvariantCulture;
     public static string Open() { AlpSlope.Use("frozen_wave"); var s = AlpStage.Shop(); ftLightmaps.RefreshFull(); return s.path + " roots " + string.Join(", ", s.GetRootGameObjects().Select(g => g.name)) + " maps " + LightmapSettings.lightmaps.Length; }
     static Mesh[] All(string kind) => AssetDatabase.LoadAllAssetsAtPath(P + kind + ".fbx").OfType<Mesh>().OrderBy(m => m.name).ToArray();

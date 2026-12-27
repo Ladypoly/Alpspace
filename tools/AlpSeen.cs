@@ -5,7 +5,7 @@ using System.Collections.Generic; using System.Linq; using UnityEngine; using Un
 public static class AlpSeen {
     const int N = 1024, Few = 100;
     public static string Run() {
-        var hub = new Vector3(0, 560, -1250); var all = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
+        var hub = new Vector3(0, 2560, -1250); var all = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
         var keep = all.Select(r => r.sharedMaterials).ToArray(); var holes = keep.Select(k => k.Any(m => m && (m.renderQueue >= 2450 || m.shader.name.Contains("Tree")))).ToArray(); var clear = keep.Select(k => k.Any(m => m && m.renderQueue > 2600)).ToArray();
         var px = new int[all.Length]; var made = new List<Material>(); var sh = Shader.Find("Universal Render Pipeline/Unlit"); bool fog = RenderSettings.fog; RenderSettings.fog = false; int views = 0;
         var go = new GameObject("tmpcam") { hideFlags = HideFlags.HideAndDontSave }; var rt = new RenderTexture(N, N, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var tex = new Texture2D(N, N, TextureFormat.RGB24, false);

@@ -46,6 +46,7 @@ import { TAG as SNOW, makeFight } from "./fight.ts";
 import type { Plan } from "./items.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
+import { readCall } from "./call.ts";
 import { readBeacon } from "./heat.ts";
 import { readShove } from "./run.ts";
 import { START, makeJukebox } from "./jukebox.ts";
@@ -151,8 +152,9 @@ async function boot() {
     const isMe = (e: { detail: unknown }) => { const who = (e.detail as { user?: { uid?: string } }).user; return Boolean(who?.uid && who.uid === me()?.uid); };
     for (const m of [0, 1, 2] as Mode[]) {
         if (!world.has(`Mode${m}`)) continue;
-        world.get(`Mode${m}`).On("click", () => game.gate(m)); world.get(`Pad${m}`).On("trigger-enter", e => { if (isMe(e)) game.gate(m); });
+        world.get(`Mode${m}`).On("click", () => game.pickMode(m));
     }
+    if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
     if (world.has("DockIn")) {
         world.get("DockIn").On("trigger-enter", e => { if (isMe(e)) game.boarded(); }); world.get("DockIn").On("trigger-exit", e => { if (isMe(e)) game.steppedOut(); });
         for (const n of ["DockGo", "DockBoard"]) world.get(n).On("click", () => void game.stepIn()); world.get("DockLeave").On("click", game.goNow);
@@ -183,6 +185,7 @@ async function boot() {
         if (!from || from.uid === me()?.uid) return;
         const m = readTagged(detail.data, "alp:heat"), beacon = m && readBeacon(m);
         if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
+        const c = readTagged(detail.data, "alp:call"), call = c && readCall(c); if (call) game.called(from.uid, nameOf(from.name), call);
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);

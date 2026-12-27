@@ -5,7 +5,7 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // tiny: meshes packed to 12-24 bytes a corner, one picture, one 512 px light picture, sounds and letters the ride has already.
 // Steps: tools/cabin_tex.py, tools/cabin_build.py, RideBuild.CabinPack, CabinBake, tools/cabin_light.py, CabinPlace.
 public static partial class RideBuild {
-    public static readonly Vector3 Cabin = new Vector3(0, 2500, 0); // further from everything than anyone sees
+    public static readonly Vector3 Cabin = new Vector3(0, 4500, 0); // further from everything than anyone sees
     const string C = "Assets/Alpspace/Cabin/", BakeScene = C + "Bake.unity"; const float Unit = 2.7f, Wide = 4.7f; // the outside reaches further than a corner's 16 bits at Unit: its shader stretches it by Wide / Unit, every object is still scaled by Unit
 
     // ---- meshes: Blender's model, packed ----

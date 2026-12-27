@@ -35,7 +35,7 @@ Material:
     m_Floats:
     - _Name: 0
     m_Colors:
-    - _LightDown: {r: 0.17, g: 0.13, b: 0.1, a: 0}
-    - _LightUp: {r: 0.5, g: 0.4, b: 0.32, a: 0}
+    - _LightDown: {r: 0.27, g: 0.27, b: 0.3, a: 0}
+    - _LightUp: {r: 0.8, g: 0.8, b: 0.86, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

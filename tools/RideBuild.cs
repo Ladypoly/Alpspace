@@ -5,7 +5,7 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // Run after tools/RideGraph.cs (this file is joined to it by tools/ride.sh, as script run takes one file).
 public static partial class RideBuild {
     const string R = "Assets/Alpspace/Ride/", Au = "Assets/Alpspace/Audio/", ScenePath = "Assets/Scenes/Alpspace.unity"; public const int Slots = 8;
-    static readonly Vector3 Hub = new Vector3(0, 560, -1250);
+    static readonly Vector3 Hub = new Vector3(0, 2560, -1250);
     static Dictionary<string, Mesh> mesh; static Material[] skins; static Material gear, plank, sign, bell, fx, clump, streaks, meter, meterS, track, twin, spray, ghost, veil; static JObject course; static JObject hubj;
 
     static void Set(Component c, params (string, object)[] fields) {
@@ -37,7 +37,7 @@ public static partial class RideBuild {
         var go = G(p, n, at).gameObject; var f = Letters(); var m = go.AddComponent<TMPro.TextMeshPro>(); var t = go.transform; t.localPosition = at; /* the text swaps the transform for its own */ m.font = f; m.fontSharedMaterial = n.StartsWith("AL_Hud") ? LetterMat("HUD", true) : LetterMat(n.StartsWith("AL_ModeInfo") || n.StartsWith("AL_Welcome") ? "Gate" : "Hut", false); m.raycastTarget = false; var b = Page<BSText>(t);
         Set(b, ("text", text), ("fontSize", size), ("color", (Vector4)c), ("rectTransformSizeDelta", box), ("horizontalAlignment", align), ("verticalAlignment", valign), ("enableWordWrapping", false)); return t;
     }
-    static float Snow(float x, float z, float from = 900) { return Physics.Raycast(new Vector3(x + Hub.x, from, z + Hub.z), Vector3.down, out var h, 2500, RideGraph.Ground, QueryTriggerInteraction.Ignore) ? h.point.y - Hub.y : throw new Exception($"no snow at {x},{z}"); }
+    static float Snow(float x, float z, float from = 2900) { return Physics.Raycast(new Vector3(x + Hub.x, from, z + Hub.z), Vector3.down, out var h, 2500, RideGraph.Ground, QueryTriggerInteraction.Ignore) ? h.point.y - Hub.y : throw new Exception($"no snow at {x},{z}"); }
     // the maps are drawn straight and wound afterwards (Bend.cs): where a place of the drawing really is, and which way it looks
     static Vector3 On(Bend b, Vector3 p) => b == null ? p : b.At(p);
     static float Way(Bend b, Vector3 p) => b == null ? 0 : b.Yaw(p);
@@ -198,7 +198,7 @@ public static partial class RideBuild {
         var waits = AlpSlope.All.Select(_ => new List<string>()).ToArray(); // where each board waits on each mountain: the page moves the homes
         float z0 = RideGraph.Park; for (int i = 0; i < Slots; i++) {
             var id = "Ride" + i; float x = (i - (Slots - 1) / 2f) * 2f; var at = new Vector3(x, Snow(x, z0) + RideGraph.Hip + .04f, z0);
-            var home = G(root, "AL_Home" + i, at); Id(home); for (int q = 0; q < waits.Length; q++) { var off = AlpSlope.All[q].At; waits[q].Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.###},{1:0.###},{2:0.###}]", x, Snow(x + off.x, z0 + off.z, 900 + off.y) - off.y + RideGraph.Hip + .04f, z0)); } var go = RideGraph.Frame("AL_" + id); go.transform.SetParent(root, false); go.transform.localPosition = at; Id(go.transform); var v = go.GetComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value);
+            var home = G(root, "AL_Home" + i, at); Id(home); for (int q = 0; q < waits.Length; q++) { var off = AlpSlope.All[q].At; waits[q].Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.###},{1:0.###},{2:0.###}]", x, Snow(x + off.x, z0 + off.z, 2900 + off.y) - off.y + RideGraph.Hip + .04f, z0)); } var go = RideGraph.Frame("AL_" + id); go.transform.SetParent(root, false); go.transform.localPosition = at; Id(go.transform); var v = go.GetComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value);
             var sync = go.AddComponent<BSSyncedObject>(); Set(sync, ("syncPosition", true), ("syncRotation", true), ("takeOwnershipOnCollision", false), ("takeOwnershipOnGrab", false), ("takeOwnershipOnProximity", false), ("takeFromHand", false), ("kinematicIfNotOwned", true)); v.Set("Sync", sync); Twin(go, i.ToString()); v.Set("Home", home);
             { // its groove and the powder behind it; the ride's graph lays them on the snow
                 var tr = G(go.transform, "Track", new Vector3(0, -.875f, 0)); tr.localEulerAngles = new Vector3(-90, 0, 0); var ln = G(root, "Line" + i, at + new Vector3(0, -150, 0)); ln.localEulerAngles = new Vector3(90, 0, 0); var tl = ln.gameObject.AddComponent<TrailRenderer>(); tl.time = 30; tl.widthMultiplier = .004f; tl.minVertexDistance = 1.2f; tl.alignment = LineAlignment.TransformZ; tl.sharedMaterial = track; tl.emitting = true; tl.textureMode = LineTextureMode.Stretch; tl.shadowCastingMode = ShadowCastingMode.Off; tl.receiveShadows = false; tl.lightProbeUsage = LightProbeUsage.Off; tl.reflectionProbeUsage = ReflectionProbeUsage.Off; tl.generateLightingData = true;
@@ -243,12 +243,29 @@ public static partial class RideBuild {
         First(root); AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s, ScenePath);
         return "ride built: " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<MeshRenderer>(false).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles shown";
     }
-    // Choosing a mountain: the arrows on the big table's rim. The board, the name on it and the mountains come with the hut's bundle (HutBuild.Table,
-    // tools/hub_table.py); here is only what is clicked. The World graph turns one mountain into the other and gives the light its colour on each.
+    // The table with the mountains outside: arrows, three keys for the mode, the big RIDE button. Boards, keys, the name plate and the mountains come with the hut's
+    // bundle (HutBuild.Table, tools/hub_table.py, which writes table.json); here is only what is clicked, lit or written. The World graph turns one mountain into the other and gives the light its colour on each.
     static void Pick(Transform h) {
-        var world = G(h.parent, "World", Vector3.zero); world.gameObject.AddComponent<Variables>();
-        foreach (var (n, a) in new[] { ("AL_MapPrev", -.341f), ("AL_MapNext", .341f) }) { var t = G(h, n, new Vector3(1.316f * Mathf.Sin(a), .766f, -7.2f - 1.316f * Mathf.Cos(a)), 5); t.localRotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0) * Quaternion.Euler(45, 0, 0); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.26f, .27f, .16f); }
+        var world = G(h.parent, "World", Vector3.zero); world.gameObject.AddComponent<Variables>(); var mt = hubj["mapTable"]; var at = P(mt["position"]); at.y = 0; var ink = new Color(1, .96f, .86f);
+        var spot = G(h, "MapTable", at); spot.localRotation = Quaternion.Euler(0, (float)mt["yaw"], 0); var tab = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/table.json"));
+        Transform Press(string n, Vector3 p, Quaternion turn, Vector3 size) { var t = G(spot, n, p, 5); t.localRotation = turn; Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = size; return t; }
+        foreach (var (n, a) in new[] { ("AL_MapPrev", -.341f), ("AL_MapNext", .341f) }) Press(n, new Vector3(1.316f * Mathf.Sin(a), .766f, -1.316f * Mathf.Cos(a)), Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0) * Quaternion.Euler(45, 0, 0), new Vector3(.26f, .27f, .16f));
+        Quaternion Turn(JToken q) => Quaternion.Euler(0, (float)q["yaw"], 0) * Quaternion.Euler((float)q["pitch"], 0, 0); Transform Line(string n, string key, float size, string text = "") { var q = tab[key]; var t = Words(spot, n, P(q["at"]), size, ink, new Vector2((float)q["w"], (float)q["h"]), text); t.localRotation = Turn(q); var m = t.GetComponent<TMPro.TextMeshPro>(); m.enableAutoSizing = true; m.fontSizeMin = size * .5f; m.fontSizeMax = size; return t; }
+        mesh["KeyLit"] = KeyLit(); var names = new[] { "RACE", "TRICKS", "JUST\nRIDE" };
+        for (int k = 0; k < 3; k++) { var q = tab["mode" + k]; Press("AL_Mode" + k, P(q["at"]), Turn(q), new Vector3((float)q["w"] + .03f, (float)q["h"] + .04f, .1f)); Line("Mode" + k + "Name", "mode" + k, .62f, names[k]); var l = Show(spot, "AL_ModeLit" + k, "KeyLit", bell, P(q["at"])); l.localRotation = Turn(q); Id(l); }
+        { var q = tab["ride"]; Press("AL_RideGo", P(q["at"]), Turn(q), new Vector3((float)q["w"] + .04f, (float)q["h"] + .04f, .12f)); Line("RideName", "ride", 1.5f, "RIDE"); }
+        Line("AL_ModeInfo", "best", .45f); Line("AL_RideInfo", "call", .45f);
+        // the news on the boards of the little roof: over the table for who stands at it, and towards the door for who comes out
+        float o = (float)mt["post"]; foreach (var (n, z, text) in new[] { ("AL_Welcome", o + .095f, ""), ("AL_WelcomeFront", -o - .175f, ""), ("RoofSign", o + .175f, "PICK YOUR MOUNTAIN") }) { var t = Words(spot, n, new Vector3(0, 2.418f, z), 1.45f, ink, new Vector2(2.45f, .235f), text); if (n == "RoofSign") t.localRotation = Quaternion.Euler(0, 180, 0); var m = t.GetComponent<TMPro.TextMeshPro>(); m.enableAutoSizing = true; m.fontSizeMin = .7f; m.fontSizeMax = n == "RoofSign" ? 2.4f : 1.45f; }
         world.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.SaveWorld(R + "Graphs/World.asset"));
+    }
+    // the glowing frame round the chosen key: half a round bar bent along the key's edge, in the lamp colour of the gear sheet
+    static Mesh KeyLit() {
+        const string p = R + "KeyLit.asset"; const float W = .113f, H = .108f, Round = .040f, Bar = .0085f; const int Corner = 6, Side = 5; var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(); int ring = 4 * (Corner + 1);
+        for (int c = 0; c < 4; c++) for (int i = 0; i <= Corner; i++) { float a = (c + (float)i / Corner) * Mathf.PI / 2; var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0); var m = new Vector3((c == 0 || c == 3 ? 1 : -1) * (W - Round), (c < 2 ? 1 : -1) * (H - Round), .018f); for (int k = 0; k <= Side; k++) { float b = Mathf.PI * k / Side; var o = d * Mathf.Cos(b) + Vector3.back * Mathf.Sin(b); v.Add(m + d * Round + o * Bar); n.Add(o); } }
+        for (int i = 0; i < ring; i++) for (int k = 0; k < Side; k++) { int a = i * (Side + 1) + k, b = (i + 1) % ring * (Side + 1) + k; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
+        { var f = Vector3.Cross(v[t[1]] - v[t[0]], v[t[2]] - v[t[0]]); if (Vector3.Dot(f, n[t[0]] + n[t[1]]) < 0) for (int i = 0; i < t.Count; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]); }
+        var old = AssetDatabase.LoadAssetAtPath<Mesh>(p); var q = old ? old : new Mesh(); q.Clear(); q.name = "KeyLit"; q.SetVertices(v); q.SetNormals(n); q.SetUVs(0, Enumerable.Repeat(mesh["RackRing"].uv[0], v.Count).ToList()); q.SetTriangles(t, 0); q.RecalculateBounds(); if (!old) AssetDatabase.CreateAsset(q, p); EditorUtility.SetDirty(q); return q;
     }
     // the model and the sheet of a skin's number: 0-3 boards, 4-7 skis on the first sheet, 8-15 boards, 16-23 skis on the two later ones
     static (string, int) Look(int n) { var names = new[] { "Free", "Trick", "Gold", "Race" }; bool skis = n > 15 || (n > 3 && n < 8); return ((skis ? "Skis_" : "Board_") + names[n % 4], n < 8 ? 0 : 1 + (n - 8) / 4 % 2); }
@@ -257,18 +274,11 @@ public static partial class RideBuild {
         var h = G(root, "Hut", Vector3.zero); var ink = new Color(1, .96f, .86f);
         Rack(h); // boards and skis: tools/RackBuild.cs
         // the jukebox and everything else to play with: tools/HutPlay.cs
-        int k = 0; foreach (var n in new[] { "gateRace", "gateTricks", "gateFreeride" }) { var g = hubj[n]; if (g == null) { k++; continue; } var p = P(g["position"]); var turn = Quaternion.Euler(0, (float)g["yaw"], 0); var t = G(h, "AL_Mode" + k, p + Vector3.up * 1.3f, 5); t.localRotation = turn; Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(2.7f, 2.6f, .3f);
-            var pad = G(h, "AL_Pad" + k, p + Vector3.up); pad.localRotation = turn; Page<BSColliderEvents>(pad); var d = pad.gameObject.AddComponent<BoxCollider>(); d.isTrigger = true; d.size = new Vector3(1.9f, 1.8f, 1.0f); Words(h, "AL_ModeInfo" + k, p + turn * new Vector3(0, 2.02f, -.1f), 2.7f, ink, new Vector2(2.6f, .5f)).localRotation = turn;
-            k++; }
-        // walking out past the gates, or off the summit anywhere else, leads to the big free ride
+        // walking over the edge of the terrace, or off the summit anywhere else, leads to the big free ride
         var outside = G(h, "AL_PadOut", Vector3.zero); Page<BSColliderEvents>(outside);
         foreach (var (at, size) in new[] { (new Vector3(0, -1, 22), new Vector3(52, 9, 6)), (new Vector3(-45, -32, 20), new Vector3(62, 54, 120)), (new Vector3(-31, -2, -3), new Vector3(10, 14, 60)), (new Vector3(55, -34, 58), new Vector3(70, 52, 80)), /* over the cliff: a board catches whoever jumps */ (new Vector3(30, -4, -3), new Vector3(10, 16, 44)), (new Vector3(0, -4, -32), new Vector3(70, 16, 10)), (new Vector3(0, -17, -5), new Vector3(90, 8, 70)) }) { var c = outside.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = at; c.size = size; }
         var lb = hubj["leaderboard"]; var sp = hubj["specialsBoard"]; var back = Quaternion.Euler(0, 180, 0);
         foreach (var (n, o, w) in new[] { ("AL_Leaders", P(lb["position"]), (float)lb["width"]), ("AL_Specials", P(sp["position"]), (float)sp["width"]) }) { var slate = JObject.Parse(File.ReadAllText("Assets/Alpspace/HutPlay/chalk.json"))["boards"].First(q => "AL_" + (string)q["words"] == n); var t = Words(h, n, new Vector3((float)slate["x"], (float)slate["y"], (float)slate["z"] + .006f), .85f, ink, new Vector2(w - .25f, 1.5f), "", 0, 1); t.localRotation = back; } // written on the slate itself
-        var mt = hubj["mapTable"]; var info = Words(h, "AL_Welcome", P(mt["position"]) + new Vector3(0, 1.45f, 0), 1.6f, new Color(1, .96f, .86f), new Vector2(4, .8f));
-        { var plate = Show(h, "WelcomePlate", "BarBack", plank, Vector3.zero, 180); plate.SetParent(info, false); plate.localPosition = new Vector3(1.35f, 0, .07f); plate.localScale = new Vector3(2.7f, 7, 1); // hangs on the words, so it can never cut through them
-          var rear = Show(h, "WelcomeBack", "BarBack", plank, Vector3.zero); rear.SetParent(info, false); rear.localPosition = new Vector3(-1.35f, 0, .08f); rear.localScale = new Vector3(2.7f, 7, 1); }
-        Words(h, "AL_WelcomeFront", P(mt["position"]) + new Vector3(0, 1.45f, .15f), 1.6f, new Color(1, .96f, .86f), new Vector2(4, .8f)).localRotation = back; // the same words for who comes in by the front door
         Pick(h);
     }
 }

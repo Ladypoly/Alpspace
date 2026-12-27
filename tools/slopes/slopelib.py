@@ -57,7 +57,7 @@ else:
         _noise_flat(x.ravel(), z.ravel(), float(scale), float(seed), out)
         return out.reshape(x.shape) if x.ndim else float(out[0])
 
-HUB = (0, 560, -1250)
+HUB = (0, 2560, -1250)
 NET = -250.0  # the app catches anyone below this height
 EYE = 1.6
 

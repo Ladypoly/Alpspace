@@ -12,7 +12,7 @@ from slopelib import mask, noise, pchip, smooth  # noqa: F401
 S = ember_bowl.S
 for _k in ("centre", "base", "level", "floor_w", "ice", "paint", "rails", "yaw", "way", "in_cut", "best_u"):
     globals()[_k] = getattr(S, _k)
-Z0, START, HUB = S.Z0, S.START, ember_bowl.__dict__.get("HUB", (0, 560, -1250))
+Z0, START, HUB = S.Z0, S.START, ember_bowl.__dict__.get("HUB", (0, 2560, -1250))
 CUTS = S.roads
 ARCHES, SHELVES, ROOFS, HOUSES = [], [], [], []
 AT = [3000.0, 0.0, 0.0]  # where this mountain stands, seen from the Village Run, so that riders on two slopes never meet

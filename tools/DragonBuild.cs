@@ -1,7 +1,7 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering;
 // Dragon's Rest: what only this mountain needs in Unity. bash tools/dragon.sh, then output/dragon/DragonAll.cs: DragonBuild.Import, Place, Light, AlpLight.Bake, (wait), DragonBuild.Finish, Shots, Cost, Ride, Weight.
 public static class DragonBuild {
-    const string D = "Assets/Alpspace/Dragon/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Dragon", L = D + "Light/"; static Vector3 At => new Vector3(0, 560, -1250) + AlpSlope.Now.At; const int N = 19; const float Mist = -668;
+    const string D = "Assets/Alpspace/Dragon/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Dragon", L = D + "Light/"; static Vector3 At => new Vector3(0, 2560, -1250) + AlpSlope.Now.At; const int N = 19; const float Mist = -668;
     static readonly Vector3 Sun = new Vector3(-.669f, .208f, .7135f).normalized; static readonly System.Globalization.CultureInfo C = System.Globalization.CultureInfo.InvariantCulture;
     public static string Open() { AlpSlope.Use("dragon_rest"); var s = AlpStage.Shop(); ftLightmaps.RefreshFull(); return s.path + " roots " + string.Join(", ", s.GetRootGameObjects().Select(g => g.name)) + " maps " + LightmapSettings.lightmaps.Length; }
     // the models are bent when they come in (Assets/Alpspace/Editor/Bend.cs); what is made here takes the same way, so AlpBend finds nothing left to do

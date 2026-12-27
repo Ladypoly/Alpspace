@@ -17,6 +17,7 @@ public static partial class RideBuild {
         foreach (var x in new[] { 2.95f, 3.70f, 4.45f, 5.12f }) { yield return S("LongTable", x, x > 5 ? .49f : .45f, -6.6f, 0, Sit.Table, Vector3.back * .78f); yield return S("LongTable", x, .45f, -5.2f, 180, Sit.Table, back); }
         foreach (var (x, z, y) in new[] { (3.82f, -8.53f, .655f), (3.76f, -9.41f, .69f), (3.84f, -10.53f, .655f), (3.72f, -11.27f, .69f), (3.90f, -12.17f, .69f) }) yield return S("Bar", x, y, z, 90, Sit.Stool, back);
         yield return S("Barrel", -4.78f, .635f, -4.72f, To(-4.78f, -4.72f, -5.5f, -4.2f), Sit.Stool, back); yield return S("Barrel", -6.15f, .60f, -4.65f, To(-6.15f, -4.65f, -5.5f, -4.2f), Sit.Stool, back);
+        foreach (var q in hubj["roundTable"]["stools"]) { var p = P(q); yield return S("Round", p.x, p.y, p.z, To(p.x, p.z, 0, -7.2f), Sit.Table, back); }
         foreach (var x in new[] { 4.02f, 4.64f }) yield return S("Window", x, .46f, -2.00f, 180, Sit.Bench, front);
         foreach (var x in new[] { 4.95f, 5.60f, 6.25f }) yield return S("Porch", x, x > 6 ? .49f : .47f, .06f, 0, Sit.Bench, front);
         foreach (var a in new[] { 143f, 168, 193, 218 }) yield return S("FirePit", -6.9f + 1.95f * Mathf.Cos(a * Mathf.Deg2Rad), .47f, 3.0f + 1.95f * Mathf.Sin(a * Mathf.Deg2Rad), 270 - a, Sit.Bench, front);

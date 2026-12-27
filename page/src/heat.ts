@@ -30,7 +30,7 @@ export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {
 }
 
 const meets = (r: { phase: Phase }) => r.phase === "gather" || r.phase === "dock", byGondola = (h: { id: string }) => h.id.startsWith("g.");
-export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string; present?(uid: string): boolean /* still in the room */ }) {
+export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string; present?(uid: string): boolean /* still in the room */; hold?(aboard: string[]): number /* how long the gondola stands for the one who called it, while they are not in it */ }) {
     const heats = new Map<string, Heat>();
     let mine: Heat | null = null, goAt = 0, latest = 0, opened = 0, said = -1e9, wins = 0, was: Beacon["was"], passed = new Map<string, boolean>(), told = new Map<string, number>(), count = 0, alone = true, news: News[] = [];
     const heat = (id: string, mode: HeatMode, course: number) => { let h = heats.get(id); if (!h) { h = { id, mode, course, riders: new Map(), firstDone: 0, settled: false, told: new Set() }; heats.set(id, h); } return h; };
@@ -52,10 +52,11 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         w.say({ tag: "alp:heat", id: mine.id, mode: mine.mode, course: mine.course, phase: r.phase, left: Math.round(left()), most: r.phase === "dock" ? Math.round(Math.max(0, latest - w.now())) : 0, here: r.here, ready: r.ready, z: Math.round(r.z), time: r.time, score: r.score, wins, ...(meets(r) && !r.here ? { load: r.load ?? 0 } : {}), ...(was ? { was } : {}), ...b });
     }
     function join(h: Heat, r: Rider, to: number) { mine?.riders.delete(w.me()); mine = h; h.riders.set(w.me(), r); goAt = to; opened = w.now(); passed = new Map(); }
+    const stay = () => Math.max(BOARDING, w.hold?.([...mine?.riders.keys() ?? []]) ?? 0);
     // into the gondola: with whoever sits there already, wherever they are going
     function dock(mode: HeatMode, course = 0) {
         leave(true); alone = false; const h = standing(GROUP - 1).find(q => q !== mine), now = w.now();
-        latest = now + (h ? Math.max(0, latestOf(h)) : BOARDING_MOST); join(h ?? heat(`g.${name()}`, mode, course), fresh("dock"), Math.min(now + BOARDING, latest)); speak();
+        latest = now + (h ? Math.max(0, latestOf(h)) : BOARDING_MOST); join(h ?? heat(`g.${name()}`, mode, course), fresh("dock"), latest); goAt = Math.min(now + stay(), latest); speak();
     }
     function push() { const r = own(); if (r?.phase !== "dock") return; r.ready = true; goAt = w.now(); speak(); } // "leave now"
     // friends: how many others are asked to ride again. With none there is nothing to wait for.
@@ -120,7 +121,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         const me = own(); if (!me || !meets(me)) return;
         if (me.phase === "dock") {
             if (r.phase !== "dock" || r.ready) goAt = Math.min(goAt, w.now()); // they are off: along with them
-            else if (fresh) goAt = Math.min(w.now() + BOARDING, latest);
+            else if (fresh) goAt = Math.min(w.now() + stay(), latest);
             else if (r.uid === lead()) { if (Math.abs(w.now() + r.left - goAt) > 200) goAt = w.now() + r.left; latest = Math.min(latest, w.now() + r.most); }
             return;
         }
@@ -134,7 +135,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
     // two groups opened in the same moment become one: the one with the higher id moves over, if all of it fits
     function merge(h: Heat) {
         const me = own(); if (mine && me?.phase === "dock") { // two got in at once: one of the two sets where it goes
-            if (h.id < mine.id && left() > 300 && standing(GROUP - waiting(mine).length).includes(h)) { latest = w.now() + Math.max(0, latestOf(h)); join(h, me, Math.min(w.now() + BOARDING, latest)); speak(); }
+            if (h.id < mine.id && left() > 300 && standing(GROUP - waiting(mine).length).includes(h)) { latest = w.now() + Math.max(0, latestOf(h)); join(h, me, latest); goAt = Math.min(w.now() + stay(), latest); speak(); }
             return;
         }
         if (!mine || !me || me.phase !== "gather" || byGondola(mine) || byGondola(h) || h.mode !== mine.mode || h.course !== mine.course || h.id > mine.id || left() < LOCK) return;

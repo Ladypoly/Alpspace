@@ -1,7 +1,7 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Runtime.InteropServices; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering;
 // First Thaw: turns what tools/thaw_*.py wrote into meshes, pictures, colliders and one prefab. ThawBuild.Import, then Place, then Mirror (the lake's picture of the mountains), then Shots, Cost.
 public static class ThawBuild {
-    const string D = "Assets/Alpspace/Thaw/", V = "Assets/Alpspace/Village/", B = "output/first_thaw/bin/", MD = D + "Meshes/", DM = D + "Materials/"; static Vector3 At => new Vector3(0, 560, -1250) + AlpSlope.Now.At; const float Lake = -1345;
+    const string D = "Assets/Alpspace/Thaw/", V = "Assets/Alpspace/Village/", B = "output/first_thaw/bin/", MD = D + "Meshes/", DM = D + "Materials/"; static Vector3 At => new Vector3(0, 2560, -1250) + AlpSlope.Now.At; const float Lake = -1345;
     // files: arrays one after the other, each as rows, columns, numbers
     class In : IDisposable {
         readonly BinaryReader r; public In(string f) { r = new BinaryReader(File.OpenRead(B + f)); } public void Dispose() => r.Dispose();

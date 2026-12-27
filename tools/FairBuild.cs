@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // Midnight Fair: what only this mountain needs in Unity. bash tools/fair.sh, then output/fair/FairAll.cs: FairBuild.Import, Place, (AlpBend.Go ["fair", true]), Light, AlpLight.Bake, (wait), FairBuild.Finish, Shots, Cost, Weight.
 public static class FairBuild {
     const string D = "Assets/Alpspace/Fair/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Fair", L = D + "Light/", Made = L + "Far/"; // Made: meshes out of models that are bent already; AlpBend.Go ["fair", true] knows this folder
-    static Vector3 At => new Vector3(0, 560, -1250) + AlpSlope.Now.At; const int N = 19; static readonly System.Globalization.CultureInfo C = System.Globalization.CultureInfo.InvariantCulture;
+    static Vector3 At => new Vector3(0, 2560, -1250) + AlpSlope.Now.At; const int N = 19; static readonly System.Globalization.CultureInfo C = System.Globalization.CultureInfo.InvariantCulture;
     static float F(string s) => float.Parse(s, C);
     public static string Open() { AlpSlope.Use("midnight_fair"); var s = AlpStage.Shop(); ftLightmaps.RefreshFull(); return s.path + " maps " + LightmapSettings.lightmaps.Length; }
     static Mesh[] All(string kind) => AssetDatabase.LoadAllAssetsAtPath(P + kind + ".fbx").OfType<Mesh>().OrderBy(m => m.name).ToArray();
@@ -42,7 +42,7 @@ public static class FairBuild {
         foreach (var l in q) { if (((int)l[9] % 100 & grade) == 0) continue; int k = v.Count; foreach (var e in new[] { (-1, -1), (-1, 1), (1, 1), (1, -1) }) { v.Add(new Vector3(l[0], l[1], l[2])); uv.Add(new Vector2(e.Item1, e.Item2)); u1.Add(new Vector2(l[6], l[7])); u2.Add(new Vector2(l[10], l[11])); c.Add(new Color(Mathf.Clamp01(l[3]), Mathf.Clamp01(l[4]), Mathf.Clamp01(l[5]), l[8])); } t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 }); }
         if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32; m.SetVertices(v); m.SetUVs(0, uv); m.SetUVs(1, u1); if (hang) m.SetUVs(2, u2); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds(); var b = m.bounds; b.Expand(2); m.bounds = b; return m;
     }
-    static Vector3 Ground(Vector3 p) { foreach (var h in Physics.RaycastAll(new Vector3(p.x, 1200, p.z), Vector3.down, 3000, 1 << 14)) if (h.collider.name.StartsWith("Terrain")) return h.point; return p; }
+    static Vector3 Ground(Vector3 p) { foreach (var h in Physics.RaycastAll(new Vector3(p.x, 3200, p.z), Vector3.down, 3000, 1 << 14)) if (h.collider.name.StartsWith("Terrain")) return h.point; return p; }
     static Bend Now => Bend.Of(D); static Vector3 To(Vector3 p) => Now?.At(p) ?? p;
     // a mesh from the models, by its name
     static Dictionary<string, Mesh> Kind(string k) => All(k).ToDictionary(m => m.name);

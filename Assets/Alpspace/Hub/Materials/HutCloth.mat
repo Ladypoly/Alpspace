@@ -56,9 +56,9 @@ Material:
     - _Sky: 0
     - _Sway: 1
     m_Colors:
-    - _BoxMax: {r: 7.7, g: 565, b: -1251.5, a: 0}
-    - _BoxMin: {r: -7.7, g: 560, b: -1263.2, a: 0}
-    - _CubePos: {r: -1.9, g: 561.7, b: -1257.4, a: 0}
+    - _BoxMax: {r: 7.7, g: 2565, b: -1251.5, a: 0}
+    - _BoxMin: {r: -7.7, g: 2560, b: -1263.2, a: 0}
+    - _CubePos: {r: -1.9, g: 2561.7, b: -1257.4, a: 0}
     - _DetailMask: {r: 0, g: 1, b: 0, a: 0}
     - _Head: {r: 0, g: 0, b: 0, a: 0}
     - _Skull: {r: 0, g: 0, b: 0, a: 0}

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-HUB = (0, 560, -1250)
+HUB = (0, 2560, -1250)
 Z0, Z1 = 20.0, 2500.0
 START, FINISH = 28.0, 2420.0
 LIP = 2085.0

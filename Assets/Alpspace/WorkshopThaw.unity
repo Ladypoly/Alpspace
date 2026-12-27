@@ -137,7 +137,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7255438016783878382, guid: 793d417155bb4a2429d71d7d5fa40c6a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 560
+      value: 2560
       objectReference: {fileID: 0}
     - target: {fileID: 7255438016783878382, guid: 793d417155bb4a2429d71d7d5fa40c6a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -194,7 +194,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6316729486361072639, guid: 5af6805c118403b4482fc5e3657a296d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 560
+      value: 2560
       objectReference: {fileID: 0}
     - target: {fileID: 6316729486361072639, guid: 5af6805c118403b4482fc5e3657a296d, type: 3}
       propertyPath: m_LocalPosition.z
@@ -227,6 +227,10 @@ PrefabInstance:
     - target: {fileID: 6316729486361072639, guid: 5af6805c118403b4482fc5e3657a296d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7117483871616176991, guid: 5af6805c118403b4482fc5e3657a296d, type: 3}
+      propertyPath: Id
+      value: pxZ0CXtN4kKuUVejiRW42Q
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

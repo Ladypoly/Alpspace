@@ -1,7 +1,7 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering;
 // Moon Drop: what only this mountain needs in Unity. bash tools/moon.sh, then output/moon/MoonAll.cs: MoonBuild.Import, Place, Light, AlpLight.Bake, (wait), Finish, Shots, Cost, Weight.
 public static class MoonBuild {
-    const string D = "Assets/Alpspace/Moon/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Moon", L = D + "Light/"; static Vector3 At => new Vector3(0, 560, -1250) + AlpSlope.Now.At; const int N = 20;
+    const string D = "Assets/Alpspace/Moon/", V = "Assets/Alpspace/Village/", DM = D + "Materials/", P = D + "Moon", L = D + "Light/"; static Vector3 At => new Vector3(0, 2560, -1250) + AlpSlope.Now.At; const int N = 20;
     static readonly System.Globalization.CultureInfo C = System.Globalization.CultureInfo.InvariantCulture;
     public static string Open() { AlpSlope.Use("moon_drop"); var s = AlpStage.Shop(); ftLightmaps.RefreshFull(); return s.path + " roots " + string.Join(", ", s.GetRootGameObjects().Select(g => g.name)) + " maps " + LightmapSettings.lightmaps.Length; }
     // the run stands bent in the world, everything written in files is in straight metres

@@ -1,0 +1,80 @@
+{
+ "note": "Places on the map table's controls (tools/hub_table.py): Unity axes from the middle of the table on the ground, z away from who stands there. at: middle of the face, a little in front of it; turn = Euler(0, yaw, 0) * Euler(pitch, 0, 0). Where the table stands: mapTable in hub_layout.json.",
+ "mode0": {
+  "at": [
+   -1.2648,
+   0.7154,
+   -0.7722
+  ],
+  "yaw": 49.27,
+  "pitch": 45.0,
+  "w": 0.2,
+  "h": 0.19
+ },
+ "mode1": {
+  "at": [
+   -1.1082,
+   0.7154,
+   -0.954
+  ],
+  "yaw": 49.27,
+  "pitch": 45.0,
+  "w": 0.2,
+  "h": 0.19
+ },
+ "mode2": {
+  "at": [
+   -0.9516,
+   0.7154,
+   -1.1359
+  ],
+  "yaw": 49.27,
+  "pitch": 45.0,
+  "w": 0.2,
+  "h": 0.19
+ },
+ "best": {
+  "at": [
+   -1.0181,
+   0.8059,
+   -0.8765
+  ],
+  "yaw": 49.27,
+  "pitch": 45.0,
+  "w": 0.7,
+  "h": 0.066
+ },
+ "ride": {
+  "at": [
+   1.1167,
+   0.7267,
+   -0.9614
+  ],
+  "yaw": -49.27,
+  "pitch": 45.0,
+  "w": 0.64,
+  "h": 0.184
+ },
+ "call": {
+  "at": [
+   1.0181,
+   0.8059,
+   -0.8765
+  ],
+  "yaw": -49.27,
+  "pitch": 45.0,
+  "w": 0.7,
+  "h": 0.066
+ },
+ "switch": {
+  "at": [
+   1.4163,
+   0.7295,
+   -0.1004
+  ],
+  "yaw": -85.94,
+  "pitch": 45.0,
+  "w": 0.75,
+  "h": 0.32
+ }
+}
