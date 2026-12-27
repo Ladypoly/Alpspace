@@ -105,6 +105,9 @@ public static partial class RideBuild {
     }
     static void ToyGraph(G g) {
         g.Hear("Bell:hit", v => { Again(g, g.V("Bell")); Sound(g, g.V("BellOut"), g.V("BellC"), 1f); }); g.Hear("Gong:hit", v => { Again(g, g.V("Gong")); Sound(g, g.V("GongOut"), g.V("GongC"), 1f); }); g.Hear("Cuckoo:hit", v => { foreach (var n in new[] { "Cuckoo", "Shutter" }) Again(g, g.V(n)); Sound(g, g.V("CuckooOut"), g.V("CuckooC"), 1f); }); g.Hear("Globe:hit", v => { Again(g, g.V("Globe")); Sound(g, g.V("GlobeOut"), g.V("GlobeC"), 1f); }); g.Hear("Log:hit", v => { Again(g, g.V("Flare")); Sound(g, g.V("FireOut"), g.V("FlareC"), 1f); });
+        // stroked, the dog lifts its head and wags: AlpHut.shader moves it, counted from this moment on; the kettle blows off steam
+        g.Hear("Dog:hit", v => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { StrT, FloT }, new X((object)"_AlpDog"), Now(g)); Sound(g, g.V("DogOut"), g.V("DogC"), 1f); });
+        g.Hear("Kettle:hit", v => { Again(g, g.V("Kettle")); Sound(g, g.V("KettleOut"), g.V("KettleC"), 1f); });
         g.Hear("Podium:cheer", v => { Active(g, g.V("Confetti"), v > .5f); g.If(v > .5f, () => { g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { StrT, FloT }, new X((object)"_AlpCheer"), Now(g)); Sound(g, g.V("PodiumOut"), g.V("CheerC"), 1f); }); });
     }
     static void Held(G g) { // both events only come to whoever holds it
@@ -207,6 +210,12 @@ public static partial class RideBuild {
             links.Add(("Shutter", Moves(h1.gameObject, "CuckooDoor", ("Door", "localEulerAngles.y", C(0, 0, .16f, -118, .24f, -108, 3.18f, -108, 3.45f, 0)))));
             var tick = Moves(h2.gameObject, "ClockTick", ("Pendulum", "localEulerAngles.z", C(0, -9, .5f, 9, 1, -9))); tick.clip.wrapMode = WrapMode.Loop; EditorUtility.SetDirty(tick.clip); tick.wrapMode = WrapMode.Loop; tick.playAutomatically = true; tick.cullingType = AnimationCullingType.BasedOnRenderers;
             links.Add(("CuckooOut", Voice(toys, "CuckooOut", at, 16))); links.Add(("CuckooC", Clip("HutCuckoo"))); AlpBuild.DetailIn(t.gameObject, Vector3.zero, 14, t.GetComponentsInChildren<MeshRenderer>(true), null); }
+          // the dog by the fire and the kettle on it: where they are says the hut (cosy.json, tools/hub_cosy.py)
+          { var cosy = File.Exists("Assets/Alpspace/Hub/cosy.json") ? JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/cosy.json")) : new JObject();
+            if (cosy["dog"] is JObject d) { var at = P(d["at"]); var size = P(d["size"]); Press("Dog", at, Vector3.up * size.y / 2, size).localRotation = Quaternion.Euler(0, (float)(d["yaw"] ?? 0f), 0); links.Add(("DogOut", Voice(toys, "DogOut", at + Vector3.up * .3f, 12))); links.Add(("DogC", Clip("HutDog"))); } else foreach (var n in new[] { "DogOut", "DogC" }) links.Add((n, null));
+            if (cosy["kettle"] is JObject q) { var at = P(q["at"]); Press("Kettle", at, Vector3.up * .1f, new Vector3(.34f, .34f, .34f)); var puff = G(toys, "Whistle", P(q["spout"] ?? q["at"]));
+                var jets = new List<(Vector3, float, float, float, float, float, int)>(); for (int i = 0; i < 9; i++) jets.Add((new Vector3(R1(-.02f, .02f), .03f + .02f * i, R1(-.02f, .02f)), .07f + .012f * i, .10f + .016f * i, 1, i / 9f, .34f, 0)); Fx(puff, "Cards", Cards("Whistle", new Bounds(new Vector3(0, .3f, 0), new Vector3(1, 1.4f, 1)), jets.ToArray()), new Vector3(0, -60, 0));
+                var on = new AnimationCurve(new Keyframe(0, -60), new Keyframe(.25f, 0), new Keyframe(2.9f, -60)); for (int i = 0; i < 3; i++) AnimationUtility.SetKeyRightTangentMode(on, i, AnimationUtility.TangentMode.Constant); links.Add(("Kettle", Moves(puff.gameObject, "Whistle", ("Cards", "localPosition.y", on)))); links.Add(("KettleOut", Voice(toys, "KettleOut", at + Vector3.up * .2f, 12))); links.Add(("KettleC", Clip("HutKettle"))); } else foreach (var n in new[] { "Kettle", "KettleOut", "KettleC" }) links.Add((n, null)); }
           links.AddRange(new (string, object)[] { ("BellOut", Voice(toys, "BellOut", At0("PlayBell"), 45)), ("GongOut", Voice(toys, "GongOut", At0("PlayGong"), 45)), ("FireOut", Voice(toys, "FireOut", fire, 14)), ("PodiumOut", Voice(toys, "PodiumOut", stand + Vector3.up * 2, 40)), ("BellC", Clip("HutBell")), ("GongC", Clip("HutGong")), ("FlareC", Clip("HutFlare")), ("CheerC", Clip("HutCheer")) });
           Run(toys.gameObject, "Toys", ToyGraph, links.ToArray());
 
