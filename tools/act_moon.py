@@ -60,8 +60,33 @@ def desk():
 def knob(): return obj('knob', lathe([(.90, 0), (.92, .30), (.86, .48), (.62, .62), (.30, .68), (0, .70)], 24, False), BUTTON)
 lens = lambda name, m: obj(name, lathe([(.36, 0), (.30, .10), (.16, .17), (0, .19)], 12, False), m)
 def rime(k): return flat(obj(f'rime{k}', chunk((1.6, .30, 1.3), 40 + k, .35, 12), PETAL), 25)
-P = dict(first=first(), second=second(), leg=leg(), plume=plume(), desk=desk(), knob=knob(), lensr=lens('lensr', LAMPR), lensg=lens('lensg', LAMPG), rime0=rime(0), rime1=rime(1)); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(first=.52, second=.52, leg=.62, plume=.22, desk=1.15, knob=1.2, lensr=.9, lensg=.9, rime0=.45, rime1=.45), ao=.6, reach=1.5)
+def meteor(seed): # a lump of moon and iron, pitted by where it has been, glowing where it is broken
+    q = np.random.default_rng(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.); c = q.normal(size=(17, 3)); c /= np.linalg.norm(c, axis=1)[:, None]; w = q.uniform(.40, .85, 17); up = np.where(np.arange(17) < 7, .8, -1.1) * q.uniform(.12, .27, 17)
+    for v in bm.verts: n = np.array(v.co); d = np.linalg.norm(c - n, axis=1) / w; k = .94 + float(np.sum(np.clip(1 - d * d, 0, 1) * up)) + .03 * math.sin(8 * n[0] + 7 * n[1]) * math.cos(9 * n[2]); v.co = Vector(n * k * [1.22, 1.0, .92])
+    return modify(obj(f'meteor{seed}', bm, METEOR), 'DECIMATE', ratio=.62)
+def meteorp(n): # a black crust burnt on the way down; it has split in a few places, and there it glows
+    big = n.ramp(n.node('TexVoronoi', 0, dict(feature='DISTANCE_TO_EDGE'), Vector=n.node('VectorMath', 0, dict(operation='ADD'), _0=n.at(), _1=n.node('VectorMath', 0, dict(operation='SCALE'), _0=n.node('TexNoise', 1, Scale=2.6, Detail=5.), Scale=.55)), Scale=1.25), (.0, 1.), (.028, .8), (.07, .12), (.13, 0.)); some = n.ramp(n.noise(1.4, 3.), (.44, 0.), (.60, 1.)); c = n.math('MULTIPLY', big, some)
+    b = n.mix(n.ramp(n.noise(3.4, 9., .72), (.28, (.020, .016, .018)), (.55, (.085, .064, .058)), (.78, (.23, .18, .155))), (.42, .30, .22), n.math('MULTIPLY', n.edge(.06), .55)); return n.mix(b, n.ramp(c, (.0, (.8, .05, .0)), (.45, (1., .22, .02)), (1., (1., .62, .20))), n.ramp(c, (.05, 0.), (.35, 1.))), n.math('ADD', .04, n.math('MULTIPLY', c, .96))
+METEOR = paint('meteor', meteorp)
+def ice(seed): # a slab of ice that broke off, with sharp edges, bubbles and cracks in it
+    q = np.random.default_rng(seed); bm = chunk((1.25, .95, .78), seed, .22, 34); return flat(modify(obj(f'ice{seed}', bm, ICE), 'BEVEL', width=.045, segments=1, limit_method='ANGLE', angle_limit=.5), 30)
+def icep(n): c = n.ramp(n.noise(1.5, 7., .62, None, .8), (.30, (.10, .30, .48)), (.52, (.34, .62, .80)), (.74, (.80, .92, .98))); k = n.ramp(n.node('TexVoronoi', 0, dict(feature='DISTANCE_TO_EDGE'), Vector=n.at(), Scale=1.4), (.0, 1.), (.03, 0.)); return n.mix(n.mix(c, (.90, .97, 1.), n.math('MULTIPLY', k, .7)), (.95, .99, 1.), n.math('MULTIPLY', n.edge(.07), .9)), .22
+ICE = paint('ice', icep)
+def mount(): # what the big dish turns on: three feet, a drum, a fork
+    P = [flat(obj('drum', lathe([(1.15, .9), (1.25, 1.1), (1.25, 1.9), (1.05, 2.1), (.7, 2.2), (.62, 2.9)], 18), STEEL), 35), flat(obj('band', lathe([(1.28, 1.35), (1.31, 1.4), (1.31, 1.6), (1.28, 1.65)], 18, False), RED), 35)]
+    for k in range(3): a = 2.094 * k + .5; c, s = math.cos(a), math.sin(a); P += [obj('leg', tube([(1. * c, 1. * s, 1.6), (2.2 * c, 2.2 * s, .75), (2.7 * c, 2.7 * s, -.6)], [.24, .20, .17], 8), STEEL), shift(flat(obj('pad', lathe([(.75, -.1), (.80, .06), (.5, .22), (.2, .28)], 12), DARK), 35), (2.62 * c, 2.62 * s, 0)), obj('brace', tube([(.3 * c, .3 * s, .75), (2.1 * c, 2.1 * s, .55)], .08, 6), STEEL)]
+    for s in (-1, 1): P.append(flat(obj('arm', plate([(s * .55, 2.7), (s * 1.0, 3.1), (s * 1.0, 4.7), (s * .72, 4.9), (s * .72, 3.3), (s * .3, 2.9)], .55, .05), WHITE), 30))
+    return join('mount', P)
+def dish(): # looks along -y (towards who comes), its pivot at 0
+    n = 26; pro = [(.0, .0), (.9, .10), (1.8, .40), (2.7, .92), (3.35, 1.45), (3.42, 1.42), (3.42, 1.32), (2.7, .74), (1.8, .22), (.9, -.10), (.45, -.35), (.45, -.8), (0, -.85)]
+    P = [flat(obj('bowl', lathe(pro, n, False), WHITE), 40)]
+    for k in range(13): a = k * 2 * math.pi / 13; P.append(shift(flat(obj('rib', plate([(.5, -.42), (3.2, 1.20), (3.2, 1.05), (1.7, -.10), (.5, -.75)], .07, 0), STEEL), 30), turn=Rz(math.degrees(a))))
+    P.append(flat(obj('rim', lathe([(3.36, 1.40), (3.50, 1.42), (3.52, 1.52), (3.38, 1.54)], n, False), RED), 35))
+    for k in range(3): a = k * 2.094 + .4; P.append(obj('strut', tube([(2.5 * math.cos(a), 2.5 * math.sin(a), .85), (.22 * math.cos(a), .22 * math.sin(a), 3.1)], .06, 6), DARK))
+    P += [flat(obj('horn', lathe([(.34, 2.75), (.40, 2.9), (.24, 3.2), (.24, 3.6), (.12, 3.75), (0, 3.78)], 14), RED), 35), obj('eye', lathe([(0, 2.70), (.26, 2.74), (.33, 2.80)], 14, False), WARM)]
+    P.append(flat(obj('hinge', lathe([(.42, -1.25), (.55, -1.05), (.55, -.75), (.42, -.6)], 14), DARK), 35)); o = shift(join('dish', P), (0, 0, 1.15)); return shift(o, turn=Rx(90))
+P = dict(ice0=ice(0), ice1=ice(1), meteor1=meteor(1), meteor2=meteor(2), mount=mount(), dish=dish(), first=first(), second=second(), leg=leg(), plume=plume(), desk=desk(), knob=knob(), lensr=lens('lensr', LAMPR), lensg=lens('lensg', LAMPG), rime0=rime(0), rime1=rime(1)); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(first=.52, second=.52, leg=.62, plume=.22, desk=1.15, knob=1.2, ice0=1.4, ice1=1.4, meteor1=1.1, meteor2=1.1, mount=.8, dish=.8, lensr=.9, lensg=.9, rime0=.45, rime1=.45), ao=.6, reach=1.5)
 
 # --- the rocket on bones: anywhere, tilted anyhow, its petals more or less folded ---
 HINGE, FOLD = np.array([2.72, 11.45, 0.]), 12.5
@@ -82,7 +107,7 @@ for k, h in enumerate((6.65, 5.7, 4.75)):  # three, two, one: red lamps; all gre
 there = one(T, from_desk(PAD)); turned = quat(UP, float(V_.yaw(PAD - STAND) - V_.yaw(np.zeros(3))) - YAW); here = ((t < .05) | (t > 24.55)) * 1.; body(T, there, np.tile(turned, (T.n, 1)), here, 0, there); ship(T, there, np.tile(turned, (T.n, 1)), here, there); trigger = T
 
 # --- the flight ---
-S = Show(24.8, 20); t = S.t; soft = Soft(); r = np.random.default_rng(6); GO, SEP, DOWN, HOP, BACK = 1.7, 5.2, 10.6, 15.6, 21.2; CR = np.array([0, 11.5, 0.]); AC = np.array([-1.7, 6.6, 3.5]); LAND = np.array(W['land']) - O; LAND[1] = max(float(ground(LAND[0] + a, LAND[2] + b)) for a in (-5, 0, 5) for b in (-5, 0, 5)) + .25
+A_ = Stage(NAME, O, TRIG, snow, 24.8, 20, mark=(.35, .75, 1.)); S, soft, danger = A_.S, A_.soft, A_.danger; t = S.t; r = np.random.default_rng(6); GO, SEP, DOWN, HOP, BACK = 1.7, 5.2, 10.6, 15.6, 21.2; CR = np.array([0, 11.5, 0.]); AC = np.array([-1.7, 6.6, 3.5]); LAND = np.array(W['land']) - O; LAND[1] = max(float(ground(LAND[0] + a, LAND[2] + b)) for a in (-5, 0, 5) for b in (-5, 0, 5)) + .25
 def herm(p0, v0, p1, v1, a, b, t): d = b - a; u = np.clip((np.asarray(t, float) - a) / d, 0, 1)[..., None]; return (2 * u ** 3 - 3 * u ** 2 + 1) * p0 + (u ** 3 - 2 * u ** 2 + u) * d * v0 + (3 * u ** 2 - 2 * u ** 3) * p1 + (u ** 3 - u ** 2) * d * v1
 def climb(t): q = np.maximum(np.asarray(t, float) - GO, 0); shake = .05 * np.sin(t * 47) * (t > .9) * (t < 2.4); return AC * (.5 * q ** 2 * smooth(0, .8, q) ** .5)[..., None] + np.stack([shake, 0 * q, .7 * shake], -1)
 lean = quat(np.cross(UP, AC), np.degrees(np.arccos(AC[1] / np.linalg.norm(AC))) * smooth(GO + .4, SEP - .6, t)); P0, V0 = climb(np.array([SEP]))[0], (climb(np.array([SEP]))[0] - climb(np.array([SEP - .02]))[0]) / .02
@@ -119,6 +144,10 @@ for k in range(5): s = 8.6 + k * .42; soft.add(at_(at1, s) - [0, 5, 0], (0, -6, 
 for k in range(13): a = k * .52; soft.add(LAND + [3 * math.cos(a), 1.2, 3 * math.sin(a)], (r.uniform(12, 20) * math.cos(a), r.uniform(2, 5), r.uniform(12, 20) * math.sin(a)), 9.55 + .06 * k, r.uniform(2.6, 3.8), 3, r.uniform(9, 14), 1., .6, 0, .02, SNOWC, .85, hot=.4)
 for k in range(9): a = k * .7; soft.add(LAND + [3 * math.cos(a), 1.2, 3 * math.sin(a)], (15 * math.cos(a), 3, 15 * math.sin(a)), HOP + .08 * k, 2.8, 3, 11, 1., .6, 0, .02, SNOWC, .8, hot=.4)
 for k in range(9): a = k * .7; soft.add((8 * math.cos(a), 1.5, 8 * math.sin(a)), (14 * math.cos(a), 3, 14 * math.sin(a)), 20.1 + .09 * k, 2.8, 4, 12, 1., .6, 0, .02, SNOWC, .8, hot=.4)
+# --- ice as big as doors breaks off the cold tanks and comes down on the run, behind who pushed the button ---
+for k, (z, hit) in enumerate(FRONT(A_.follow(12, 92, 240, 24., .5), TRIG[1], {2: (170, 4.4), 6: (226, 6.)})): u = max(hit - 1.7, GO + .1); A_.lob(P[f'ice{k % 2}'], at_(at1, u) + [-2.6, 24, 0], A_.line(z, (-6, 8, 1, 3, 13, -3, -2, 9, -8, 16, 1, -11)[k]), z, hit, hit - u, 4.4, 3.6 if k in (2, 6) else r.uniform(2.1, 2.7), g=G_, say='ICED!', deep=.6, trail=(.60, .85, 1.), lie=2.2, boom=1.25, fire=(.55, .85, 1.), light=1.25, sink=.12)
+for k, (aside, d, hit) in enumerate(((-24, 104, 3.6), (22, 140, 4.8), (-26, 190, 6.6))): u = max(hit - 1.9, GO + .1); A_.lob(P[f'ice{k % 2}'], at_(at1, u) + [-2.6, 27, 0], A_.line(TRIG[1] + d, aside), TRIG[1] + d, hit, hit - u, 4.4, 2.9, g=G_, say='ICED!', deep=.6, trail=(.60, .85, 1.), lie=2., boom=1.5, fire=(.55, .85, 1.), light=1.25, sink=.12)
+A_.struck(tint=AMB); danger.report()
 run = [float(np.min(np.linalg.norm(mid1[(t > a) & (t < b)] - np.stack([snow.mid(1452 + 30 * t[(t > a) & (t < b)]) - O[0], ground(snow.mid(1452 + 30 * t[(t > a) & (t < b)]) - O[0], 1452 + 30 * t[(t > a) & (t < b)] - O[2]) + 2, 1452 + 30 * t[(t > a) & (t < b)] - O[2]], -1), axis=1))) for a, b in ((0, 5.2), (5.2, 9), (9, 11))]
 over = mid1[(np.abs(mid1[:, 0] + O[0] - snow.mid(mid1[:, 2] + O[2])) < 25)]; low = over[:, 1] - ground(over[:, 0], over[:, 2]); print('nearest to a rider at 30 m/s: rise, tumble, landing', np.round(run), '; over the run its middle is', np.round(low.min()), 'to', np.round(low.max()), 'm high; stage lands at', np.round(LAND + O, 1), 'snow there within', np.round([float(ground(LAND[0] + a, LAND[2] + b)) - LAND[1] for a in (-5, 5) for b in (-5, 5)], 1))
 SUN, SKY = (1., .96, .90), (.22, .20, .36)
@@ -126,4 +155,20 @@ if 'near' in ARG:
     light(SUN, SKY, 4.2, strength=.5); studio(NAME, trigger, S, soft, IM, [('t', (2.5, 4.4, -8.5), (0, 3.4, 0), 0, 55), ('t', (-3.4, 4.4, -8), (0, 3.8, 0), 1.3, 55), ('s', (-34, 12, -34), (0, 20, 0), 0, 60), ('s', (-13, 9, -13), (0, 5, 0), 0, 60), ('sc', (-60, 6, -50), (0, 24, 0), 2.6, 60), ('sc', (-70, 6, -40), (-10, 45, 20), 4.2, 70), ('s', mid1[int(7 * 20)] + [-30, -12, -26], mid1[int(7 * 20)], 7.0, 60), ('sc', LAND + [30, 6, -36], LAND + [0, 13, 0], 9.9, 60)])
 if 'look' in ARG:
     light(SUN, SKY, 4.2, strength=.5); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid, dict(Terrain=(.80, .81, .86), Rocks=(.24, .22, .24), Props=(.45, .42, .42))); R.pics((-2.2, .2, 1.6, 2.6, 3.6, 4.6, 5.8, 6.8, 7.8, 8.8, 9.8, 11), 'moon_ride.jpg', fov=95, lift=26)
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW)
+# --- early on the run: the big dish. Knocked round, it calls down what flies past up there; it strikes among the three craters ---
+TRIG2 = np.array([-5., 300.]); STAND2 = np.array([-17.5, float(snow(-17.5, 306.)), 306.]); YAW2 = 14.; O2 = np.array([-10., float(snow(-10., 390.)), 390.]); T2 = Show(25, 10); tt = T2.t; still2 = np.tile([0., 0, 0], (T2.n, 1))
+T2.put(P['mount'], T2.bones(still2)); whirl = 720 * (1 - np.exp(-tt * .55)) / (1 - np.exp(-25 * .55)); nod2 = -28 - 34 * smooth(0, .5, tt) * (1 - smooth(20, 24, tt)) + 7 * np.sin(tt * 9) * np.exp(-tt * .9); T2.put(P['dish'], T2.bones(np.tile([0., 4.45, 0], (T2.n, 1)), 1., qmul(quat((0, 1, 0), whirl), quat((1, 0, 0), -nod2)), still2, light=1 + .8 * np.exp(-tt * .6)))
+B_ = Stage(NAME, O2, TRIG2, snow, 14., 20, mark=(1., .30, .04)); rb = B_.r; SKYF = np.array([60., 92., 74.])
+def meteor_(k, x, z, hit, s, r_=4.6, boom=1.4, **kw):
+    fly = min(1.55, hit - .12); src = B_.on(x, z) + SKYF * [rb.uniform(.7, 1.2), rb.uniform(.9, 1.1), rb.uniform(.6, 1.2)] * (fly / 1.55); B_.lob(P[f'meteor{1 + k % 2}'], src, x, z, hit, fly, r_, s, g=4., say='METEOR!', trail=(1., .50, .12), lie=min(3., 12.9 - hit), boom=boom, smoke=(.42, .40, .44), sparks=(1., .62, .20), light=1.25, sink=.05, **kw)
+    v_ = (B_.on(x, z) - src) / fly
+    for q, (sz, col) in enumerate(((7.5, (1., .34, .06)), (4.6, (1., .74, .34)))): B_.soft.add(src - v_ * (.035 + .02 * q), v_ + [0, 2, 0], hit - fly + .02, fly, sz * s / 2, sz * s / 1.6, .002, 4., .16, 1., col, .85, 3, 0) # it drags its fire behind it
+    B_.soft.add(B_.on(x, z, 1.), (0, 0, 0), hit, 2.6, 13, 17, 1, 0, 0, 1., AMB, .5, 3, 0)
+for k, (z, hit) in enumerate(FRONT(B_.follow(13, 46, 186, 21.5, .3), TRIG2[1], {2: (98, 2.6), 6: (156, 4.2)})): meteor_(k, B_.line(z, (-8, 6, 1, -4, -14, 3, -2, -10, 1, 15, -6, 8, -13)[k]), z, hit, 3.6 if k in (2, 6) else rb.uniform(1.9, 2.5))
+for k, (aside, d, hit) in enumerate(((22, 58, 1.35), (-23, 84, 2.1), (25, 118, 3.3), (-24, 150, 4.6))): meteor_(k, B_.line(TRIG2[1] + d, aside), TRIG2[1] + d, hit, 3., 5., 1.8)
+for k in range(9): a, b = rb.uniform(-160, 160), rb.uniform(120, 330); B_.soft.add(np.array([a + 90, 120 + rb.uniform(-20, 50), b + 60]), (-75, -52, -60), .15 + k * .55, 1.3, 2.6, 1.2, .02, 0, .22, 1., (1., .72, .40), .95, 3, 0) # the ones that only pass by
+flash(B_.soft, B_.on(STAND2[0], STAND2[2], 5.), .02, 20, HOT, .4); B_.struck(tint=AMB); B_.danger.report()
+if 'look' in ARG:
+    studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (4, 5.5, -13), (0, 3.6, 0), 0, 50), ('sc', B_.on(-7, 322, 6), B_.on(-10, 380, 6), 2.6, 75)])
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='LIFT-OFF!', sub='You pressed the red button')
+save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='METEOR SHOWER!', sub='You spun the big dish', radius=9)

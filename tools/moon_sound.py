@@ -21,9 +21,11 @@ for k, (f, a) in enumerate(((523., 11.0), (659., 11.28), (784., 11.56), (1047., 
 fire(15.3, 17.7, .62); q = T(2.4); put(x, band(noise(2.4), 200, 1100) * np.sin(np.pi * q / 2.4), 17.4, .5); fire(19.2, 21.3, .5); put(x, boom(1.6, 60, 3.8), 21.2, .8); fire(19.7, 24.2, .30); put(x, knock(120, .5, 10), 24.15, .9)
 save("Moon", "Show", hall(x, 2.6, .30, 2400))
 
-d = (R_ / "Assets/Alpspace/Moon/Act/Act.bytes").read_bytes(); m = struct.unpack("<i", d[:4])[0]; h = json.loads(d[4:4 + m]); body = d[4 + m:]; bad = {}
-for part in ("trigger", "show"):
-    for k, v in h[part].items():
-        if isinstance(v, list) and len(v) == 2 and k not in ("cuts", "tri"): bad[part + "." + k] = int((~np.isfinite(np.frombuffer(body, "<f4", v[1], v[0]))).sum())
-json.dump(dict(acts=[dict(at=[round(float(c), 2) for c in h["ring"]], radius=6, word="LIFT-OFF!", sub="You pressed the big red button", seconds=n)]), open(R_ / "Assets/Alpspace/Moon/acts.json", "w", newline="\n"))
-print("ring", h["ring"], "numbers that are none:", sum(bad.values()))
+# the second act: the dish is knocked round and calls; what comes down whistles, strikes and rings on in the ground
+x = np.zeros(int(3. * SR)); put(x, bell(174.6, 2.6, ((1, 1, 1.2), (1.52, .8, 1.6), (2.44, .6, 2.2), (3.9, .4, 3.))), 0, 1.4); put(x, knock(200, .3, 16), 0, 1.)
+for k in range(7): put(x, pip((1318.5, 1760., 1568.)[k % 3], .07), .45 + .13 * k, .35)
+save("Moon", "StrikeB", hall(x, 2., .4, 5000)); n = 13.7; t = T(n); x = np.zeros(len(t)); x += band(noise(n), 26, 110) * 3.5 * env(t, (0, .2), (1.3, .7), (9.5, .5), (n, 0)); last = -9
+for a in strikes("Moon", 1):
+    if a > last + .32:
+        last = a; s = min(1.5, a); q = T(s); put(x, band(noise(s), 300, 3200) * (q / s) ** 2.2 * .9 + np.sin(2 * np.pi * np.cumsum(1500 * np.exp(-q * 1.1)) / SR) * (q / s) ** 2 * .22, a - s, .9); put(x, boom(2., r.uniform(40, 56), 2.6), a, 1.6); put(x, stone(), a, .8); put(x, bell(r.uniform(70, 110), 1.8, ((1, 1, 2), (1.6, .6, 3))), a, .35)
+save("Moon", "ShowB", hall(x, 2.8, .35, 2600))

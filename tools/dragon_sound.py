@@ -18,3 +18,13 @@ def cry(a, s, f0, f1, g):
 cry(B0 + 2.6, 2.6, 330, 150, .62); cry(B0 + 5.8, 1.8, 420, 230, .34); cry(B0 + 8.2, 2.0, 390, 180, .16)
 for k in range(4): s = 1.2; q_ = T(s); put(x, band(noise(s), 45, 520) * 2.6 * np.sin(np.pi * q_ / s) ** 3, B0 + 2.9 + k * 2.2, .75 * .82 ** k) # its wings
 save('Dragon', 'Show', hall(x, 3.4, .42, 3000)); print('eyes', round(T0, 2), 'breath', round(B0, 2))
+# the second act: somebody trod on its tail
+def rattle(s, a, b): # bones against each other
+    x = np.zeros(int(s * SR)); q = 0.
+    while q < s - .1: put(x, knock(r.uniform(260, 620), .09, 55), q, r.uniform(.4, 1.)); q += np.interp(q / s, [0, 1], [a, b]) * r.uniform(.7, 1.3)
+    return x
+x = np.zeros(int(3.2 * SR)); put(x, knock(180, .5, 10), 0, 1.4); [put(x, bell(f, 2.2, GLASS), .02, .4) for f in (233., 349.2)]; put(x, rattle(1.4, .05, .12), .1, .8); cry(.7, 2.2, 150, 90, .55); save('Dragon', 'StrikeB', hall(x, 2.6, .4, 3600))
+n = 13.7; t = T(n); x = np.zeros(len(t)); x += band(noise(n), 28, 130) * 3.6 * env(t, (0, .4), (1.5, .8), (9, .5), (n, 0)); import json; H = json.load(open(ROOT + '/Assets/Alpspace/Dragon/acts.json'))['acts'][1]['hits']
+for a in sorted({round(h['from'], 1) for h in H if h['say'] == 'WHIPPED!'}): put(x, rattle(1.8, .11, .03), max(a - 1.9, 0), .8); put(x, band(noise(.6), 250, 1800) * np.linspace(0, 1, int(.6 * SR)) ** 3, a - .6, 1.6); put(x, crack(.8), a, 1.7); put(x, boom(2., 46, 3), a, 1.8); put(x, rattle(1., .03, .1), a + .1, .7)
+for a in sorted({round(h['from'], 1) for h in H if h['say'] == 'SPIKED!'}): put(x, thud(1., 72), a, 1.); put(x, rattle(.5, .03, .08), a, .5)
+cry(9.4, 3., 170, 80, .5); save('Dragon', 'ShowB', hall(x, 2.8, .38, 3000))

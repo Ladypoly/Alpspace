@@ -123,8 +123,8 @@ for (const { id, index, name, ghosts } of slopes.slice(3)) test(`${name} is race
     r.all[0].game.pickSlope(index); start(r.all[0], 0); await r.run(4000); assert.ok((r.all[1].text.get("Welcome") ?? "").includes(name)); start(r.all[1], 0); await r.run(30_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "ride"));
     await r.run(120_000, r.down([26, 20])); assert.deepEqual(r.phases(), everyone(2, "done")); const { game, told, log } = r.all[0];
     assert.ok(game.progress[id as "city"].race > 40); assert.equal(game.progress.race, 0); assert.ok(told.some(([m, v]) => m === "World:slope" && v === index)); assert.ok(told.some(([m]) => m === `${ghosts}:go`)); assert.ok(!log.some(l => l.includes("BACK ON TRACK")));
-    const act = ACTS[id as "city"]![0]; for (const p of r.all) assert.deepEqual(p.told.filter(([m]) => m === "Act:go"), [["Act:go", act.id]], "seen by both, once"); // the second rider comes by while it rests
-    assert.ok(log.some(l => l.includes(act.word))); assert.ok(!r.all[1].log.some(l => l.includes(act.word)), "paid to the one who set it off");
+    const both = ACTS[id as "city"]!, act = both[0]; for (const p of r.all) assert.deepEqual(p.told.filter(([m]) => m === "Act:go").sort((a, b) => Number(a[1]) - Number(b[1])), both.map(a => ["Act:go", a.id]), "seen by both, each once"); // the second rider comes by while it rests
+    assert.ok(log.some(l => l.includes(act.sub))); assert.ok(!r.all[1].log.some(l => l.includes(act.sub)), "paid to the one who set it off");
 }));
 test("a run on one mountain never meets a group on the other", () => together(2, async r => {
     r.all[0].game.pickSlope(1); start(r.all[0], 1); await r.run(17_000); r.all[1].game.pickSlope(0); start(r.all[1], 1); await r.reach("ride", 24_000); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [1, 1]);

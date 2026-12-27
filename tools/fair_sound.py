@@ -14,4 +14,16 @@ def show():
         w = band(noise(.95), 900, 5200) * env(T(.95), (0, 0), (.1, .5), (.95, .12)); put(x, w * .5 + .10 * slide(.95, 700, 2100) * env(T(.95), (0, 0), (.2, 1), (.95, 0)), tb - .95, .42); put(x, boom(1.9, r.uniform(48, 70), 3.2), tb + .06, 1.0 if i < 9 else 1.5)
         for k in range(26): put(x, band(noise(.03), 2500, 11000) * np.exp(-T(.03) * 160), tb + .35 + r.uniform(0, 1.3), r.uniform(.1, .45))
     return hall(x, 2.8, .32, 3200)
-if __name__ == '__main__': save('Fair', 'Strike', strike(), .8); save('Fair', 'Show', show())
+def strike_b(): # the big switch: a clunk, a buzz, the hooters of eight little cars
+    x = np.zeros(int(2.8 * SR)); put(x, knock(170, .4, 12), 0, 1.5); q = T(.5); put(x, np.tanh(4 * np.sin(2 * np.pi * 100 * q)) * np.exp(-q * 7), .05, .4)
+    for a, f in ((.35, 415.3), (.52, 523.3), (.95, 466.2), (1.1, 587.3)): q = T(.24); put(x, np.tanh(2.5 * np.sin(2 * np.pi * f * q)) * np.minimum(q / .01, 1) * np.minimum((.24 - q) / .05, 1), a, .4)
+    return hall(x, 1.2, .25, 5000)
+def show_b():
+    n = 11.7; x = np.zeros(int(n * SR)); t = T(n); c = 523.25; tune = (0, 4, 7, 12, 7, 4, 0, 4, 5, 9, 12, 9, 7, 4, 2, 7)
+    for k in range(60): put(x, organ(c * 2 ** (tune[k % 16] / 12), .15), .3 + k * .185, .12)
+    for i, a in enumerate((.10, .32, .55, 1.0, 1.6, 2.3, 3.0, 3.8)):
+        s = 9.8 - a; q = T(s); f = 95 + 14 * i + 12 * np.sin(2 * np.pi * (.4 + .07 * i) * q); put(x, np.tanh(2 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * (.6 + .4 * np.sin(2 * np.pi * 17 * q)) * np.exp(-((q - 1.2 - .3 * i) / 2.2) ** 2), a, .16); b = a + .8
+        while b < 9.8: put(x, thud(.5, r.uniform(90, 130)), b, .7 * np.exp(-(b - a) * .15)); put(x, bell(r.uniform(700, 1100), .4, ((1, 1, 5), (1.48, .7, 6), (2.6, .5, 8))), b, .14); b += r.uniform(.8, 1.3)
+        q = T(.22); f = (415.3, 523.3, 466.2, 587.3)[i % 4]; put(x, np.tanh(2.5 * np.sin(2 * np.pi * f * q)) * np.minimum((.22 - q) / .05, 1), a + 1.3, .3); put(x, rocketed(), 10. + .1 * i, .35)
+    return hall(x, 1.8, .25, 3800)
+if __name__ == '__main__': save('Fair', 'StrikeB', strike_b(), .8); save('Fair', 'ShowB', show_b()); save('Fair', 'Strike', strike(), .8); save('Fair', 'Show', show())

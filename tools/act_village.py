@@ -1,4 +1,4 @@
-"""Village: blow the giant alphorn and the whole slope outside the bend comes down: a crack runs along it, slabs slide, a wall of snow rolls to the edge of the run and stays there. blender -b --factory-startup --python tools/act_village.py -- [bake] [look] [near]"""
+"""Village. Late: blow the giant alphorn and the left wall of the landing comes down after you, piece by piece: a crack runs ahead, slabs slide, a wall of snow rolls over the left half of the run. Early: open the gate of the cheese rack and eight wheels of cheese bound down the run. blender -b --factory-startup --python tools/act_village.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Village'; begin(); snow = Snow(NAME)
@@ -39,10 +39,10 @@ def cradle(): # two carved posts, a yoke, a great flower on the board between th
         for h in (1.0, 4.35): parts.append(shift(obj('b', lathe([(.27, -.16), (.36, -.11), (.36, .11), (.27, .16)], 9, False), GOLD), (s * (1.30 if h < 2 else .94), .10, h)))
     parts.append(flat(obj('yoke', tube([(-1.35, .05, 3.55), (-.55, .05, 2.98), (0, .05, 2.85), (.55, .05, 2.98), (1.35, .05, 3.55)], [.22, .27, .29, .27, .22], 7, True), DARK), 30)); a = np.linspace(0, 2 * math.pi, 25)[:-1]; parts.append(flat(obj('board', plate([(1.30 * math.cos(q) * (1 + .06 * math.cos(6 * q)), 1.62 + 1.02 * math.sin(q) * (1 + .06 * math.cos(6 * q))) for q in a], .20, .05), RED), 30)); parts.append(edelweiss((0, -.13, 1.62), (0, -1, 0), .84))
     m = obj('drift', lathe([(4.2, -.5), (3.6, .02), (2.5, .28), (1.2, .46), (0, .52)], 20), WHITE); [setattr(v, 'co', Vector((v.co.x, v.co.y * .8 + .5, v.co.z * (1 + .5 * math.sin(v.co.x * 1.4) * math.cos(v.co.y))))) for v in m.data.vertices]; parts.append(m); return join('cradle', parts)
-def billow(seed): # snow that boils: a heap of round heads
-    r = np.random.default_rng(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.); c = r.normal(size=(17, 3)); c /= np.linalg.norm(c, axis=1)[:, None]; w = r.uniform(.30, .62, 17)
-    for v in bm.verts: n = np.array(v.co); d = np.linalg.norm(c - n, axis=1); v.co *= .72 + .46 * float(np.max(np.sqrt(np.clip(1 - (d / w) ** 2, 0, 1)) * w)) * 1.5
-    o = obj(f'billow{seed}', bm, WHITE); return modify(o, 'DECIMATE', ratio=.19)
+def billow(seed): # snow that boils: a heap of broken lumps, no two alike
+    r = np.random.default_rng(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.); c = r.normal(size=(14, 3)); c /= np.linalg.norm(c, axis=1)[:, None]; w = r.uniform(.34, .74, 14); from mathutils import noise
+    for v in bm.verts: n = np.array(v.co); d = np.linalg.norm(c - n, axis=1); v.co *= .74 + .34 * float(np.max(np.sqrt(np.clip(1 - (d / w) ** 2, 0, 1)) * w)) + .30 * noise.fractal(Vector(n * 1.5 + 7 * seed), .9, 2., 5) - .16 * abs(noise.noise(Vector(n * 3.1 - 5 * seed)))
+    o = obj(f'billow{seed}', bm, WHITE); return modify(o, 'DECIMATE', ratio=.26)
 def slab(seed): r = np.random.default_rng(seed); a = np.sort(r.uniform(0, 2 * np.pi, 9)); return flat(obj(f'slab{seed}', plate([((.5 + r.uniform(-.09, .06)) * math.cos(q) * 1.15, (.5 + r.uniform(-.09, .06)) * math.sin(q)) for q in np.linspace(0, 2 * np.pi, 9)[:-1] + r.uniform(-.2, .2, 8)], .16, .02), SLAB), 30)
 def fir():
     q = [obj('trunk', lathe([(.20, -.8), (.14, 2), (.03, 7.4)], 6, False), DARK)]
@@ -53,41 +53,86 @@ def crack(): # a dark cut in the snow, 1 long, its upper lip standing
     q = np.linspace(-.5, .5, 9); r = np.random.default_rng(2); j = r.uniform(-.05, .05, 9); j[0] = j[-1] = 0; bm = bmesh.new(); A = [[bm.verts.new((x, y + k, z)) for x, k in zip(q, j)] for y, z in ((.0, .02), (.075, .02), (.080, .15), (.16, .11))]
     for a, b in zip(A, A[1:]): [bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])) for i in range(8)]
     o = obj('crack', bm, [NIGHT, SLAB]); [setattr(p, 'material_index', int(p.index >= 8)) for p in o.data.polygons]; return flat(o, 30)
-P = dict(horn=horn(), cradle=cradle(), ring=ring_(), crack=crack(), fir=fir(), **{f'billow{k}': billow(k) for k in range(3)}, **{f'slab{k}': slab(k) for k in range(3)}); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(horn=.62, cradle=.55, ring=.5, crack=2.2, fir=.35, billow0=1.5, billow1=1.5, billow2=1.5, slab0=2.6, slab1=2.6, slab2=2.6), ao=.6, reach=.9)
+# --- the cheese rack: rails on trestles, an arch with a gate, a cowbell, and wheels as tall as three riders ---
+RIND = paint('rind', lambda n: n.mix(n.mix(n.ramp(n.noise(2.2, 6.), (.3, (.80, .40, .035)), (.7, (1., .62, .10))), (1., .86, .42), n.math('MULTIPLY', n.edge(.12), .8)), (.50, .20, .015), n.ramp(n.node('TexVoronoi', 0, None, Vector=n.at(), Scale=1.15), (.24, 1.), (.29, 0.))))
+WAX = paint('wax', lambda n: n.mix(n.ramp(n.noise(2.5), (.3, (.46, .012, .012)), (.7, (.78, .040, .030))), (1., .50, .30), n.math('MULTIPLY', n.edge(.10), .8))); CUT = paint('cut', lambda n: n.mix(n.ramp(n.noise(2.), (.3, (.95, .66, .20)), (.7, (1., .82, .38))), (.62, .30, .04), n.ramp(n.node('TexVoronoi', 0, None, Vector=n.at(), Scale=1.6), (.22, 1.), (.27, 0.))))
+CR = 2.3 # how tall a wheel is, from its middle
+def wheel(): # its axle is x
+    a = obj('w', lathe([(CR * .93, -.72), (CR, -.52), (CR, .52), (CR * .93, .72)], 26, False), WAX); b = [shift(obj('s', lathe([(CR * .93, .70), (CR * .80, .80), (CR * .30, .72), (0, .70)], 26, False), RIND), (0, 0, 0), None if s_ > 0 else Rx(180)) for s_ in (1, -1)]
+    b.append(obj('l', lathe([(.62, .735), (.62, .775), (0, .79)], 12, False), GOLD)); b.append(shift(edelweiss((0, 0, 0), (0, 0, 1), .56), (0, 0, .76))); return shift(join('wheel', [a] + b), (0, 0, 0), Ry(90))
+def wedge(): q = np.radians(np.linspace(-34, 34, 6)); return shift(flat(obj('wedge', plate([(0, 0)] + [(CR * math.sin(a), CR * math.cos(a)) for a in q], 1.4, .05), CUT), 30), (0, 0, -CR * .6))
+def rack():
+    parts = []; rail = lambda y: 3.75 - .20 * y
+    for s_ in (1, -1):
+        parts.append(flat(obj('rail', tube([(s_ * .95, y, rail(y)) for y in (-7.4, -2, 3.4, 5.6)], [.24, .26, .26, .22], 7), HONEY), 30))
+        for y in (-6.4, -1.4, 3.4): parts.append(flat(obj('leg', tube([(s_ * 1.75, y, -1.4), (s_ * .95, y, rail(y))], [.26, .20], 6), DARK), 30))
+        parts.append(flat(obj('brace', tube([(s_ * 1.6, -6.3, .6), (s_ * 1.1, -1.5, rail(-1.5) - .5)], .13, 5), DARK), 30)); parts.append(flat(obj('post', tube([(s_ * 2.35, 4.6, -1.4), (s_ * 2.25, 4.6, 4), (s_ * 2.15, 4.6, 8.6)], [.34, .28, .30], 7), DARK), 30)); parts.append(shift(obj('ball', lathe([(0, -.05), (.32, .02), (.40, .32), (.27, .60), (.09, .80), (0, 1.05)], 10, False), RED), (s_ * 2.15, 4.6, 8.55)))
+        for h in (1.6, 7.3): parts.append(shift(obj('b', lathe([(.27, -.17), (.37, -.12), (.37, .12), (.27, .17)], 9, False), GOLD), (s_ * 2.22, 4.6, h)))
+    for y in (-6.4, -1.4, 3.4): parts.append(flat(obj('tie', tube([(-1.35, y, rail(y) - .42), (1.35, y, rail(y) - .42)], .19, 6), DARK), 30))
+    parts.append(flat(obj('beam', tube([(-3., 4.6, 7.75), (0, 4.6, 8.1), (3., 4.6, 7.75)], [.25, .30, .25], 7), DARK), 30)); q = np.radians(np.linspace(20, 160, 13)); parts.append(shift(flat(obj('sign', plate([(2.5 * math.cos(a), 2.5 * math.sin(a) - .95) for a in q], .34, .06), CUT), 30), (0, 4.55, 8.35))); parts.append(shift(flat(obj('rim', tube([(2.55 * math.cos(a), 0, 2.55 * math.sin(a) - .95) for a in q], .17, 6), WAX), 30), (0, 4.55, 8.35)))
+    m = obj('drift', lathe([(6.2, -.9), (5., -.1), (3.4, .22), (1.6, .42), (0, .5)], 20), WHITE); [setattr(v, 'co', Vector((v.co.x * .72, v.co.y * 1.25 - 1., v.co.z * (1 + .4 * math.sin(v.co.x) * math.cos(v.co.y))))) for v in m.data.vertices]; parts.append(m); return join('rack', parts)
+def gate(): # turns round its hinge: x along the bar
+    parts = [obj('bar', tube([(-.5, 0, 0), (4.7, 0, 0)], .17, 8), PETAL)] + [obj('s', tube([(x, 0, 0), (x + .5, 0, 0)], .185, 8), RED) for x in (.1, 1.1, 2.1, 3.1, 4.1)]; parts.append(shift(obj('w', lathe([(0, -.36), (.36, -.30), (.42, 0), (.36, .30), (0, .36)], 10, False), GOLD), (-.6, 0, 0), Ry(90))); return join('gate', parts)
+def cow(): return join('cow', [obj('bell', lathe([(0, 0), (.30, -.06), (.44, -.35), (.60, -1.15), (.68, -1.25), (.56, -1.22), (.30, -.3)], 12, False), GOLD), obj('strap', tube([(0, 0, -.05), (0, 0, .55)], .10, 6), RED), obj('cl', lathe([(0, -1.42), (.15, -1.32), (.05, -.9), (0, -.4)], 7, False), DARK)])
+P = dict(horn=horn(), cradle=cradle(), ring=ring_(), crack=crack(), fir=fir(), **{f'billow{k}': billow(k) for k in range(3)}, **{f'slab{k}': slab(k) for k in range(3)}, wheel=wheel(), wedge=wedge(), rack=rack(), gate=gate(), cow=cow()); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(horn=.62, cradle=.55, ring=.5, crack=2.2, fir=.35, billow0=1.3, billow1=1.3, billow2=1.3, slab0=2.6, slab1=2.6, slab2=2.6, wheel=1.1, wedge=1.0, rack=.5, gate=.5, cow=.6), ao=.6, reach=.9)
 
 # --- the horn: rears up as somebody blows it, trembles, settles ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['cradle'], T.bones(one((0, 0, 0)))); up = smooth(0, .25, t) * (1 - smooth(1.7, 3.4, t)); T.put(P['horn'], T.bones(one((0, 3.55, 0)), 1 + .05 * up * np.sin(t * 11), quat((1, 0, 0), 17 * up + 2.2 * np.sin(t * 5) * np.exp(-t * .5)))); trigger = T
 
-S = Show(12., 20); t = S.t; soft = Soft(); r = np.random.default_rng(5); GO = 1.55; gone = 1 - smooth(10.2, 11.7, t)
-# --- three rings of golden sound fly to the mountain ---
-A = STAND + np.array([1.8, 3.4, -3.4]) - O; B = np.array([-46., 0, -28.]); B[1] = float(ground(B[0], B[2])) + 6
-for k in range(4): a = np.clip((t - .05 - .30 * k) / 1.55, 0, 1); p = A + (B - A) * a[:, None] + np.stack([0 * a, 13 * np.sin(a * math.pi), 0 * a], -1); d = np.gradient(p, axis=0) + 1e-6 * (B - A); S.put(P['ring'], S.bones(p, (1.0 + 10.5 * a ** 1.2) * ((a > 0) & (a < 1)) * (1 - smooth(.72, 1., a)), look(np.where(np.linalg.norm(d, axis=1, keepdims=True) > 1e-4, d, B - A)), light=1.), turn=quat((1, 0, 0), 90))
-# --- the crack runs along the slope ---
-D = 1.2; t = S.t - D # it waits until who set it off flies over the lip and looks down on it
-N_ = 11; zz = np.linspace(-62, 64, N_ + 1); xx = -47 + 4.5 * np.sin(np.arange(N_ + 1) * 1.9); lift = lambda x, z, h=.0: np.array([x, float(ground(x, z)) + h, z])
-for k in range(N_): a, b = lift(xx[k], zz[k], .25), lift(xx[k + 1], zz[k + 1], .25); d = b - a; L = np.linalg.norm(d); x = float(xx[k]); nrm = np.array([-(float(ground(x + 2, zz[k])) - float(ground(x - 2, zz[k]))) / 4, 1, 0]); m = qmul(along(d, nrm), quat((0, 1, 0), 180)); g = smooth(.75 + k * .06, .90 + k * .06, t) * gone; S.put(P['crack'], S.bones((a + b) / 2, g, m), scale=(L * 1.06, 9 * 1., 16.))
-# --- how far down the slope something is: starts slow, runs, and lies still before the run ---
-FAR = 72.
-def down(x0, z0, t0, pace, stop, lag=0.): # -> places, how fast
-    a = np.maximum(t - t0, 0); pace = pace * 1.12; s = np.minimum(.5 * 11.5 * pace * a * a, 1e9); v = 26. * pace; s = np.where(s > v * v / (2 * 11.5 * pace), v * a - v * v / (2 * 11.5 * pace), s); L = stop - x0; s = L * (1 - np.exp(-(s / L) ** 1.7 * 1.6)) ; x = x0 + s; z = z0 + s * .16; return np.stack([x, ground(x, z), z], -1), np.gradient(s, t), s / L
-# slabs: the whole sheet breaks into plates that ride down, tip and drown in the cloud
-for k in range(20):
-    i, j = k % 10, k // 10; z0 = -56 + i * 12.4 + r.uniform(-2, 2) + 6 * j; x0 = -40 + j * 11.5 + r.uniform(-1, 1); p, v, s = down(x0, z0, GO + .035 * abs(i - 2) + r.uniform(0, .12) - .12 * j, r.uniform(.85, 1.1), r.uniform(12, 20)); slope = -np.degrees(np.arctan2(ground(p[:, 0] + 3, p[:, 2]) - ground(p[:, 0] - 3, p[:, 2]), 6)); wob = smooth(.03, .5, s); fallen = np.degrees(np.arctan2(ground(p[:, 0], p[:, 2] - 3) - ground(p[:, 0], p[:, 2] + 3), 6)); q = qmul(qmul(quat((1, 0, 0), fallen), quat((0, 0, 1), -slope + wob * r.uniform(-16, 16))), qmul(quat((1, 0, 0), wob * r.uniform(-20, 20)), quat((0, 1, 0), r.uniform(-14, 14) + 40 * wob * r.uniform(-1, 1)))); p[:, 1] += .35 + 1.1 * wob
-    g = smooth(1.2, 1.45, t) * (1 - .45 * smooth(.35, 1., s)) * gone; S.put(P[f'slab{k % 3}'], S.bones(p, g, q), scale=(13., 13., 13.), turn=quat((1, 0, 0), 90))
-# the wall of snow: billows that boil and roll over each other
-for k in range(23):
-    z0 = -60 + (k % 12) * 10.8 + r.uniform(-3, 3); back = k >= 12; p, v, s = down(-37 + r.uniform(-3, 3), z0, GO + .22 + .035 * abs(k % 12 - 3) + (.55 if back else 0) + r.uniform(0, .15), r.uniform(.92, 1.12), r.uniform(9, 19) if back else r.uniform(23, 32)); size = r.uniform(6.6, 9.4) * (1.30 if back else 1.); g = smooth(0, .20, s) ** .7 * (1 + .10 * np.sin(t * 5 + k)) * (1 - .45 * smooth(6.6, 9.5, t)) * gone; p[:, 1] += size * g * (.52 + .20 * np.sin(np.pi * np.clip(s, 0, 1))) - size * .45 * smooth(6.4, 10., t); turn = np.cumsum(v) / S.fps / size * 38; S.put(P[f'billow{k % 3}'], S.bones(p, g, qmul(quat((0, 0, 1), -turn), quat(r.normal(size=3), r.uniform(0, 360)))), scale=size * np.array([1.05, .92, 1.15]))
+S = Show(13., 20); t = S.t; soft = Soft(); r = np.random.default_rng(5); gone = 1 - smooth(11.2, 12.6, t); danger = Danger(NAME, O, TRIG, snow); SAY = 'BURIED!'
+START = -212.; zone = lambda f: START + 176. * f; behind = lambda z: z + O[2] - TRIG[1] # the avalanche follows who set it off down the hill: how far below the ring it is says when it comes
+crack_at = lambda z: .08 + behind(z) / 260; go_at = lambda z: .20 + behind(z) / 88
+# --- rings of golden sound fly to the wall ---
+A = STAND + np.array([1.8, 3.4, -3.4]) - O; B = np.array([-22., 0, -190.]); B[1] = float(ground(B[0], B[2])) + 6
+for k in range(4): a = np.clip((t - .02 - .22 * k) / 1.1, 0, 1); p = A + (B - A) * a[:, None] + np.stack([0 * a, 9 * np.sin(a * math.pi), 0 * a], -1); d = np.gradient(p, axis=0) + 1e-6 * (B - A); S.put(P['ring'], S.bones(p, (1.2 + 10.5 * a ** 1.2) * ((a > 0) & (a < 1)) * (1 - smooth(.72, 1., a)), look(np.where(np.linalg.norm(d, axis=1, keepdims=True) > 1e-4, d, B - A)), light=1.), turn=quat((1, 0, 0), 90))
+# --- the crack runs along the wall, ahead of everybody ---
+N_ = 14; zz = np.linspace(START - 8, -28, N_ + 1); xx = -24 + 3.5 * np.sin(np.arange(N_ + 1) * 1.9); lift = lambda x, z, h=.0: np.array([x, float(ground(x, z)) + h, z])
+for k in range(N_): a, b = lift(xx[k], zz[k], .3), lift(xx[k + 1], zz[k + 1], .3); d = b - a; L = np.linalg.norm(d); x = float(xx[k]); nrm = np.array([-(float(ground(x + 2, zz[k])) - float(ground(x - 2, zz[k]))) / 4, 1, 0]); m = qmul(along(d, nrm), quat((0, 1, 0), 180)); c = crack_at(zz[k]); S.put(P['crack'], S.bones((a + b) / 2, smooth(c, c + .15, t) * gone, m), scale=(L * 1.06, 12., 22.)); soft.add(lift(x + 3, zz[k], 1.5), (9, 17, 3), c, 2.1, 5, 21, 1.1, 5., 0, 0, (.93, .96, 1.), .94)
+def down(x0, z0, t0, stop, v=44., acc=32., slant=.20): # down the wall and out over the run, until it has no way left
+    a = np.maximum(t - t0, 0); s = np.where(a < v / acc, .5 * acc * a * a, v * a - v * v / (2 * acc)); L = stop - x0; s = L * (1 - np.exp(-(s / L) ** 1.8 * 1.55)); x = x0 + s; z = z0 + s * slant; return np.stack([x, ground(x, z), z], -1), np.gradient(s, t), s / L
+# slabs: the sheet breaks into plates that ride down, tip and drown in the cloud
+for k in range(18):
+    z0 = zone(((k % 9) + .5 * (k // 9)) / 9) - 6; j = k // 9; p, v, s = down(-22 + j * 9 + r.uniform(-1, 1), z0, go_at(z0) - .15 * j, r.uniform(46, 58)); slope = -np.degrees(np.arctan2(ground(p[:, 0] + 3, p[:, 2]) - ground(p[:, 0] - 3, p[:, 2]), 6)); wob = smooth(.03, .5, s); fallen = np.degrees(np.arctan2(ground(p[:, 0], p[:, 2] - 3) - ground(p[:, 0], p[:, 2] + 3), 6)); q = qmul(qmul(quat((1, 0, 0), fallen), quat((0, 0, 1), -slope + wob * r.uniform(-16, 16))), qmul(quat((1, 0, 0), wob * r.uniform(-20, 20)), quat((0, 1, 0), r.uniform(-14, 14) + 40 * wob * r.uniform(-1, 1)))); p[:, 1] += .35 + 1.3 * wob
+    c = crack_at(z0); S.put(P[f'slab{k % 3}'], S.bones(p, smooth(c, c + .2, t) * (1 - .74 * smooth(.25, .80, s)) * gone, q), scale=(11., 11., 9.), turn=quat((1, 0, 0), 90), glow=-1.)
+snowy_ = (.93, .96, 1.)
+# the wall of snow: billows that boil and roll over each other, and get in the way
+F = 15
+for k in range(24):
+    back = k >= F; z0 = zone((k + .5) / F) - 14 + r.uniform(-2, 2) if not back else zone((k - F + .7) / (24 - F)) - 14; go = go_at(z0) + (.55 if back else 0); p, v, s = down(-18 + r.uniform(-3, 3), z0, go, r.uniform(43, 51) if back else r.uniform(48, 57)); size = r.uniform(5.2, 6.6) * (1.30 if back else 1.); rest = float(t[np.argmax(s > .97)]); g = smooth(0, .20, s) ** .7 * (1 + .10 * np.sin(t * 5 + k)) * (1 - .55 * smooth(rest + 2., rest + 4., t)) * gone; feet = p.copy(); p[:, 1] += size * g * (.52 + .20 * np.sin(np.pi * np.clip(s, 0, 1))) - size * .45 * smooth(rest + 2., rest + 4., t); turn = np.cumsum(v) / S.fps / size * 38; S.put(P[f'billow{k % 3}'], S.bones(p, g, qmul(quat((0, 0, 1), -turn), quat(r.normal(size=3), r.uniform(0, 360)))), scale=size * np.array([1.05, .92, 1.2]), glow=-2.)
+    if not back: # it throws powder and broken slabs ahead of its edge
+        for q in (.10, .28, .50, .72, .9): i = int(np.argmax(s > q)); soft.add(feet[i] + np.array([size * .9, size * .75, r.uniform(-4, 4)]), (13 + 9 * (1 - q), r.uniform(7, 11), r.uniform(1, 5)), t[i], r.uniform(1.4, 2.1), 4.2, r.uniform(11, 16), 1.3, 7., 0, 0, snowy_, .92)
+        for q, up in ((.16, 1.30), (.34, 1.25), (.52, 1.2), (.70, 1.1), (.20, .22), (.46, .22)): i = int(np.argmax(s > q)); vx = float(np.gradient(feet[:, 0], t)[i]); soft.add(feet[i] + np.array([size * (.25 if up > 1 else 1.), size * up, r.uniform(-3, 3)]), (vx * .92, r.uniform(1, 4) if up > 1 else 1.5, r.uniform(-2, 2)), t[i], .75, size * .8, size * r.uniform(1.5, 1.9), .35, 2., .0, 0, snowy_, .85) # powder goes along on its crest and at its foot, so that nothing ends in a line
+        for q in range(2): i = int(np.argmax(s > .10 + .3 * q)); pp, vv, ss = down(-18 + r.uniform(4, 8), z0 + r.uniform(-6, 6), go - .10 + .12 * q, r.uniform(44, 52)); hop = np.abs(np.sin(ss * math.pi * (3 + q))) * (1 - ss) * 5.5; pp[:, 1] += .5 + hop; S.put(P[f'slab{(k + q) % 3}'], S.bones(pp, smooth(0, .08, ss) * gone, quat(r.normal(size=3), 620 * ss + 90 * k)), scale=r.uniform(1.5, 3.0) * np.array([1., 1., 2.6]), glow=-1.)
+    if not back:
+        t0 = float(t[np.argmax(p[:, 0] > 14)]); danger.add(t, p, size * .92, max(t0, crack_at(z0) + 1.2), rest + 2.6, SAY, crack_at(z0), high=size * .8, push=(6.5, -3.), deep=1.1, drain=.12); a0, a1 = 18., float(p[-1, 0]) + size * .8
+        if k % 2 == 0: zc = float(p[np.argmax(s > .7), 2]) + 4; soft.lay('track', ((a0 + a1) / 2, zc), a1 - a0, crack_at(z0) + .1, go + 1.9, ground, wide=19., yaw=90, tint=(1., .16, .0), alpha=.92, n=8)
+        for q in range(2): soft.add(feet[int(np.argmax(s > .93))] + np.array([size * (.5 + .5 * q), 1.5 + 2 * q, r.uniform(-5, 5)]), (5 + 3 * q, 3.5, 2), rest - .3 + .25 * q, r.uniform(2.6, 3.4), 6, r.uniform(12, 15), 1.5, 1., 0, 0, snowy_, .90)
+        for q in range(2): soft.add(p[-1] * [1, 0, 1] + [0, float(feet[-1][1]) + (.3, 1.05)[q] * size * .8, 0] + r.uniform(-1, 1, 3) * [size * .8, 0, size * .8], (r.uniform(-.6, 1.4), .5, r.uniform(-.6, .6)), rest - .1 + .3 * q, r.uniform(3.4, 4.6), size * 1.1, size * r.uniform(1.6, 2.1), .4, 0, 0, 0, snowy_, .62) # and it goes on smoking where it lies
+        burst(soft, p[np.argmax(s > .93)] + np.array([size * .7, 0, 0]), rest - .15, 2, 6, 17, 9, 9, 1.8)
 for k in range(5): # firs it takes along
-    z0 = -48 + k * 24 + r.uniform(-4, 4); p, v, s = down(-30 + r.uniform(-4, 6), z0, GO + .75 + .1 * k, 1., r.uniform(20, 26)); p[:, 1] += 3.6 * np.sin(np.pi * np.clip(s, 0, 1)) + 2.4 * smooth(.02, .3, s); S.put(P['fir'], S.bones(p, np.where(t > GO, 1., 0) * smooth(GO - .4, GO, t) * gone, qmul(quat((0, 1, 0), 40 * s * r.uniform(-1, 1)), quat((.25, 0, -1), 78 * smooth(.0, .22, s) + 150 * s * (k % 2))), None), scale=r.uniform(.75, 1.1))
+    z0 = zone((k + .5) / 5); p, v, s = down(-12 + r.uniform(-4, 6), z0, go_at(z0) + .5, r.uniform(58, 70)); p[:, 1] += 3.6 * np.sin(np.pi * np.clip(s, 0, 1)) + 3.4 * smooth(.02, .3, s); S.put(P['fir'], S.bones(p, smooth(.0, .4, t) * gone, qmul(quat((0, 1, 0), 40 * s * r.uniform(-1, 1)), quat((.25, 0, -1), 78 * smooth(.0, .22, s) + 150 * s * (k % 2)))), scale=r.uniform(.8, 1.2))
 # the cloud over it: thrown forward and up, light behind it, glitter that hangs in the air
 snowy_ = (.93, .96, 1.)
-for k in range(12): p = lift(-46, -58 + k * 10.6, 1.); soft.add(p, (5, 5, 1), D + 0.8 + k * .06, 2.2, 3, 14, 1., 1., 0, 0, snowy_, .7)
-for k in range(30): wave = k % 3; z0 = -58 + (k * 37 % 120); x0 = (-30, -14, 2)[wave] + r.uniform(-4, 4); t0 = D + GO + (.55, 1.15, 1.85)[wave] + r.uniform(0, .5); soft.add(lift(x0, z0, 2.5), (r.uniform(9, 16), r.uniform(8, 14) + 3 * wave, r.uniform(0, 5)), t0, r.uniform(3.6, 5.2), 10, r.uniform(25, 38), .75, .6, 0, 0, snowy_, .86)
-for k in range(16): soft.add(lift(r.uniform(4, 22), r.uniform(-55, 62), r.uniform(8, 20)), (r.uniform(-1, 1), -.9, r.uniform(-1, 1)), 4.8 + r.uniform(0, 2.8), r.uniform(2, 3.4), .34, .12, .3, .1, .03, 1., (1., .86, .55), 1., 3)
-soft.add(A, (0, 0, 0), 0., 1.3, 4, 15, 1, 0, 0, 1., (1., .68, .25), .55, 3, 0)
+for k in range(16): z0 = zone(((k * 7) % 16 + .5) / 16); w = k % 2; soft.add(lift((8, 34)[w] + r.uniform(-4, 4), z0, 3), (r.uniform(12, 20), r.uniform(8, 13) + 2 * w, r.uniform(0, 5)), go_at(z0) + (1.0, 1.7)[w] + r.uniform(0, .3), r.uniform(2.8, 4.2), 9, r.uniform(20, 30), .8, .6, 0, 0, snowy_, .82)
+for k in range(16): z0 = zone(k / 16); soft.add(lift(r.uniform(70, 96), z0, r.uniform(5, 14)), (r.uniform(-1, 1), -.9, r.uniform(-1, 1)), go_at(z0) + 2.2 + r.uniform(0, 1), r.uniform(2, 3.4), .34, .12, .3, .1, .03, 1., (1., .86, .55), 1., 3)
+soft.add(A, (0, 0, 0), 0., 1.0, 5, 18, 1, 0, 0, 1., (1., .68, .25), .65, 3, 0); soft.lay('shock', (TRIG[0] - O[0], TRIG[1] - O[2] + 6), 34, 0., .8, ground, tint=(1., .72, .28)); danger.report()
+
+# --- early on the run: the cheese ---
+TRIG2 = np.array([20., 607.]); STAND2 = np.array([49., float(snow(49., 627.)), 627.]); YAW2 = -52.; O2 = np.array([-45., float(snow(-45., 720.)), 720.]); ground2 = lambda x, z: snow(np.asarray(x) + O2[0], np.asarray(z) + O2[2]) - O2[1]
+T2 = Show(25, 10); tt = T2.t; one = lambda p: np.tile(np.array(p, float), (T2.n, 1)); T2.put(P['rack'], T2.bones(one((0, 0, 0)))); op = pop(tt, 0, .35, .25) * (1 - smooth(22.5, 23.5, tt)); T2.put(P['gate'], T2.bones(one((-2.3, 4.6, 5.0)) , 1., quat((0, 0, 1), 82 * op))); T2.put(P['cow'], T2.bones(one((0, 7.75, 4.6)), 1., quat((1, 0, 0), 38 * np.sin(tt * 9) * np.exp(-tt * .55) * smooth(0, .1, tt))))
+for k in range(3): z_ = 2.0 - 4.55 * k; roll = 26 * np.maximum(tt - .16 * k, 0) ** 1.4; q = np.minimum(z_ + roll, 6.); T2.put(P['wheel'], T2.bones(np.stack([0 * tt, 3.75 - .20 * q + CR * .93, q], -1), np.where(z_ + roll < 6, 1., 0) + pop(tt, 20.5 + .5 * k, .6), quat((1, 0, 0), np.degrees(roll / CR) + 40 * k)))
+trigger2 = T2
+y_ = math.radians(YAW2); out = STAND2 + np.array([math.sin(y_) * 5.8, 2.6 + CR, math.cos(y_) * 5.8]) - O2 # where they leave the rails
+B2 = Stage(NAME, O2, TRIG2, snow, 11.5, lit=(1., .36, .0)); C, soft2, danger2 = B2.S, B2.soft, B2.danger
+# the first ones bound ahead of who opened the gate, the slow ones meet those who come after
+for k, (lane, t0, pace) in enumerate(zip((-17, 15, -9, 6, 0, -12, 9, -3), (.08, .30, .52, 1.05, 1.7, 2.4, 3.1, 3.9), (27, 26, 24.5, 20, 19, 18.5, 18, 18.5))): B2.roller(P['wheel'], CR, lane, t0, out, 657 + 3 * (k % 3), pace, 842 - 5 * (k % 4), 9.6 + .12 * k, 'CHEESED!', puffs_=k % 2 == 0, shatter=[P['wedge']])
+flash(soft2, out, .05, 22, (1., .75, .3), .5); burst(soft2, out - np.array([0, 3, 0]), .05, 5, 4, 13, 8, 8, 1.6); B2.struck(); danger2.report()
 if 'near' in ARG:
     light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME, trigger, S, soft, IM, [('t', (4.5, 3.6, -13), (0, 3.6, 0), 0, 50), ('t', (-9, 3.5, -7), (0, 3.6, 0), .5, 50), ('t', (1.5, 3., -7.5), (0, 2.7, -2), 0, 45), ('sc', (75, 14, -50), (0, 8, 0), 2.6, 75), ('sc', (75, 14, -50), (0, 8, 0), 3.8, 75), ('sc', (75, 14, -50), (0, 8, 0), 5.2, 75)])
 if 'look' in ARG:
     light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid); R.pics((-2.4, -.7, .6, 1.7, 2.6, 3.5, 4.4, 5.3, 6.4), 'village_ride.jpg')
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW)
+if 'cheese' in ARG:
+    light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME + 'B', trigger2, C, soft2, IM, [('t', (9, 7, 17), (0, 4, 0), 0, 50), ('t', (-13, 5, 9), (0, 4, 0), 0, 50)]); R = Ride(NAME, O2, trigger2, STAND2, YAW2, C, soft2, IM, snow.mid, z0=TRIG2[1]); R.pics((-1.6, -.5, .5, 1.2, 2.2, 3.4, 4.6, 6., 7.6), 'cheese_ride.jpg')
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='AVALANCHE!', sub='You blew the giant horn', radius=11)
+save(NAME, O2, trigger2, C, soft2, danger2, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='CHEESE ROLL!', sub='You opened the gate of the cheese rack', radius=11)

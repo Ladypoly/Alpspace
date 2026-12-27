@@ -160,7 +160,7 @@ AnimationClip:
         inWeight: 0
         outWeight: 0
       - serializedVersion: 3
-        time: 11.7
+        time: 12.7
         value: 0
         inSlope: Infinity
         outSlope: Infinity

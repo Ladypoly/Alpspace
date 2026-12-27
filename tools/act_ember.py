@@ -1,4 +1,4 @@
-"""Ember Bowl: burst the lava bubble in the basalt crown and the bank outside the bend tears open: a glowing vein runs along it, a volcano pushes up through the snow, throws a fountain and sends bombs high over the run. blender -b --factory-startup --python tools/act_ember.py -- [bake] [look] [near]"""
+"""Ember Bowl. Early: beat the fire gong in the bowl and jets of lava shoot up out of the snow all the way down. Late: burst the lava bubble in the basalt crown and the bank outside the bend tears open: a glowing vein runs along it, a volcano pushes up through the snow, throws a fountain and drops bombs on the run, one after another down the hill. blender -b --factory-startup --python tools/act_ember.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Ember'; begin(); snow = Snow(NAME)
@@ -13,6 +13,14 @@ def cone_paint(n):
     c = n.ramp(n.noise(.8, 9., .68), (.28, (.009, .007, .009)), (.55, (.032, .024, .026)), (.78, (.090, .062, .056))); c = n.mix(c, (.30, .16, .12), n.math('MULTIPLY', n.edge(.2), .5)); z = n.math('MULTIPLY', n.axis(2), 1 / 15.)
     v = n.node('TexVoronoi', 0, dict(feature='DISTANCE_TO_EDGE'), Vector=n.mix(n.at((.30, .30, .085)), n.node('TexNoise', 1, Vector=n.at((.3, .3, .2)), Scale=1.4, Detail=5.), .22), Scale=1.); m = n.ramp(n.math('SUBTRACT', v, n.math('MULTIPLY', n.math('SUBTRACT', z, .35), .085)), (.012, 1.), (.050, 0.)); return n.mix(c, HOT(n, n.math('ADD', n.math('MULTIPLY', z, .7), n.math('MULTIPLY', n.math('SUBTRACT', n.noise(2.), .5), .7))), m), m
 LAVA, BASALT, CONE = paint('lava', lava), paint('basalt', basalt), paint('cone', cone_paint); MELT = paint('melt', lambda n: (HOT(n, n.math('ADD', .30, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(1.3, 5., .6, None, 1.), .5), 1.7))), .95)); ASH = paint('ash', lambda n: n.mix(n.ramp(n.noise(3., 7.), (.3, (.012, .009, .010)), (.7, (.060, .042, .040))), (.30, .15, .10), n.math('MULTIPLY', n.edge(.08), .7)))
+
+def crusted(n): # black rind, cracked open: the glow is only in the cracks, and dies away towards their edges
+    v = n.node('TexVoronoi', 0, dict(feature='DISTANCE_TO_EDGE'), Vector=n.mix(n.at(), n.node('TexNoise', 1, Vector=n.at(), Scale=2.6, Detail=5.), .20), Scale=1.15); m = n.ramp(n.math('ADD', v, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(9., 6.), .5), .07)), (.020, 1.), (.050, .45), (.115, 0.)); c = n.mix(n.ramp(n.noise(5., 9., .72), (.28, (.010, .007, .008)), (.55, (.042, .030, .030)), (.78, (.115, .082, .076))), (.26, .15, .12), n.math('MULTIPLY', n.edge(.06), .8)); return n.mix(c, HOT(n, n.math('ADD', .25, n.math('MULTIPLY', m, .75))), m), n.math('MULTIPLY', m, .95)
+CRUST = paint('crust', crusted)
+def rock(seed): # a round lump, dented and split, as lava is that cooled in flight
+    q = np.random.default_rng(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.); c = q.normal(size=(15, 3)); c /= np.linalg.norm(c, axis=1)[:, None]; w = q.uniform(.45, .85, 15); up = np.where(np.arange(15) < 9, 1, -.8) * q.uniform(.10, .24, 15)
+    for v in bm.verts: n = np.array(v.co); d = np.linalg.norm(c - n, axis=1) / w; k = .92 + float(np.sum(np.clip(1 - d * d, 0, 1) * up)) + .025 * math.sin(9 * n[0] + 7 * n[1]) * math.cos(8 * n[2]); v.co = Vector(n * k * [1.18, 1.0, .96])
+    return modify(obj(f'bomb{seed - 60}', bm, CRUST), 'DECIMATE', ratio=.68)
 
 def column(r, h, seed): # six sides, a broken head
     q = np.random.default_rng(seed); bm = lathe([(r * 1.02, -1.2), (r, h * .5), (r * .985, h - .10), (r * .86, h)], 6, True); k = q.uniform(-.13, .13, 2)
@@ -41,37 +49,74 @@ def vein(): # one long along x: black crust thrown up on both sides, fire betwee
     for a, b in zip(A, A[1:]): [bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])) for i in range(8)]
     o = obj('vein', bm, [ASH, MELT]); [setattr(p, 'material_index', int(16 <= p.index < 24)) for p in o.data.polygons]; return flat(o, 40)
 def drop(): return obj('drop', lathe([(0, -.55), (.30, -.36), (.40, -.02), (.26, .45), (.10, 1.0), (0, 1.5)], 7, False), MELT)
-P = dict(crown=crown(), bubble=bubble(), volcano=volcano(), vein=vein(), drop=drop(), **{f'bomb{k}': flat(obj(f'bomb{k}', chunk((2.3, 1.9, 1.9), 60 + k, .28, 20), LAVA), 25) for k in range(2)}, **{f'clod{k}': flat(obj(f'clod{k}', chunk((1.9, 1.5, 1.2), 80 + k, .35, 13), ASH), 25) for k in range(2)}); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(crown=.85, bubble=1.2, volcano=.32, vein=2.6, drop=.7, bomb0=.7, bomb1=.7, clod0=.6, clod1=.6), ao=.6, reach=1.4)
+def gong(): # two basalt pillars, a beam, and between them (its own piece) a disc of bronze with a fire painted in light
+    r = np.random.default_rng(21); P = []
+    for s_ in (1, -1):
+        for k in range(5): a = 2 * math.pi * k / 5; P.append(shift(column(.55, (5.6, 3.9, 4.9, 2.6, 3.4)[k] * (1.18 if k == 0 else 1), 200 + k + 9 * (s_ > 0)), (s_ * 3.15 + .62 * math.cos(a), .62 * math.sin(a), 0), None))
+    P.append(flat(obj('beam', tube([(-4.1, 0, 6.5), (-1.5, 0, 6.85), (1.5, 0, 6.85), (4.1, 0, 6.5)], [.40, .46, .46, .40], 6), ASH), 30)); P += [shift(obj('horn', lathe([(.34, 0), (.24, .7), (0, 1.5)], 6, False), BASALT), (s_ * 4.0, 0, 6.5), Ry(s_ * 42)) for s_ in (1, -1)]; return join('gong', P)
+BRONZE = paint('bronze', lambda n: n.mix(n.ramp(n.noise(3., 7.), (.3, (.22, .070, .018)), (.7, (.62, .27, .075))), (1., .72, .35), n.math('MULTIPLY', n.edge(.06), .8)))
+def disc():
+    P = [shift(obj('d', lathe([(0, -.10), (1.9, -.10), (2.1, .06), (1.95, .18), (1.75, .06), (.75, .10), (.62, .30), (0, .36)], 30, False), BRONZE), (0, 0, -2.35), Rx(90))]
+    for k in range(8): a = k * 45; P.append(shift(obj('f', tube([(0, 0, .85), (.16, 0, 1.12), (-.06, 0, 1.36), (0, 0, 1.68)], [.10, .12, .08, .02], 5), MELT), (0, -.12, -2.35), Ry(a)))
+    P += [obj('chain', tube([(s_ * 1.1, 0, -.55), (s_ * 1.3, 0, .15)], .08, 5), ASH) for s_ in (1, -1)]; return join('disc', P)
+def jet(): # a stem of lava that bursts open at the top
+    r = np.random.default_rng(5); P = [obj('stem', lathe([(1.7, 0), (.95, .6), (.62, 1.8), (.50, 3.4), (.50, 5.2), (.62, 6.6), (.55, 7.6), (.25, 8.6), (0, 9.2)], 9, False), MELT)]
+    for v in P[0].data.vertices: a = math.atan2(v.co.y, v.co.x); v.co.x += .28 * math.sin(v.co.z * 1.3); v.co.y += .28 * math.cos(v.co.z * 1.1); k = 1 + .22 * math.sin(3 * a + v.co.z * 1.7); v.co.x *= k; v.co.y *= k
+    for k in range(17): a = 2.4 * k; o = r.uniform(.8, 3.4); h = 9.6 - .42 * o * o + r.uniform(-1.6, 1.); s = r.uniform(.20, .46); bm = lathe([(0, -.9), (1., .0), (.5, 1.1), (0, 2.6)], 4, False); P.append(shift(obj('drop', bm, MELT), (o * math.cos(a), o * math.sin(a), h), Rz(math.degrees(a)) @ Ry(-min(165, 30 + 42 * o)), s))
+    for k in range(6): a = 2 * math.pi * k / 6 + .3; P.append(shift(flat(obj('crust', chunk((1.3, 1.1, .8), 300 + k, .3, 11), ASH), 25), (2.0 * math.cos(a), 2.0 * math.sin(a), .1)))
+    return join('jet', P)
+P = dict(gong=gong(), disc=disc(), jet=jet(), crown=crown(), bubble=bubble(), volcano=volcano(), vein=vein(), drop=drop(), **{f'bomb{k}': rock(60 + k) for k in range(2)}, **{f'clod{k}': flat(obj(f'clod{k}', chunk((1.9, 1.5, 1.2), 80 + k, .35, 13), ASH), 25) for k in range(2)}); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(gong=.6, disc=.9, jet=.6, crown=.85, bubble=1.2, volcano=.32, vein=2.6, drop=.7, bomb0=1.5, bomb1=1.5, clod0=.6, clod1=.6), ao=.6, reach=1.4)
 
 # --- the crown: its bubble swells and bursts, a new one grows ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['crown'], T.bones(one((0, 0, 0)), light=1 + 1.0 * smooth(0, .2, t) * (1 - smooth(.8, 3., t)) - .55 * smooth(2.5, 5, t) * (1 - smooth(20, 24.5, t)))); T.put(P['bubble'], T.bones(one((0, .85, 0)), np.interp(t, [0, .1, .2, 16, 19, 22, 24.5, 25], [1, 1.35, 0, 0, .35, .62, 1.04, 1]))); trigger = T
 
-S = Show(11.5, 24); t = S.t; soft = Soft(); r = np.random.default_rng(8); gone = 1 - smooth(9.6, 11.2, t); lift = lambda x, z, h=0.: np.array([x, float(ground(x, z)) + h, z]); H0 = lift(0, 0); FIRE, EMBER, SMOKE = (1., .42, .07), (1., .22, .03), (.12, .085, .09)
+A_ = Stage(NAME, O, TRIG, snow, 14., 20, mark=(1., .10, .0)); S, soft, danger = A_.S, A_.soft, A_.danger; t = S.t + 1.05; r = np.random.default_rng(8); gone = 1 - smooth(12.6, 14.2, t); lift = lambda x, z, h=0.: np.array([x, float(ground(x, z)) + h, z]); H0 = lift(0, 0); FIRE, EMBER, SMOKE = (1., .42, .07), (1., .22, .03), (.12, .085, .09)
 # --- the vein runs down the bank to the mountain ---
 zz = np.linspace(-132, -13, 14); xx = np.interp(zz, [-132, -84, -44, -13], [38., 27., 15., 6.]) + 1.8 * np.sin(np.arange(14) * 2.3)
-for k in range(13): a, b = lift(xx[k], zz[k], .05), lift(xx[k + 1], zz[k + 1], .05); d = b - a; L = np.linalg.norm(d); m = along(d); t0 = .55 + k * .085; S.put(P['vein'], S.bones((a + b) / 2, smooth(t0, t0 + .28, t) * gone, m, light=1.1 + .8 * np.exp(-((t - t0 - .2) / .25) ** 2) - .75 * smooth(6.5, 9.5, t)), scale=(L * 1.08, 1.5, 3.1 + 1.5 * k / 12))
+for k in range(13): a, b = lift(xx[k], zz[k], .05), lift(xx[k + 1], zz[k + 1], .05); d = b - a; L = np.linalg.norm(d); m = along(d); t0 = 1.05 + k * .05; S.put(P['vein'], S.bones((a + b) / 2, smooth(t0, t0 + .28, t) * gone, m, light=1.1 + .8 * np.exp(-((t - t0 - .2) / .25) ** 2) - .75 * smooth(9.5, 12.5, t)), scale=(L * 1.08, 1.5, 3.1 + 1.5 * k / 12))
 # --- the mountain pushes up, two little ones beside it ---
 BIG = 1.32; SPOTS = ((0, 0, BIG, 1.45), (17., -62., .34, 1.15), (-15, 42., .50, 2.0))
-for x, z, s, t0 in SPOTS: h = pop(t, t0, .95, .16); p = lift(x, z); S.put(P['volcano'], S.bones(p + np.stack([0 * t, (h - 1) * 21 * s - 21 * s * (1 - gone), 0 * t], -1), (h > .01) * 1., quat((0, 1, 0), 0), light=.35 + 1.1 * smooth(t0 + .5, t0 + 1.2, t) + .25 * np.sin(t * 3.1 + x) * (t > t0) - .9 * smooth(7, 9.6, t)), scale=s)
-n = 16; a = r.uniform(0, 2 * np.pi, n); at = np.stack([13 * np.cos(a), 0 * a, 13 * np.sin(a)], -1); at[:, 1] = ground(at[:, 0], at[:, 2]) + .5; b = fall(S, at, np.stack([r.uniform(5, 11, n) * np.cos(a), r.uniform(9, 17, n), r.uniform(5, 11, n) * np.sin(a)], -1), 1.5 + r.uniform(0, .35, n), floor=ground, lane=lambda x, z: x + O[0] > snow.mid(z + O[2]) - 30, gone=8.3 + r.uniform(0, .8, n), g=13.)
+for x, z, s, t0 in SPOTS: h = pop(t, t0, .95, .16); p = lift(x, z); S.put(P['volcano'], S.bones(p + np.stack([0 * t, (h - 1) * 21 * s - 21 * s * (1 - gone), 0 * t], -1), (h > .01) * 1., quat((0, 1, 0), 0), light=.35 + 1.1 * smooth(t0 + .5, t0 + 1.2, t) + .25 * np.sin(t * 3.1 + x) * (t > t0) - .9 * smooth(10, 12.6, t)), scale=s)
+n = 16; a = r.uniform(0, 2 * np.pi, n); at = np.stack([13 * np.cos(a), 0 * a, 13 * np.sin(a)], -1); at[:, 1] = ground(at[:, 0], at[:, 2]) + .5; b = fall(S, at, np.stack([r.uniform(5, 11, n) * np.cos(a), r.uniform(9, 17, n), r.uniform(5, 11, n) * np.sin(a)], -1), 0.45 + r.uniform(0, .35, n), floor=ground, lane=lambda x, z: x + O[0] > snow.mid(z + O[2]) - 30, gone=9.3 + r.uniform(0, .8, n), g=13.)
 for k in range(n): S.put(P[f'clod{k % 2}'], b + k, scale=r.uniform(.7, 1.6))
 # --- the fountain: drops of fire, one wave after another ---
-TOP = H0 + [0, 13.6 * BIG, 0]; n = 44; a = r.uniform(0, 2 * np.pi, n); w = r.uniform(1.5, 8.5, n); t0 = 2.35 + np.sort(r.uniform(0, 3.9, n)); v = np.stack([w * np.cos(a), r.uniform(18, 31, n), w * np.sin(a)], -1); G_ = 15.; b = len(S.pos)
+TOP = H0 + [0, 13.6 * BIG, 0]; n = 44; a = r.uniform(0, 2 * np.pi, n); w = r.uniform(1.5, 8.5, n); t0 = 2.25 + np.sort(r.uniform(0, 6.2, n)); v = np.stack([w * np.cos(a), r.uniform(18, 31, n), w * np.sin(a)], -1); G_ = 15.; b = len(S.pos)
 for k in range(n):
     q = np.maximum(t - t0[k], 0); p = TOP + v[k] * q[:, None] - [0, 1, 0] * (.5 * G_ * q * q)[:, None]; u = v[k] - [0, 1, 0] * (G_ * q)[:, None]; low = ground(p[:, 0], p[:, 2]); alive = (t > t0[k]) & (p[:, 1] > low - 1); m = qmul(look(-u, (1, 0, .01)), quat((1, 0, 0), 90)); S.put(P['drop'], S.bones(p, alive * smooth(0, .12, q) * (1 - .35 * smooth(.8, 2.6, q)), m, light=1.15 - .30 * smooth(.5, 2.6, q)), scale=np.array([1, 1.35, 1]) * r.uniform(1.2, 2.6))
-# --- bombs: high over the run to the other side, and up the bank ---
-for k, (x, z, t0, fly) in enumerate(((140, -34, 2.7, 3.5), (133, 6, 3.3, 3.3), (138, 32, 4.0, 3.5), (146, -12, 4.7, 3.4), (-40, -46, 2.5, 2.6), (-48, 14, 3.6, 2.7), (-12, 70, 3.0, 3.0))):
-    to = lift(x, z, .2); g = 13.; d = to - TOP; v = np.array([d[0] / fly, d[1] / fly + .5 * g * fly, d[2] / fly]); q = np.clip(t - t0, 0, fly); p = TOP + v * q[:, None] - [0, 1, 0] * (.5 * g * q * q)[:, None]; S.put(P[f'bomb{k % 2}'], S.bones(p, smooth(0, .15, t - t0) * gone, quat(r.normal(size=3), 210 * q), light=1.5 - .9 * smooth(fly, fly + 2.5, t - t0)), scale=r.uniform(1.4, 2.1)); soft.add(TOP, v, t0 + .05, fly * 1.12, 4.6, 3.2, .002, g, .10, .95, FIRE, .8, 3, 0); soft.add(to + [0, 1, 0], (0, 5, 0), t0 + fly, 2.4, 4, 11, 1.2, 0, 0, .1, (.62, .40, .36), .7, None, None, .6)
+# --- bombs: down on the run, one after another, after who burst the bubble; two or three come down beside them, to be seen
+for k, (z, hit) in enumerate(FRONT(A_.follow(12, 58, 226, 21.5, .6), TRIG[1], {3: (252, 5.9), 5: (300, 6.6)})): A_.lob(P[f'bomb{k % 2}'], TOP, A_.line(z, (-9, 7, -3, 1, -14, -2, 10, -7, 4, -12, 8, -2)[k]), z, hit, min(2.3, hit - .95), 4.6, r.uniform(1.7, 2.2), say='BLASTED!', trail=EMBER, lie=min(3.2, 12.9 - hit), boom=1.25, snow_=(.62, .40, .36), smoke=SMOKE, sparks=FIRE, light=1.25)
+for k, (aside, d, hit) in enumerate(((-21, 96, 2.5), (19, 150, 3.7), (-22, 205, 5.2), (21, 262, 7.))): A_.lob(P[f'bomb{k % 2}'], TOP, A_.line(TRIG[1] + d, aside), TRIG[1] + d, hit, min(2.1, hit - .95), 4.6, 2.3, say='BLASTED!', trail=EMBER, lie=1.5, boom=1.5, snow_=(.62, .40, .36), smoke=SMOKE, sparks=FIRE, light=1.25)
+A_.struck(tint=FIRE); danger.report()
 # --- fire in the column, light on everything, smoke that drifts off ---
-for k in range(15): soft.add(TOP + [r.uniform(-1, 1), -1, r.uniform(-1, 1)], (r.uniform(-2.5, 2.5), r.uniform(18, 27), r.uniform(-2.5, 2.5)), 2.25 + k * .27, r.uniform(1.1, 1.6), 4.0, r.uniform(7, 10), .25, 14, .10, .92, FIRE if k % 2 else EMBER, .72)
-soft.add(TOP + [0, 2, 0], (0, 0, 0), 2.1, 5.6, 14, 34, 1, 0, 0, 1., EMBER, .50, 3, 0); soft.add(TOP + [0, 9, 0], (0, 0, 0), 2.5, 4.6, 12, 26, 1, 0, 0, 1., FIRE, .38, 3, 0)
-for k in range(13): soft.add(TOP + [r.uniform(-2, 2), 5, r.uniform(-2, 2)], (r.uniform(-7, -1), r.uniform(10, 15), r.uniform(-2, 5)), 2.4 + k * .30, r.uniform(3.6, 4.8), 6, r.uniform(17, 26), .55, -.6, 0, .02, SMOKE, .74, None, None, .75)
+for k in range(15): soft.add(TOP + [r.uniform(-1, 1), -1, r.uniform(-1, 1)], (r.uniform(-2.5, 2.5), r.uniform(18, 27), r.uniform(-2.5, 2.5)), 1.15 + k * .42, r.uniform(1.1, 1.6), 4.0, r.uniform(7, 10), .25, 14, .10, .92, FIRE if k % 2 else EMBER, .72)
+soft.add(TOP + [0, 2, 0], (0, 0, 0), 1.0, 8.0, 14, 34, 1, 0, 0, 1., EMBER, .50, 3, 0); soft.add(TOP + [0, 9, 0], (0, 0, 0), 1.3, 7.2, 12, 26, 1, 0, 0, 1., FIRE, .38, 3, 0)
+for k in range(13): soft.add(TOP + [r.uniform(-2, 2), 5, r.uniform(-2, 2)], (r.uniform(-7, -1), r.uniform(10, 15), r.uniform(-2, 5)), 1.3 + k * .55, r.uniform(3.6, 4.8), 6, r.uniform(17, 26), .55, -.6, 0, .02, SMOKE, .74, None, None, .75)
 for x, z, s, t0 in SPOTS[1:]:
-    for k in range(5): soft.add(lift(x, z, 13.8 * s), (r.uniform(-1.5, 1.5), r.uniform(11, 15), r.uniform(-1.5, 1.5)), t0 + .8 + k * .75, 1.3, 1.5, 3.6, .3, 13, .10, .92, FIRE, .75)
-for k in range(6): soft.add(lift(17 * math.cos(k * 1.05), 17 * math.sin(k * 1.05), 1), (7 * math.cos(k * 1.05), 5, 7 * math.sin(k * 1.05)), 1.45 + .05 * k, 2.2, 4, 14, 1.4, 0, 0, 0, (.90, .74, .72), .8)
+    for k in range(5): soft.add(lift(x, z, 13.8 * s), (r.uniform(-1.5, 1.5), r.uniform(11, 15), r.uniform(-1.5, 1.5)), t0 - .2 + k * .9, 1.3, 1.5, 3.6, .3, 13, .10, .92, FIRE, .75)
+for k in range(6): soft.add(lift(17 * math.cos(k * 1.05), 17 * math.sin(k * 1.05), 1), (7 * math.cos(k * 1.05), 5, 7 * math.sin(k * 1.05)), 0.40 + .05 * k, 2.2, 4, 14, 1.4, 0, 0, 0, (.90, .74, .72), .8)
 if 'near' in ARG:
     light((1., .52, .28), (.50, .30, .42), 2.4, strength=.7); studio(NAME, trigger, S, soft, IM, [('t', (3.5, 5.0, -10), (0, 2.2, 0), 0, 50), ('t', (-6, 6, -6), (0, 1.6, 0), .3, 50), ('sc', (52, 9, -52), (0, 12, 0), 1.9, 70), ('sc', (52, 9, -52), (0, 14, 0), 3.4, 70), ('sc', (52, 9, -52), (0, 14, 0), 5.0, 70), ('sc', (24, 9, -24), (0, 13, 0), 4.2, 70)])
 if 'look' in ARG:
     light((1., .52, .28), (.50, .30, .42), 2.4, strength=.7); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid); R.pics((-2., -.5, .7, 1.6, 2.4, 3.2, 4.1, 5.0, 6.0), 'ember_ride.jpg')
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW)
+
+# --- early on the run: the gong ---
+TRIG2 = np.array([-7., 186.]); STAND2 = np.array([-19., float(snow(-19., 192.)), 192.]); YAW2 = 12.; O2 = np.array([-20., float(snow(-20., 330.)), 330.])
+T2 = Show(25, 10); tt = T2.t; T2.put(P['gong'], T2.bones(np.tile([0., 0, 0], (T2.n, 1)))); T2.put(P['disc'], T2.bones(np.tile([0., 6.75, 0], (T2.n, 1)), 1., quat((1, 0, 0), 34 * np.sin(tt * 4.6) * np.exp(-tt * .30) * smooth(0, .08, tt)), light=1 + 1.1 * np.exp(-tt * .5) * (tt > 0)))
+B_ = Stage(NAME, O2, TRIG2, snow, 14., 20, mark=(1., .10, .0)); jets = [P['jet']]
+wayx = lambda z, w: B_.line(z) if w < 0 or z < 345 else float(np.interp(z, (345, 400, 440, 480, 520), ((-46, -68, -73, -62, -34), (0, 0, 2, 7, 14), (48, 74, 83, 88, 94))[w]))
+def spray(x, z, hit, stay, s): # fire that is thrown up and falls round the stem
+    e = B_.on(x, z)
+    for q in range(3): B_.soft.add(e + [0, 1.5, 0], (B_.r.uniform(-1.6, 1.6), 15 * s ** .5, B_.r.uniform(-1.6, 1.6)), hit - .05 + q * stay / 3, 1.05, 2.2 * s, 5.2 * s, .5, 15, .06, .92, FIRE if q else EMBER, .72)
+    for q in range(8): a = q * .785 + x; B_.soft.add(e + [0, 7.5 * s, 0], (5.5 * math.cos(a), B_.r.uniform(3, 8), 5.5 * math.sin(a)), hit + .05 + q * stay / 9, 1.15, .75, .25, .4, 17, .08, 1., FIRE, 1., 3)
+    B_.soft.add(e + [0, 5 * s, 0], (0, 0, 0), hit - .05, stay + .5, 9 * s, 12 * s, 1, 0, 0, 1., EMBER, .5, 3, 0); B_.soft.add(e + [0, 7 * s, 0], (-2, 6, 1), hit + .4, 2.6, 4 * s, 10 * s, .6, -.6, 0, .02, SMOKE, .6, None, None, .7)
+_jet = B_.poke
+def jet_(o, x, z, hit, stay, rr, s, *a, **kw): spray(x, z, hit, stay, s); return _jet(o, x, z, hit, stay, rr, s, *a, **kw)
+B_.poke = jet_
+for k, (z, hit) in enumerate(FRONT(B_.follow(17, 44, 238, 22., .3), TRIG2[1], {3: (104, 2.7), 7: (188, 4.7)})): w = (0, 1, 0, 2, 1)[k % 5]; B_.poke(jets, (B_.line(z, 2 if k == 3 else -1) if k in (3, 7) else wayx(z, w) + ((-8, 6, 15, -16, 2, 11, -4)[k % 7] if z < 345 else (-3, 4, 1)[k % 3])), z, max(hit, 1.9), 2.2, 3.6, B_.r.uniform(.95, 1.2), 9.8, 'SCORCHED!', light=1.3, wobble=3, boom=.9, snow_=(.72, .48, .42))
+for k, (aside, d, hit) in enumerate(((-24, 62, 1.3), (25, 88, 1.9), (-27, 118, 2.7), (28, 142, 3.3), (-30, 160, 4.))): B_.poke(jets, B_.line(TRIG2[1] + d, aside), TRIG2[1] + d, hit, 1.6, 3.6, 1.45, 9.8, 'SCORCHED!', light=1.3, wobble=3, boom=1.2, snow_=(.72, .48, .42))
+g2 = B_.on(STAND2[0], STAND2[2], 4.4); flash(B_.soft, g2, .02, 24, FIRE, .5); B_.struck(tint=FIRE); B_.danger.report()
+if 'look' in ARG:
+    light((1., .52, .28), (.50, .30, .42), 2.4, strength=.7); studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (3, 5, -13), (0, 3.6, 0), 0, 50), ('sc', B_.on(-7, 215, 6), B_.on(-20, 260, 3), 2.6, 70)])
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='ERUPTION!', sub='You burst the lava bubble')
+save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='FIRE GEYSERS!', sub='You beat the fire gong', radius=9)

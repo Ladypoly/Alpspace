@@ -28,6 +28,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 8cec5bce2c9651341842a48ab452c7d9, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Grain:
+        m_Texture: {fileID: 2800000, guid: 497b6ecb042a30b4fb6c26801d52bc6b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: c345d26dad7502c44a62ea4cf60c29e5, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -38,6 +42,7 @@ Material:
     - _Fps: 10
     - _Frames: 251
     - _Idle: 1
+    - _Snow: 0
     - _T: 0
     - _Wrap: 0
     m_Colors: []

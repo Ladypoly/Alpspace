@@ -1,4 +1,4 @@
-"""Runaway Express: throw the old signal to clear, and a lost train breaks out of one mountainside, flies over the run and dives into the other. blender -b --factory-startup --python tools/act_rails.py -- [bake] [look] [near]"""
+"""Runaway Express: late: throw the old signal to clear, and a lost train breaks out of the mountainside, thunders down the left half of the run on rails that lay themselves, leaps over it and dives into the other side. Early: knock out the stakes of a log pile, and the logs come down broadside. blender -b --factory-startup --python tools/act_rails.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Rails'; begin(); snow = Snow(NAME)
@@ -46,33 +46,64 @@ def lever(): # one man high, with the round weight, half red and half white
     for s, m in ((1, RED), (-1, WHITE)):
         bm = lathe([(0, -.12), (.33, -.12), (.36, -.08), (.36, .08), (.33, .12), (0, .12)], 22, False); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().x * s < 0], context='FACES'); P.append(flat(shift(obj('weight', bm, m), (0, 0, 1.25), Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Rotation(math.pi / 2, 4, 'Z')), 40))
     return join('lever', P)
+Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
+BARK = paint('bark', lambda n: n.mix(n.ramp(n.noise(5., 9., .72, n.at((.35, 2.2, 2.2))), (.28, (.040, .022, .014)), (.55, (.17, .095, .055)), (.75, (.33, .21, .13))), (.62, .44, .28), n.math('MULTIPLY', n.edge(.05), .6))); CUT = paint('cut', lambda n: n.mix((.92, .62, .30), (.55, .27, .09), n.ramp(n.math('SINE', n.math('MULTIPLY', n.node('VectorMath', 1, dict(operation='LENGTH'), _0=n.at((0, 1, 1))), 34.)), (.2, 0.), (.9, 1.)))); PLANK = paint('plank', lambda n: snowy(n, n.ramp(n.noise(4., 7., .6, n.at((2.5, .5, 2.5))), (.3, (.085, .050, .030)), (.7, (.30, .19, .11))), .72))
+LR, LL = .95, 9. # a log: how thick, how long
+def log():
+    r = np.random.default_rng(3); xs = np.linspace(-LL / 2, LL / 2, 6); P = [obj('bark', tube([(x, .06 * math.sin(x), .05 * math.cos(x * 1.3)) for x in xs], [LR * (1.04 - .02 * k) for k in range(6)], 14, False), BARK)]
+    for s_ in (1, -1): e = lathe([(LR * .99, 0), (LR * .55, .03), (0, .04)], 14, False); P.append(shift(obj('end', e, CUT), (s_ * LL / 2, .06 * math.sin(s_ * LL / 2), .05 * math.cos(LL * .65)), Ry(90 * s_)))
+    for x, a, l in ((-2.6, 40, .5), (1.1, 200, .65), (3.0, 300, .45)): P.append(shift(obj('stub', lathe([(.24, 0), (.19, LR + l), (0, LR + l + .02)], 7, False), BARK), (x, 0, 0), Rx(a)))
+    return join('log', P)
+def split(): # what a log leaves
+    return join('split', [obj('b', tube([(-1.6, 0, 0), (0, .1, .06), (1.5, 0, 0)], [.55, .62, .4], 6), BARK), obj('c', tube([(-1.75, .14, .12), (0, .22, .2), (1.7, .12, .1)], [.40, .46, .2], 5), CUT)])
+SLOPE = math.radians(15); skidh = lambda y: 3.4 - math.tan(SLOPE) * (y + 5) # the beams the logs lie on, along the run
+def skid():
+    P = []
+    for x in (-2.7, 2.7):
+        P.append(flat(obj('beam', tube([(x, -6.2, skidh(-6.2) - .3), (x, 5.2, skidh(5.2) - .3)], .30, 4), PLANK), 30))
+        for y in (-5.4, -1.6, 2.2): P += [flat(obj('leg', tube([(x + k, y, -.6), (x, y, skidh(y) - .3)], .19, 4, False), PLANK), 30) for k in (-.9, .9)]
+        P.append(flat(obj('brace', tube([(x, -5.4, .4), (x, 2.0, skidh(2.2) - .5)], .13, 4, False), PLANK), 30))
+    P += [flat(obj('tie', tube([(-3.4, y, h), (3.4, y, h)], .16, 4), PLANK), 30) for y, h in ((-5.4, 1.2), (2.2, .7), (-1.6, 1.5))]
+    P += [flat(obj('post', tube([(-5.6, 3.4, -.4), (-5.6, 3.4, 5.2)], .16, 6), PLANK), 30), flat(obj('sign', box((3.4, .16, 1.7), (-5.6, 3.25, 5.3), .06, 1), WHITE), 30), flat(obj('rimt', box((3.6, .2, .16), (-5.6, 3.25, 6.2), .03, 1), RED), 30), flat(obj('rimb', box((3.6, .2, .16), (-5.6, 3.25, 4.4), .03, 1), RED), 30)] + [shift(obj('ring', lathe([(.50, 0), (.34, .05), (0, .06)], 12, False), CUT), (-5.6 + dx, 3.14, 5.3 + dz), Rx(90)) for dx, dz in ((-.58, -.3), (.58, -.3), (0, .52))]
+    m = obj('drift', lathe([(6.2, -.6), (5.0, .05), (3., .34), (0, .5)], 20), bpy.data.materials['snowdrift'])
+    for v in m.data.vertices: v.co.z *= 1 + .4 * math.sin(v.co.x * .9) * math.cos(v.co.y * .7)
+    return join('skid', P + [m])
+def stake(): return join('stake', [flat(obj('s', tube([(0, 0, -.3), (0, 0, 3.7)], [.24, .19], 6), RED), 30), flat(obj('b', tube([(0, 0, 2.4), (0, 0, 3.0)], [.235, .225], 6), WHITE), 30)])
+PIECE = 8.
+def piece(): # of the rails that lay themselves, along the way it lies
+    P = [flat(obj('rail', tube([(x, -PIECE / 2, .16), (x, PIECE / 2, .16)], .15, 4), IRON), 30) for x in (-.78, .78)]; return join('piece', P + [flat(obj('tie', tube([(-1.75, y, -.10), (1.75, y, -.10)], .24, 4), PLANK), 30) for y in (-3., -1., 1., 3.)])
 def mouth(): # a hole torn into the mountain: black inside, broken rock all round. Looks along +x
     P = [shift(obj('hole', lathe([(3.3, 0), (2.4, .10), (0, .18)], 14, False), DARK), (0, 0, 0), Matrix.Rotation(math.pi / 2, 4, 'Y'))]; r = np.random.default_rng(5); n = 11
     for k in range(n): a = 2 * math.pi * k / n; s = r.uniform(1.5, 2.6); P.append(shift(flat(obj('r', chunk((s * 1.5, s * 1.15, s), 60 + k, .3, 13), ROCK), 25), (r.uniform(-.5, .5), 3.75 * math.cos(a), 3.75 * math.sin(a)), Matrix.Rotation(-a, 4, 'X') @ Matrix.Rotation(r.uniform(-.5, .5), 4, 'Y')))
     for y in (-.75, .75): P.append(obj('rail', tube([(-2, y, -1.75), (1.6, y, -1.8), (3.4, y * 1.05, -2.3 + .3 * y), (4.6, y * 1.4, -3.5 + .8 * y)], .085, 5), IRON))
     for x in (.4, 1.6, 2.8): P.append(flat(obj('sleeper', box((.28, 2.5, .2), (x, 0, -2.02 - .10 * max(0, x - 1.6) ** 2), .03, 1, Matrix.Rotation(r.uniform(-.2, .2), 4, 'Z')), paint(f'w{x}', lambda n: snowy(n, n.ramp(n.noise(5., 6., .6, n.at((1, .1, 1))), (.3, (.03, .02, .014)), (.7, (.14, .09, .055))), .7))), 30))
     return join('mouth', P)
-P = dict(mast=mast(), arm=arm(), lever=lever(), mouth=mouth(), **{f'rock{k}': flat(obj(f'rock{k}', chunk((2.2, 1.8, 1.6), 80 + k, .3, 15), ROCK), 25) for k in range(4)}); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(mast=.75, arm=1.3, lever=1., mouth=.55, **{f'rock{k}': .7 for k in range(4)}), ao=.75, reach=1.2); im2 = bpy.data.images.load(f'{ROOT}/Assets/Alpspace/Rails/Train.png'); im2.alpha_mode = 'CHANNEL_PACKED'; SECOND[0] = im2
+P = dict(mast=mast(), arm=arm(), lever=lever(), log=log(), split=split(), skid=skid(), stake=stake(), piece=piece(), mouth=mouth(), **{f'rock{k}': flat(obj(f'rock{k}', chunk((2.2, 1.8, 1.6), 80 + k, .3, 15), ROCK), 25) for k in range(4)}); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(log=1.1, split=.6, skid=.45, stake=.7, piece=.6, mast=.75, arm=1.3, lever=1., mouth=.55, **{f'rock{k}': .7 for k in range(4)}), ao=.75, reach=1.2); im2 = bpy.data.images.load(f'{ROOT}/Assets/Alpspace/Rails/Train.png'); im2.alpha_mode = 'CHANNEL_PACKED'; SECOND[0] = im2
 
 # --- the signal: 0 the lever goes over, the arm jumps up to clear; near 24 it falls back ---
 trigger = Show(25, 10); t = trigger.t; go = np.where(t < 20, 1 - np.exp(-t * 5.5) * np.cos(t * 13), np.exp(-(t - 23.3).clip(0) * 6) * np.cos((t - 23.3).clip(0) * 15)); still = trigger.bones(np.zeros((trigger.n, 3))); one = lambda p: np.tile(np.array(p, float), (trigger.n, 1))
 trigger.put(P['mast'], still); trigger.put(P['arm'], trigger.bones(one((.10, 7.55, -.42)), 1, quat((0, 0, 1), 45 * go))); trigger.put(P['lever'], trigger.bones(one((-.72, 1.05, -.75)), 1, quat((1, 0, 0), 38 - 76 * np.clip(go, 0, 1.03))))
 
 # --- the train ---
-S = Show(10., 24); t = S.t; soft = Soft(); T0, T1 = 2.0, 5.7; ax, bx = -79., 77.; A, B = np.array([ax, float(ground(ax, -7)) + 2.6, -7.]), np.array([bx, float(ground(bx, 7)) + 2.6, 7.]); HIGH = 8.
-u = np.linspace(-.6, 1.8, 961); c = np.clip(u, 0, 1); path = A + (B - A) * u[:, None]; slope = (B[1] - A[1]) + 4 * HIGH * (1 - 2 * c); path[:, 1] = A[1] + (B[1] - A[1]) * c + 4 * HIGH * c * (1 - c) + (u - c) * slope; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; at = lambda d: np.stack([np.interp(d, far, path[:, k]) for k in range(3)], -1); s0, s1 = np.interp(0, u, far), np.interp(1, u, far); speed = (s1 - s0) / (T1 - T0); nose = s0 + (t - T0) * speed
-print('train', round(speed, 1), 'm/s, lowest over the run', round(float((at(s0 + np.linspace(.15, .85, 60) * (s1 - s0))[:, 1] - ground(*at(s0 + np.linspace(.15, .85, 60) * (s1 - s0))[:, [0, 2]].T)).min()), 1))
-def rolling():
-    was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{ROOT}/Assets/Alpspace/Rails/RailsTrain_express_mid.fbx'); o = next(q for q in bpy.data.objects if q not in was and q.type == 'MESH'); me = o.data; k = np.empty(len(me.loops) * 2, 'f'); me.uv_layers['Kind'].data.foreach_get('uv', k); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); x = np.abs(co.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T)[:, 0]; g = o.vertex_groups.new(name='thin'); still = np.ones(len(me.vertices), bool); still[vi[np.round(k[::2]) > 0]] = False; g.add(np.where(still & (x < 13.75))[0].tolist(), 1., 'REPLACE'); modify(o, 'DECIMATE', ratio=.80, vertex_group='thin'); me = o.data  # never seen from nearer than 17 m
+A_ = Stage(NAME, O, TRIG, snow, 12.6, 20, mark=(1., .12, .0), lit=(1., .16, .0)); S, soft, danger = A_.S, A_.soft, A_.danger; t = S.t; T0, PACE = 1.55, 41.
+pts = np.array([(-125, 1500), (-86, 1514), (-62, 1526), (-44, 1543), (-32, 1566), (-26, 1592), (-20, 1616), (-10, 1640)], float); k_ = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]; run_ = np.arange(0, k_[-1], .5); xz = np.stack([curve(k_, pts[:, 0], run_), curve(k_, pts[:, 1], run_)], -1); iA = int(np.argmax(xz[:, 0] > -78)); gy = np.asarray(ground(xz[:, 0] - O[0], xz[:, 1] - O[2]), float); gy[:iA + 12] = gy[iA + 12]
+gy = np.array([gy[max(0, i - 8):i + 9].max() for i in range(len(gy))]); gy = np.convolve(np.pad(gy, 12, 'edge'), np.ones(25) / 25, 'valid') + .30; land_ = np.column_stack([xz[:, 0] - O[0], gy, xz[:, 1] - O[2]]) # over the snow
+A, L_ = land_[iA], land_[-1]; bx, bz = 80., 1712.; B = np.array([bx, float(ground(bx, bz - O[2])) + 1.5, bz - O[2]]); w0_ = xz[-1] - xz[-20]; w0_ = w0_ / np.linalg.norm(w0_); FLY = float(np.hypot(B[0] - L_[0], B[2] - L_[2])) * 1.06 / PACE; G_ = 9.5
+u = np.linspace(0, 1, 260); h0, h1 = np.array([w0_[0], w0_[1]]) * PACE * FLY, np.array([1., .62]) / math.hypot(1, .62) * PACE * FLY; a3 = lambda p, m0, m1, q: (2 * u ** 3 - 3 * u ** 2 + 1) * p + (u ** 3 - 2 * u ** 2 + u) * m0 + (-2 * u ** 3 + 3 * u ** 2) * q + (u ** 3 - u ** 2) * m1; air = np.stack([a3(L_[0], h0[0], h1[0], B[0]), L_[1] + (B[1] - L_[1]) * u + .5 * G_ * FLY ** 2 * u * (1 - u), a3(L_[2], h0[1], h1[1], B[2])], -1); d_ = air[-1] - air[-2]; d_ /= np.linalg.norm(d_); path = np.concatenate([land_, air[1:], air[-1] + d_ * np.arange(1, 90)[:, None]])
+far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; at = lambda d: np.stack([np.interp(d, far, path[:, k]) for k in range(3)], -1); s0, sL, s1 = far[iA], far[len(land_) - 1], far[len(land_) + 258]; speed = PACE; nose = s0 + (t - T0) * speed; TL, T1 = T0 + (sL - s0) / speed, T0 + (s1 - s0) / speed
+over = at(np.linspace(sL + 14, s1 - 25, 60)); i_, j_ = [np.clip(((c - g_[0]) / 2).round().astype(int), 0, len(g_) - 1) for c, g_ in ((xz[iA:, 1], snow.z), (xz[iA:, 0], snow.x))]; stand_ = [np.nanmax(np.stack([(snow.top - snow.h)[i_, np.clip(j_ + q, 0, len(snow.x) - 1)] for q in (-1, 0, 1)]), 0)][0]; print('in its way:', [(round(float(a)), round(float(b)), round(float(h), 1)) for (a, b), h in zip(xz[iA:], stand_) if h > .8][::4])
+print('train: leaps at', round(TL, 1), 'in at', round(T1, 1), 'lowest over the run', round(float((over[:, 1] - ground(over[:, 0], over[:, 2])).min()), 1), 'highest', round(float((over[:, 1] - ground(over[:, 0], over[:, 2])).max()), 1))
+def train_mesh():
+    was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{ROOT}/Assets/Alpspace/Rails/RailsTrain_express_mid.fbx'); o = next(q for q in bpy.data.objects if q not in was and q.type == 'MESH'); me = o.data; k = np.empty(len(me.loops) * 2, 'f'); me.uv_layers['Kind'].data.foreach_get('uv', k); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); x = np.abs(co.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T)[:, 0]; g = o.vertex_groups.new(name='thin'); still = np.ones(len(me.vertices), bool); still[vi[np.round(k[::2]) > 0]] = False; g.add(np.where(still & (x < 13.75))[0].tolist(), 1., 'REPLACE'); modify(o, 'DECIMATE', ratio=.72, vertex_group='thin'); me = o.data  # seen for a moment only
     me.calc_loop_triangles(); L = len(me.loops)
     def get(what, name, n, m=L): a = np.empty(m * n, 'f'); what.foreach_get(name, a); return a.reshape(m, n).astype(float)
-    W = np.array(o.matrix_world); co = get(me.vertices, 'co', 3, len(me.vertices)) @ W[:3, :3].T + W[:3, 3]; vi = np.empty(L, 'i'); me.loops.foreach_get('vertex_index', vi); nn = get(me.corner_normals, 'vector', 3) @ np.linalg.inv(W[:3, :3]); nn /= np.linalg.norm(nn, axis=1, keepdims=True); uv, turn, kind = [get(me.uv_layers[k].data, 'uv', 2) for k in ('UVMap', 'Turn', 'Kind')]; ca = me.color_attributes['Col']; col = get(ca.data, 'color', 4)[vi] if ca.domain == 'POINT' else get(ca.data, 'color', 4); tt = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', tt); v = co[vi]; bpy.data.objects.remove(o)
+    W = np.array(o.matrix_world); co = get(me.vertices, 'co', 3, len(me.vertices)) @ W[:3, :3].T + W[:3, 3]; vi = np.empty(L, 'i'); me.loops.foreach_get('vertex_index', vi); nn = get(me.corner_normals, 'vector', 3) @ np.linalg.inv(W[:3, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); nn[(~np.isfinite(nn)).any(1) | (np.abs(nn).sum(1) < .5)] = (0, 0, 1); uv, turn, kind = [get(me.uv_layers[k].data, 'uv', 2) for k in ('UVMap', 'Turn', 'Kind')]; ca = me.color_attributes['Col']; col = get(ca.data, 'color', 4)[vi] if ca.domain == 'POINT' else get(ca.data, 'color', 4); tt = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', tt); v = co[vi]; bpy.data.objects.remove(o)
     return v[:, [0, 2, 1]] * [-1, 1, -1], nn[:, [0, 2, 1]] * [-1, 1, -1], uv, col[:, :3], turn, kind, tt.reshape(-1, 3)[:, ::-1]  # as Unity has it: x ahead, y up, z across
-v, n, uv, col, turn, kind, tri = rolling(); hid = np.round(np.unique(kind[:, 0])); mid = -v[tri].mean(1)[:, 0];  # nobody comes nearer than 17 m: the smallest faces go
+v, n, uv, col, turn, kind, tri = train_mesh(); print('train', len(tri), 'tris, wheels at', v[:, 1].min().round(2), 'top', v[:, 1].max().round(2)); hid = np.round(np.unique(kind[:, 0])); mid = -v[tri].mean(1)[:, 0];  # nobody comes nearer than 17 m: the smallest faces go
 cars = [(-1., 13.75), (13.75, 21.1), (21.1, 36.4), (36.4, 51.7)]
 print('kinds', hid, 'kind.y', {int(k): np.unique(np.round(kind[np.round(kind[:, 0]) == k, 1], 2))[:6].tolist() for k in hid})
-here = ((nose > s0 - 60) & (nose < s1 + 75)).astype(float)
+here = ((nose > s0 - 20) & (nose < s1 + 62)).astype(float)
 for ci, (a, b) in enumerate(cars):
     m = (mid >= a) & (mid < b); use, inv = np.unique(tri[m], return_inverse=True); V, N_, K, C = v[use], n[use], kind[use], turn[use]; half = (a + b) / 2; front, back = at(nose - max(a, 0) - 2), at(nose - b + 2); q = look(front - back); sway = quat((0, 0, 1), (3.5 * np.sin(t * 5 + ci * 1.4) + (0, -5, 7, -8)[ci] * smooth(T0, T1, nose * 0 + t))); q = qmul(q, sway); p = (front + back) / 2; Q = qmul(q, quat((0, 1, 0), -90))  # ahead is z on the path
     print('car', ci, int(m.sum()), 'tris', (-V[:, 0]).min().round(2), (-V[:, 0]).max().round(2)); pivot = np.array([-half, 0, 0]); body = S.bones(p - qrot(Q, np.tile(pivot, (S.n, 1))), here, Q, p); bone = np.zeros((len(V), 4)); bone[:, 0] = bone[:, 1] = body; base = np.array(S.pos[body])[:, :3]; roll = lambda r: -(nose * .5) / r
@@ -90,17 +121,41 @@ for ci, (a, b) in enumerate(cars):
     S.raw(V, N_, uv[use], col[use], inv.reshape(-1, 3), bone, 1)
 # the mountains open, and close again
 def tear(p, side, t0, end, seed, n, power):
-    r = np.random.default_rng(seed); g = pop(t, t0, .28, .25) * (1 - smooth(end, end + 1.2, t)); S.put(P['mouth'], S.bones(p + np.array([side * .9, 0, 0]), g * 1.12, quat((0, 1, 0), 0 if side > 0 else 180)))
+    r = np.random.default_rng(seed); g = pop(t, t0, .28, .25) * (1 - smooth(end, end + 1.2, t)); S.put(P['mouth'], S.bones(p + np.array([side * .9, 0, 0]), g * 1.12, quat((0, 1, 0), 22 if side > 0 else 205)))
     v = np.stack([side * r.uniform(3, 17, n) * power, r.uniform(1, 12, n) * power, r.normal(0, 6, n)], -1); b = fall(S, p + np.stack([np.full(n, side * 1.), r.uniform(-2.5, 3, n), r.uniform(-3, 3, n)], -1), v, t0 + r.uniform(0, .2, n), floor=ground, gone=end - .4 + r.uniform(0, .8, n), lane=lambda x, z: abs(x + O[0] - snow.mid(z + O[2])) < 26)
     for k in range(n): S.put(P[f'rock{k % 4}'], b + k, scale=r.uniform(.35, 1.05) if k > 3 else 1.3)
-tear(A, 1, T0 - .15, 7.8, 3, 20, 1.); tear(B, -1, T1 - .12, 8.4, 4, 16, .85)
-for p, side, t0, n_ in ((A, 1, T0 - .15, 15), (B, -1, T1 - .1, 15)):
+tear(A + [0, 1.9, 0], 1, T0 - .2, 10.2, 3, 18, 1.); tear(B + [0, 1.5, 0], -1, T1 - .12, 11., 4, 14, .85)
+for p, side, t0, n_ in ((A, 1, T0 - .2, 15), (B, -1, T1 - .1, 14)):
     for k in range(n_): a = rng.uniform(0, 2 * math.pi); far_ = k % 3; soft.add(p + [side * 1.5, 1.8 * math.sin(a), 2.4 * math.cos(a)], (side * rng.uniform(4, 17) * (1.2 if far_ == 0 else .6), rng.uniform(1, 9) + 3 * math.sin(a), rng.uniform(-8, 8)), t0 + rng.uniform(0, .3), rng.uniform(2.2, 3.6), 2.8, rng.uniform(9, 15), 1.3, 2.2, 0, 0, (.93, .92, .95) if k % 4 else (.62, .55, .52), .9)
 stack = lambda tt, along, up: at(np.interp(tt, t, nose) - along) + [0, up, 0]
-for k in range(26): tt = T0 + .15 + k * .135; p = stack(tt, 3.1, 4.9); d = (at(np.interp(tt, t, nose) + 1) - at(np.interp(tt, t, nose) - 1)) / 2; soft.add(p, d * speed * .30 + [0, 5.5, rng.uniform(-1, 1)], tt, rng.uniform(1.7, 2.4), 1.5, rng.uniform(6, 8.5), 1.6, -1.5, 0, 0, (.97, .93, .90) if k % 3 else (.60, .56, .56), .85)
+for k in range(24): tt = T0 + .15 + k * (T1 - T0) / 24; p = stack(tt, 3.1, 4.9); d = (at(np.interp(tt, t, nose) + 1) - at(np.interp(tt, t, nose) - 1)) / 2; soft.add(p, d * speed * .30 + [0, 5.5, rng.uniform(-1, 1)], tt, rng.uniform(1.7, 2.4), 1.5, rng.uniform(6, 8.5), 1.6, -1.5, 0, 0, (.97, .93, .90) if k % 3 else (.60, .56, .56), .85)
+# --- the rails lay themselves before it, on a lit track; sparks and snow under the wheels ---
+n_ = int((sL - s0 - 4) / PIECE); ends = s0 + 4 + PIECE * (np.arange(n_) + .5); there = .12 + .05 * np.arange(n_)
+for d, t0 in zip(ends, there): c = at(d); q = look(at(d + 3) - at(d - 3)); up = pop(t, t0, .3, .3) * (1 - smooth(9.6 + t0, 10.4 + t0, t)); S.put(P['piece'], S.bones(c + np.stack([0 * t, -.22 + 2.6 * np.sin(np.pi * np.clip((t - t0) / .34, 0, 1)), 0 * t], -1), up, q))
+for d in np.arange(s0 + 14, sL - 6, 22.): c, e = at(d - 11), at(d + 11); m_ = (c + e) / 2; q = T0 + (d - s0) / speed; soft.lay('track', (m_[0], m_[2]), float(np.hypot(e[0] - c[0], e[2] - c[2])) + .5, .08 + (d - s0) / 400, q, A_.ground, after=52 / speed + .2, wide=8.6, yaw=math.degrees(math.atan2(e[0] - c[0], e[2] - c[2])), tint=A_.lit, alpha=.92, n=5)
+for k in range(7): d = nose - 3.6 - 7.6 * k; on_ = t[(d > s0 + 9) & (d < sL)]; danger.add(t, at(d) + [0, 1.2, 0], 4.1, max(1.45, float(on_[0])), float(on_[-1]), 'WRONG TRACK!', .15, high=5.4, push=8.8, drain=.15, every=.2)
+for k in range(9): q = T0 + .5 + k * .42; d = s0 + (q - T0) * speed - 6; side = 1 if k % 2 else -1; e = at(d + 1) - at(d - 1); f = np.array([e[2], 0, -e[0]]) / np.hypot(e[0], e[2]) * side; [soft.add(at(d) + f * 2., f * 9 + [0, 7, 0] + e * 3, q, 1.5, 2.6, 9., 1.3, 4., 0, 0, (.93, .96, 1.), .85) for _ in (0,) if d < sL]
+flash(soft, A + [6, 4, 3], T0 - .15, 34, (1., .70, .30), .5); soft.lay('shock', (A[0] + 14, A[2] + 9), 44, T0 - .1, T0 + .7, A_.ground, tint=(1., .72, .35)); flash(soft, B + [-6, 4, 0], T1 - .1, 34, (1., .70, .30), .5)
+# the hole goes on throwing rocks at whoever comes after
+r = np.random.default_rng(12)
+for k, (z, aside, hit) in enumerate(((1500, 8, 3.5), (1528, -6, 4.5), (1514, 15, 5.2), (1610, -14, 4.9), (1576, -12, 6.9), (1594, 9, 7.7), (1668, -1, 6.4))): A_.lob(P[f'rock{k % 4}'], A + [3, 4, 2], A_.line(z, aside), z, hit, 1.75, 4.4, 2.8 if k in (3, 6) else r.uniform(1.5, 1.9), say='ROCKED!', lie=2.3 if k in (3, 6) else 1.6, trail=(.62, .55, .52), light=1., boom=1.1, fire=(1., .62, .25))
+A_.struck(tint=(1., .5, .2)); danger.report()
+# --- early on the run: the log pile ---
+TRIG2 = np.array([-12., 318.]); STAND2 = np.array([-25., float(snow(-25., 329.)), 329.]); YAW2 = 14.; O2 = np.array([4., float(snow(4., 430.)), 430.]); B_ = Stage(NAME, O2, TRIG2, snow, 12., 20, mark=(1., .12, .0), lit=(1., .16, .0)); C = B_.S; r = B_.r
+T2 = Show(25, 10); tt = T2.t; one2 = lambda p: np.tile(np.array(p, float), (T2.n, 1)); T2.put(P['skid'], T2.bones(one2((0, 0, 0)))); fallen = pop(tt, 0, .4, .2) * (1 - smooth(22.6, 23.4, tt))
+for x in (-2.7, 2.7): T2.put(P['stake'], T2.bones(one2((x, skidh(4.4) - .2, 4.4)), 1., quat((1, 0, 0), 12 + 96 * fallen)))
+for k, (y, row, wait) in enumerate(((2.9, 0, 0), (1., 0, .15), (-.9, 0, .3), (-2.8, 0, .55), (-4.7, 0, .9), (1.95, 1, .22), (.05, 1, .42), (-1.85, 1, .75), (-3.75, 1, 1.1), (1., 2, .5), (-.9, 2, .95))):
+    go_ = 9 * np.maximum(tt - wait, 0) ** 1.6; q = np.minimum(y + go_, 5.4); high_ = LR + row * 1.68 * (1 - smooth(wait, wait + .5, tt)); T2.put(P['log'], T2.bones(np.stack([.12 * (k % 3 - 1) + 0 * tt, skidh(q) + high_, q], -1), np.where(y + go_ < 5.4, 1., 0.) + pop(tt, 21. + .12 * k, .5), quat((1, 0, 0), np.degrees(go_ / LR) + 70 * k)))
+y_ = math.radians(YAW2); out = STAND2 + np.array([math.sin(y_) * 5.6, 2.4, math.cos(y_) * 5.6]) - O2
+for k, (lane, t0, pace) in enumerate(zip((-4, 14, -18, 6, 22, -10, 2, 15), (.10, .32, .55, 1.0, 1.6, 2.3, 3.0, 3.8), (26, 25, 24, 20, 19, 18.5, 18, 18))):
+    pos, end = B_.roller(P['log'], LR, lane, t0, out, 362 + 3 * (k % 3), pace, 556 - 6 * (k % 4), 10. + .1 * k, 'LOGGED!', wide=LL + 1, weave=2., hop=.8, real=False, shatter=[P['split']], puffs_=k % 2 == 0, rush=6.)
+    v_ = np.gradient(pos, axis=0); v_[:, 1] = 0; v_ /= np.maximum(np.linalg.norm(v_, axis=1, keepdims=True), 1e-6); side = np.stack([v_[:, 2], 0 * v_[:, 0], -v_[:, 0]], -1)
+    for a in (-3.1, 0., 3.1): B_.danger.add(C.t, pos + side * a, 1.9, max(1.25, t0 + .95), end, 'LOGGED!', 0., high=LR + .5, push=8., drain=.12, every=.3)
+flash(B_.soft, out, .05, 20, (1., .72, .3), .45); burst(B_.soft, out - np.array([0, 2, 0]), .1, 5, 4, 12, 7, 8, 1.6); B_.struck(tint=(1., .5, .2)); B_.danger.report()
 if 'near' in ARG:
-    light((1., .72, .42), (.42, .50, .78), 3.4, strength=.8); tm = 3.8; c = at(np.interp(tm, t, nose) - 14)
-    studio(NAME, trigger, S, soft, IM, [('t', (-4, 3.2, -11), (.9, 5, 0), 0, 55), ('t', (-3.6, 5.4, -13.6), (.5, 5, 0), 6, 50), ('s', c + [6, -2, -30], c, tm, 60), ('sc', c + [34, 4, -20], c, tm, 60), ('sc', A + [24, 5, -30], A + [6, 1, 0], T0 + .45, 60), ('sc', B + [-32, 9, -32], B + [-4, 2, 0], T1 + .45, 60)])
+    light((1., .72, .42), (.42, .50, .78), 3.4, strength=.8); tm = 4.2; c = at(np.interp(tm, t, nose) - 14)
+    studio(NAME, trigger, S, soft, IM, [('sc', c + [34, 6, 22], c, tm, 60), ('sc', A + [44, 9, 26], A + [6, 1, 4], T0 + .55, 60), ('sc', L_ + [40, 4, -30], L_ + [20, 8, 10], TL + .7, 70), ('sc', B + [-32, 9, -32], B + [-4, 2, 0], T1 + .45, 60)]); studio(NAME + 'B', T2, C, B_.soft, IM, [('t', (9, 5, 13), (0, 3, 0), 0, 50), ('t', (-12, 5, 9), (0, 3, 0), .4, 50), ('sc', B_.on(6, 350, 5), B_.on(3, 400, 1), 2.4, 75), ('sc', B_.on(6, 420, 5), B_.on(3, 460, 1), 4.4, 75)])
 if 'look' in ARG:
-    light((1., .72, .42), (.42, .50, .78), 3.0, strength=.8); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid); R.pics((-1., 2.4, 3.2, 3.9, 4.5, 6.), 'rails_ride.jpg')
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, second='Assets/Alpspace/Rails/Train.png')
+    light((1., .72, .42), (.42, .50, .78), 3.0, strength=.8); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid); R.pics((-1., .8, 1.8, 2.6, 3.4, 4.4, 5.4, 6.6, 7.8), 'rails_ride.jpg'); R = Ride(NAME, O2, T2, STAND2, YAW2, C, B_.soft, IM, snow.mid, z0=TRIG2[1]); R.pics((-1.2, .4, 1.2, 2.2, 3.4, 4.6), 'logs_ride.jpg')
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, second='Assets/Alpspace/Rails/Train.png', word='MIND THE TRAIN!', sub='You set the signal to clear')
+save(NAME, O2, T2, C, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='TIMBER!', sub='You knocked out the stakes of the log pile', radius=11)

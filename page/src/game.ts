@@ -4,7 +4,7 @@ import type { DeviceStorage } from "altspacevr-kit/sdk";
 import { Astray, GATE_PENALTY, Headway, Run, Spot, type P, type Shove } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { BOOST as ACT_BOOST, POINTS as ACT_POINTS, makeActs } from "./acts.ts";
-import { DEEP, makeHazards, type Met } from "./hazard.ts";
+import { CRAWL, DEEP, SLOWED, SUNK, makeHazards, type Met, inward } from "./hazard.ts";
 import { party, sign } from "./start.ts";
 import { makeCoach } from "./coach.ts";
 import { GROUP, type Beacon, type HeatMode, makeHeats, type News, type Rider } from "./heat.ts";
@@ -418,7 +418,7 @@ export function makeGame(w: Wiring) {
             const paid = scorer.act(act.word, ACT_POINTS, secs()); void toRide("boost", ACT_BOOST); world.sound("special"); world.buzz(.6, .25);
             hud.pop(act.word, `${act.sub}   ${big(paid.points)}${paid.mult > 1 ? `  x${paid.mult}` : ""}`, 2.8, 4);
         }
-        const met = hazards.judge(acts.loose(slope.id), at, secs(), { speed, carried }); if (met) meet(met, way);
+        const met = hazards.judge(acts.loose(slope.id), at, secs(), { speed, carried }); if (met) meet(met, way, at);
         for (const pass of run.move(at, carried)) {
             if (pass.kind === "finish") { finish(); return; }
             if (pass.kind === "bell") {
@@ -433,9 +433,9 @@ export function makeGame(w: Wiring) {
     }
 
     // something an act set loose: it got this rider, or only just didn't
-    function meet(m: Met, way: number) {
+    function meet(m: Met, way: number, at: P) {
         if (m.kind === "close") { const paid = scorer.act("Close Call", 300, secs()); void toRide("boost", .06); world.sound("trick1"); world.buzz(.45, .12); hud.pop("CLOSE CALL!", `+${big(paid.points)}`, 1.1, 2); return; }
-        const a = way * Math.PI / 180, { x, z, hit } = m; void toRide("px", x * Math.cos(a) + z * Math.sin(a)); void toRide("pz", z * Math.cos(a) - x * Math.sin(a)); void toRide("blow", 1);
+        const a = way * Math.PI / 180, { hit } = m, { x, z } = inward(m, at, p => run.beside(p)); void toRide("px", x * Math.cos(a) + z * Math.sin(a)); void toRide("pz", z * Math.cos(a) - x * Math.sin(a)); void toRide("blow", (hit.deep ? SUNK : SLOWED) * (m.speed < CRAWL ? .3 : 1));
         if (hit.deep) deep = secs() + hit.deep; if (hit.drain) void toRide("boost", -hit.drain);
         world.sound("crash"); world.buzz(1, .25); hud.pop(hit.say, "", 1.3, 3);
     }

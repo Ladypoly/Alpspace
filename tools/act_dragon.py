@@ -69,13 +69,44 @@ def wing(s):
                 except ValueError: pass
         P.append(obj('skin', bm, GHOST))
     return join(f'wing{(s + 1) // 2}', P)
-P = dict(claw=claw(), splinter=splinter(), wisp=wisp(), ghost=ghost(), wing0=wing(-1), wing1=wing(1)); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(claw=1.6, splinter=1.8, wisp=2., ghost=.05, wing0=.035, wing1=.035), ao=.6, reach=1.2)
+OLD = paint('old', lambda n: n.mix(n.mix(n.ramp(n.noise(2.4, 9., .68, n.at((1, 1, .3)), .5), (.28, (.085, .058, .036)), (.50, (.30, .235, .165)), (.74, (.56, .47, .35))), (.035, .024, .018), n.ramp(n.noise(13., 4., .65, n.at((1, 1, .09))), (.58, 0.), (.67, .75))), (.78, .70, .56), n.math('MULTIPLY', n.edge(.06), .75)))
+def frostp(n): # deep at the root, white at the tip, drawn out in streaks as a flame is
+    f = n.math('ADD', n.math('MULTIPLY', n.axis(2), .105), n.math('MULTIPLY', n.math('SUBTRACT', n.noise(1.6, 6., .65, n.at((1.6, 1.6, .22)), 1.2), .5), 1.1)); return n.ramp(f, (.02, (.0, .055, .075)), (.30, (.0, .33, .27)), (.55, (.10, .80, .52)), (.90, (.72, 1., .84))), n.ramp(f, (.05, .25), (.6, .9))
+FROST = paint('frost', frostp)
+def blade(z0, z1, wide): # the horn blade at the very end: a leaf with a ridge, notched along its edges
+    R = []
+    for u in np.linspace(0, 1, 11): w = wide * (np.interp(u, [0, .12, .38, .75, 1], [.16, .42, 1., .55, .02]) * (1 + .10 * math.sin(u * 34)) + .01); d = .24 * wide * (1 - u) ** .7 + .02; R.append([(w * x, d * y, z0 + (z1 - z0) * u) for x, y in ((1, 0), (.45, .45), (0, 1), (-.45, .45), (-1, 0), (-.45, -.45), (0, -1), (.45, -.45))])
+    return flat(rings(R, OLD, 'blade'), 32)
+def tail(): # the end of a tail, 34 m: one bone after another, thinner and thinner, a comb on its back, a blade at its tip. Up along Blender's z
+    P = []; L = 34.; N_ = 17; z = 0.
+    for k in range(N_):
+        u = k / (N_ - 1); h = L * .80 / N_; w = 2.05 * (1 - u) ** .80 + .42; z = k * h; P.append(flat(obj('v', lathe([(w * .50, z), (w * .92, z + h * .10), (w, z + h * .26), (w * .56, z + h * .50), (w * .60, z + h * .66), (w * .90, z + h * .84), (w * .48, z + h * .98)], 7, False), OLD), 48))
+        P.append(flat(obj('comb', plate([(w * .5, z + h * .15), (w * (1.9 + .25 * (k % 2)), z + h * .95), (w * .55, z + h * .72)], .34 * w + .06, .02), OLD), 30))
+        for s in (-1, 1): P.append(shift(obj('wing', tube([(0, s * w * .7, z + h * .3), (0, s * w * 1.35, z + h * .55), (0, s * w * 1.55, z + h * .95)], [.26 * w, .17 * w, .02], 5), OLD)))
+        if k % 2 == 0: P.append(obj('glow', lathe([(w * .45, z + h * .92), (w * .66, z + h * 1.0), (w * .45, z + h * 1.08)], 7, False), LIGHT))
+    P.append(blade(L * .785, L * 1.02, 2.3)); return join('tail', P)
+def tip(): # what of it looks out of the snow: curled up, asleep
+    pts = [(0, 0, -1.2), (.2, 0, 1.0), (.1, 0, 3.0), (-.6, 0, 4.7), (-1.9, 0, 5.8), (-3.3, 0, 5.7), (-4.1, 0, 4.7)]; q = np.linspace(0, 1, 13); c = np.stack([curve(np.linspace(0, 1, 7), [p[i] for p in pts], q) for i in range(3)], -1); P = [obj('core', tube([tuple(p) for p in c], list(np.linspace(.62, .20, 13)), 9), OLD)]
+    for k in range(12): m = (c[k] + c[k + 1]) / 2; d = c[k + 1] - c[k]; a = math.degrees(math.atan2(d[0], d[2])); w = .98 - .055 * k; P += [shift(flat(obj('v', lathe([(w * .6, -.26), (w, -.14), (w, .10), (w * .6, .26)], 9, False), OLD), 40), tuple(m), Ry(a)), shift(flat(obj('comb', plate([(w * .7, -.2), (w * 1.95, .45), (w * .7, .24)], .22, .02), OLD), 30), tuple(m), Ry(a))]
+    P += [shift(blade(-.1, 3.1, 1.15), (-4.1, 0, 4.9), Ry(200))]
+    for k in (3, 6, 9): P.append(shift(obj('ring', lathe([(.98 - .055 * k, -.09), (1.10 - .055 * k, 0), (.98 - .055 * k, .09)], 12, False), GOLD), tuple(c[k]), Ry(math.degrees(math.atan2(*(c[k + 1] - c[k - 1])[[0, 2]])))))
+    return join('tip', P)
+def comb(): # three spikes of its back, as they cut up through the snow
+    P = []
+    for k, (y, h, w) in enumerate(((-1.5, 4.2, 1.5), (.3, 6.0, 1.9), (2.0, 3.6, 1.3))): u = np.linspace(0, 1, 7); P += [shift(flat(obj('s', plate([(-w * .8, -1.), (-w * .55, h * .45), (.35 * w, h), (.42 * w, h * .55), (w * .75, -1.)], .55, .12), OLD), 30), (0, y, 0), Rz(8 * k - 8)), shift(obj('g', lathe([(w * .62, .0), (w * .78, .14), (w * .60, .30)], 10, False), LIGHT), (0, y, .0))]
+    return join('comb', P)
+def flame(): # frost fire standing up out of the ground: ragged tongues twisted round each other
+    P = []
+    for k, (h, w, o) in enumerate(((10., 1.25, 0.), (7.2, .95, .9), (6.0, .85, 1.0), (4.6, .75, 1.25), (3.8, .7, 1.4))):
+        a = k * 2.4; n = 8; q = np.linspace(0, 1, n); pts = [(o * math.cos(a) * (1 - .5 * v) + .55 * math.sin(3.6 * v + a) * v, o * math.sin(a) * (1 - .5 * v) + .55 * math.cos(3.2 * v + a) * v, h * v - .4) for v in q]; P.append(obj('t', tube(pts, [w * (.55 + .75 * v) * (1 - v) ** .75 + .015 for v in q], 6, True, 1.35), FROST))
+    return join('flame', P)
+P = dict(tail=tail(), tip=tip(), comb=comb(), flame=flame(), claw=claw(), splinter=splinter(), wisp=wisp(), ghost=ghost(), wing0=wing(-1), wing1=wing(1)); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(tail=.30, tip=1.1, comb=.8, flame=.45, claw=1.6, splinter=1.8, wisp=2., ghost=.05, wing0=.035, wing1=.035), ao=.6, reach=1.2)
 
 # --- the splinter: struck, it flares and whirls, then sleeps until the ring is back ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['claw'], T.bones(one((0, 0, 0)), light=1.)); spin = 1440 * (1 - np.exp(-t * .4)); spin *= 1440 / spin[-1]; lit = 1 + 1.7 * smooth(0, .12, t) * (1 - smooth(.5, 2.5, t)) - .85 * smooth(1.6, 4, t) * (1 - smooth(22.6, 24.6, t)); hop = 1.5 * np.sin(np.pi * np.clip(t / 1.6, 0, 1)) ** 2; T.put(P['splinter'], T.bones(one((0, 2.95, 0)) + hop[:, None] * [0, 1, 0], 1, quat((0, 1, 0), spin), light=lit)); trigger = T
 
-S = Show(END, 15); t = S.t; soft = Soft(); GREEN, PALE, BLUE = (.22, 1., .58), (.66, 1., .84), (.34, .52, 1.)
+A_ = Stage(NAME, O, TRIG, snow, END, 15, mark=(.10, 1., .45)); S, soft, danger = A_.S, A_.soft, A_.danger; t = S.t; GREEN, PALE, BLUE = (.22, 1., .58), (.66, 1., .84), (.34, .52, 1.)
 # --- the heart beats once, hard ---
 h = HEART - O
 for k, (s_, a) in enumerate(((34, .75), (60, .42))): soft.add(h, (0, 0, 0), .05 + .28 * k, 1.5, 6, s_, 1, 0, 0, 1., GREEN, a, 3, 0)
@@ -136,7 +167,24 @@ for s in (-1, 1):
     S.put(P[f'wing{(s + 1) // 2}'], ids[0], second=reach, mat=1)
 for k in range(14): q_ = G0 + 1 + k * .5; i = min(int(q_ * S.fps), S.n - 1); p = Bp[8][i] + qrot(Bq[8][i], np.array([-48., 0, 0])); soft.add(p + r.normal(0, 5, 3), r.normal(0, 1.5, 3), q_, 2.8, 2.5, 12, .5, .6, 0, 1., (GREEN, PALE, BLUE)[k % 3], .40, 3, 0)
 print('ghost from', round(G0, 1), 'to', END, 'span', np.array(Bp).reshape(-1, 3).min(0).round(), np.array(Bp).reshape(-1, 3).max(0).round())
+# --- the fire does not stay in the bones: it breaks out of the snow behind who woke the heart, and at last the jaws spit it after them ---
+NOW = dict(fire=GREEN, snow_=(.70, 1., .88))
+for k, (zz_, hit) in enumerate(FRONT(A_.follow(15, 50, 372, 25., .5), TRIG[1], {2: (100, 2.7), 7: (228, 5.9)})): A_.poke(P['flame'], A_.line(zz_, (-9, 7, 1, 14, -15, 5, -5, -1, -12, 2, 16, -8, 4, -17, 9)[k]), zz_, max(hit, 1.9), 2., 3.6, A_.r.uniform(.95, 1.25), 10., 'FROSTBURN!', light=1.1, wobble=4, deep=.5, **NOW); soft.add(A_.on(A_.line(zz_, (-9, 7, 1, 14, -15, 5, -5, -1, -12, 2, 16, -8, 4, -17, 9)[k]), zz_, 4.), (0, 5, 0), max(hit, 1.9), 2.3, 7, 13, .6, 0, 0, 1., GREEN if k % 2 else PALE, .5, 3, 0)
+MOUTH = np.array([-5., -434 + 14., 1345.]) - O
+for k in range(9): hit = B0 + 2.6 + k * .56; zz_ = 1446 + (k * 37 % 100) * .98; A_.lob(P['splinter'], MOUTH, A_.line(zz_, (-9, 8, 0, 14, -14, 5, -5, 11, -12)[k]), zz_, hit, 1.7, 4.4, 1.9, say='FROSTBURN!', deep=.5, trail=GREEN, lie=1.7, boom=1.35, light=1.6, sparks=PALE, **NOW)
+A_.struck(tint=GREEN); danger.report()
+# --- early on the run: the tip of its tail sticks out of the snow. Whoever rings it wakes the rest, and that sweeps the run ---
+TRIG2 = np.array([7., 300.]); STAND2 = np.array([-6.5, float(snow(-6.5, 306.)), 306.]); YAW2 = 200.; O2 = np.array([0., float(snow(0., 400.)), 400.]); T2 = Show(25, 10); tt = T2.t; twitch = np.exp(-tt * .45) * smooth(0, .1, tt); under = 5.5 * smooth(1.6, 2.6, tt) * (1 - smooth(21.5, 24.3, tt))
+T2.put(P['tip'], T2.bones(np.stack([0 * tt, -under, 0 * tt], -1), 1., qmul(quat((0, 1, 0), 30 * np.sin(tt * 7.) * twitch), quat((0, 0, 1), 9 * np.sin(tt * 9.4) * twitch)), light=1 + 1.2 * twitch))
+B_ = Stage(NAME, O2, TRIG2, snow, 14., 20, mark=(.10, 1., .45)); TALL = 34.6
+for k, (d, side, hit, turned_) in enumerate(((52, 1, 2.1, 6), (104, -1, 2.7, -8), (162, 1, 4.4, -5), (186, -1, 8.6, 8))): zz_ = TRIG2[1] + d; B_.limb(P['tail'], TALL, B_.line(zz_, side * 27), zz_, max(hit - 1.95, .1), hit, 1.5, -side * (90 + turned_), 1., 2.3, 'WHIPPED!', push=8.5, n=9, sway=15., boom=1.35, fire=GREEN)
+for k, (zz_, hit) in enumerate(B_.follow(11, 70, 226, 21.5, .5)): B_.poke(P['comb'], B_.line(zz_, (-13, 9, 16, -6, 12, -15, 3, -10, 14, -3, 8)[k]), zz_, hit, 1.6, 3.4, B_.r.uniform(.85, 1.15), 6., 'SPIKED!', yaw=B_.r.uniform(-15, 15), fire=GREEN)
+flash(B_.soft, B_.on(STAND2[0], STAND2[2], 4.), .02, 20, GREEN, .5); B_.struck(tint=GREEN); B_.danger.report()
+if 'look' in ARG:
+    light((1., .6, .35), (.12, .10, .24), 2.4, (-.669, .208, .7135), .8); SECOND[0] = IM
+    studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (5, 5, -13), (0, 3, 0), 0, 50), ('sc', B_.on(7, 322, 6), B_.on(4, 356, 6), 1.5, 75), ('sc', B_.on(7, 322, 6), B_.on(4, 356, 3), 2.4, 75), ('sc', B_.on(4, 396, 6), B_.on(0, 440, 3), 5.4, 75)])
 if 'near' in ARG:
     light((1., .6, .35), (.12, .10, .24), 2.4, (-.669, .208, .7135), .8); g = int((G0 + 5.) * S.fps); C = Bp[6][g] + qrot(Bq[6][g], np.array([-34., 0, 0])); SECOND[0] = IM
     studio(NAME, trigger, S, soft, IM, [('t', (4.5, 3.6, -7), (0, 2.4, 0), 0, 55), ('t', (-6.5, 3, -4.5), (0, 2.8, 0), .3, 55), ('s', C + [-60, 60, -80], C, G0 + 5, 70), ('s', C + [80, 6, -40], C, G0 + 5.6, 70), ('sc', C + [-10, -50, -120], C, G0 + 6.2, 70), ('s', C + [30, -40, 90], C, G0 + 4.6, 75)])
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, second='Assets/Alpspace/Dragon/Act/Act.png')
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='THE DRAGON BREATHES!', sub='You woke its heart', second='Assets/Alpspace/Dragon/Act/Act.png')
+save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='TAIL WHIP!', sub='You trod on its tail', radius=9)

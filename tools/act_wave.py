@@ -1,9 +1,9 @@
-"""Frozen Wave: ring the wreck's bell and a whale of ice and sea water leaps across the run. blender -b --factory-startup --python tools/act_wave.py -- [bake] [look] [near]"""
+"""Frozen Wave: late: ring the wreck's bell and a whale of ice and sea water leaps right over the run; ice rains down and its wash rolls across. Early: open the captain's chest, and the kraken's arms come up and beat down on the snow. blender -b --factory-startup --python tools/act_wave.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Wave'; SHEET = f'{ROOT}/Assets/Alpspace/{NAME}/Act/Act.png'; os.makedirs(os.path.dirname(SHEET), exist_ok=True); begin(); snow = Snow(NAME)
-Z = 1572.; O = np.array([-8., float(snow(-8, Z)), Z]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
-TRIG = np.array([-17., 1442.]); STAND = np.array([-24.5, float(snow(-24.5, 1444)), 1444]); YAW = 52.
+Z = 1464.; O = np.array([-14., float(snow(-14, Z)), Z]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
+TRIG = np.array([-19., 1345.]); STAND = np.array([-28., float(snow(-28., 1347)), 1347]); YAW = 52.
 
 # --- paints ---
 def icy(n):
@@ -75,9 +75,44 @@ def bow():
         x = side * 1.75; y = -.25; z = 5.75; parts += [obj('l', tube([(side * .2, .9, 6.5), (side * 1.1, .4, 6.75), (x, y, 6.62)], .045, 6), IRON), obj('g', lathe([(.17, z), (.22, z + .28), (.17, z + .55)], 6), GLASS), obj('t', lathe([(.27, z + .55), (.24, z + .62), (.05, z + .80), (0, z + .86)], 6), IRON), obj('b', lathe([(.0, z - .08), (.22, z - .05), (.20, z + .02)], 6), IRON)]; [shift(p, (x, y, 0)) for p in parts[-3:]]
     m = obj('drift', lathe([(0, .62), (1.5, .55), (3.0, .32), (4.3, .02), (4.9, -.5)][::-1], 26), paint('snowdrift', lambda n: n.ramp(n.noise(1.5), (.3, (.60, .74, .82)), (.7, (.86, .92, .96))))); [setattr(v, 'co', Vector((v.co.x, v.co.y * .8 - 1.4, v.co.z * (1 + .5 * math.sin(v.co.x * 1.3) * math.cos(v.co.y))))) for v in m.data.vertices]; parts.append(m)
     return join('bow', parts)
-P = dict(whale=whale(), bell=bell(), clapper=clapper(), bow=bow(), **{f'slab{k}': flat(obj(f'slab{k}', chunk((3.2, 2.6, .9), 20 + k, .3, 16), ICE), 25) for k in range(3)}, **{f'shard{k}': flat(obj(f'shard{k}', chunk((.8, .7, 1.9), 30 + k, .35, 11), ICE), 25) for k in range(3)})
+Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
+def skin_paint(n):
+    b = n.noise(1.5, 7., .65, n.at((1, 1, .55)), .7); c = n.ramp(b, (.28, (.050, .010, .060)), (.48, (.20, .030, .115)), (.64, (.46, .085, .16)), (.80, (.72, .26, .24))); c = n.mix(c, (.012, .10, .13), n.ramp(n.noise(5., 4., .6), (.56, 0.), (.66, .75))); y = n.node('SeparateXYZ', 1, _0=n.node('TexCoord', 3)); return n.mix(c, (.80, .52, .42), n.ramp(y, (.25, 0.), (.60, .85)))
+SKIN = paint('skin', skin_paint); CUP = paint('cup', lambda n: n.mix((.92, .72, .58), (.42, .13, .14), n.edge(.05))); EYE = paint('eye', lambda n: ((1., .74, .10), 1.)); SLIT = paint('slit', lambda n: (.004, .003, .006))
+GOLD = paint('gold', lambda n: (n.mix(n.ramp(n.noise(7., 3.), (.3, (.70, .34, .03)), (.7, (1., .66, .12))), (1., .92, .50), n.math('MULTIPLY', n.edge(.04), .9)), .45)); FOAM = paint('foam', lambda n: n.mix(n.ramp(n.node('SeparateXYZ', 2, _0=n.node('TexCoord', 3)), (.8, (.010, .16, .20)), (2.4, (.05, .44, .44)), (3.7, (.35, .82, .78))), (.90, .98, .98), n.ramp(n.math('ADD', n.noise(1.3, 8., .7, n.at((1.4, .6, .6)), 1.), n.math('MULTIPLY', n.node('SeparateXYZ', 2, _0=n.node('TexCoord', 3)), .10)), (.62, 0.), (.80, 1.))))
+ARM = 13.
+def arm(): # one of the kraken's: thick below, its cups on the side it strikes with (blender +y), the tip a paddle
+    h = np.linspace(0, ARM, 15); R_ = np.interp(h / ARM, [0, .15, .5, .8, .88, .95, 1.], [1.55, 1.25, .88, .50, .62, .46, .05]); P = [obj('arm', tube([(.10 * math.sin(q * 1.1), 0, q) for q in h], R_, 11, True, 1., (0, 1, 0)), SKIN)]
+    for k in range(9): q = 2.3 + k * 1.16; w = float(np.interp(q, h, R_)); [P.append(shift(obj('cup', lathe([(.36 * w ** .7, -.06), (.33 * w ** .7, .16), (.15 * w ** .7, .05)], 7, False), CUP), (s_ * w * .42, w * .88, q), Rz(-s_ * 22) @ Rx(-90))) for s_ in (1, -1)]
+    return join('arm', P)
+def head(): # what they belong to: a great bag with two burning eyes
+    P = []; n, seg = 15, 18; R = []
+    for k in range(n):
+        u = k / (n - 1); h = -1 + 13.5 * u; w = float(np.interp(u, [0, .15, .32, .5, .7, .88, .97, 1.], [4.6, 4.2, 3.7, 4.5, 4.7, 3.1, 1.3, .1])); R.append([(w * math.cos(a) * (1 + .05 * math.sin(5 * a + h)), w * .86 * math.sin(a) + .9 * u * u * 3, h) for a in np.linspace(0, 2 * math.pi, seg, False)])
+    P.append(rings(R, SKIN, 'bag'))
+    for s_ in (1, -1):
+        P += [shift(obj('eye', lathe([(0, -.55), (.85, -.35), (1.15, 0), (.85, .35), (0, .55)], 14, False), EYE), (s_ * 2.35, -2.75, 4.4), Rz(s_ * 34) @ Rx(90)), shift(obj('slit', lathe([(0, -.1), (.8, 0), (0, .1)], 4, False), SLIT), (s_ * 2.62, -3.22, 4.4), Rz(s_ * 34) @ Rx(90) @ Matrix.Diagonal((.30, 1.1, 1, 1)))]
+        P.append(obj('brow', tube([(s_ * .7, -3.6, 5.0), (s_ * 2.2, -3.65, 5.9), (s_ * 3.8, -2.2, 6.1)], [.45, .62, .35], 7), SKIN)); P.append(fin(np.array([(s_ * 3.6, .8, 9.6), (s_ * 5.2, 1.5, 10.8), (s_ * 6.2, 2.0, 11.6)]), np.array([4.2, 2.8, .4]), np.array([.7, .4, .1]), None, SKIN, f'f{s_}', 8))
+    for k in range(5): a = math.pi * (1.1 + .2 * k); P.append(obj('curl', tube([(3.2 * math.cos(a), 3. * math.sin(a), -.4), (5.6 * math.cos(a), 5.4 * math.sin(a), 1.4), (7.4 * math.cos(a), 7.2 * math.sin(a), .5), (7.8 * math.cos(a) + .8, 7.8 * math.sin(a), -.7)], [1.1, .85, .5, .2], 7), SKIN))
+    return join('head', P)
+def chest():
+    P = [flat(obj('box', box((4.6, 2.9, 2.1), (0, 0, 1.35), .10, 1), WOOD), 30), flat(obj('in', box((4.1, 2.4, .1), (0, 0, 2.36), .02, 1), SLIT), 30)] + [flat(obj('band', box((.34, 3.04, 2.2), (x, 0, 1.35), .04, 1), BRONZE), 30) for x in (-1.7, 0, 1.7)] + [flat(obj('rim', box((4.74, 3.04, .22), (0, 0, 2.32), .04, 1), BRONZE), 30)]
+    r = np.random.default_rng(4); P.append(obj('heap', lathe([(2.0, 0), (1.5, .42), (.7, .82), (0, .95)], 14, False), GOLD)); [setattr(v, 'co', Vector((v.co.x, v.co.y * .58, v.co.z + 2.2))) for v in P[-1].data.vertices]
+    for k in range(26): a, w = r.uniform(0, 6.28), r.uniform(.2, 1.7); P.append(shift(obj('coin', lathe([(.24, -.035), (.24, .035), (0, .05)], 8, False), GOLD), (w * math.cos(a), .58 * w * math.sin(a), 2.32 + .92 * (1 - (w / 2.) ** 1.6)), Rx(r.uniform(-50, 50)) @ Ry(r.uniform(-50, 50))))
+    for k in range(6): a = r.uniform(3.6, 5.8); P.append(shift(obj('coin', lathe([(.26, -.035), (.26, .035), (0, .05)], 8, False), GOLD), (3.1 * math.cos(a), 2.6 * math.sin(a), .55), Rx(r.uniform(-30, 30))))
+    m = obj('drift', lathe([(0, .62), (2.6, .5), (4.2, .22), (5.2, -.5)][::-1], 20), bpy.data.materials['snowdrift']); P.append(m); return join('chest', P)
+def lid(): # hinged at its origin, reaching to -y
+    bm = bmesh.new(); A_ = np.linspace(0, math.pi, 9); R = [[bm.verts.new((x, -1.45 - 1.45 * math.cos(a), 1.15 * math.sin(a))) for a in A_] for x in (-2.3, 2.3)]
+    for k in range(8): bm.faces.new((R[0][k], R[1][k], R[1][k + 1], R[0][k + 1]))
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[1]); bm.faces.new((R[0][0], R[0][-1], R[1][-1], R[1][0])); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); P = [flat(obj('lid', bm, WOOD), 40)]
+    P += [obj('band', tube([(x, -1.45 - 1.5 * math.cos(a), 1.2 * math.sin(a)) for a in A_], .17, 4), BRONZE) for x in (-1.7, 0, 1.7)] + [flat(obj('lock', box((.8, .3, .95), (0, -3.0, -.12), .06, 1), GOLD), 30), shift(obj('hole', lathe([(.0, -.02), (.14, 0), (0, .02)], 8, False), SLIT), (0, -3.17, -.12), Rx(90))]; return join('lid', P)
+def crest(): # a breaker that rolls: its lip hangs over to +y
+    prof = [(-5.2, -.6), (-3.4, .7), (-1.7, 2.3), (-.3, 3.7), (.9, 4.15), (2.1, 3.75), (2.7, 2.9), (2.5, 2.35), (1.9, 2.95), (1.0, 2.9), (.45, 2.0), (.6, .8), (1.4, -.6)]; P = []; R = []
+    for x in np.linspace(-6.2, 6.2, 13): e = max(0., 1 - abs(x / 6.2) ** 2.6); w = .72 + .28 * math.sin(x * 1.1 + 1); R.append([(x, y * (.55 + .45 * e) + .5 * math.sin(x * .8), (z + .6) * (.10 + .90 * e) * (.86 + .14 * w) - .6) for y, z in prof])
+    return join('crest', [rings(R, FOAM, 'crest')])
+BOW = bow(); P = dict(arm=arm(), head=head(), chest=chest(), lid=lid(), crest=crest(), whale=whale(), bell=bell(), clapper=clapper(), bow=BOW, **{f'slab{k}': flat(obj(f'slab{k}', chunk((3.2, 2.6, .9), 20 + k, .3, 16), ICE), 25) for k in range(3)}, **{f'shard{k}': flat(obj(f'shard{k}', chunk((.8, .7, 1.9), 30 + k, .35, 11), ICE), 25) for k in range(3)})
 print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(bow=.62, whale=.55, bell=1.3, clapper=.8, **{f'slab{k}': .55 for k in range(3)}, **{f'shard{k}': .7 for k in range(3)}), ao=.7, reach=1.6)
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(arm=.8, head=.55, chest=.8, lid=.8, crest=.45, bow=.62, whale=.55, bell=1.3, clapper=.8, **{f'slab{k}': .55 for k in range(3)}, **{f'shard{k}': .7 for k in range(3)}), ao=.7, reach=1.6)
 
 # --- the trigger: 0 struck, 25 ready again. The bell swings out and rings down ---
 def bones_of_trigger():
@@ -86,7 +121,7 @@ def bones_of_trigger():
 trigger = bones_of_trigger()
 
 # --- the leap ---
-S = Show(9.); T0, T1 = .95, 4.45; A, B = np.array([-46., -4, -9]), np.array([43., -4, 9.]); HIGH = 20.5; soft = Soft()
+A_2 = Stage(NAME, O, TRIG, snow, 11., 20, mark=(1., .22, .0), lit=(1., .30, .0)); S = A_2.S; T0, T1 = .95, 4.45; A, B = np.array([-46., -4, -9]), np.array([43., -4, 9.]); HIGH = 19.5; soft, danger = A_2.soft, A_2.danger
 A[1], B[1] = float(ground(A[0], A[2])) - 3, float(ground(B[0], B[2])) - 3
 way = np.linspace(-.35, 1.45, 721); path = A + (B - A) * way[:, None]; path[:, 1] = A[1] + (B[1] - A[1]) * way + 4 * HIGH * way * (1 - way); far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; at = lambda d: np.stack([np.interp(d, far, path[:, k]) for k in range(3)], -1); s0 = np.interp(0, way, far); s1 = np.interp(1, way, far)
 nose = s0 + (S.t - T0) / (T1 - T0) * (s1 - s0) * 1.0 + 0 * S.t; out = (S.t > T0 - .3) & (S.t < T1 + 1.7); B_ = []
@@ -99,22 +134,45 @@ S.put(P['whale'], B_[0], turn=quat((0, 1, 0), -90), second=spine)
 PIV = np.zeros((NB, 3)); PIV[:, 2] = -L * np.arange(NB) / (NB - 1)  # where each bone sits in the model
 for k in range(NB): Q = np.array(S.turn[B_[k]]); S.pos[B_[k]][:, :3] -= qrot(Q, np.tile(PIV[k], (S.n, 1)))
 # the ice breaks open, slabs stand up round the hole, pieces fly
-def burst(c, t0, n, power, seed, lean):
+def breakout(c, t0, n, power, seed, lean):
     r = np.random.default_rng(seed); a = np.linspace(0, 2 * np.pi, 11)[:-1] + r.uniform(-.2, .2, 10)
     for k, q in enumerate(a): # a crown of tilted slabs
-        p = c + np.array([math.cos(q) * r.uniform(4.3, 5.4), 0, math.sin(q) * r.uniform(4.3, 5.4)]); p[1] = float(ground(p[0], p[2])) - .1; up = pop(S.t, t0 + r.uniform(0, .12), .35, .35) * (1 - smooth(7.2, 8.6, S.t)); b = S.bones(p + np.array([0, 1, 0]) * (up[:, None] - 1) * 1.6, up, qmul(quat((0, 1, 0), 90 - math.degrees(q)), quat((1, 0, 0), -(38 + r.uniform(-10, 14)) * np.clip(up, 0, 1.2)))); S.put(P[f'slab{k % 3}'], b, scale=r.uniform(.8, 1.25), glow=.0)
-    v = np.stack([r.normal(lean[0], 5.5, n), r.uniform(.55, 1.25, n) * power, r.normal(lean[2], 5.5, n)], -1); b = fall(S, c + np.stack([r.normal(0, 1.6, n), np.full(n, 1.5), r.normal(0, 1.6, n)], -1), v, t0 + r.uniform(0, .22, n), floor=ground, clear=lambda x, y, z: (abs(x + O[0] - snow.mid(z + O[2])) < 13) & (y - ground(x, z) < 7), lane=lambda x, z: abs(x + O[0] - snow.mid(z + O[2])) < 22, gone=7.3 + r.uniform(0, .6, n), scale=1)
+        p = c + np.array([math.cos(q) * r.uniform(4.3, 5.4), 0, math.sin(q) * r.uniform(4.3, 5.4)]); p[1] = float(ground(p[0], p[2])) - .1; up = pop(S.t, t0 + r.uniform(0, .12), .35, .35) * (1 - smooth(9., 10.2, S.t)); b = S.bones(p + np.array([0, 1, 0]) * (up[:, None] - 1) * 1.6, up, qmul(quat((0, 1, 0), 90 - math.degrees(q)), quat((1, 0, 0), -(38 + r.uniform(-10, 14)) * np.clip(up, 0, 1.2)))); S.put(P[f'slab{k % 3}'], b, scale=r.uniform(.8, 1.25), glow=.0)
+    v = np.stack([r.normal(lean[0], 5.5, n), r.uniform(.55, 1.25, n) * power, r.normal(lean[2], 5.5, n)], -1); b = fall(S, c + np.stack([r.normal(0, 1.6, n), np.full(n, 1.5), r.normal(0, 1.6, n)], -1), v, t0 + r.uniform(0, .22, n), floor=ground, clear=lambda x, y, z: (abs(x + O[0] - snow.mid(z + O[2])) < 13) & (y - ground(x, z) < 7), lane=lambda x, z: abs(x + O[0] - snow.mid(z + O[2])) < 22, gone=9. + r.uniform(0, .6, n), scale=1)
     for k in range(n): S.put(P[f'shard{k % 3}'] if k % 4 else P[f'slab{k % 3}'], b + k, scale=r.uniform(.6, 1.25) * (.62 if k % 4 == 0 else 1.))
 HA, HB = at(np.interp(.045, way, far)), at(np.interp(.955, way, far)); HA[1], HB[1] = float(ground(HA[0], HA[2])), float(ground(HB[0], HB[2])); tA, tB = T0 + .045 * (T1 - T0) - .05, T0 + .955 * (T1 - T0)
-burst(HA, tA, 15, 15., 4, (3., 0, 1.)); burst(HB, tB, 13, 13., 5, (2., 0, 0))
+breakout(HA, tA, 15, 15., 4, (3., 0, 1.)); breakout(HB, tB, 13, 13., 5, (2., 0, 0))
 # water: thrown up where it breaks out, streaming off its body, and the great splash
 sea = (.80, .95, .94)
 for c, t0, n, p in ((HA, tA, 15, 17.), (HB, tB, 19, 21.)):
     for k in range(n): a = rng.uniform(0, 2 * math.pi); w = rng.uniform(1.5, 7.5); high = k % 3 != 0; soft.add(c + np.array([math.cos(a) * 1.8, .8, math.sin(a) * 1.8]), (math.cos(a) * w, p * rng.uniform(.6, 1.1) if high else 4.5, math.sin(a) * w), t0 + rng.uniform(0, .28), rng.uniform(1.9, 3.1), 2.4, rng.uniform(7, 11.5) if high else 13, 1.1, 5.5 if high else 1., .035 if high else 0, 0, sea, .88)
 for k in range(24): f = rng.uniform(.10, .86); t = T0 + f * (T1 - T0) + rng.uniform(.15, .75); p = at(np.interp(f, way, far)); soft.add(p + rng.normal(0, .8, 3) - [0, 1.6, 0], (rng.uniform(5, 11), rng.uniform(-1, 3), rng.uniform(-1, 1)), t, 1.5, 1.4, rng.uniform(4, 6.5), .8, 9., .05, 0, sea, .62)
+# --- in the way: ice thrown up comes down on the run; the wash of its dive rolls over it from the right, and back from the left ---
+ICE_ = (.55, .95, 1.); r = np.random.default_rng(21)
+for k, (z, aside, hit, src) in enumerate(((1426, -17, 2.6, HA), (1448, -6, 3.2, HA), (1412, 3, 3.6, HA), (1484, -3, 3.9, HA), (1462, 12, 5.7, HB), (1476, -21, 4.0, HB), (1490, -12, 4.6, HB), (1418, -3, 7.2, HB), (1454, 0, 7.9, HB))): A_2.lob(P[f'slab{k % 3}'], src + [0, 2, 0], A_2.line(z, aside), z, hit, 1.5 if src is HA else 1.4, 4.4, 2.6 if k in (3, 5, 6) else r.uniform(1.25, 1.6), say='ICED!', lie=2.4 if k in (3, 5, 6) else 1.7, trail=(.55, .95, 1.), light=1., boom=1.1, snow_=sea, fire=ICE_, lead=1.7)
+t = S.t
+for x0, x1, z0, z1, g0, g1, sc in ((HB[0] + O[0] - 6, A_2.line(1470, 2), 1470, 1452, 4.75, 7.5, 1.), (HB[0] + O[0] - 6, A_2.line(1425, 6), 1452, 1414, 5.0, 7.9, .9), (HA[0] + O[0] + 6, A_2.line(1468, -13), 1480, 1466, 6.4, 8.9, .95), (HA[0] + O[0] + 6, A_2.line(1430, -15), 1456, 1424, 6.7, 9.2, .85)):
+    u = np.clip((t - g0) / (g1 - g0), 0, 1); u = u * (1.35 - .35 * u); x, z = x0 + (x1 - x0) * u - O[0], z0 + (z1 - z0) * u - O[2]; g_ = np.asarray(ground(x, z), float); g_ = np.convolve(np.pad(np.where(np.isfinite(g_), g_, np.nanmean(g_)), 4, 'edge'), np.ones(9) / 9, 'valid'); d = np.array([x1 - x0, 0, z1 - z0]); L_ = float(np.linalg.norm(d)); d /= L_; s_ = np.array([d[2], 0, -d[0]]); rise = smooth(g0 - .25, g0 + .35, t) * (1 - smooth(g1 - .35, g1 + .35, t)); pos = np.stack([x, g_ + .25 * np.sin(t * 7) - 2.2 * (1 - rise), z], -1); yaw = math.degrees(math.atan2(d[0], d[2]))
+    S.put(P['crest'], S.bones(pos, (rise > .01) * (.35 + .65 * rise), qmul(quat((0, 1, 0), yaw), quat((1, 0, 0), 5 * np.sin(t * 5 + x0)))), scale=sc)
+    soft.lay('track', ((x0 + x1) / 2 - O[0], (z0 + z1) / 2 - O[2]), L_, g0 - 1.7, g1 - .3, A_2.ground, after=.3, wide=12.4 * sc, yaw=yaw, tint=A_2.lit, alpha=.9, n=5)
+    for a in (-3.9, 0, 3.9): danger.add(t, pos + s_ * a * sc, 2.7 * sc, g0 + .15, g1 - .1, 'WASHED AWAY!', g0 - 1.6, high=4. * sc, push=(8.5 * d[0], 8.5 * d[2] - 1.), deep=.8, every=.3)
+    for k in range(5): q = g0 + .2 + k * (g1 - g0) / 5; i = int(q * S.fps); soft.add(pos[i] + s_ * rng.uniform(-4, 4) + [0, 3.6, 0], d * 9 + [0, 4.5, 0], q, 1.2, 2.2, 6.5, 1.2, 7., .03, 0, sea, .8)
+A_2.struck(tint=ICE_); danger.report()
+
+# --- early on the run: the captain's chest ---
+TRIG2 = np.array([-28., 644.]); STAND2 = np.array([-16.5, float(snow(-16.5, 651.)), 651.]); YAW2 = 22.; O2 = np.array([-28., float(snow(-28., 740.)), 740.]); B2 = Stage(NAME, O2, TRIG2, snow, 12.5, 20, mark=(1., .22, .0), lit=(1., .26, .0)); C = B2.S; t = C.t
+T2 = Show(25, 10); tt = T2.t; T2.put(P['chest'], T2.bones(np.tile([0., 0, 0], (T2.n, 1)), light=1 + 1.2 * np.exp(-tt * .4) * (tt > 0))); op = pop(tt, 0, .30, .35) * (1 - smooth(22.8, 23.4, tt)); T2.put(P['lid'], T2.bones(np.tile([0., 2.42, 1.5], (T2.n, 1)), 1., quat((1, 0, 0), 14 + 98 * op)))
+HX, HZ = -63., 752.; h_ = B2.on(HX, HZ); up = smooth(.35, 1.5, t) * (1 - smooth(10.2, 11.6, t)); look_ = np.degrees(np.arctan2(TRIG2[0] + 6 - HX, TRIG2[1] + 26 * t - HZ - 14)); C.put(P['head'], C.bones(h_ + np.stack([0 * t, (up - 1) * 15.5 + .5 * np.sin(t * 1.9) * up, 0 * t], -1), (up > .01) * 1.35, qmul(quat((0, 1, 0), look_ + 180), quat((1, 0, .3), 5 * np.sin(t * 1.5))), light=.9 + .35 * np.sin(t * 5))); burst(B2.soft, h_, .4, 7, 6, 18, 13, 11, 2.2)
+for k, (z, side, hit) in enumerate(((690, -1, 1.95), (724, 1, 2.75), (704, -1, 4.3), (735, 1, 3.8), (789, -1, 4.7), (728, 1, 6.0), (780, 1, 5.9), (750, -1, 7.1), (772, 1, 8.0), (792, -1, 8.6))):
+    size = (1.25, 1.35, 1.1)[k % 3]; aside = side * (17 if k % 2 else 13); x = B2.line(z, aside); B2.limb(P['arm'], ARM, x, z, max(hit - 1.9, .12), hit, 1.5 if k in (1, 4) else 1.0, -side * (90 + (12, -10, 5, -16)[k % 4]), size, 1.45 * size, 'SLAPPED!', push=8.5, fire=ICE_, snow_=sea)
+for x, z, t0, s_ in ((-52, 742, .8, 1.5), (-75, 760, 1.0, 1.4), (-66, 735, 1.2, 1.2)): B2.limb(P['arm'], ARM, x, z, t0, 9.8, .2, -40., s_, 1.6, 'SLAPPED!', real=False, fire=ICE_, snow_=sea)
+flash(B2.soft, B2.on(STAND2[0], STAND2[2], 3.), .02, 22, (1., .72, .2), .5); B2.struck(tint=(1., .72, .2)); B2.danger.report()
 if 'near' in ARG:
     light((1., .86, .62), (.30, .38, .42), 3.0, strength=.8); c = at(np.interp(.48, way, far)); t = T0 + .62 * (T1 - T0)
     studio(NAME, trigger, S, soft, IM, [('t', (10, 4, -14), (0, 4.8, .8), .45, 48), ('t', (-8, 3, 16), (0, 5, 1), 0, 45), ('s', c + [-4, -9, -30], c, t, 60), ('sc', c + [26, 8, -12], c, t, 60), ('sc', HA + [18, 6, -34], HA + [6, 5, 0], T0 + .7, 60), ('sc', HB + [-22, 8, -36], HB + [0, 7, 0], T1 + .5, 60)])
+if 'near' in ARG:
+    studio(NAME + 'B', T2, C, B2.soft, IM, [('t', (5, 5, -12), (0, 2.2, 0), 0, 50), ('t', (5, 5, -12), (0, 2.2, 0), .6, 50), ('sc', h_ + [16, 9, -30], h_ + [0, 7, 0], 2.2, 60), ('sc', B2.on(-30, 672, 5), B2.on(-30, 712, 5), 1.7, 80), ('sc', B2.on(-30, 672, 5), B2.on(-30, 712, 3), 2.72, 80), ('sc', HB + [-42, 8, -40], HB + [-12, 2, -8], 5.6, 60)])
 if 'look' in ARG:
-    light((1., .86, .62), (.30, .38, .42), 3.0, strength=.8); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid, dict(Terrain=(.62, .72, .76), Rocks=(.03, .30, .28), Solid=(.03, .30, .28))); R.pics((-3, -1.6, -.5, 1.3, 1.9, 2.5, 3.1, 3.8, 4.7), 'wave_ride.jpg')
-save(NAME, O, trigger, S, soft, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW)
+    light((1., .86, .62), (.30, .38, .42), 3.0, strength=.8); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid, dict(Terrain=(.62, .72, .76), Rocks=(.03, .30, .28), Solid=(.03, .30, .28))); R.pics((-1.6, .4, 1.3, 1.9, 2.5, 3.1, 4.2, 5.4, 6.6), 'wave_ride.jpg'); R = Ride(NAME, O2, T2, STAND2, YAW2, C, B2.soft, IM, snow.mid, dict(Terrain=(.62, .72, .76), Rocks=(.03, .30, .28), Solid=(.03, .30, .28)), z0=TRIG2[1]); R.pics((-1.2, .5, 1.3, 1.9, 2.6, 3.6), 'kraken_ride.jpg')
+save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='THAR SHE BLOWS!', sub="You rang the ship's bell")
+save(NAME, O2, T2, C, B2.soft, B2.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='KRAKEN!', sub="You opened the captain's chest", radius=9)

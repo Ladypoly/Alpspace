@@ -7,8 +7,9 @@ import type { P } from "./run.ts";
 // push: how hard, away from its middle, or [across, down the run]; deep: seconds in deep snow; drain: how much boost it costs
 export interface Hit { from: number; every: number; r: number; high: number; p: number[][]; push: number | number[]; deep?: number; drain?: number; say: string }
 export interface Loose { id: number; since: number; hits: readonly Hit[] } // an act that is under way: seconds since it was set off
-export type Met = { kind: "hit"; hit: Hit; x: number; z: number } | { kind: "close" };
+export type Met = { kind: "hit"; hit: Hit; x: number; z: number; speed: number } | { kind: "close" };
 
+export const SLOWED = .65, SUNK = .5, CRAWL = 14; // how much of the speed a hit takes for about a second (the graph gives most of it back); one that buries, as the deep snow after it brakes as well; below CRAWL m/s it takes little
 export const GRACE = 3, SLACK = 3.5, HARDEST = 9, DEEP = 1.6; // seconds between two hits; metres that make a close call; m/s, below what the graph calls a crash; the graph's word for snow that brakes and still sprays
 const STILL = 4, START = 80, END = 100, LATE = .05, SPAN = .13, STEPS = 3; // a report is a little old when it comes, and the next one a tenth of a second away: judged along the way between
 const HEAD = 2, KINDER = 1.5; // metres a rider reaches up; seconds after being carried back
@@ -24,6 +25,12 @@ export function pushOf(h: Hit, dx: number, dz: number): { x: number; z: number }
     if (typeof h.push === "number") { const l = Math.hypot(dx, dz) || 1; x = dx / l; z = Math.min(dz / l, .15); if (Math.abs(x) < .45) x = dx < 0 ? -.45 : .45; const m = Math.hypot(x, z); x *= h.push / m; z *= h.push / m; }
     else [x, z] = h.push;
     const l = Math.hypot(x, z), f = l > HARDEST ? HARDEST / l : 1; return { x: x * f, z: z * f };
+}
+
+// never off the course: this close to its edge the blow goes back towards the middle. beside: how far outside the course a place is, 0 on it
+export const EDGE = 14;
+export function inward(push: { x: number; z: number }, at: P, beside: (at: P) => number): { x: number; z: number } {
+    const to = beside({ ...at, x: at.x + Math.sign(push.x) * EDGE }), back = beside({ ...at, x: at.x - Math.sign(push.x) * EDGE }); return to > back ? { x: -push.x, z: push.z } : push;
 }
 
 export function makeHazards(range: { start: number; finish: number }) {
@@ -42,7 +49,7 @@ export function makeHazards(range: { start: number; finish: number }) {
                     const dx = at.x + v.x * s - c.x, dy = at.y + v.y * s - c.y, dz = at.z + v.z * s - c.z, gap = Math.hypot(dx, dz) - h.r;
                     if (gap > SLACK || dy < -h.r - 5) continue;
                     if (gap <= 0 && dy <= h.high && dy >= -h.r - HEAD) { // what flies over their head by more than that is a sight, not a hit
-                        if (now - struck < GRACE) { near.delete(key); continue; } struck = now; near.clear(); return { kind: "hit", hit: h, ...pushOf(h, dx, dz) }; }
+                        if (now - struck < GRACE) { near.delete(key); continue; } struck = now; near.clear(); return { kind: "hit", hit: h, speed: rider.speed, ...pushOf(h, dx, dz) }; }
                     if (dy > h.high + 12) continue; // far over it is no close call
                     seen.add(key); if (!near.has(key)) near.set(key, now);
                 }
