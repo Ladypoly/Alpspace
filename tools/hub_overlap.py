@@ -1,5 +1,5 @@
 """Faces of the delivered hut that lie in the same place looking the same way (they flicker) and pieces that hang in the air.
-bash tools/hub_run.sh hub_overlap.py [mm=1.2] [fix]      fix: the one in front steps another 2.5 mm forward there; where neither is, cloth and snow before stone,
+bash tools/hub_run.sh hub_overlap.py [mm=1.2] [same] [far] [all] [fix]      same: also inside one piece; far: the coarse copies; all: the whole list; fix: the one in front steps another 2.5 mm forward there; where neither is, cloth and snow before stone,
 stone before timber, timber before boards, else the smaller one; far copies with it; writes the files it touched"""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,13 +8,13 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 import hub_lib as B
-HUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Assets', 'Alpspace', 'Hub'); MM = next((float(a[3:]) for a in sys.argv if a.startswith('mm=')), 1.2) / 1000; FIX = 'fix' in sys.argv
+HUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Assets', 'Alpspace', 'Hub'); MM = next((float(a[3:]) for a in sys.argv if a.startswith('mm=')), 1.2) / 1000; FIX = 'fix' in sys.argv; SAME = 'same' in sys.argv; FAR = 'far' in sys.argv; TOP = 400 if 'all' in sys.argv else 45
 V, F, own, piece, home, obs, files = [], [], [], [], [], [], {}; np_ = 0; bpy.ops.wm.read_factory_settings(use_empty=True)
 for f in ('HutCorner', 'HutRoom', 'HutFine', 'HutShared', 'HutTable', 'HutYard', 'HutOuter', 'HutTerrace'):
     was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=os.path.join(HUB, f + '.fbx'), colors_type='LINEAR'); files[f] = [o for o in bpy.data.objects if o not in was and o.type == 'MESH']
     for o in files[f]: o.data.transform(Matrix.Rotation(math.pi, 4, 'Z') @ o.matrix_world); o.matrix_world = Matrix()
     for o in files[f]:
-        if o.name.endswith('_Far') or any(q in o.name for q in ('Glass', 'Fx', 'Wet', 'Pylon')): continue
+        if o.name.endswith('_Far') != FAR and (not FAR or files[f] and any(q.name == o.name + '_Far' for q in files[f])) or any(q in o.name for q in ('Glass', 'Fx', 'Wet', 'Pylon')): continue
         me = o.data; b = len(V); V += [v.co.copy() for v in me.vertices]; home += [(len(obs), i) for i in range(len(me.vertices))]; me.calc_loop_triangles(); at = {}; par = list(range(len(me.vertices)))
         def top(a):
             while par[a] != a: par[a] = par[par[a]]; a = par[a]
@@ -42,13 +42,13 @@ for i, (a, b, c) in enumerate(F):
     for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
         s = sum(w); p = (V[a] * w[0] + V[b] * w[1] + V[c] * w[2]) / s; done = set()
         for h, m, j, d in T.find_nearest_range(p, MM):
-            if j != i and piece[j] != piece[i] and nor[j][1] > 2e-6 and nor[j][0].dot(n) > .97 and piece[j] not in done and abs((h - p).dot(n)) > d * .7 - 1e-7 and seen_at(p, n):
+            if j != i and (piece[j] != piece[i] or SAME) and nor[j][1] > 2e-6 and nor[j][0].dot(n) > .97 and piece[j] not in done and abs((h - p).dot(n)) > d * .7 - 1e-7 and seen_at(p, n):
                 done.add(piece[j]); k = tuple(sorted((piece[i], piece[j]))); q = hits.setdefault(k, [0, Vector(), 0, name(i), name(j), n]); q[0] += area / 4 if size[piece[i]] <= size[piece[j]] else 0; q[1] += p; q[2] += 1
                 d_ = (h - p).dot(n); small = j if d_ > .0003 else i if d_ < -.0003 else i if front(i) < front(j) else j
                 for v in F[small]: step.setdefault((v, tuple(round(x, 1) for x in nor[small][0])), nor[small][0])
 L = sorted(hits.values(), key=lambda q: -q[0]); look = lambda n: 'up' if n.z > .7 else 'down' if n.z < -.7 else 'right' if n.x > .7 else 'left' if n.x < -.7 else 'front' if n.y > 0 else 'back'
 print('@ pairs of pieces with faces in one place', len(L), 'cm2 in all', round(sum(q[0] for q in L) * 1e4))
-for a, p, k, x, y, n in L[:45]: p = p / k; print('@ %7.1f cm2  at %6.2f %5.2f %6.2f  %s / %s look %s' % (a * 1e4, p.x, p.z, p.y, x, y, look(n)))
+for a, p, k, x, y, n in L[:TOP]: p = p / k; print('@ %7.1f cm2  at %6.2f %5.2f %6.2f  %s / %s look %s' % (a * 1e4, p.x, p.z, p.y, x, y, look(n)))
 # what hangs in the air: pieces grouped by touching (cutting each other, or within 4 mm)
 par = list(range(np_))
 def top(a):

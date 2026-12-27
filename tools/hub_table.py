@@ -195,8 +195,9 @@ for sheet in sorted({p.sheet for p in parts}):
     obs.append(o)
 # the name's own strip, just over the dark plate, with the picture running along it
 n = 14
-strip = [bent(V((k / n - .5) * .560, -.0050, z)) for k in range(n + 1) for z in (-.055, .055)]
-name = mesh_ob("HutTableName", strip, [[2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1] for k in range(n)], [[(k / n, 0), ((k + 1) / n, 0), ((k + 1) / n, 1), (k / n, 1)] for k in range(n)])
+at = lambda k: min(max(k / n, .0086), .9914)      # the picture's rim stays clear of the frame's round edge
+strip = [bent(V((at(k) - .5) * .560, -.0080, z)) for k in range(n + 1) for z in (-.0512, .0512)]
+name = mesh_ob("HutTableName", strip, [[2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1] for k in range(n)], [[(at(k), .035), (at(k + 1), .035), (at(k + 1), .965), (at(k), .965)] for k in range(n)])
 m = bpy.data.materials.new("HutTableName")
 m.use_nodes = True
 tex = m.node_tree.nodes.new("ShaderNodeTexImage")

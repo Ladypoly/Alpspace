@@ -3,8 +3,9 @@
 - timbers: their pictures no longer reach the pale edge of the photo, nor are they squeezed or stretched across a narrow side
 - the four roof trusses anew: rafters let into the tie beam, king post on it, straight struts, iron straps that lie on the wood, with bolts
 - the trunk under the table: its bark runs round it in even steps, no side with one stretched line
+- the mortar between the flagstones round the hearth lies under all of them, above the boards
 - the firs past the edge of the cliff stand on firm snow
-Runs once on the models as hub_fort.py and hub_mend.py left them.      bash tools/hub_run.sh hub_weld.py [parts: roof floor deck grain truss trees stump]"""
+Runs once on the models as hub_fort.py and hub_mend.py left them.      bash tools/hub_run.sh hub_weld.py [parts: roof floor deck grain truss trees stump bed lift]"""
 import hashlib, math, os, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,7 +15,7 @@ import hub_lib as B, hub_wear as WR
 from hub_lib import V, Part, rbox, lathe
 from hub_hq import P3, to, finish, hewn
 from hub_fort import read, HUB
-DO = [a for a in sys.argv[1:] if a in ('roof', 'floor', 'deck', 'grain', 'truss', 'trees', 'stump')] or ['roof', 'floor', 'deck', 'grain', 'truss', 'trees', 'stump']
+DO = [a for a in sys.argv[1:] if a in ('roof', 'floor', 'deck', 'grain', 'truss', 'trees', 'stump', 'bed', 'lift')] or ['roof', 'floor', 'deck', 'grain', 'truss', 'trees', 'stump', 'bed', 'lift']
 TAN = math.tan(math.radians(28)); CO, SI = math.cos(math.radians(28)), math.sin(math.radians(28))
 def under(x): return 7.0642 - abs(x) * TAN      # underside of the roof boards
 # ------------------------------------------------------------------------------------------------ boards that share their corners
@@ -193,6 +194,23 @@ if __name__ == '__main__':
                 a = round((math.degrees(math.atan2(c.y + 7.2, -c.x)) % 360) / 20 - .5) % 18; h = lambda n: 1838 + 176 * (n % 6 if n % 6 <= 3 else 6 - n % 6) / 3; k += 1      # six sides there and back, three times round
                 for i, n in zip(l, (a, a, a + 1, a + 1) if abs(y[0] - y[1]) < 1 else (a, a + 1, a + 1, a)): U[i].uv[1] = 1 - h(n) / 2048
         print('[stump] sides', k)
+    if 'bed' in DO:
+        me = obs['HutCorner_Stone'].data; k = 0; n = 40
+        for p in WR.pieces(me):
+            p = sorted(p); z = [me.vertices[i].co.z for i in p]
+            if len(p) != 2 * n or max(z) - min(z) > .001 or abs(z[0]) > .02: continue
+            c = sum((me.vertices[i].co for i in p[:n]), Vector()) / n; k += 1      # it lay beside the ring of flagstones, below the boards
+            for j, i in enumerate(p): v = me.vertices[i].co - c; a = math.atan2(v.y, v.x); r = .84 if j < n else 1.57; me.vertices[i].co = (-4.07 + r * math.cos(a), -9.08 + r * math.sin(a), .006)
+        print('[bed] mortar under the flagstones', k)
+    if 'lift' in DO:
+        for n, at, d in (('HutTerrace_Snow', (-21.38, -2.38), .009), ('HutOuter_Snow', (-8.64, -15.23), .007)):      # drifts that lie level with what is under them: x and y of their near left corner
+            me = obs[n].data; k = 0
+            for p in WR.pieces(me):
+                v = [me.vertices[i].co for i in p]; a = [min(q[i] for q in v) for i in (0, 1)]; print('[lift]', n, len(p), [round(q, 2) for q in a]) if math.hypot(a[0] - at[0], a[1] - at[1]) < .5 else 0
+                if math.hypot(a[0] - at[0], a[1] - at[1]) < .06:
+                    k += 1
+                    for i in p: me.vertices[i].co.z += d
+            print('[lift]', n, k)
     if 'trees' in DO:
         o = obs['HutYard_Sway']; me = o.data; go = {(-17.0, -9.5): (20.7, -11.4, -.22), (-15.2, -13.2): (17.0, -15.4, -.32), (-18.6, -5.2): (21.2, -3.6, -.32), (15.6, -11.5): (15.6, -11.5, -.28), (18.2, -7.0): (18.2, -7.0, -.29), (17.6, 7.2): (17.6, 7.2, -.30)}; k = 0
         for p in WR.pieces(me):
