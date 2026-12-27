@@ -11,7 +11,7 @@ def step(x): return .5 + .5 * np.tanh(.7979 * x)
 def dstep(x): return .39895 / np.cosh(np.clip(.7979 * x, -40, 40)) ** 2
 class Bend:
     calm = CALM
-    def __init__(self, turns, hold=(), lo=-200, hi=3200):
+    def __init__(self, turns, hold=(), lo=-200, hi=6400):
         self.hold = [tuple(map(float, h)) for h in hold]
         self.t = [(float(c), float(w), math.radians(a)) for c, w, a in turns]; self.lo = lo
         z = np.arange(lo, hi + .5); h = self.head(z, 0); zero = -lo

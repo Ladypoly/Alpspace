@@ -683,7 +683,7 @@ class Rider:
         self.rail_ids = [r["id"] for r in rs]
         self.segs = np.array([[*r["points"][i], *r["points"][i + 1], n] for n, r in enumerate(rs) for i in range(len(r["points"]) - 1)], float).reshape(-1, 7)
 
-    def go(self, way, level="steady", side=0.0, late=.08, z0=None, x0=None, v0=6.0, y0=-1e9, finish=None, rails=True, line=None, tmax=260.0, tuck=None, aim=-1):
+    def go(self, way, level="steady", side=0.0, late=.08, z0=None, x0=None, v0=6.0, y0=-1e9, finish=None, rails=True, line=None, tmax=480.0, tuck=None, aim=-1):
         s = self.s
         L = self.lines[way] if line is None else line
         z0 = s.START if z0 is None else z0

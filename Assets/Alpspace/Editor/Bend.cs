@@ -3,7 +3,7 @@ using System; using System.IO; using System.Linq; using Newtonsoft.Json.Linq; us
 // The mountains are modelled straight and bent along a winding line: the models here, on import; everything else by tools/AlpBend.cs, the page by page/src/bend.ts.
 // The same sums stand in tools/bend.py, which also explains them. A mountain's turns are in its bend.json; without that file it stays as it was modelled.
 public class Bend {
-    const double Core = 18, Calm = 2.6, Bank = 24, Side = 30, Fade = 45; const int Lo = -200, Hi = 3200, Steps = 24;
+    const double Core = 18, Calm = 2.6, Bank = 24, Side = 30, Fade = 45; const int Lo = -200, Hi = 6400, Steps = 24;
     readonly double[][] turns, hold; readonly double[] cx = new double[Hi - Lo + 1], cz = new double[Hi - Lo + 1];
     public static string File(string folder) => folder.TrimEnd('/') + "/bend.json";
     public static Bend Of(string folder) => System.IO.File.Exists(File(folder)) ? new Bend(System.IO.File.ReadAllText(File(folder))) : null;

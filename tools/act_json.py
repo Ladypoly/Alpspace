@@ -4,7 +4,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for name in sys.argv[1:] or ('Village', 'Ember', 'City', 'Rails', 'Wave', 'Abyss', 'Fair', 'Dragon', 'Moon'):
     acts = []
-    for b in ('', 'B'):
+    for b in ('', *'BCDEFGHIJ'):
         p = f'{ROOT}/Assets/Alpspace/{name}/Act/Act{b}.bytes'
         if not os.path.exists(p): continue
         d = open(p, 'rb').read(); n = struct.unpack('<i', d[:4])[0]; h = json.loads(d[4:4 + n]); body = d[4 + n:]; bad = {}

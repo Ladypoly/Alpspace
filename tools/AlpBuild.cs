@@ -145,7 +145,7 @@ public static class AlpBuild {
         var path = D + "Embers.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (!m) { m = new Mesh(); AssetDatabase.CreateAsset(m, path); } m.Clear(); m.name = "Embers"; var g = new System.Random(4); float R() => (float)g.NextDouble();
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
         for (int i = 0; i < 220; i++) { var p = new Vector3(R(), R(), R()); var q = new Color(R(), i % 3 == 0 ? 1 : 0, R(), 1); int k = v.Count; foreach (var e in new[] { (-1, -1), (-1, 1), (1, 1), (1, -1) }) { v.Add(p); uv.Add(new Vector2(e.Item1, e.Item2)); c.Add(q); } t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 }); }
-        m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(c); m.SetTriangles(t, 0); m.bounds = new Bounds(new Vector3(0, -300, 1200), new Vector3(1200, 1600, 3200)); EditorUtility.SetDirty(m);
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(c); m.SetTriangles(t, 0); m.bounds = new Bounds(new Vector3(0, -800, 2700), new Vector3(3200, 3000, 6400)); EditorUtility.SetDirty(m);
         var o = Fresh(world, "Embers").gameObject; o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = Mat(DM, "Embers", "Alpspace/Embers"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
     }
     // shots: "x,y,z,yaw,pitch;..." in hub-local metres; y is height above the ground there
@@ -156,7 +156,7 @@ public static class AlpBuild {
         Physics.SyncTransforms(); var log = "";
         for (int i = 0; i < list.Length; i++) {
             var q = list[i].Split(',').Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 7.7f && q[2] < 0 && q[2] > -13.6f ? Hub.y + 1.5f : 2900, p.z), Vector3.down, out var hit, 2000, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 2900, p.z), Vector3.down, 2000, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
+            var p = Hub + S.At + new Vector3(q[0], 0, q[2]); if (Physics.Raycast(new Vector3(p.x, S.Mood == 0 && Mathf.Abs(q[0]) < 7.7f && q[2] < 0 && q[2] > -13.6f ? Hub.y + 1.5f : 2900, p.z), Vector3.down, out var hit, 3100, 1 | 1 << 14)) p.y = hit.point.y; if (q[2] > 20 || S.Mood > 0) foreach (var u in Physics.RaycastAll(new Vector3(p.x, 2900, p.z), Vector3.down, 2000, 1 << 14)) if (u.collider.name.StartsWith("Terrain")) p.y = u.point.y; /* under a cave roof */ log += hit.collider ? hit.collider.name + " " : "none ";
             p.y += q[1]; go.transform.SetPositionAndRotation(p, Quaternion.Euler(q[4], q[3], 0)); cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, w, h), (i % cols) * w, (rows - 1 - i / cols) * h);
         }

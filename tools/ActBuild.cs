@@ -3,14 +3,14 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // What riders set off on the way down, two per mountain: the thing at the side, the ring of light around the way past it, and what then happens further down.
 // Shapes and motion: tools/act_<map>.py -> Act/Act.bytes, in straight metres; sounds: tools/act_sound.py; the page's side: page/src/acts.ts and acts.json (tools/act_json.py).
 // bash tools/act.sh, then script run output/ActAll.cs ActBuild.Place ["wave"]: opens the mountain's workshop, stands everything on the curved run and saves the prefab. Again after AlpBend or a new Place.
-// A mountain's second act is "wave/2": its files end in B (ActB.bytes, StrikeB.wav, ShowB.wav), its sheet is the first one's. Dragon, Fair and Moon have shaders of their own (Own below).
+// A mountain's second act is "wave/2": its files end in B (ActB.bytes, StrikeB.wav, ShowB.wav), the third is "wave/3" with C and so on up to ten, its sheet is the first one's. Dragon, Fair and Moon have shaders of their own (Own below).
 // What lies on the snow (marks, shadows, shock rings, lit tracks: AlpActFlat.hlsl) comes with its heights from Python and is laid on the real snow here.
 // ActBuild.Shots ["wave", "file.jpg", "-2.5,0.4,2,4"]: a rider's eye at these seconds (below 0: before). ActBuild.Check ["wave"]: the clip played by hand.
 public static class ActBuild {
     const float Rest = 25; const string Shared = "Assets/Alpspace/Act/";
     // number, air, how long the show is on when its file doesn't say, how loud, whose shaders, how far off the trigger is still seen
     static readonly Dictionary<string, (int id, string air, float show, float loud, string own, float far)> Maps = new Dictionary<string, (int, string, float, float, string, float)> { ["slope"] = (0, "NONE", 11.7f, 1, "", 330), ["ember"] = (10, "NONE", 11.2f, 1, "", 330), ["city"] = (30, "NONE", 9.6f, 1, "", 330), ["rails"] = (40, "RAILS", 9.8f, 1, "", 330), ["wave"] = (50, "WAVE", 9, 1, "", 330), ["abyss"] = (60, "ABYSS", 10.8f, 1, "", 330), ["fair"] = (70, "NONE", 10.3f, 1, "Fair", 330), ["dragon"] = (80, "NONE", 24.85f, 1, "Dragon", 330), ["moon"] = (90, "NONE", 24.8f, 1, "Moon", 1100) };
-    static (string map, string b, int n) Which(string key) { var k = key.Split('/'); bool second = k.Length > 1 && k[1] == "2"; return (k[0], second ? "B" : "", second ? 1 : 0); }
+    static (string map, string b, int n) Which(string key) { var k = key.Split('/'); int n = k.Length > 1 ? int.Parse(k[1]) - 1 : 0; if (n < 0 || n > 9) throw new Exception("a mountain has room for ten acts: " + key); return (k[0], n == 0 ? "" : ((char)('A' + n)).ToString(), n); }
     static float Seconds(Pack p, string map) => p.h["seconds"] != null ? (float)p.h["seconds"] : Maps[map].show;
     static readonly string[] Airs = { "NONE", "RAILS", "WAVE", "ABYSS" };
     static Vector3 V3(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);

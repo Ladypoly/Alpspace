@@ -37,7 +37,7 @@ public static partial class RideBuild {
         var go = G(p, n, at).gameObject; var f = Letters(); var m = go.AddComponent<TMPro.TextMeshPro>(); var t = go.transform; t.localPosition = at; /* the text swaps the transform for its own */ m.font = f; m.fontSharedMaterial = n.StartsWith("AL_Hud") ? LetterMat("HUD", true) : LetterMat(n.StartsWith("AL_ModeInfo") || n.StartsWith("AL_Welcome") ? "Gate" : "Hut", false); m.raycastTarget = false; var b = Page<BSText>(t);
         Set(b, ("text", text), ("fontSize", size), ("color", (Vector4)c), ("rectTransformSizeDelta", box), ("horizontalAlignment", align), ("verticalAlignment", valign), ("enableWordWrapping", false)); return t;
     }
-    static float Snow(float x, float z, float from = 2900) { return Physics.Raycast(new Vector3(x + Hub.x, from, z + Hub.z), Vector3.down, out var h, 2500, RideGraph.Ground, QueryTriggerInteraction.Ignore) ? h.point.y - Hub.y : throw new Exception($"no snow at {x},{z}"); }
+    static float Snow(float x, float z, float from = 2900) { return Physics.Raycast(new Vector3(x + Hub.x, from, z + Hub.z), Vector3.down, out var h, 3100, RideGraph.Ground, QueryTriggerInteraction.Ignore) ? h.point.y - Hub.y : throw new Exception($"no snow at {x},{z}"); }
     // the maps are drawn straight and wound afterwards (Bend.cs): where a place of the drawing really is, and which way it looks
     static Vector3 On(Bend b, Vector3 p) => b == null ? p : b.At(p);
     static float Way(Bend b, Vector3 p) => b == null ? 0 : b.Yaw(p);

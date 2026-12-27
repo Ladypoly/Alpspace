@@ -4,7 +4,7 @@ import type { P } from "./run.ts";
 
 export interface Bend { at(p: P): P; back(p: P): P; yaw(p: P): number } // yaw: which way down the hill is there, in degrees
 export const STRAIGHT: Bend = { at: p => p, back: p => p, yaw: () => 0 };
-const CORE = 18, CALM = 2.6, BANK = 24, SIDE = 30, FADE = 45, LO = -200, HI = 3200, STEPS = 24, K = .7979;
+const CORE = 18, CALM = 2.6, BANK = 24, SIDE = 30, FADE = 45, LO = -200, HI = 6400, STEPS = 24, K = .7979;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export function makeBend(f: { turns: number[][]; hold?: number[][] }): Bend {
