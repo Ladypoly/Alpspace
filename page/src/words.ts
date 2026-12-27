@@ -9,11 +9,12 @@ export const hints = (w: Words) => [
     [`Let go of the ${w.stick.toLowerCase()} and you land straight`, `${w.grip} alone grabs the board`],
     [`Tricks fill your boost. ${w.boost} burns it`, `Full boost: ${w.grip} + ${w.boost} in the air = special`],
     [`In the air tap ${w.boost}: the board flies off and comes back`, `${w.stick} and ${w.grip} pick which of eight ways`],
+    [`Ride through the glowing rings: snowballs, shield, rocket`, `On the snow tap ${w.grip}: throw at whoever is ahead`],
     ...(w === CONTROLLER ? [["Your arms can steer and jump", "Radial menu: Stick, lean or arms"], ["In the air your arms make tricks", "Eagle, disco, penguin, or flap like a chicken"]] : []),
 ] as const;
 export const tips = (w: Words) => [
     `Hold ${w.jump}, let go: the longer, the higher`, `In the air the ${w.stick.toLowerCase()} spins you`, `Hold ${w.grip} and push the ${w.stick.toLowerCase()} for flips and rolls`,
     `Let go of the ${w.stick.toLowerCase()} and you land straight`, `${w.grip} alone grabs the board`, `Tricks fill your boost. ${w.boost} burns it`,
     `Full boost: ${w.grip} and ${w.boost} in the air`, `Hold ${w.leave} to start a run over`, `Pizza Toss: ${w.boost} in the air, ${w.stick.toLowerCase()} sideways`, `Helicopter: hold ${w.grip}, tap ${w.boost} in the air`, "Up to six friends race each other", "Behind the others your boost fills faster",
-    "Cowbells hide all over the mountain", "Walk out of the hut past the gates: a free ride 4 km down to a lake", "Sitting down or one-handed, everything works",
+    `Snowballs: tap ${w.grip} on the snow, and jump when one comes for you`, "A snowball fight waits on the terrace of the hut", "Cowbells hide all over the mountain", "Walk out of the hut past the gates: a free ride 4 km down to a lake", "Sitting down or one-handed, everything works",
 ];

@@ -1,6 +1,7 @@
 // The mountains to choose from. Each has its own place, sky, course, medal times and records.
 // They stand 3 km apart, so riders on different ones never meet; positions in a course are seen from that mountain's own start.
 import type { Bend } from "./bend.ts";
+import type { Plan } from "./items.ts";
 import { sidesOf, type Course, type P } from "./run.ts";
 
 export type SlopeId = "village" | "ember" | "thaw" | "city" | "rails" | "wave" | "abyss" | "fair" | "dragon" | "moon";
@@ -15,6 +16,7 @@ export interface Slope {
     times: readonly [number, number, number]; // bronze, silver, gold
     homes: number[][]; // where each board waits
     station?: number[]; // where the gondola stands that brings the riders
+    items?: Plan; // what there is to pick up on the way, and the snowmen
     ghosts: string; // its pace riders' graph
     pull?: number; // how strongly things fall there, in m/s², if not as on earth
     free?: boolean; // no track, no gates, no clock: every gate in the hut leads to a free ride

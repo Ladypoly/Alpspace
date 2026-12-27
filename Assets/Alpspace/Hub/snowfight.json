@@ -1,0 +1,189 @@
+{
+ "note": "hut coordinates in Unity axes (x right, y up, z out of the front door). at: where the mesh of SnowToys.fbx goes (cans and hat stand on it, the gong hangs from it), yaw in degrees round y; r: how near a snowball has to come, measured from the middle of the thing. sign, switch: middle of the face to write on, 1 cm in front of it; turn = Euler(pitch, yaw, 0). heaps: top of the pile of snowballs. forts: middle of the arc on the ground, radius of the wall, where it looks (degrees round y), height; side: colour of its pennant.",
+ "heaps": [
+  [
+   -10.15,
+   0.489,
+   13.1
+  ],
+  [
+   -1.15,
+   0.489,
+   13.1
+  ]
+ ],
+ "targets": [
+  {
+   "name": "can0",
+   "mesh": "SnowCanRed",
+   "at": [
+    -5.78,
+    0.441,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 90
+  },
+  {
+   "name": "can1",
+   "mesh": "SnowCanBlue",
+   "at": [
+    -5.65,
+    0.441,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 84
+  },
+  {
+   "name": "can2",
+   "mesh": "SnowCanGreen",
+   "at": [
+    -5.52,
+    0.441,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 97
+  },
+  {
+   "name": "can3",
+   "mesh": "SnowCanGreen",
+   "at": [
+    -5.715,
+    0.591,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 92
+  },
+  {
+   "name": "can4",
+   "mesh": "SnowCanRed",
+   "at": [
+    -5.585,
+    0.591,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 80
+  },
+  {
+   "name": "can5",
+   "mesh": "SnowCanBlue",
+   "at": [
+    -5.65,
+    0.741,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 88
+  },
+  {
+   "name": "can6",
+   "mesh": "SnowCanRed",
+   "at": [
+    -6.27,
+    0.441,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 99
+  },
+  {
+   "name": "can7",
+   "mesh": "SnowCanBlue",
+   "at": [
+    -5.03,
+    0.441,
+    17.55
+   ],
+   "r": 0.13,
+   "yaw": 83
+  },
+  {
+   "name": "hat",
+   "mesh": "SnowHat",
+   "at": [
+    -8.25,
+    1.248,
+    17.65
+   ],
+   "r": 0.26,
+   "yaw": 0
+  },
+  {
+   "name": "gong",
+   "mesh": "SnowGong",
+   "at": [
+    -3.05,
+    1.412,
+    17.6
+   ],
+   "r": 0.36,
+   "middle": [
+    -3.05,
+    0.942,
+    17.6
+   ],
+   "yaw": 0
+  }
+ ],
+ "forts": [
+  {
+   "at": [
+    -9.9,
+    -0.214,
+    14.8
+   ],
+   "r": 1.55,
+   "yaw": 90,
+   "height": 0.98,
+   "span": 136,
+   "side": "pink"
+  },
+  {
+   "at": [
+    -1.4,
+    -0.22,
+    14.8
+   ],
+   "r": 1.55,
+   "yaw": 270,
+   "height": 0.98,
+   "span": 136,
+   "side": "blue"
+  }
+ ],
+ "snowman": {
+  "at": [
+   -8.25,
+   -0.371,
+   17.65
+  ],
+  "r": 0.5,
+  "height": 1.65
+ },
+ "sign": {
+  "at": [
+   -5.65,
+   1.75,
+   18.007
+  ],
+  "yaw": 0,
+  "pitch": 0,
+  "w": 2.4,
+  "h": 0.9
+ },
+ "switch": {
+  "at": [
+   1.097,
+   0.732,
+   -8.106
+  ],
+  "yaw": -50.4,
+  "pitch": 45.0,
+  "w": 0.75,
+  "h": 0.32
+ }
+}

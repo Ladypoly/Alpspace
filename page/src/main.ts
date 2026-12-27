@@ -17,6 +17,8 @@ import waveBend from "../../Assets/Alpspace/Wave/bend.json" with { type: "json" 
 import chalkPlan from "../../Assets/Alpspace/HutPlay/chalk.json" with { type: "json" };
 import stations from "../../Assets/Alpspace/Ride/stations.json" with { type: "json" };
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
+import itemPlans from "../../Assets/Alpspace/Ride/items.json" with { type: "json" };
+import fightPlan from "../../Assets/Alpspace/Hub/snowfight.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
 import abyssPace from "../../Assets/Alpspace/Ride/pace_black_abyss.json" with { type: "json" };
@@ -38,6 +40,8 @@ import { wireBoard } from "./board.ts";
 import { SEND_EVERY, TAG as CHALK, wireChalk } from "./chalk.ts";
 import { chalkSheet } from "./chalkpaint.ts";
 import { wireCurling } from "./curlplay.ts";
+import { TAG as SNOW, makeFight } from "./fight.ts";
+import type { Plan } from "./items.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readBeacon } from "./heat.ts";
@@ -73,7 +77,7 @@ const slopes: Slope[] = [
     { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
 ];
 
-for (const s of slopes) if (!s.free) s.station = (stations as Partial<Record<string, number[]>>)[s.id];
+for (const s of slopes) if (!s.free) { s.station = (stations as Partial<Record<string, number[]>>)[s.id]; s.items = (itemPlans as unknown as Partial<Record<string, Plan>>)[s.id]; }
 
 // the SDK arrives after this script, and the scene's objects after the SDK
 const sdkReady = () => new Promise<void>(done => { if (typeof BS !== "undefined" && BS.Scene) done(); else window.addEventListener("bs-loaded", () => done(), { once: true }); });
@@ -96,7 +100,7 @@ async function boot() {
         room() { const ids = new Set(Object.values(scene.users).flatMap(u => (u?.uid ? [u.uid] : []))); const own = room.me(); if (own) ids.add(own); return ids; },
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
-    const settings: Settings = { steady: false, body: 0, music: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = Number(settings.body) || 0; // it was a yes or no once
+    const settings: Settings = { steady: false, body: 0, music: true, items: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = Number(settings.body) || 0; // it was a yes or no once
 
     if (store.shared) {
         const link = wireSnapshots(scene, room, { tag: "alp:room", read: () => null });
@@ -125,7 +129,7 @@ async function boot() {
     const game = makeGame({
         world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
-        words, me: () => me()?.uid ?? "local", myName: () => nameOf(me()?.name ?? ""),
+        words, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn,
         setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
         ranked: (kind, slope) => boards[slope]?.offer(kind),
@@ -169,7 +173,7 @@ async function boot() {
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
 
     // --- friends ---
-    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null;
+    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null;
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
@@ -177,6 +181,10 @@ async function boot() {
         if (beacon) game.friend(from.uid, nameOf(from.name), beacon);
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
+        const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
+        const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
+        const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
+        const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
         const drawn = readTagged(detail.data, CHALK); if (drawn) chalk?.hear(drawn, from.uid);
     });
@@ -228,6 +236,24 @@ async function boot() {
         scene.On("button-pressed", press(true) as never); scene.On("button-released", press(false) as never);
         scene.On("key-press", e => { if (Number(e.detail.key) === MOUSE) c.press(HAND.RIGHT, true); }); scene.On("key-release", e => { if (Number(e.detail.key) === MOUSE) c.press(HAND.RIGHT, false); });
         setInterval(() => { if (c.pen() && game.phase() !== "hut") c.drop(); c.tick(); }, SEND_EVERY);
+    }
+
+    // --- snowballs: on the terrace fight.ts, on the way down items.ts; both fly in the graph of AL_Snow (tools/SnowBuild.cs) ---
+    if (world.has("Snow")) {
+        const vr = words !== KEYS, { TRIGGER_ACTION, GRAB_ACTION } = BS.ButtonType as unknown as Record<string, number>, MOUSE = 323; void tell("Fight:vr", vr ? 1 : 0);
+        const f = fight = makeFight({
+            plan: fightPlan, tell: (m, v) => scene.SendToVisualScripting(m, v as number), shout: m => void scene.OneShot?.(m), me: () => me()?.uid ?? "local", name: uid => nameOf(room.nameOf(uid)), now: () => performance.now() / 1000,
+            free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(), on: () => settings.items !== false, say: text => world.say("FightSign", text), buzz: (amp, s, side) => world.buzz(amp, s, side), took: () => chalk?.drop(),
+        });
+        world.get("Snow").On("browser-message", e => { const text = String(e.detail); f.hear(text); game.items.hear(text); });
+        fightPlan.heaps.forEach((_, i) => { if (world.has(`Heap${i}`)) world.get(`Heap${i}`).On("click", e => f.heap(Number((e.detail as { side?: number }).side ?? HAND.RIGHT))); });
+        for (const i of [0, 1]) if (world.has(`ChalkTray${i}`)) world.get(`ChalkTray${i}`).On("click", () => f.drop());
+        const press = (on: boolean) => (e: { detail: { button: number; side: number } }) => { const b = Number(e.detail.button), side = Number(e.detail.side); if (b === TRIGGER_ACTION) f.trigger(side, on); else if (b === GRAB_ACTION && vr) f.grip(side, on); };
+        scene.On("button-pressed", press(true) as never); scene.On("button-released", press(false) as never); scene.On("key-press", e => { if (!vr && Number(e.detail.key) === MOUSE) f.trigger(HAND.RIGHT, true); });
+        setInterval(f.tick, 250);
+        // whoever wants none of it plays without: nothing to pick up, and nobody's snowball hits
+        const shown = () => world.say("ItemSwitchText", `POWER-UPS + SNOWBALLS\n<b><color=${settings.items === false ? "#FFFFFF88>OFF" : "#FFD640>ON"}</color></b>`); shown();
+        if (world.has("ItemSwitch")) world.get("ItemSwitch").On("click", () => { settings.items = settings.items === false; storage.write("alpspace.settings.v3", settings); world.sound("click"); shown(); });
     }
 
     void world.pinHands();

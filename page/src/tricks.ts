@@ -98,6 +98,7 @@ export class Scorer {
     best = { name: "", points: 0 };
     longest = 0;
     kept = 0; // what the last crash left of its combo
+    double = 0; // until when everything pays twice: picked up on the way (items.ts)
     private until = 0;
     private seen = new Map<string, number>();
 
@@ -109,7 +110,7 @@ export class Scorer {
     private add(name: string, points: number, quality: number, now: number, special: boolean): Landed {
         const times = this.seen.get(name) ?? 0;
         this.seen.set(name, times + 1);
-        const pay = Math.round(points * QUALITY_PAY[quality] * REPEAT[Math.min(times, 3)] / 10) * 10;
+        const pay = Math.round(points * QUALITY_PAY[quality] * REPEAT[Math.min(times, 3)] / 10) * 10 * (now < this.double ? 2 : 1);
         this.mult = Math.min(TOP_COMBO, this.mult + 1);
         this.longest = Math.max(this.longest, this.mult);
         this.pot += pay;
