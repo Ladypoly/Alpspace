@@ -27,6 +27,7 @@ public static partial class RideBuild {
         yield return S("Embers", -17.08f, .44f, 5.2f, 90, Sit.Bench, back); yield return S("Embers", -15.16f, .44f, 5.2f, 270, Sit.Bench, back);
         foreach (var (x, z, a) in new[] { (-19.72f, 2.30f, 6f), (-19.86f, 3.95f, 0), (-19.80f, 5.60f, -7f) }) yield return S("Lounger", x + .22f * Mathf.Cos(a * Mathf.Deg2Rad), .44f, z + .22f * Mathf.Sin(a * Mathf.Deg2Rad), 270 - a, Sit.Lounger, new Vector3(.82f, 0, .25f));
         var g = P(hubj["cableCar"]["gondola"]); foreach (var side in new[] { -1, 1 }) foreach (var x in new[] { -.70f, .12f, .94f }) yield return S("Gondola", g.x + x, g.y + .5f, g.z + side * 1.20f, side < 0 ? 0 : 180, Sit.Cabin, Vector3.forward * .55f);
+        const string more = "Assets/Alpspace/Hub/cosy.json"; if (System.IO.File.Exists(more) && Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(more))["seat"] is Newtonsoft.Json.Linq.JObject c) { var at = P(c["at"]); yield return S("Armchair", at.x, at.y, at.z, (float)c["yaw"], Sit.Bench, Vector3.forward * .77f); } // the club chair (tools/hub_cosy.py)
     }
     static int SeatsIn(Transform root) {
         var path = HP + "HutSeat.prefab"; { var g = Chair(null, "HutSeat", HowTo(Sit.Bench, .45f)).gameObject; g.layer = 5; var c = g.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = new Vector3(0, .07f, .02f); c.size = new Vector3(.52f, .22f, .48f);

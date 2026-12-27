@@ -68,7 +68,8 @@ def ice(P, uv, thick, foam, sun=1.0, out=None, hard=True, big=True, keep=None, c
         l_ = l_ - l_.min(0)
         q = inv.reshape(-1, 4)
         ICE[i].append((P.reshape(-1, 3)[used], q[:, ::-1] if flip else q, uv.reshape(-1, 2)[used] / 16, col.reshape(-1, 4)[used], nr.reshape(-1, 3)[used], l_, big))
-        tri = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+        k_ = q[:, ::-1] if flip else q  # riders feel the side they see
+        tri = np.concatenate([k_[:, [0, 1, 2]], k_[:, [0, 2, 3]]])
         add(solid if hard else shade_only, ZB + i * CH + 50, P.reshape(-1, 3)[used], tri)
     return nr
 

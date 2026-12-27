@@ -414,7 +414,7 @@ export function makeGame(w: Wiring) {
             const was = beside; beside = astray.out(at, run.beside(at), secs(), st === 1);
             if (beside === 2) carryBack(); else if (beside > was) { hud.pop("OFF THE TRACK!", "Back to the course, quickly", 1.6, 3); world.buzz(.5, .2); }
         }
-        if (stick.y < -.4 || mode === 2) headway.leave(at.z, secs());
+        if (stick.y < -.4 || mode === 2 || carried) headway.leave(at.z, secs()); // a long carry back is no standing still
         else if (headway.lost(at.z, secs(), st === 1 && speed > 10, 4) && !carried) carryBack();
         if (spot.held(at, secs(), carried || stick.y < -.4, mode === 2 ? 4 : 3.3)) carryBack(); // rocking in a pocket under a wave
         const wind = carried || st > 1 ? 0 : run.short(at, lifted > 0), up = wind === 2 && st === 0 ? 0 : wind; if (up !== lifted) { lifted = up; void toRide("lift", up); if (up) world.buzz(.3, .15); }

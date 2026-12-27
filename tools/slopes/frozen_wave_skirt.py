@@ -1,5 +1,6 @@
 """Closes the pockets under The Frozen Wave's low lips, for riders only: where ice leans out over the snow lower than a rider, an unseen wall hangs from it down into the snow,
 so whoever drifts against it slides along instead of wedging in underneath.
+The sheets of ice in the .blend whose solid looks away from the side one sees (every wave on the left) are turned round first.
 The small curling waves, which a rider could slip into from above, are filled up whole and get a bow uphill that turns riders aside.
 Blender: -b output/frozen_wave/frozen_wave.blend --python tools/slopes/frozen_wave_skirt.py   Writes WaveSolid.fbx again; the .blend stays as it is, so it can be run again and again."""
 import sys
@@ -60,6 +61,37 @@ def filled(q, own):
     return out
 
 
+# which way the ice that is seen looks, at every one of its corners
+spot = lambda q: tuple(np.round(q, 2) + 0.0)
+face_at = {}
+for o in bpy.data.objects:
+    if o.type != "MESH" or not o.name.startswith("Basalt"):
+        continue
+    p_ = np.array([o.matrix_world @ q.co for q in o.data.vertices])
+    for f in o.data.polygons:
+        w_ = p_[list(f.vertices)]
+        n_ = np.cross(w_[1] - w_[0], w_[-1] - w_[0])
+        for q in w_:
+            face_at.setdefault(spot(q), []).append(n_)
+
+
+def seen_side(v, t):
+    """-> triangles with those turned round that look away from the ice one sees, how many"""
+    t, n = t.copy(), 0
+    for i, tri in enumerate(t):
+        w_ = v[tri]
+        at_ = [face_at.get(spot(q)) for q in w_]
+        if any(q is None for q in at_):
+            continue
+        own = np.cross(w_[1] - w_[0], w_[2] - w_[0])
+        own /= np.linalg.norm(own) + 1e-9
+        votes = np.concatenate([np.array(q) for q in at_])
+        votes = votes / (np.linalg.norm(votes, axis=1)[:, None] + 1e-9) @ own
+        if votes.sum() < 0:
+            t[i], n = tri[::-1], n + 1
+    return t, n
+
+
 for o in objs:
     m = o.data
     m.calc_loop_triangles()
@@ -67,6 +99,8 @@ for o in objs:
     key = {}
     weld = np.array([key.setdefault(tuple(np.round(q, 3)), len(key)) for q in v])  # corners may be doubled along edges
     t = np.array([q.vertices for q in m.loop_triangles])
+    t, turned = seen_side(v, t)
+    known = sum(all(face_at.get(spot(q)) for q in v[tri]) for tri in t)
     p = v[t]
     n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
     n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
@@ -125,7 +159,7 @@ for o in objs:
         k = len(nv)
         nv += [a, b, low[1], low[0]]
         nf.append((k, k + 1, k + 2, k + 3))
-    if nf or hulls:  # a, b, down, down: its face is cross(b - a, down), turned to the open side above
+    if nf or hulls or turned:  # a, b, down, down: its face is cross(b - a, down), turned to the open side above
         w = o.matrix_world.inverted()
         base = len(m.vertices)
         faces = [tuple(int(e) for e in q) for q in t[~gone]] + [tuple(base + e for e in f) for f in nf]
@@ -139,7 +173,7 @@ for o in objs:
         new.from_pydata([verts[e] for e in used], [], [tuple(at[e] for e in f) for f in faces])
         o.data = new
     made += len(nf)
-    print("[skirt]", o.name, len(m.polygons), "+", len(nf), "hulls", len(hulls))
+    print("[skirt]", o.name, len(m.polygons), "+", len(nf), "hulls", len(hulls), "turned", turned, "of", known, "of ice")
 for q in bpy.context.selected_objects:
     q.select_set(False)
 for o in objs:

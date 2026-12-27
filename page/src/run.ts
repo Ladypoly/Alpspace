@@ -19,7 +19,7 @@ export interface Course {
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
 export const GATE_PENALTY = 2;
 // A race stays on its course: this many metres beside it are still fine, and so long in seconds may somebody be further out before they are taken back to where they left it.
-export const ROOM = 8, ASTRAY = 3;
+export const ROOM = 8, ASTRAY = 3, FAR = 45;
 // the course from side to side: the floor of the main line and seven strides round every way, whichever reaches further, carried on for twenty metres so a turn of the wall is no trap
 export function sidesOf(line: number[][], half?: number[], ways?: Record<string, number[][]>, bells?: number[][], floor?: number[][]): [number, number][] | undefined {
     if (!half || half.length !== line.length) return undefined;
@@ -85,8 +85,9 @@ export class Astray {
     leave(now: number) { this.spent = 0; this.inside = 0; this.from = null; this.last = now; }
     // 0 on the course, 1 beside it, 2 for too long
     out(at: P, metres: number, now: number, flying = false): 0 | 1 | 2 {
-        const passed = flying ? 0 : Math.min(.5, Math.max(0, now - this.last)); this.last = Math.max(this.last, now); // a jump goes straight on where the course bends: only the snow beside it counts
-        if (flying) return this.from === null || metres <= ROOM ? 0 : 1; // over the course again: a jump there is no second way out
+        const away = flying && metres <= FAR; // a jump goes straight on where the course bends: only the snow beside it counts, or a fall far beside the mountain
+        const passed = away ? 0 : Math.min(.5, Math.max(0, now - this.last)); this.last = Math.max(this.last, now);
+        if (away) return this.from === null || metres <= ROOM ? 0 : 1; // over the course again: a jump there is no second way out
         if (metres <= ROOM) { this.inside += passed; this.spent = Math.max(0, this.spent - passed * .5); if (!this.spent) this.from = null; return 0; }
         if (this.from === null || this.inside > 1.5) this.from = at.z; // back to where they left it last, not to a corner long behind them
         this.inside = 0; this.spent += passed; return this.spent > ASTRAY ? 2 : 1;

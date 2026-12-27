@@ -42,6 +42,10 @@ test("who is back on the course and jumps there is not told off again", () => {
     const go = (metres: number, seconds: number, flying = false) => { let r = 0; for (let i = 0; i < seconds * 10; i++) { t += .1; z += 3; r = Math.max(r, a.out(p(z), metres, t, flying)); } return r; };
     assert.equal(go(ROOM + 5, 2), 1); assert.equal(go(0, 1), 0); assert.equal(go(0, 2, true), 0); assert.equal(go(ROOM + 5, 1, true), 1);
 });
+test("who falls far beside the mountain is brought back in the air, a wide jump is not", () => {
+    const fly = (metres: number, seconds: number) => { const a = new Astray(); a.leave(0); let r = 0; for (let t = .1; t < seconds; t += .1) r = Math.max(r, a.out({ x: 0, y: 0, z: t * 30 }, metres, t, true)); return r; };
+    assert.equal(fly(30, 8), 0); assert.equal(fly(80, 2), 1); assert.equal(fly(80, 4), 2);
+});
 test("the floor of the run counts as course, also where it reaches past the usual width", () => {
     const line = [[0, 0, 0], [0, 0, 5]];
     assert.deepEqual(sidesOf(line, [10, 10], undefined, undefined, [[-6, 25], [-30, 9]]), [[-30, 25], [-30, 25]]);
