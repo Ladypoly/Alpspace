@@ -9,7 +9,7 @@ using UnityEngine;
 // So the boxes of everything on the horizon reach to within 850 m of every place on the ride, on the side where the land is: then a view of only 1000 m shows it too. Run after building one of these mountains.
 public static class AlpFar {
     const float Reach = 850;
-    static bool Horizon(string slope, string shader, string name) => slope == "moon_drop" ? shader == "Alpspace/MoonFar" : slope == "first_thaw" ? name == "Land" || name.StartsWith("Wood") || name == "Lake" : name.StartsWith("land_") || name.StartsWith("FarTerrain_") || name.StartsWith("FarBasalt_") || name.StartsWith("DeepTerrain_");
+    static bool Horizon(string slope, string shader, string name) => slope == "moon_drop" ? shader == "Alpspace/MoonFar" : slope == "first_thaw" ? name == "Land" || name.StartsWith("Wood") || name == "Lake" : name.StartsWith("land_") || name.StartsWith("FarTerrain_") || name.StartsWith("FarBasalt_") || name.StartsWith("DeepTerrain_") || name.StartsWith("Miles_");
     public static string Fix() => string.Join("\n", new[] { "moon_drop", "runaway_express", "first_thaw" }.Select(One));
     static string One(string id) {
         AlpSlope.Use(id); AlpStage.Shop(); var s = AlpSlope.Now; var root = AlpSlope.Root(s); var o = root.transform.position; int n = 0, fixedIn = 0;
