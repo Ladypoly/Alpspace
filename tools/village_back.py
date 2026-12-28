@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import village_course as vc
 from meshkit import rot_y
 
-OUT = ROOT / "Assets/Alpspace/Village"
+OUT = Path(next((q[6:] for q in sys.argv if q.startswith("--out=")), str(ROOT / "Assets/Alpspace/Village"))).resolve()  # --out=<folder>: a draft that is not in Assets yet
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 B = lambda p: np.stack([-np.asarray(p, float)[..., 0], -np.asarray(p, float)[..., 2], np.asarray(p, float)[..., 1]], -1)

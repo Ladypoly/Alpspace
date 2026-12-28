@@ -98,7 +98,7 @@ test("podium: six places, names for everyone, only names of players here, no con
     assert.equal(b.said.PodiumName1, "Anna"); assert.equal(b.said.PodiumName3, "A rider"); assert.equal(b.told.length, 1); b.p.show(["Anna", "Ben", "Rude words"]); assert.equal(a.told.length, 1, "twice the same is one party");
     const late = page(); await new Promise(done => setImmediate(done)); assert.equal(late.said.PodiumName2, "Ben"); assert.equal(late.told.length, 0);
     a.p.show([]); assert.equal(b.said.PodiumName1, "1ST");
-    const spots = Array.from({ length: PLACES }, (_, i) => a.p.spot(i + 1)); for (const s of spots) assert.ok([s.x, s.y, s.z, s.yaw].every(Number.isFinite)); assert.ok(spots[0].y > spots[1].y && spots[1].y > spots[2].y); assert.deepEqual(a.p.spot(40), spots[5]);
+    const spots = Array.from({ length: PLACES }, (_, i) => a.p.spot(i + 1)!); for (const s of spots) assert.ok([s.x, s.y, s.z, s.yaw].every(Number.isFinite)); assert.ok(spots[0].y > spots[1].y && spots[1].y > spots[2].y); assert.equal(a.p.spot(PLACES + 1), null, "the seventh has no step");
     assert.equal(readNames(7), null); assert.equal(readNames({ names: "<b>x</b>", n: 1 })?.names[0], "bx/b");
 });
 test("toys: only stages that exist, and a ring goes to everyone once", async t => {

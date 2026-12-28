@@ -87,6 +87,7 @@ class Cave:
             r = 1 + rough * noise(arc, Q, big, s) + rough * .7 * noise(arc, Q, big * .42, s + 1) + (rough * .35 * noise(arc, Q, big * .17, s + 2) if t == 0 else 0)
             r = r * (rib[:, None] if t == 0 else 1)
             Wq, Hq, axq, floq = (np.interp(Qh, zc, q) for q in (W, H, ax, flo))
+            s = seed * 10  # both walls are torn along one line, else the rim between them twists and shows its back
             tz = (torn * noise(arc, Q * 0 + s, big * .5, s + 3) + torn * .5 * noise(arc, Q * 0, big * .2, s + 4)) * end[:, None]
             deep = np.where(Ah > np.pi, 1 + skirt, 1)  # over a drop the right foot reaches down to the ground below
             return np.stack([axq - np.cos(np.minimum(Ah, np.pi)) * (Wq + t) * r, floq + np.sin(Ah) * deep * (Hq + t * b) * r, Qh + tz], -1) if skirt else np.stack([axq - np.cos(Ah) * (Wq + t) * r, floq + np.sin(Ah) * (Hq + t * b) * r, Qh + tz], -1)
@@ -104,8 +105,15 @@ class Cave:
             Qh = np.where(rim, hz + (Q - hz) / d, Qh)
             Ah = np.where(rim, np.pi * ha + (A - np.pi * ha) / d, Ah)
         inn, out = self.inn, _ = shell(0, 1, seed * 10), shell(thick, 1.0, seed * 10 + 5)
-        gap = np.linalg.norm(out - inn, axis=-1, keepdims=True)
-        out = inn + (out - inn) / gap * np.maximum(gap, thick * .55)
+        for q in (inn, out):  # torn mouths never fold back over themselves: from the middle outwards every ring lies beyond the one before
+            for i in range(n // 2 + 1, n):
+                q[i, :, 2] = np.maximum(q[i, :, 2], q[i - 1, :, 2] + .15 * cell)
+            for i in range(n // 2 - 1, -1, -1):
+                q[i, :, 2] = np.minimum(q[i, :, 2], q[i + 1, :, 2] - .15 * cell)
+        away = np.stack([inn[..., 0] - ax[:, None], inn[..., 1] - flo[:, None], np.zeros((n, m))], -1)
+        away /= np.linalg.norm(away, axis=-1, keepdims=True) + 1e-9
+        out = out + away * np.maximum(0, thick * .55 - ((out - inn) * away).sum(-1, keepdims=True))  # the outer wall stays outside the inner one, else both are seen from behind
+        self.out, self.thick, self.cell, self.seed = out, thick, cell, seed
         P = np.concatenate([inn.reshape(-1, 3), out.reshape(-1, 3)])
         up = P[:, 1] - getattr(vc, "rim", vc.terrain)(P[:, 0], P[:, 2])
         nm = n * m
@@ -115,6 +123,7 @@ class Cave:
         ins = cells[keep & (up[cells].max(-1) > -2.0)].tolist()
         outs = (cells[keep & (up[cells + nm].max(-1) > -2.0)] + nm).tolist()
         f = toward(P, ins, lambda p: self.axis(p) - p) + toward(P, outs, lambda p: p - self.axis(p))
+        turned = bool(ins) and f[0] != ins[0]
         for row, d in ((0, -1.0), (n - 1, 1.0)):
             f += toward(P, [[K[row, j], K[row, j + 1], K[row, j + 1] + nm, K[row, j] + nm] for j in range(m - 1) if up[[K[row, j], K[row, j + 1]]].max() > -2], lambda p: np.tile([0, 0, d], (len(p), 1)))
         for hz, ha, rz, ra in holes:
@@ -126,7 +135,9 @@ class Cave:
                         continue
                     for (p, q), (a_, b_) in (((K[i, j], K[i + 1, j]), (i, j - 1)), ((K[i, j + 1], K[i + 1, j + 1]), (i, j + 1)), ((K[i, j], K[i, j + 1]), (i - 1, j)), ((K[i + 1, j], K[i + 1, j + 1]), (i + 1, j))):
                         if 0 <= a_ < n - 1 and 0 <= b_ < m - 1 and keep[a_, b_]:
-                            f += toward(P, [[p, q, q + nm, p + nm]], lambda x: c - x)
+                            loop = [K[a_, b_], K[a_ + 1, b_], K[a_ + 1, b_ + 1], K[a_, b_ + 1]][::-1 if turned else 1]
+                            on = loop[(loop.index(p) + 1) % 4] == q  # the edge of a hole runs against the inner wall it ends, so it can only look into the hole
+                            f.append([q, p, p + nm, q + nm] if on else [p, q, q + nm, p + nm])
         used = np.unique(np.concatenate([np.ravel(s) for s in f]))
         new = np.full(len(P), -1)
         new[used] = np.arange(len(used))
@@ -182,29 +193,36 @@ class Cave:
         """What grows down from the roof: broken basalt columns, or icicles in the ice."""
         n, m = self.inn.shape[:2]
         g = self.g
+        taken = set()  # never two in one place: their faces would lie in each other
+        hung = []  # where every single one hangs: under a steep roof two bunches can still meet
         for _ in range(count):
             i, j = int(g.integers(1, n - 1)), int(g.uniform(lo, 1 - lo) * (m - 1))
+            if (i, j) in taken:
+                continue
             if not self.keep[min(i, n - 2), min(j, m - 2)] or not self.keep[max(i - 1, 0), max(j - 1, 0)]:
                 continue
             c = self.inn[i, j]
             free = c[1] - gy(c[0], c[2]) - room
             if free < 2:
                 continue
-            v, f, tone = [], [], []
-            spots = [(0.0, 0.0)] + [(1.75 * r * math.cos(q), 1.75 * r * math.sin(q)) for q in np.arange(6) * np.pi / 3 + .52] + [(3.3 * r * math.cos(q), 3.3 * r * math.sin(q)) for q in g.uniform(0, 6.3, 4)]
+            taken |= {(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)}
+            v, f, tone, others = [], [], [], np.array(hung).reshape(-1, 2)
+            spots = [(0.0, 0.0)] + [(1.75 * r * math.cos(q), 1.75 * r * math.sin(q)) for q in np.arange(6) * np.pi / 3 + .52] + [(3.7 * r * math.cos(q), 3.7 * r * math.sin(q)) for q in g.uniform(0, 3) + np.array([0, 2.6])]
             for e, (dx, dz) in enumerate(spots):
                 L = min(free, long * g.uniform(.35, 1.0) * (1.25 if e == 0 else .9 if e < 7 else .5))
-                if L < .8:
+                if L < .8 or (len(others) and np.hypot(*(others - (c[0] + dx, c[2] + dz)).T).min() < 2.3 * r):
                     continue
+                hung.append((c[0] + dx, c[2] + dz))
                 q, top, t = c + [dx, 0, dz], 3.0 + 2.5 * r, g.uniform(0, 1)
-                rows = [(top, 1.15), (0, .9), (-L * .5, .48), (-L * .86, .16), (-L, .02)] if self.ice else [(top, 1.0), (-L, 1.0), (-L - .14, .86)]
+                rows = [(top, 1.12), (-L * .5, .5), (-L, .02)] if self.ice else [(top, 1.0), (-L, 1.0), (-L - .14, .86)]
                 k0 = len(v)
                 for y, s in rows:
-                    v += [q + [math.cos(b) * r * s, y, math.sin(b) * r * s] for b in np.arange(6) * np.pi / 3]
+                    v += [q + [math.cos(b) * r * s, y, math.sin(b) * r * s] for b in np.arange(6) * np.pi / 3 + (.4 if e > 6 else 0)]
                 tone += [t] * (6 * len(rows))
                 for a in range(len(rows) - 1):
                     f += [[k0 + a * 6 + b, k0 + a * 6 + (b + 1) % 6, k0 + a * 6 + 6 + (b + 1) % 6, k0 + a * 6 + 6 + b] for b in range(6)]
-                f.append([k0 + (len(rows) - 1) * 6 + b for b in range(6)])
+                if not self.ice:  # a spike ends in a point
+                    f.append([k0 + (len(rows) - 1) * 6 + b for b in range(6)])
             if f:
                 v = np.array(v)
                 stone(v, outward(v, f), self.ice, np.array(tone), hard=False)
@@ -247,6 +265,9 @@ class Cave:
             wide = rr * (.74 + .20 * t + .10 * np.sin(t * 9 + seed + k) + 1.0 * np.maximum(0, 1 - t / .12) ** 1.5 + .45 * np.maximum(0, (t - .90) / .10) ** 1.5)
             ox, oz = x + np.cos(turn) * off * smooth(.02, .55, t), z + np.sin(turn) * off * smooth(.02, .55, t)
             P = np.stack([np.stack([a_ + np.cos(th + .5 * q) * w * shape * 1.3, np.full(sides + 1, y0 + (y1 - y0) * q), b_ + np.sin(th + .5 * q) * w * shape], 1) for q, w, a_, b_ in zip(t, wide, ox, oz)])
+            if foot is None:  # its foot lies on the snow all round, also where the hill falls away under it
+                down = np.array([[float(gy(px, pz)) for px, pz in zip(row[:, 0], row[:, 2])] for row in P[-3:]]) - y0
+                P[-3:, :, 1] += (down - .2) * np.array([.35, .8, 1.0])[:, None] - np.array([0, 0, .35])[:, None]
             mid = np.stack([np.repeat(ox, sides + 1), P[..., 1].ravel(), np.repeat(oz, sides + 1)], 1)
             flow(P, (1 - t) * (y1 - y0) / 2.5, np.linspace(-1, 1, sides + 1) * 5 * (1, .5, .4)[k], np.abs(np.sin(th * 1.5)) * .30, 5.0, want=lambda p: (p - np.stack([np.interp(p[:, 1], P[::-1, 0, 1], ox[::-1]), p[:, 1], np.interp(p[:, 1], P[::-1, 0, 1], oz[::-1])], 1)) * [1, 0, 1])
         for q in (.12, .5, .86) if y1 - y0 > 22 else (.2, .75):
@@ -353,7 +374,7 @@ def extra():
             only(o)
             bpy.ops.object.mode_set(mode="EDIT")
             bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002, area_weight=0, correct_aspect=False, scale_to_bounds=False)
+            bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.008, area_weight=0, correct_aspect=False, scale_to_bounds=False)
             bpy.ops.object.mode_set(mode="OBJECT")
             me.uv_layers.active = me.uv_layers["UVMap"]
             me.materials.append(MAT["Rock"])

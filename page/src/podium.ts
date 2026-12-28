@@ -1,6 +1,6 @@
 // The winners' podium on the terrace: where to stand, name boards, and confetti that everyone sees.
 //   const podium = makePodium(world, link);               once; main.ts does it and can hand it to the game
-//   podium.spot(2)                                        where the second lands: { x, y, z, yaw }, seen from the hut, for world.teleport(at, yaw)
+//   podium.spot(2)                                        where the second lands: { x, y, z, yaw }, seen from the hut, for world.teleport(at, yaw); null from the seventh on, there are six steps
 //   podium.show(["Anna", "Ben"])                          names from first to sixth, with confetti, for the whole room; one page is enough, and the same names twice do no harm
 //   podium.show([])                                       takes them down again (it also happens by itself)
 import type { Store } from "altspacevr-kit/sdk";
@@ -43,7 +43,7 @@ export function makePodium(world: Pick<World, "say">, link?: PodiumLink) {
     draw([], false);
     if (link) { link.store.watch(PATH, take); void link.store.read(PATH, "Podium").then(raw => take(raw, false)); }
     return {
-        spot(place: number): Spot { return { ...places[Math.max(1, Math.min(PLACES, Math.round(place) || PLACES)) - 1] }; },
+        spot(place: number): Spot | null { const p = places[Math.round(place) - 1]; return p ? { ...p } : null; },
         show,
     };
 }

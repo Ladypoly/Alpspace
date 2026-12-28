@@ -40,7 +40,7 @@ Material:
     - _Cell: 7
     - _Far: 1
     - _Snow: 1
-    - _Switch: 35
+    - _Switch: 0
     m_Colors:
     - _Wood: {r: -301, g: -329, b: 86, a: 77}
   m_BuildTextureStacks: []

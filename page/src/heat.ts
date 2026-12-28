@@ -1,5 +1,5 @@
-// Groups of up to six. A group meets in the gondola by the hut ("dock"): whoever boards first sets its mountain and mode, each one who boards gives the
-// others a few seconds more, and it stays in the car until everyone has loaded the mountain, then the doors open for all at once, and at the top ("gather") the start waits until all stand on a board. A rematch gathers at the top at once. No app calls in here, so the tests can play six riders against each other.
+// Groups of any size: whoever is in the gondola rides. A group meets in the gondola by the hut ("dock"): whoever boards first sets its mountain and mode, each one who boards gives the
+// others a few seconds more, and it stays in the car until everyone has loaded the mountain, then the doors open for all at once, and at the top ("gather") the start waits until all stand on a board. A rematch gathers at the top at once. No app calls in here, so the tests can play fifty riders against each other.
 // Every rider says twice a second how things stand with them. Nobody hosts: the rider with the lowest id in a waiting group keeps its
 // countdown, and when that one leaves the next takes over with the same time. A lost message is made good by the next one.
 export type HeatMode = 0 | 1 | 2; // race, tricks, just riding: that group shares the gondola and parts at the top
@@ -11,11 +11,11 @@ export type News =
     | { kind: "go" } | { kind: "depart" } /* mine */ | { kind: "away" } /* somebody else's */ | { kind: "full" } | { kind: "joined"; name: string } | { kind: "gone"; name: string } | { kind: "ahead"; name: string } | { kind: "behind"; name: string }
     | { kind: "finished"; name: string; time: number; score: number } | { kind: "final"; place: number; of: number; winner: string; mode: HeatMode };
 
-export const GROUP = 6;
-export const BOARDING = 5_000, BOARDING_MOST = 20_000; // the gondola leaves so long after the last one got in, and never later than that after the first
+export const GROUP = 50; // no limit in play: a room holds no more than this
+export const BOARDING = 5_000, BOARDING_MOST = 45_000; // the gondola leaves so long after the last one got in, and never later than that after the first
 export const GATHER = 15_000, FULL = 6_000, QUICK = 3_400, SEATING = 5_000, LONGEST = 240_000 /* as long as maps.ts gives a download */, LOCK = 3_000;
 export const SILENT = 6_000, LOADING = 60_000; // an app that unpacks a mountain can stand still for many seconds and say nothing
-const SAY = 500, WAIT_FOR_LAST = 180_000, CLEAR = 8, TOLD = 8_000; // WAIT_FOR_LAST: a beginner needs two and a half minutes more than a good rider on a mountain of 5 km; CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
+const SAY = 500, EACH = 20 /* many riders speak a little less often: fifty of them once a second each */, WAIT_FOR_LAST = 180_000, CLEAR = 8, TOLD = 8_000; // WAIT_FOR_LAST: a beginner needs two and a half minutes more than a good rider on a mountain of 5 km; CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
@@ -27,6 +27,13 @@ export function readBeacon(m: Record<string, unknown>): Beacon | null {
 export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {
     const rank = (r: Rider) => (r.phase === "out" ? 2 : mode === 0 && r.phase !== "done" ? 1 : 0);
     return [...riders].sort((a, b) => rank(a) - rank(b) || (mode === 1 ? b.score - a.score : rank(a) === 0 ? a.time - b.time : b.z - a.z) || (a.uid < b.uid ? -1 : 1));
+}
+
+// who is on the table after a run, by place: everyone up to eight, else the first three and those round `me`; -1 is a gap
+export function shortlist(n: number, me: number, most = 8): number[] {
+    if (n <= most) return Array.from({ length: n }, (_, i) => i);
+    const rest = most - 4, from = Math.max(3, Math.min(n - rest, me - (rest >> 1))), near = Array.from({ length: rest }, (_, i) => from + i);
+    return [0, 1, 2, ...(from > 3 ? [-1] : []), ...near, ...(from > 3 ? [] : [-1])];
 }
 
 const meets = (r: { phase: Phase }) => r.phase === "gather" || r.phase === "dock", byGondola = (h: { id: string }) => h.id.startsWith("g.");
@@ -183,7 +190,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
                 if (was !== undefined && was !== gap > 0 && now - (told.get(r.uid) ?? -1e9) > TOLD) { told.set(r.uid, now); news.push({ kind: gap > 0 ? "ahead" : "behind", name: r.name }); }
                 passed.set(r.uid, gap > 0);
             }
-            if (now - said >= SAY) speak();
+            if (now - said >= Math.max(SAY, mine?.riders.size ? mine.riders.size * EACH : 0)) speak();
         }
         const out = news; news = []; return out;
     }

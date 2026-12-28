@@ -3,11 +3,11 @@
 // (tools/SnowBuild.cs SnowPlan, in straight metres). Everybody takes their own: what one rider has picked up still hangs there for the next.
 // The scene's graph (AL_Snow, tools/SnowBuild.cs) looks for a target, lets the ball fly on every machine and says where it came down; the page of
 // whoever it was meant for judges the hit and nobody else's. Fair: only ever forwards, announced, jumped over, and never twice within four seconds.
-import type { P } from "./run.ts";
+import { SLOTS, type P } from "./run.ts";
 
 export const NAMES = ["Ball", "Shield", "Rocket", "Double"] as const, COUNT = [6, 4, 4, 4] as const, ROWS = 6, MEN = 8, HAND = 3;
 export const BACK = 8, MAN_BACK = 14, SAFE = 4, PAUSE = .45, DOUBLE = 12, HIT = .4, JUMPED = 90; // seconds, but: how much of the speed a hit takes, and from how many centimetres above the snow it flies through below
-const REACH = 2.6, TOUCH = 1.7, SLOTS = 8, TOLD = 2.5;
+const REACH = 2.6, TOUCH = 1.7, TOLD = 2.5;
 export interface Plan { rows: number[][][]; men: number[][] }
 // one of each row is snowballs, in turn on the left, in the middle and on the right; the others take turns
 export const kindAt = (row: number, across: number) => { const ball = row % 3; return across === ball ? 0 : 1 + (2 * row + (across > ball ? across - 1 : across)) % 3; };
@@ -73,7 +73,7 @@ export function makeItems(w: ItemWiring) {
         // the button: is there anybody ahead? The graph knows where they all are
         throw() {
             if (!on || !balls) return false; if (w.now() - thrown < PAUSE || w.now() - aiming < .3) return true;
-            let mask = 0; for (let i = 0; i < SLOTS; i++) if (i !== slot && w.rider(i)) mask += 2 ** i; men.forEach((m, i) => { if (!m.back) mask += 2 ** (SLOTS + i); });
+            let mask = 0; men.forEach((m, i) => { if (!m.back) mask += 2 ** i; }); // riders the graph finds by itself: only their boards are switched on
             aiming = w.now(); void w.tell("Snow:mask", mask); void w.tell("Snow:aim", slot); return true;
         },
         hear(text: string) {

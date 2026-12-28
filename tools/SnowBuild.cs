@@ -4,7 +4,7 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // the page's side: items.ts and fight.ts. RideBuild.Snowballs puts it all into the scene (after RideBuild.All, whose boards it hangs shields on; part of
 // tools/hutplay.sh), SnowPlan.Go finds the places on the mountains. One graph flies every ball: the page only says who threw at whom, or from where and how fast.
 public static partial class RideBuild {
-    const string SN = "Assets/Alpspace/Snow/", ItemsFile = R + "items.json", FightFile = "Assets/Alpspace/Hub/snowfight.json"; const int Balls = 8, Loose = 10, Men = 8, Digits = 6, TargetLayer = RideGraph.RideLayer; const float Fist = .14f, Palm = .05f /* half as wide as the one in the hand */, Big = .42f, Ofs = 50000;
+    const string SN = "Assets/Alpspace/Snow/", ItemsFile = R + "items.json", FightFile = "Assets/Alpspace/Hub/snowfight.json"; const int Flying = 12 /* balls in the air at once, whoever threw them */, Loose = 10, Men = 8, Digits = 6, TargetLayer = RideGraph.RideLayer; const float Fist = .14f, Palm = .05f /* half as wide as the one in the hand */, Big = .42f, Ofs = 50000;
     static readonly string[] Items = { "Ball", "Shield", "Rocket", "Double" }; static readonly int[] ItemCount = { 6, 4, 4, 4 };
     static readonly Type QuaT = typeof(Quaternion), ParT = typeof(ParticleSystem), RayT = typeof(RaycastHit), PhyT = typeof(Physics);
 
@@ -24,14 +24,19 @@ public static partial class RideBuild {
         Vector3 up = Vector3.up; X Rider(X i) => At(g, Child(g, g.V("Game"), i)); X Man(X i) => At(g, Child(g, g.V("Men"), i)); X Y(X v) => g.Get(v, VecT, "y");
         // ---- on the mountain ----
         g.Hear("Snow:mask", v => g.Set("Mask", v));
-        g.Hear("Snow:aim", v => { // the nearest rider ahead of where this one looks; a snowman if there is none
+        g.Hear("Snow:many", v => g.Set("Many", g.Clamp(v, 1f, (float)Slots))); // boards up to this one can have a rider
+        g.Hear("Snow:aim", v => { // the nearest rider ahead of where this one looks; a snowman if there is none. Only a board with a rider is switched on; the mask is the snowmen's
             var from = g.Let(Rider(v)); g.Put(g.V("Eye"), TraT, "rotation", new X(g.Add(new GetLocalUserState()).userRotation)); var way = g.Let(g.Norm(g.Flat(g.Get(g.V("Eye"), TraT, "forward"), up))); g.Set("Best", 9999f); g.Set("To", -1f);
-            for (int i = 0; i < Balls + Men; i++) { int n = i; bool man = n >= Balls; g.If(Bit(g, g.V("Mask"), n), () => { var gap = g.Let(g.VSub(man ? Man((float)(n - Balls)) : Rider((float)n), from)); var far = g.Let(g.Len(gap)); g.If((far > 5f) & (far < (man ? 70f : 85f)) & (g.Dot(gap, way) > far * (man ? .86f : .72f)) & (far + (man ? 200f : 0f) < g.V("Best")), () => { g.Set("Best", far + (man ? 200f : 0f)); g.Set("To", (float)n); }); }); }
+            void One(X at, bool man, X n) { var gap = g.Let(g.VSub(at, from)); var far = g.Let(g.Len(gap)); g.If((far > 5f) & (far < (man ? 70f : 85f)) & (g.Dot(gap, way) > far * (man ? .86f : .72f)) & (far + (man ? 200f : 0f) < g.V("Best")), () => { g.Set("Best", far + (man ? 200f : 0f)); g.Set("To", n); }); }
+            g.Loop(g.Int(g.V("Many")), i => g.If(g.Get(g.Get(Child(g, g.V("Game"), i), TraT, "gameObject"), typeof(GameObject), "activeInHierarchy"), () => One(Rider(i), false, i * 1f)));
+            for (int i = 0; i < Men; i++) { int n = i; g.If(Bit(g, g.V("Mask"), n), () => One(Man((float)n), true, (float)(Slots + n))); }
             g.Tell(g.Text("aim:{0}", g.Int(g.V("To")))); });
         g.Hear("Snow:fly", v => { var by = g.Let(Whole(g, v / 100f)); var to = g.Let(v - by * 100f); Thrown(g, Rider(by));
-            for (int i = 0; i < Balls; i++) { string s = "B" + i; int n = i; g.If(g.Abs(by - (float)n) < .5f, () => {
-                var aim = g.Let(g.Pick(to < Balls - .5f, Rider(g.Clamp(to, 0f, Balls - 1f)), Man(g.Clamp(to - (float)Balls, 0f, Men - 1f)))); var far = g.Let(g.Len(g.VSub(aim, Rider((float)n)))); g.Set(s + "to", to); g.Set(s + "t", 0f); g.Set(s + "d", g.Clamp(far / 42f, .7f, 1.6f)); g.Set(s + "far", g.Clamp(far, 5f, 90f)); g.Set(s + "on", 1f); g.Set("Busy", 1f); Active(g, g.V(s + "o"), true); }); } });
-        g.Hear("Snow:shield", v => { var i = g.Let(Whole(g, v / 10f)); for (int k = 0; k < Balls; k++) { int n = k; g.If(g.Abs(i - (float)n) < .5f, () => Active(g, g.V("S" + n), v - i * 10f > .5f)); } });
+            g.Set("Turn", g.Pick(g.V("Turn") > Flying - 1.5f, 0f, g.V("Turn") + 1f)); // the one that has been back longest
+            var aim = g.Let(g.Pick(to < Slots - .5f, Rider(g.Clamp(to, 0f, Slots - 1f)), Man(g.Clamp(to - (float)Slots, 0f, Men - 1f)))); var far = g.Let(g.Len(g.VSub(aim, Rider(by))));
+            for (int i = 0; i < Flying; i++) { string s = "B" + i; int n = i; g.If(g.Abs(g.V("Turn") - (float)n) < .5f, () => {
+                g.Set(s + "by", by); g.Set(s + "to", to); g.Set(s + "t", 0f); g.Set(s + "d", g.Clamp(far / 42f, .7f, 1.6f)); g.Set(s + "far", g.Clamp(far, 5f, 90f)); g.Set(s + "on", 1f); g.Set("Busy", 1f); Active(g, g.V(s + "o"), true); }); } });
+        g.Hear("Snow:shield", v => { var i = g.Let(Whole(g, v / 10f)); Active(g, g.Of(g.Get(Child(g, g.V("Game"), i), TraT, "gameObject"), "Guard"), v - i * 10f > .5f); });
         g.Hear("Snow:pop", v => { Sound(g, g.V("Near"), g.V("ShieldC"), 1f); Burst(g, g.VAdd(Rider(v), new Vector3(0, .5f, 0)), 14, 0); });
         g.Hear("Snow:pick", v => Sound(g, g.V("Near"), g.V("PickC"), .9f));
         g.Hear("Snow:burst", v => Burst(g, g.VAdd(Man(v), up), 46, 1));
@@ -48,13 +53,13 @@ public static partial class RideBuild {
             g.If(g.V("FaceT") > 0f, () => { g.Set("FaceT", g.V("FaceT") - Delta(g)); g.If(g.V("FaceT") < 0f, () => Active(g, g.V("Face"), false)); });
             g.If(g.V("Busy") > .5f, () => {
                 var dt = g.Let(g.Clamp(Delta(g), 0f, .05f)); g.Set("Busy", 0f);
-                for (int i = 0; i < Balls; i++) { string s = "B" + i; int n = i; g.If(g.V(s + "on") > .5f, () => {
+                for (int i = 0; i < Flying; i++) { string s = "B" + i; g.If(g.V(s + "on") > .5f, () => {
                     g.Set("Busy", 1f); g.Set(s + "t", g.V(s + "t") + dt / g.V(s + "d")); var t = g.Let(g.Clamp(g.V(s + "t"), 0f, 1f)); g.Set("High", 0f);
-                    g.If(g.V(s + "to") < Balls - .5f, () => { var aim = g.Let(Rider(g.V(s + "to"))); g.Set("Aim", aim); var (ok, hit) = Ray(g, aim, Vector3.down, 14f, RideGraph.Ground); g.If(ok, () => { var snow = g.Let(g.Get(hit, RayT, "point")); g.Set("High", Y(aim) - Y(snow) - RideGraph.Hip); g.Set("Aim", g.Pick(g.V("High") > .9f, snow, aim)); }); }, // whoever jumps is flown under
-                        () => g.Set("Aim", g.VAdd(Man(g.V(s + "to") - (float)Balls), new Vector3(0, 1.2f, 0))));
-                    var at = g.Let(g.VAdd(g.F(VecT, "Lerp", new[] { VecT, VecT, FloT }, g.VAdd(Rider((float)n), new Vector3(0, .7f, 0)), g.V("Aim"), t), g.VMul(up, t * ((X)1f - t) * g.V(s + "far") * .22f)));
+                    g.If(g.V(s + "to") < Slots - .5f, () => { var aim = g.Let(Rider(g.V(s + "to"))); g.Set("Aim", aim); var (ok, hit) = Ray(g, aim, Vector3.down, 14f, RideGraph.Ground); g.If(ok, () => { var snow = g.Let(g.Get(hit, RayT, "point")); g.Set("High", Y(aim) - Y(snow) - RideGraph.Hip); g.Set("Aim", g.Pick(g.V("High") > .9f, snow, aim)); }); }, // whoever jumps is flown under
+                        () => g.Set("Aim", g.VAdd(Man(g.V(s + "to") - (float)Slots), new Vector3(0, 1.2f, 0))));
+                    var at = g.Let(g.VAdd(g.F(VecT, "Lerp", new[] { VecT, VecT, FloT }, g.VAdd(Rider(g.V(s + "by")), new Vector3(0, .7f, 0)), g.V("Aim"), t), g.VMul(up, t * ((X)1f - t) * g.V(s + "far") * .22f)));
                     g.Put(g.V(s), TraT, "position", at); g.Call(g.V(s), TraT, "Rotate", new[] { FloT, FloT, FloT }, dt * 500f, dt * 210f, 0f);
-                    g.If(t > .999f, () => { g.Set(s + "on", 0f); Active(g, g.V(s + "o"), false); Burst(g, at, 30, 1); g.Tell(g.Text("land:" + n + ":{0}:{1}", g.Int(g.V(s + "to")), g.Int(g.V("High") * 100f))); }, () => { g.Put(g.V("PuffT"), TraT, "position", at); g.Call(g.V("Puff"), ParT, "Emit", new[] { IntT }, new X((object)1)); });
+                    g.If(t > .999f, () => { g.Set(s + "on", 0f); Active(g, g.V(s + "o"), false); Burst(g, at, 30, 1); g.Tell(g.Text("land:{0}:{1}:{2}", g.Int(g.V(s + "by")), g.Int(g.V(s + "to")), g.Int(g.V("High") * 100f))); }, () => { g.Put(g.V("PuffT"), TraT, "position", at); g.Call(g.V("Puff"), ParT, "Emit", new[] { IntT }, new X((object)1)); });
                 }); }
                 for (int i = 0; i < Loose; i++) { string s = "F" + i; int n = i; g.If(g.V(s + "on") > .5f, () => {
                     g.Set("Busy", 1f); g.Set(s + "t", g.V(s + "t") + dt); var p = g.Let(g.V(s + "p")); var v = g.Let(g.V(s + "v")); var len = g.Let(g.Len(v) * dt); var way = g.Let(g.Norm(v)); g.Set("Got", 0f); g.Set("Spot", g.VAdd(p, g.VMul(v, dt)));
@@ -110,17 +115,17 @@ public static partial class RideBuild {
         var pool = G(root, "Items", Vector3.zero); for (int k = 0; k < Items.Length; k++) { var m = Solid("Item" + Items[k], "Item" + Items[k]); for (int i = 0; i < ItemCount[k]; i++) { var t = G(pool, "AL_Item" + Items[k] + i, new Vector3(0, -200, 0)); Id(t); AlpBuild.Detail(t.gameObject, Vector3.zero, 230, new Renderer[] { Dress(t.gameObject, m, item) }, null); t.localScale = Vector3.one * 2.1f; } }
         var men = G(root, "Men", Vector3.zero); { var m = Solid("SnowMan", "SnowMan"); for (int i = 0; i < Men; i++) { var t = G(men, "AL_Man" + i, new Vector3(0, -200, 0)); Id(t); AlpBuild.Detail(t.gameObject, Vector3.up, 170, new Renderer[] { Dress(t.gameObject, m, man) }, null); t.localScale = Vector3.one * 1.15f; } }
         // balls in the air
-        var air = G(root, "Air", Vector3.zero); for (int i = 0; i < Balls; i++) { var t = G(air, "Ball" + i, Vector3.zero); Dress(t.gameObject, ball, plain); t.localScale = Vector3.one * Big; t.gameObject.SetActive(false); Var(("B" + i, t), ("B" + i + "o", t.gameObject), ("B" + i + "to", 0f), ("B" + i + "t", 0f), ("B" + i + "d", 1f), ("B" + i + "far", 0f), ("B" + i + "on", 0f)); }
+        var air = G(root, "Air", Vector3.zero); for (int i = 0; i < Flying; i++) { var t = G(air, "Ball" + i, Vector3.zero); Dress(t.gameObject, ball, plain); t.localScale = Vector3.one * Big; t.gameObject.SetActive(false); Var(("B" + i, t), ("B" + i + "o", t.gameObject), ("B" + i + "by", 0f), ("B" + i + "to", 0f), ("B" + i + "t", 0f), ("B" + i + "d", 1f), ("B" + i + "far", 0f), ("B" + i + "on", 0f)); }
         for (int i = 0; i < Loose; i++) { var t = G(air, "Loose" + i, Vector3.zero); Dress(t.gameObject, ball, plain); t.localScale = Vector3.one * Fist; t.gameObject.SetActive(false); Var(("F" + i, t), ("F" + i + "o", t.gameObject), ("F" + i + "p", Vector3.zero), ("F" + i + "v", Vector3.zero), ("F" + i + "t", 0f), ("F" + i + "on", 0f)); }
         // shields on the boards, and what one's own view shows
-        for (int i = 0; i < Slots; i++) { var ride = game.Find("AL_Ride" + i); var was = ride.Find("Guard"); if (was) UnityEngine.Object.DestroyImmediate(was.gameObject); var t = G(ride, "Guard", new Vector3(0, .1f, 0)); Dress(t.gameObject, i == 0 ? Solid("Bubble", "Bubble") : AssetDatabase.LoadAssetAtPath<Mesh>(SN + "Bubble.asset"), bubble); t.localScale = new Vector3(1.25f, 1.45f, 1.25f); t.gameObject.SetActive(false); Var(("S" + i, t.gameObject)); }
+        for (int i = 0; i < Slots; i++) { var ride = game.Find("AL_Ride" + i); var was = ride.Find("Guard"); if (was) UnityEngine.Object.DestroyImmediate(was.gameObject); var t = G(ride, "Guard", new Vector3(0, .1f, 0)); Dress(t.gameObject, i == 0 ? Solid("Bubble", "Bubble") : AssetDatabase.LoadAssetAtPath<Mesh>(SN + "Bubble.asset"), bubble); t.localScale = new Vector3(1.25f, 1.45f, 1.25f); t.gameObject.SetActive(false); ride.GetComponent<Variables>().declarations.Set("Guard", t.gameObject); EditorUtility.SetDirty(ride.GetComponent<Variables>()); }
         { var hud = game.Find("AL_Hud"); foreach (var n in new[] { "AL_HudBall0", "AL_HudBall1", "AL_HudBall2", "AL_HudShield" }) { var was = hud.Find(n); if (was) UnityEngine.Object.DestroyImmediate(was.gameObject); }
           for (int i = 0; i < 4; i++) { var t = G(hud, i < 3 ? "AL_HudBall" + i : "AL_HudShield", new Vector3(i < 3 ? (i - 1) * .25f : .56f, 1.08f, 3.6f)); Id(t); Dress(t.gameObject, Icon(i < 3 ? "Ball" : "Shield"), hudM); t.localScale = Vector3.one * .19f; } }
         { var t = G(root, "Face", Vector3.zero); Dress(t.gameObject, Solid("Splat", "Splat", 1, new Bounds(Vector3.zero, Vector3.one * 60000)), splat); t.gameObject.SetActive(false); Var(("Face", t.gameObject), ("FaceT", 0f)); }
         fx = AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/Snow.mat") ?? AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/Fx.mat"); if (!fx) fx = Puffs(game); var puff = Puff(root, "Puff", Vector3.zero, .85f, 4.5f, .34f, 220, 75, false, 1.1f); Var(("Puff", puff), ("PuffT", puff.transform));
         var voice = Voice(root, "Out", Vector3.zero, 60); voice.minDistance = 3; var near = Voice(root, "Near", Vector3.zero, 10, .8f); near.spatialBlend = 0; Var(("Out", voice), ("OutT", voice.transform), ("Near", near), ("Eye", G(root, "Eye", Vector3.zero)));
         foreach (var n in new[] { "Throw", "Splat", "Pick", "Shield", "Can" }) Var((n + "C", Clip("Snow" + n))); Var(("GongC", Clip("HutGong")), ("Game", game), ("Men", men));
-        Var(("Mask", 0f), ("Best", 0f), ("To", -1f), ("Busy", 0f), ("High", 0f), ("Aim", Vector3.zero), ("Got", 0f), ("Spot", Vector3.zero));
+        Var(("Mask", 0f), ("Many", 1f), ("Turn", 0f), ("Best", 0f), ("To", -1f), ("Busy", 0f), ("High", 0f), ("Aim", Vector3.zero), ("Got", 0f), ("Spot", Vector3.zero));
         // the terrace: heaps to take from, cans, hat and gong to throw at
         var plan = JObject.Parse(File.ReadAllText(FightFile)); var heaps = plan["heaps"].Select(P).ToArray(); var spot = G(root, "Fight", Vector3.zero); var knocks = new List<string>(); int hi = 0; foreach (var h in heaps) { // a ball lies on top, and a hand anywhere over the heap takes it: nobody has to bend
             var (t, grab, body) = Spawned(spot, "HeapBall" + hi++, h + Vector3.up * .035f, Quaternion.identity, .15f, 16, 3, "ball", o => { var c = o.gameObject.AddComponent<SphereCollider>(); c.isTrigger = true; c.center = new Vector3(0, .28f, 0); c.radius = .50f; });

@@ -16,16 +16,16 @@ test("alone in the room nobody waits", () => {
     const r = room(1); r.all[0].enter(0, 0); r.run(500); r.all[0].seated(); const t = r.now(); r.run(5000);
     assert.ok(r.goes[0] - t <= QUICK + 200);
 });
-for (const loss of [0, .25]) test(`six riders who come one after the other start together (${loss * 100} % of messages lost)`, () => {
-    const r = room(6, { loss });
-    for (const h of r.all) { h.enter(0, 5); r.run(900); h.seated(); r.run(300); }
+for (const loss of [0, .25]) test(`fifty riders who come one after the other start together (${loss * 100} % of messages lost)`, () => {
+    const r = room(GROUP, { loss });
+    for (const h of r.all) { h.enter(0, 5); r.run(150); h.seated(); r.run(50); } // all within the time a group gathers
     r.run(GATHER + 8000);
-    assert.equal(r.goes.filter(Boolean).length, 6); assert.ok(spread(r.goes) < 700, `${spread(r.goes)} ms apart`);
-    for (const h of r.all) assert.equal(h.group().length, 6);
+    assert.equal(r.goes.filter(Boolean).length, GROUP); assert.ok(spread(r.goes) < 700, `${spread(r.goes)} ms apart`);
+    for (const h of r.all) assert.equal(h.group().length, GROUP);
 });
-test("six riders through the gate in the same moment become one group", () => {
-    const r = room(6); r.all.forEach(h => h.enter(0, 5)); r.run(1200); r.all.forEach(h => h.seated()); r.run(GATHER + 6000);
-    assert.equal(r.goes.filter(Boolean).length, 6); assert.ok(spread(r.goes) < 500); for (const h of r.all) assert.equal(h.group().length, 6);
+test("fifty riders through the gate in the same moment become one group", () => {
+    const r = room(GROUP); r.all.forEach(h => h.enter(0, 5)); r.run(1200); r.all.forEach(h => h.seated()); r.run(GATHER + 6000);
+    assert.equal(r.goes.filter(Boolean).length, GROUP); assert.ok(spread(r.goes) < 500); for (const h of r.all) assert.equal(h.group().length, GROUP);
 });
 test("when all are ready the wait is over", () => {
     const r = room(3); r.all.forEach(h => h.enter(0, 2)); r.run(1500); r.all.forEach(h => h.seated()); r.run(1000); r.all.forEach(h => h.ready()); const t = r.now(); r.run(5000);
@@ -45,10 +45,9 @@ test("the one who keeps the countdown leaves, or simply vanishes: the others sti
         assert.equal(r.all[1].group().length, 3);
     }
 });
-test("eight riders make two groups, never one of seven", () => {
-    const r = room(8); r.all.forEach(h => h.enter(0, 7)); r.run(2500); r.all.forEach(h => h.seated()); r.run(GATHER * 3);
-    assert.equal(r.goes.filter(Boolean).length, 8); const sizes = r.all.map(h => h.group().length); assert.ok(sizes.every(s => s >= 1 && s <= GROUP), sizes.join());
-    assert.equal(sizes.filter(s => s === GROUP).length, GROUP, sizes.join());
+test("fourteen riders make one group: there is no limit", () => {
+    const r = room(14); r.all.forEach(h => h.enter(0, 7)); r.run(2500); r.all.forEach(h => h.seated()); r.run(GATHER * 3);
+    assert.equal(r.goes.filter(Boolean).length, 14); assert.deepEqual(r.all.map(h => h.group().length), Array(14).fill(14)); assert.ok(spread(r.goes) < 700);
 });
 test("race and tricks do not mix", () => {
     const r = room(2); r.all[0].enter(0, 1); r.all[1].enter(1, 1); r.run(1000); assert.equal(r.all[0].group().length, 1); assert.deepEqual(r.all[0].calling().map(c => c.mode), [1]);
@@ -91,14 +90,14 @@ for (const loss of [0, .25]) test(`the gondola waits five seconds more for each 
     assert.equal(r.left.filter(Boolean).length, 3); assert.ok(spread(r.left) < 900, `${spread(r.left)} ms apart`); assert.ok(Math.min(...r.left) - t >= BOARDING - 900);
     r.all.forEach(h => h.seated()); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 900);
 });
-test("it never waits longer than twenty seconds, and with six in it it leaves at once", () => {
-    const r = room(6); const t = r.now(); for (const h of r.all.slice(0, 5)) { h.dock(0); r.run(4300); } r.run(1500); assert.ok(r.left[0] - t <= BOARDING_MOST + 300, `${r.left[0] - t}`);
-    const q = room(6); q.all.forEach(h => { h.dock(0); q.run(300); }); const s = q.now(); q.run(2000); assert.equal(q.left.filter(Boolean).length, 6); assert.ok(Math.max(...q.left) - s < 1800);
+test("it never waits longer than three quarters of a minute, and with fifty in it it leaves at once", () => {
+    const r = room(12); const t = r.now(); for (const h of r.all.slice(0, 11)) { h.dock(0); r.run(4300); } r.run(1500); assert.ok(r.left[0] - t <= BOARDING_MOST + 300, `${r.left[0] - t}`);
+    const q = room(GROUP); q.all.forEach(h => { h.dock(0); q.run(300); }); const s = q.now(); q.run(2000); assert.equal(q.left.filter(Boolean).length, GROUP); assert.ok(Math.max(...q.left) - s < 1800);
 });
 test("one press sends it off, whoever presses", () => { const r = room(3); r.all.forEach(h => { h.dock(0); r.run(400); }); r.all[2].push(); r.run(800); assert.equal(r.left.filter(Boolean).length, 3); });
-test("eight at the gondola: six ride, two take the next one", () => {
-    const r = room(8); r.all.forEach(h => { h.dock(0); r.run(120); }); r.run(1500); const full = r.all.map((_, i) => i).filter(i => !r.left[i] && !r.all[i].aboard()); full.forEach(i => r.all[i].dock(0)); r.run(9000);
-    assert.equal(r.left.filter(Boolean).length, 8); assert.deepEqual(r.all.map(h => h.group().length).sort(), [2, 2, 6, 6, 6, 6, 6, 6]);
+test("fifty-two at the gondola: fifty ride, two take the next one", () => {
+    const r = room(GROUP + 2); r.all.forEach(h => { h.dock(0); r.run(60); }); r.run(1500); const full = r.all.map((_, i) => i).filter(i => !r.left[i] && !r.all[i].aboard()); full.forEach(i => r.all[i].dock(0)); r.run(9000);
+    assert.equal(r.left.filter(Boolean).length, GROUP + 2); assert.deepEqual(r.all.map(h => h.group().length).sort((a, b) => a - b), [2, 2, ...Array(GROUP).fill(GROUP)]);
 });
 test("two who board in the same moment sit in one gondola; whoever steps out again is not taken along", () => {
     const r = room(3); r.all[0].dock(0, 1); r.all[1].dock(1, 3); r.run(700); assert.equal(r.all[0].group().length, 2); assert.deepEqual(r.all[0].trip(), r.all[1].trip());

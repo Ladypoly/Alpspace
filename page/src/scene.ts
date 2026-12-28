@@ -44,7 +44,7 @@ export async function readScene(scene: Scene) {
         },
         // whoever sits gets up first, or the seat would hold on to them
         async teleport(at: P, yaw: number) { if (sat) { sat.Stand(); sat = null; } return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
-        async pinHands() { for (const h of ["HandL", "HandR"]) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
+        async pinHands() { for (const h of ["HandL", "HandR", "HudNewsAt"]) if (all.has(h)) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
         music(volume: number) { const m = part<Loop>("Music", "AudioSource"); if (m) m.volume = volume; },
         buzz(amp: number, seconds: number, hand?: number) {
             for (const h of hand === undefined ? [HAND.LEFT, HAND.RIGHT] : [hand]) void scene.SendHapticImpulse?.(amp, seconds, h);

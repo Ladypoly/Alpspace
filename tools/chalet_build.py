@@ -481,8 +481,9 @@ def door(w, h, tint, frame, out=.13, inn=.14, leaves=1, glass=True, seed=0, step
         n = int(np.clip(math.ceil((y0 - .02 - lo) / .21), 1, 6))
         for k in range(n):
             y, d = y0 - .02 - k * .2, out + .30 + k * .30
-            sh.bar(w.p(s0 - .22, y - .26, d - .36), w.p(s1 + .22, y - .26, d - .36), .72, .52, "stone", (.92, .92, .94), faces="tlr", ends="", seed=seed + k, t=(.1, .36))
-            for e, q in ((s0 - .22, -1), (s1 + .22, 1)):
+            o = .22 + .04 * k  # each step a little wider than the one on it, so no two sides share a face
+            sh.bar(w.p(s0 - o, y - .26, d - .36), w.p(s1 + o, y - .26, d - .36), .72, .52, "stone", (.92, .92, .94), faces="tlr", ends="", seed=seed + k, t=(.1, .36))
+            for e, q in ((s0 - o, -1), (s1 + o, 1)):
                 sh.strip([w.p(e, y - .52, 0), w.p(e, y - .52, d), w.p(e, y, d), w.p(e, y, 0)], "stone", (.8, .8, .82), w.along * q, (0, d), (.1, .36))
     if hung:
         lamp(w, s1 + .42, y1 - .10, out)
@@ -797,6 +798,10 @@ def drift(sh, walls, seed, high=(.30, .75), reach=2.0, tops=None):
         if last is not None:
             x += np.linalg.norm(pts[2] - last[2])
         ring.append((x, pts, n))
+        steep = min(1.0, max(0.0, abs(sh.gr(*(base + n * (reach + 1.6))) - sh.gr(*(base + n * .5))) / (reach + 1.1) - .7) * 2)
+        if steep > 0:  # on a hillside too steep for a drift the sheet goes into the snow, not along its face
+            for k, (o, f) in enumerate(prof):
+                pts[k][1] -= steep * .9 * min(1, max(0, o) / .7)
         last = pts
     sheet = sh.g.chart()
     v0, v1 = BAND["calm"]

@@ -78,7 +78,7 @@ public static class HutBuild {
     // The small things (tools/hub_fine.py) of each part of the room have a coarser copy, shown from further off than near metres to its middle.
     static readonly (string zone, Vector3 middle, float near)[] Parted = { ("Corner", new(-5.3f, 1.5f, -10.1f), 5.2f), ("Bar", new(5.7f, 1.4f, -11.25f), 5.2f), ("Right", new(6.2f, 1.4f, -5.0f), 5.2f), ("Nook", new(-4.6f, 1.3f, -3), 5), ("Back", new(0, 1.9f, -13.0f), 5), ("Yard", new(-6.2f, 1.2f, 6.3f), 6) };
     static void Zones(Transform fine) { foreach (var (zone, middle, near) in Parted) Zone(fine, zone, "HutFine" + zone + "_", middle, near); }
-    static void Yard(Transform yard) => Zone(yard, "Terrace", "HutYard_", new Vector3(-1, 1.2f, 8), 10); static void Deck(Transform root) => Zone(root.Find("HutTerrace"), "Deck", "HutTerrace_", new Vector3(-15.8f, 1.2f, 4.2f), 12); // whole out there, coarser for who looks out from the room
+    static void Yard(Transform yard) => Zone(yard, "Terrace", "HutYard_", new Vector3(-1, 1.2f, 8), 12); static void Deck(Transform root) => Zone(root.Find("HutTerrace"), "Deck", "HutTerrace_", new Vector3(-15.8f, 1.2f, 4.2f), 12); // whole out there, coarser for who looks out from the room
     static void Zone(Transform p, string zone, string start, Vector3 middle, float near) {
         var all = p.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.StartsWith(start)).ToArray(); var far = all.Where(r => r.name.EndsWith("_Far")).ToArray(); if (far.Length == 0) return;
         var g = Group(p, zone); foreach (var r in all) r.transform.SetParent(g, true); var full = all.Except(far).ToArray();

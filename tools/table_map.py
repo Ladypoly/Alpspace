@@ -1,7 +1,8 @@
 """The mountains on the hut's map table as one mesh that turns from one into another: every corner knows its height on all of them.
-python tools/table_map.py      writes output/hub/map/TableMap.bin (HutBuild.Table makes the mesh of it, and the picture of its heights), and in Assets/Alpspace/Hub/Textures
-TableMap.png (a square each, five in a row from the upper left, squeezed to 4096 x 2048: only powers of two are compressed; what glows, lava, water or windows, in alpha) and TableName.png (their names, one under the other)"""
-import json
+python tools/table_map.py [pictures' folder] [mesh's folder]      writes output/hub/map/TableMap.bin (HutBuild.Table makes the mesh of it, and the picture of its heights),
+and in Assets/Alpspace/Hub/Textures TableMap.png (a square each, five in a row from the upper left, squeezed to 4096 x 2048: only powers of two are compressed; what
+glows, lava, water or windows, in alpha) and TableName.png (their names, one under the other). Another folder for one or both: a trial.
+A mountain whose course has changed: bash tools/hub_run.sh table_scan.py <Name> first (that needs its Terrain, Solid and Mass models and course.json in Assets), then this."""
 import re
 import struct
 import sys
@@ -16,40 +17,33 @@ from scipy.spatial import Delaunay
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-import ember_table as ET  # noqa: E402
-import hub_tex as HT  # noqa: E402
 import run_table as RT  # noqa: E402
-from table_wind import Wind  # noqa: E402
+from ember_table import Ember  # noqa: E402
 import thaw_table as TT  # noqa: E402
 import village_course as VC  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Assets/Alpspace/Hub/Textures"
-WORK = ROOT / "output/hub/map"
+WORK = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "output/hub/map"
 WORK.mkdir(parents=True, exist_ok=True)
 MR, N, S = 1.10, 560, 1024
 NAMES = ["VILLAGE RUN", "EMBER BOWL", "FIRST THAW", "WHITEOUT CITY", "RUNAWAY EXPRESS", "FROZEN WAVE", "BLACK ABYSS", "MIDNIGHT FAIR", "DRAGON'S REST", "MOON DROP"]  # in the order of the page's mountains
-RUNS = [RT.Run(n) for n in ("City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon")]  # those after First Thaw
+MOUNT = {0: RT.Run("Village"), 1: Ember(), **{k: RT.Run(n) for k, n in enumerate(("City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon"), 3)}}  # all but First Thaw, which is open country and has no track
 MAPS, ROW = len(NAMES), 5
-assert MAPS == 3 + len(RUNS) and re.search(r"#define MAPS (\d+)", (ROOT / "Assets/Alpspace/Shaders/AlpTableMap.shader").read_text(encoding="utf-8"))[1] == str(MAPS)
+assert MAPS == 1 + len(MOUNT) and re.search(r"#define MAPS (\d+)", (ROOT / "Assets/Alpspace/Shaders/AlpTableMap.shader").read_text(encoding="utf-8"))[1] == str(MAPS)
 g = (np.arange(N) + .5) / N * 2 * MR - MR
 X, Y = np.meshgrid(g, g)  # x to the right, y towards the door
 RAD = np.hypot(X, Y)
 
-# heights, both level at the rim
-kept = {}
-HT.put = lambda name, c, a: kept.update({name: c})
-HT.R["mount"] = dict(HT.R["mount"], w=S, h=S)
-HT.mount()
-z = np.load(ROOT / "output/hub/corner/table_model.npz")
-village = ndi.gaussian_filter(z["h"], .7)
-ember = ET.height(X / MR * ET.R, Y / MR * ET.R) * MR / ET.R
-thaw = TT.height(X, Y)
-course = json.loads((ROOT / "Assets/Alpspace/Village/course.json").read_text(encoding="utf-8"))
-WIND = [Wind("Village", float(z["scale"]), float(z["top"]), (course["start"], course["finish"])), Wind("Ember", ET.SC, ET.TOP, (ET.COURSE["start"], ET.COURSE["finish"])), Wind("Thaw", 1, 0, (0, 1)),
-        *(Wind(m.name, m.sc, m.top, (m.course["start"], m.course["finish"])) for m in RUNS)]
+# heights, all level at the rim
 edge = np.clip((1.095 - RAD) / .05, 0, 1)
 edge = edge * edge * (3 - 2 * edge)
-H = [h * edge + .006 * (1 - edge) for h in (w.picture(np.float32(h)).astype(float) for w, h in zip(WIND, (village, ember, thaw, *(m.height(X, Y) for m in RUNS))))]
+H, close = [], []
+for k in range(MAPS):
+    h = np.asarray(TT.height(X, Y) if k == 2 else MOUNT[k].height(X, Y), float)
+    H.append(h * edge + .006 * (1 - edge))
+    close.append(1 + 1.6 * np.exp(-(np.zeros_like(X) + 9 if k == 2 else MOUNT[k].place(X, Y)[0]) ** 2 / .035 ** 2))  # where one looks closest: along the way
+    if k != 2:
+        MOUNT[k].known.clear()
 
 
 def at(h, x, y):
@@ -63,14 +57,15 @@ ring = np.linspace(0, 2 * np.pi, 72, endpoint=False)
 P = np.concatenate([np.stack([np.cos(ring), np.sin(ring)], 1) * MR, [[0, 0]], np.stack([np.cos(ring[::4] + .1), np.sin(ring[::4] + .1)], 1) * .6])
 inside = RAD < MR - .02
 Q = np.stack([X[inside], Y[inside]], 1)
-truth = [h[inside] for h in H]
+truth, care = [h[inside] for h in H], [c[inside] for c in close]
 for turn in range(60):
     tri = Delaunay(P)
     s = tri.find_simplex(Q)
     T = tri.transform[s]
     b = np.einsum("nij,nj->ni", T[:, :2], Q - T[:, 2])
     b = np.concatenate([b, 1 - b.sum(1, keepdims=True)], 1)
-    err = np.max([np.abs((at(h, *P.T)[tri.simplices[s]] * b).sum(1) - t) for h, t in zip(H, truth)], 0)
+    miss = [np.abs((at(h, *P.T)[tri.simplices[s]] * b).sum(1) - t) for h, t in zip(H, truth)]
+    err = np.max([m * c for m, c in zip(miss, care)], 0)
     e = np.zeros((N, N), np.float32)
     e[inside] = err
     peaks = (e == ndi.maximum_filter(e, 9)) & (e > 0)
@@ -79,13 +74,14 @@ for turn in range(60):
     if not len(o):
         break
     P = np.concatenate([P, np.stack([g[i[o]], g[j[o]]], 1)])
-tri = Delaunay(P).simplices
+mesh = Delaunay(P)
+tri = mesh.simplices.copy()
 a, b, c = P[tri[:, 0]], P[tri[:, 1]], P[tri[:, 2]]
 cross = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]
 tri = tri[np.abs(cross) > 1e-7]
 cross = cross[np.abs(cross) > 1e-7]
 tri[cross > 0] = tri[cross > 0][:, ::-1]  # seen from above, clockwise as Unity wants it
-print("corners", len(P), "triangles", len(tri), "worst miss mm", round(float(err.max()) * 1000, 1))
+print("corners", len(P), "triangles", len(tri), "worst miss mm", round(float(np.max(miss)) * 1000, 1), "mean miss mm", [round(float(m.mean()) * 1000, 1) for m in miss])
 
 
 def normals(h):
@@ -95,6 +91,15 @@ def normals(h):
 
 
 high, lean = [at(h, *P.T) for h in H], [normals(h) for h in H]
+
+
+def ground(k, x, y):
+    """How high the mesh itself stands there on mountain k."""
+    p = np.array([[x, y]])
+    s = int(mesh.find_simplex(p)[0])
+    t = mesh.transform[s]
+    b = t[:2] @ (p[0] - t[2])
+    return float(np.append(b, 1 - b.sum()) @ high[k][mesh.simplices[s]])
 
 
 def corner(p, n, uv, others):
@@ -121,39 +126,42 @@ def solid(corners, faces, colour, *low):
         F.extend([[k, k + m, k + m + 1] for m in range(1, len(q) - 1)])
 
 
+def under(k, c, top):
+    """A height for something's corners from which all of it lies under the ground of mountain k."""
+    return min(min(ground(k, q[0], q[2]) for q in c) - top - .004, -.01)
+
+
 def house(x, y, turn, s):
     r = np.radians(turn)
     spin = lambda p: (x + (p[0] * np.cos(r) + p[2] * np.sin(r)) * s, p[1] * s, y + (-p[0] * np.sin(r) + p[2] * np.cos(r)) * s)  # noqa: E731
-    low = [float(at(h, x, y)) - (0 if k == 0 else .06 if k == 1 else .30) for k, h in enumerate(H)]
     box = [spin((i * .5, h, k * .7)) for h in (-.3, .55) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    solid(box, [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], "wall", *low)
     top = [spin(p) for p in ((-.65, .45, -.85), (0, 1.05, -.85), (.65, .45, -.85), (-.65, .45, .85), (0, 1.05, .85), (.65, .45, .85))]
+    low = [ground(k, x, y) if k == 0 else under(k, box + top, 1.05 * s) for k in range(MAPS)]
+    solid(box, [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], "wall", *low)
     solid(top, [[0, 3, 4, 1], [1, 4, 5, 2], [0, 1, 2], [5, 4, 3]], "roof", *low)
 
 
 def flag(x, y, there):
-    low = [float(at(h, x, y)) - (0 if k == there else .07) for k, h in enumerate(H)]
     w = .0013
-    solid([(x - w, 0, y), (x - w, .042, y), (x + w, .042, y), (x + w, 0, y)], [[0, 1, 2, 3], [3, 2, 1, 0]], "pole", *low)
-    solid([(x, .026, y), (x, .042, y), (x + .022, .034, y)], [[0, 1, 2], [2, 1, 0]], "flag", *low)
+    low = [ground(k, x, y) if k == there else under(k, [(x, 0, y), (x + .019, 0, y)], .036) for k in range(MAPS)]
+    solid([(x - w, 0, y), (x - w, .036, y), (x + w, .036, y), (x + w, 0, y)], [[0, 1, 2, 3], [3, 2, 1, 0]], "pole", *low)
+    solid([(x, .022, y), (x, .036, y), (x + .019, .029, y)], [[0, 1, 2], [2, 1, 0]], "flag", *low)
 
 
 # the city's houses: a box with a white roof, its walls from four little pictures in the picture's lower right corner
 TILE = 72 / S
 
 
-def block(m, there, wx, wz, w, l, turn, tall, kind):
-    q = cv2.boxPoints(((wx, wz), (w, l), turn))
-    x, y = WIND[there].on(*m.spot(q[:, 0], q[:, 1]))
-    if np.hypot(x, y).max() > MR * .93:
+def block(there, px, py, w, l, turn, up, kind):
+    x, y = cv2.boxPoints(((px, py), (w, l), turn)).T.astype(float)
+    stands = [ground(there, *q) for q in zip(x, y)]
+    if np.hypot(x, y).max() > MR * .93 or max(stands) - min(stands) > .016:  # not over the rim, nor on a cliff
         return 0
-    foot = [float(at(h, x.mean(), y.mean())) for h in H]
-    low = [f if k == there else min(f - .16, -.01) for k, f in enumerate(foot)]
-    up = tall / m.sc * 1.25
     c = [(x[i], b, y[i]) for b in (-.02, up) for i in range(4)]
+    low = [ground(k, px, py) if k == there else under(k, c, up) for k in range(MAPS)]
     u0, v0 = 1 - TILE * (1 + kind % 2) + .003, TILE * (kind // 2) + .003
     t = TILE - .006
-    vs = min(1, tall / 60)
+    vs = min(1, up / .05)
     for i in range(4):
         j = (i + 1) % 4
         f = [i, j, j + 4, i + 4]
@@ -170,17 +178,43 @@ def block(m, there, wx, wz, w, l, turn, tall, kind):
     return 1
 
 
-def thing(m, there, wx, wz, yaw, corners, faces, colour, drop=.10):
-    """Something that lies on one mountain and sinks into the others: corners in metres, along its way (x), up and across, larger than life."""
-    sx, sy = (float(v) for v in m.spot(wx, wz))
-    a, k = np.radians(yaw), 1 / m.sc
-    way, off = np.array([np.cos(a), -np.sin(a)]), np.array([np.sin(a), np.cos(a)])
-    o = np.array([float(v) for v in m.spot(0, 0)])
-    turn = lambda p: np.array([float(v) for v in m.spot(*(way * p[0] + off * p[2]))]) - o  # noqa: E731
-    c = [(float(u[0]), p[1] * k, float(w[0])) for p in corners for u, w in [WIND[there].on(sx + turn(p)[0], sy + turn(p)[1])]]
-    x, y = (float(v[0]) for v in WIND[there].on(sx, sy))
-    foot = [float(at(h, x, y)) for h in H]
-    low = [f if q == there else min(f - drop, -.02) for q, f in enumerate(foot)]
+def below(there, m, px, py, w, l, turn, up):
+    """The house's height, cut so that who stands at the seats sees the red line over its roof; 0 where nothing worth a house is left."""
+    a = np.radians(turn)
+    frame = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+    here, half = ground(there, px, py), np.array([w, l]) / 2 + .001
+    for ex in (-.3, 0, .3):  # the head moves a little
+        eye = np.array([ex, .80, -1.45])
+        o, d = frame @ (eye[[0, 2]] - [px, py]), (m.shown[:, [0, 2]] - eye[[0, 2]]) @ frame.T
+        d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+        t = np.sort(np.stack([(-half - o) / d, (half - o) / d]), 0)
+        t0, t1 = t[0].max(1), t[1].min(1)
+        hit = (t0 < t1) & (t0 > 0) & (t0 < 1)
+        if hit.any():
+            up = min(up, float((eye[1] + (m.shown[hit, 1] - eye[1]) * np.minimum(t1[hit], 1)).min()) - here - .001)
+    return up if up > .007 else 0
+
+
+LIFE = 2750  # things are as big on the table as they would be at this scale, times how much they are to be larger than life; a shorter mountain does not get bigger ones
+
+
+def thing(m, there, wx, wz, yaw, corners, faces, colour, grow=1.5, lie=None):
+    """Something that lies on one mountain and sinks into the others: corners in metres, along its way (x), up and across, larger than life.
+    lie: from where to where along its way it rests on the ground and leans as that does."""
+    a, k = np.radians(yaw), grow / LIFE
+    ax, az = m.wind.turn(wx, wz)
+    way, off = np.cos(a) * ax - np.sin(a) * az, np.sin(a) * ax + np.cos(a) * az
+    x, y = (float(v[0]) for v in m.wind.on(wx, wz))
+    c = [(x + (way[0] * p[0] + off[0] * p[2]) * k, p[1] * k, y + (way[1] * p[0] + off[1] * p[2]) * k) for p in corners]
+    out = np.hypot([q[0] for q in c], [q[2] for q in c]).max()
+    assert out < MR, (m.name, "reaches over the rim", out)
+    foot = ground(there, x, y)
+    if lie:
+        g0, g1 = (ground(there, x + way[0] * s * k, y + way[1] * s * k) for s in lie)
+        tilt = (g1 - g0) / (lie[1] - lie[0])
+        c, foot = [(q[0], q[1] + tilt * p[0], q[2]) for q, p in zip(c, corners)], g0 - tilt * lie[0]
+    top = max(q[1] for q in c)
+    low = [foot if q == there else under(q, c, top) for q in range(MAPS)]
     mid = np.mean(c, 0)
     for f in faces:
         q = np.array([c[i] for i in f])
@@ -194,19 +228,28 @@ def crate(x0, x1, y0, y1, wide, tip=1.0):
     return [(x, y, z) for y in (y0, y1) for x, z in q], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]
 
 
-for there, m in enumerate(RUNS, 3):
-    for x, z0, a, long, fast, _ in ((*t[:3], t[3] * 1.4, *t[4:]) for t in m.trains()):  # the engine ahead, its wagons with snow on their roofs behind
-        yaw, n = np.degrees(a), 4
-        thing(m, there, x, z0, yaw, *crate(long * .3, long * .5, 1, 13, 6), "iron")
-        thing(m, there, x, z0, yaw, *crate(long * .43, long * .46, 13, 19, 2), "iron")
-        for k in range(n):
-            e = long * (.27 - .2 * k)
-            thing(m, there, x, z0, yaw, *crate(e - long * .18, e, 2, 11, 5.5), "red" if fast else "wall")
-            thing(m, there, x, z0, yaw, *crate(e - long * .18, e, 11, 13, 6), "roof")
-    if m.name == "Wave":  # the ship the race goes through, bow down the slope
-        x, _ = np.array(next(d for d in m.course["decks"] if d["id"] == "ship_deck")["points"])[:, [0, 2]].mean(0)
+for there, m in MOUNT.items():
+    for x, z0, yaw, long, fast in m.trains():  # the engine ahead, its wagons with snow on their roofs behind
+        long, a = long * 1.4, np.radians(yaw)
+
+        def car(e0, e1, *parts):
+            """One car of it, where the track lies under its middle."""
+            mid, half = (e0 + e1) / 2, (e1 - e0) / 2
+            for (s0, s1, y0, y1, wide), col in parts:
+                far = mid * 1.5 * m.sc / LIFE
+                thing(m, there, x + np.cos(a) * far, z0 - np.sin(a) * far, yaw, *crate(s0 - mid, s1 - mid, y0, y1, wide), col, lie=(-half, half))
+        car(long * .3, long * .5, ((long * .3, long * .5, 0, 13, 6), "iron"), ((long * .43, long * .46, 13, 19, 2), "iron"))
+        for k in range(3):
+            e = long * (.27 - .26 * k)
+            car(e - long * .24, e, ((e - long * .24, e, 0, 11, 5.5), "red" if fast else "wall"), ((e - long * .24, e, 11, 13, 6), "roof"))
+    ship = [np.array(q["points"]) for q in m.course.get("decks", []) if q["id"] == "ship_deck"]
+    if ship:  # the ship the race goes through, bow down the slope
+        x, _, z0 = (ship[0][0] + ship[0][-1]) / 2
+        yaw = -np.degrees(np.arctan2(ship[0][-1][2] - ship[0][0][2], ship[0][-1][0] - ship[0][0][0]))
         for box, col in ((crate(-70, 40, -8, 20, 17), "hull"), (crate(40, 78, -8, 22, 17, .12), "hull"), (crate(-70, -44, 20, 36, 16), "hull"), (crate(-71.5, -70, 22, 33, 12), "lit"), (crate(-68, -46, 36, 38, 16), "roof"), (crate(-42, 40, 20, 21.5, 14), "roof"), (crate(-20, -17, 20, 84, 1.8), "pole"), (crate(20, 23, 20, 76, 1.8), "pole"), (crate(-19.5, -17.5, 58, 61, 20), "pole"), (crate(20.5, 22.5, 52, 55, 18), "pole")):
-            thing(m, there, float(x), 826.0, -90, *box, col, drop=.16)
+            thing(m, there, float(x), float(z0), yaw, *box, col, grow=1.7, lie=(-60, 65))
+
+
 def cone(x, z0, y0, y1, r0, r1, n=8, squash=1.0):
     """A round thing on end, or a dome's belt: two rings of corners and a lid."""
     a = np.arange(n) / n * 2 * np.pi
@@ -214,57 +257,53 @@ def cone(x, z0, y0, y1, r0, r1, n=8, squash=1.0):
     return q, [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)] + [list(range(n, 2 * n))]
 
 
-for there, m in enumerate(RUNS, 3):
+for there, m in MOUNT.items():
+    x0, x1 = (float(m.line[k][0]) for k in (0, -1))
     if m.name == "Fair":  # the giant wheel, lit, and the big top at the end
-        w = json.loads((ROOT / "Assets/Alpspace/Fair/movers.json").read_text(encoding="utf-8"))["Wheel"]["at"]
+        w = RT.read("Fair", "movers.json", {})["Wheel"]["at"]
         n, r = 14, 52
         for i in range(n):
             a, b = (np.pi * 2 * (i + k) / n for k in (0, 1))
             q = [(np.cos(t) * s, 6 + r + np.sin(t) * s, side) for side in (-2.5, 2.5) for t, s in ((a, r - 5), (a, r), (b, r), (b, r - 5))]
-            thing(m, there, w[0], w[2], 0, q, [[0, 1, 2, 3], [4, 5, 6, 7], [1, 2, 6, 5], [0, 3, 7, 4]], "lit" if i % 2 else "red", drop=.2)
+            thing(m, there, w[0], w[2], 0, q, [[0, 1, 2, 3], [4, 5, 6, 7], [1, 2, 6, 5], [0, 3, 7, 4]], "lit" if i % 2 else "red", grow=2.2)
         for a in np.arange(4) * np.pi / 4:
             c, s = np.cos(a) * r, np.sin(a) * r
-            thing(m, there, w[0], w[2], 0, [(-c - s * .02, 6 + r - s + c * .02, 0), (c - s * .02, 6 + r + s + c * .02, 0), (c + s * .02, 6 + r + s - c * .02, 0), (-c + s * .02, 6 + r - s - c * .02, 0)], [[0, 1, 2, 3], [3, 2, 1, 0]], "pole", drop=.2)
-        x, z1 = (float(v) for v in m.line[-1][[0, 2]])
-        thing(m, there, x, z1 - 60, 0, *cone(0, 0, -4, 16, 44, 42, 10), "red", drop=.2)
-        thing(m, there, x, z1 - 60, 0, *cone(0, 0, 16, 46, 48, 5, 10), "roof", drop=.2)
-        thing(m, there, x, z1 - 60, 0, *cone(0, 0, 46, 60, 2, 1, 4), "lit", drop=.2)
+            thing(m, there, w[0], w[2], 0, [(-c - s * .02, 6 + r - s + c * .02, 0), (c - s * .02, 6 + r + s + c * .02, 0), (c + s * .02, 6 + r + s - c * .02, 0), (-c + s * .02, 6 + r - s - c * .02, 0)], [[0, 1, 2, 3], [3, 2, 1, 0]], "pole", grow=2.2)
+        for q, col in ((cone(0, 0, -4, 16, 44, 42, 10), "red"), (cone(0, 0, 16, 46, 48, 5, 10), "roof"), (cone(0, 0, 46, 60, 2, 1, 4), "lit")):
+            thing(m, there, x1, m.finish + 90 * m.sc / LIFE, 0, *q, col, grow=1.6)
     if m.name == "Moon":  # the glass hut at the start and the rocket at the end
-        x, z1 = (float(v) for v in m.line[0][[0, 2]])
         for y0, y1, r0, r1 in ((-4, 14, 34, 31), (14, 26, 31, 20), (26, 32, 20, 5)):
-            thing(m, there, x, z1 - 46, 0, *cone(0, 0, y0, y1, r0, r1, 10), "glass", drop=.2)
-        thing(m, there, 88, 1600, 0, *cone(0, 0, -2, 42, 8, 8), "roof", drop=.2)
-        thing(m, there, 88, 1600, 0, *cone(0, 0, 42, 60, 8, 1), "red", drop=.2)
-        for a in range(3):
-            thing(m, there, 88, 1600, a * 120, *crate(6, 17, -2, 14, 1.2, .5), "red", drop=.2)
-for there, m in enumerate(RUNS, 3):
-    print(m.name, "houses on the table", sum(block(m, there, *q, k % 4) for k, q in enumerate(m.houses)))
-sc, top = float(z["scale"]), float(z["top"])
-spot = lambda wx, wz: (-wx / sc, top - wz / sc)  # noqa: E731
-one = lambda k, p: tuple(float(v[0]) for v in WIND[k].on(*p))  # noqa: E731
-house(*one(0, spot(0, -38)), 0, .026)  # behind the start's yellow dot
-for q in course["houses"][:12]:
-    house(*one(0, spot(float(VC.centre(q[0])) + q[1], q[0])), q[2], .0125)  # beside the red line, as on the mountain
-for q in course["gates"][::2]:
-    flag(*one(0, spot(q["position"][0], q["position"][2])), 0)
-for q in ET.COURSE["gates"][::2]:
-    flag(*one(1, ET.SPOT(q["position"][0], q["position"][2])), 1)
-for there, m in enumerate(RUNS, 3):
-    for q in m.course["gates"]:
-        flag(*one(there, m.spot(q["position"][0], q["position"][2])), there)
+            thing(m, there, x0, m.start - 72 * m.sc / LIFE, 0, *cone(0, 0, y0, y1, r0, r1, 10), "glass", grow=1.6)
+        for q, yaw, col in ((cone(0, 0, -2, 42, 8, 8), 0, "roof"), (cone(0, 0, 42, 60, 8, 1), 0, "red"), *((crate(6, 17, -2, 14, 1.2, .5), a * 120, "red") for a in range(3))):
+            thing(m, there, x1 + 95 * m.sc / LIFE, m.finish - 185 * m.sc / LIFE, yaw, *q, col, grow=2.0)
+for there, m in MOUNT.items():
+    if m.houses:
+        z = np.arange(m.start, m.finish, 10.0)
+        x, y = m.wind.on(np.interp(z, m.line[:, 2], m.line[:, 0]) if np.ndim(m.line) == 2 else z, z)
+        m.shown = np.stack([x, [ground(there, *q) + .003 for q in zip(x, y)], y], 1)
+        m.houses = [(*q[:5], below(there, m, *q)) for q in m.houses]
+        m.houses = [q for k, q in enumerate(m.houses) if q[5] and block(there, *q, k % 4)]
+        print(m.name, "houses on the table", len(m.houses))
+m = MOUNT[0]
+one = lambda wx, wz: tuple(float(v[0]) for v in m.wind.on(wx, wz))  # noqa: E731
+house(*one(m.line[0][0], m.start - 55), 0, .022)  # behind the start's yellow dot
+homes = [(z0, u if abs(u) > 20 else (-1) ** k * 36, a) for k, (z0, u, a) in enumerate(m.course["houses"][:12])]  # beside the red line, those too that one rides over
+for name, *where in (("The Water Mill", (.5, 40)), ("The High Alm", (.3, 44), (.5, -46), (.7, 40)), ("Lantern Road", (.2, 40), (.5, -40), (.8, 42))):
+    q = m.part(name)
+    homes += [(q[0] + (q[1] - q[0]) * f, u, 9 * (-1) ** k) for k, (f, u) in enumerate(where)] if q else []
+homes += [(m.finish + a, u, 0) for a, u in ((-90, 46), (-50, -46), (-5, 48), (30, -40), (62, 14))]  # the village itself
+for z0, u, a in homes:
+    x0 = float(VC.centre(z0)) + u
+    across, _ = m.wind.turn(x0, z0)
+    house(*one(x0, z0), a + np.degrees(np.arctan2(-across[1], across[0])) + 180, .0095)
+for there, m in MOUNT.items():
+    for q in m.course["gates"][::2 if len(m.course["gates"]) > 22 else 1]:
+        flag(*(float(v[0]) for v in m.wind.on(q["position"][0], q["position"][2])), there)
 V, F = np.array(V, np.float32), np.array(F, np.int32)
 (WORK / "TableMap.bin").write_bytes(struct.pack("<3i", len(V), len(F), MAPS) + V.tobytes() + F.tobytes())
 print("whole mesh", V.shape, F.shape, "highest", [round(float(V[:, k].max()), 3) for k in [1] + [8 + 3 * q for q in range(MAPS - 1)]])
 
 # the picture: row 0 of an image is the top, which is the side towards the door
-light = lambda h: cv2.resize(np.clip(1 + sum(k * d for k, d in zip((-.25, .35), np.gradient(h, g[1] - g[0]))), .66, 1.16).astype(np.float32), (S, S), interpolation=cv2.INTER_CUBIC)  # noqa: E731
-left = WIND[0].picture(np.float32(np.clip(kept["mount"], 0, 1))[::-1].copy())[::-1]  # linear, already with its top row up
-left = (np.clip(HT.enc(np.clip(left * light(H[0])[::-1, :, None] ** 1.6, 0, 1)), 0, 1) * 255 + .5).astype(np.uint8)
-pic, lava = (WIND[1].picture(q) for q in ET.paint())
-right = cv2.resize(pic[::-1], (S, S), interpolation=cv2.INTER_AREA)
-glow = (cv2.resize(lava[::-1].astype(np.float32), (S, S), interpolation=cv2.INTER_AREA) * 255).astype(np.uint8)
-
-
 third, water = TT.paint(S)
 third = np.ascontiguousarray(third[::-1])
 water = (water[::-1] * 255).astype(np.uint8)
@@ -274,25 +313,24 @@ def draw_run(img, xs, ys, line=True):
     """The way down, straight from the course: a red line edged in white, a yellow start and a white finish. Without a track only the two ends."""
     big = cv2.resize(img, (S * 2, S * 2), interpolation=cv2.INTER_CUBIC)
     p = np.int32(np.round(np.stack([(xs + MR) / (2 * MR), (MR - ys) / (2 * MR)], 1) * S * 2 * 16))
-    for col, wide in (((255, 255, 255), 15), ((222, 24, 30), 9)) if line else ():
+    for col, wide in (((255, 255, 255), 11), ((222, 24, 30), 7)) if line else ():
         cv2.polylines(big, [p.reshape(-1, 1, 2)], False, col, wide, cv2.LINE_AA, 4)
     for q, col in ((p[0], (255, 200, 30)), (p[-1], (255, 255, 255))):
-        cv2.circle(big, tuple(int(v) for v in q), 15 * 16, (60, 14, 16), -1, cv2.LINE_AA, 4)
-        cv2.circle(big, tuple(int(v) for v in q), 11 * 16, col, -1, cv2.LINE_AA, 4)
+        cv2.circle(big, tuple(int(v) for v in q), 13 * 16, (60, 14, 16), -1, cv2.LINE_AA, 4)
+        cv2.circle(big, tuple(int(v) for v in q), 9 * 16, col, -1, cv2.LINE_AA, 4)
     return cv2.resize(big, (S, S), interpolation=cv2.INTER_AREA)
 
 
-run = np.array(course["line"])
-run = run[(run[:, 2] >= course["start"]) & (run[:, 2] <= course["finish"])]
-left = draw_run(np.ascontiguousarray(left), *WIND[0].on(*spot(run[:, 0], run[:, 2])))
-right = draw_run(np.ascontiguousarray(right), *WIND[1].on(*ET.SPOT(*ET.LINE.T)))
 ends = np.array(TT.COURSE["line"])[[1, -1]]
-third = draw_run(third, *TT.SPOT(ends[:, 0], ends[:, 2]), line=False)
-rest = []
-for w, m in zip(WIND[3:], RUNS):
-    img, lit = (w.picture(q) for q in m.paint(S))
-    rest.append([draw_run(np.ascontiguousarray(img[::-1]), *w.on(*m.spot(m.line[:, 0], m.line[:, 2]))), (lit[::-1] * 255).astype(np.uint8)])
-cells = [[left, np.zeros((S, S), np.uint8)], [right, glow], [third, water], *rest]
+cells = []
+for k in range(MAPS):
+    if k == 2:
+        cells.append([draw_run(third, *TT.SPOT(ends[:, 0], ends[:, 2]), line=False), water])
+        continue
+    m = MOUNT[k]
+    img, lit = m.paint(S)
+    m.known.clear()
+    cells.append([draw_run(np.ascontiguousarray(img[::-1]), *m.wind.on(m.line[:, 0], m.line[:, 2])), (lit[::-1] * 255).astype(np.uint8)])
 # four walls with their windows, some of them lit
 rng = np.random.default_rng(3)
 n = round(TILE * S)

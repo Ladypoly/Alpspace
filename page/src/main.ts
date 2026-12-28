@@ -1,8 +1,7 @@
 import { GROUND, readGround } from "./bare.ts";
-import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents } from "altspacevr-kit/features";
+import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents, type Mounts } from "altspacevr-kit/features";
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
-import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable } from "altspacevr-kit/sdk";
-import { radialMenu } from "altspacevr-kit/ui";
+import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable, watchLocalPresence } from "altspacevr-kit/sdk";
 import abyssCourse from "../../Assets/Alpspace/Abyss/course.json" with { type: "json" };
 import cityCourse from "../../Assets/Alpspace/City/course.json" with { type: "json" };
 import railsCourse from "../../Assets/Alpspace/Rails/course.json" with { type: "json" };
@@ -50,9 +49,11 @@ import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts"
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
 import { readBeacon } from "./heat.ts";
-import { readShove } from "./run.ts";
-import { SLEDS, TAG as SLEDGE } from "./sled.ts";
+import { readShove, SLOTS } from "./run.ts";
+import { makeBoards } from "./boards.ts";
+import { TAG as SLEDGE } from "./sled.ts";
 import { START, makeJukebox } from "./jukebox.ts";
+import { lesson, steering, view } from "./lesson.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS, urlOf } from "./songs.ts";
@@ -61,10 +62,10 @@ import { cabinAt, makeTravel } from "./travel.ts";
 import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, SLED, WAVE_MEDALS } from "./tricks.ts";
+import { wireTable } from "./table.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
-const SLOTS = 8;
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
 // one stick, any jump button: the right stick is added below, so either hand alone can ride
 const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ button: "PRIMARY" }] } });
@@ -108,6 +109,7 @@ async function boot() {
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
     const settings: Settings = { steady: false, body: 0, music: true, items: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = Number(settings.body) || 0; // it was a yes or no once
+    const keep = () => { storage.write("alpspace.settings.v3", settings); };
 
     if (store.shared) {
         const link = wireSnapshots(scene, room, { tag: "alp:room", read: () => null });
@@ -115,12 +117,15 @@ async function boot() {
         await wireRoom(scene, store, room, link, { hostPath: "alp.host", alivePath: "alp.alive", builds, resetGame: async () => {} });
         setInterval(() => { if (room.isHost()) link.beat({ id: "open", elapsedSeconds: 0 }); }, 2000);
     }
-    const mounts = await wireMounts(scene, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, bodies: GRAPHS.map(g => world.get(g)), scheme: SILENT, sendsPerSecond: 20 });
+    // The fifty boards share one graph for riding (boards.ts), and the mounts speak to it through this. A method of the scene has to be called on the scene itself
+    let rideOf: Mounts | null = null, slotOf = () => -1; const boardsOn = makeBoards({ tell: (m, v) => scene.SendToVisualScripting(m, v), now: Date.now, rider: i => rideOf?.view(i).rider ?? null, own: () => slotOf() });
+    const spoken = new Proxy(scene, { get(it, key) { if (key === "SendToVisualScripting") return async (m: string, v: number) => { await boardsOn.kit(m, v); }; const own = Reflect.get(it, key, it) as unknown; return typeof own === "function" ? (own as (...a: unknown[]) => unknown).bind(it) : own; } });
+    const mounts = rideOf = await wireMounts(spoken, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, scheme: SILENT, sendsPerSecond: 20 });
     const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
     const maps = makeMaps(), words = await scene.IsVR?.().catch(() => true) === false ? KEYS : CONTROLLER;
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
-    const tell = (message: string, value: number) => scene.SendToVisualScripting(message, value);
+    const tell = async (message: string, value: number) => { await boardsOn.tell(message, value); };
     // a mountain that is not here has none; one that has only just come shows all of itself
     const distant = async (on: boolean) => { if (maps.thaw.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
@@ -133,20 +138,25 @@ async function boot() {
     // a board is seen only under a rider: none lies about in front of the hut
     const gears: number[] = Array(SLOTS).fill(0), worn: number[] = Array(SLOTS).fill(-2);
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && Number.isInteger(g) && g >= 0 && g < GEARS + 1) gears[i] = g; };
-    const dress = () => { for (let i = 0; i < SLOTS; i++) { if (i === game.slot()) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
+    const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
+    // the table with the mountains shows one choice to everyone, and only who stands in front of it changes it: table.ts
+    const last = readProgress(storage.read("alpspace.progress.v1")).slope, table = await wireTable({ store, storage, courses: slopes, first: { mode: 0, course: slopes[last]?.free ? 0 : last, items: settings.items !== false }, isHost: room.isHost });
+    settings.items = table.now().items; let atTable = false; const spot = world.has("TableSpot") ? watchLocalPresence(world.get("TableSpot"), on => { atTable = on; }) : null;
     const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
     // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
     const game = makeGame({
-        world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
+        world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         words, flat: words === KEYS, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn, present: uid => room.room().has(uid), alone: () => room.room().size < 2,
         setGear: (i, g) => { gears[i] = g; void store.share(gearPath(i), g, "Boards"); },
         ranked: (kind, slope) => boards[slope]?.offer(kind),
         picked: slope => boards[slope]?.draw(),
+        first: table.now(), atTable: () => atTable || !spot, chosen: change => table.choose(change),
     });
-    for (let i = 0; i < SLOTS; i++) { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }
+    slotOf = () => game.slot();
+    await Promise.all(gears.map(async (_, i) => { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }));
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
     for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name, s.free));
@@ -160,7 +170,12 @@ async function boot() {
         if (!world.has(`Mode${m}`)) continue;
         world.get(`Mode${m}`).On("click", () => game.pickMode(m));
     }
-    SLEDS.forEach((_, k) => { if (world.has(`SledPad${k}`)) world.get(`SledPad${k}`).On("click", () => game.sledge(k)); });
+
+    // boards, skis and sleds taken in the hand and laid in the snow: lay.ts and tools/LayBuild.cs
+    if (world.has("Lay")) {
+        world.get("Lay").On("browser-message", e => game.laid(String(e.detail))); world.get("LayPad").On("click", game.mountUp); for (const n of ["LayPad", "LayText"]) world.show(n, false);
+        world.names(/^SledSpot\d+$/).forEach((n, i) => { world.show(n, false); world.get(n).On("click", () => game.behindFriend(i)); });
+    }
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
     if (world.has("DockIn")) {
         world.get("DockIn").On("trigger-enter", e => { if (isMe(e)) game.boarded(); }); world.get("DockIn").On("trigger-exit", e => { if (isMe(e)) game.steppedOut(); });
@@ -172,7 +187,7 @@ async function boot() {
     if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
         if (!isMe(e)) return; if (game.phase() === "guest" && !travel.busy()) { void game.left(); return; } setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(myTurn()); }, 900);
     });
-    GRAPHS.forEach((g, i) => world.get(g).On("browser-message", e => { if (i === game.slot()) game.hear(String(e.detail)); }));
+    world.get("Ride").On("browser-message", e => { if (game.slot() >= 0) game.hear(String(e.detail)); });
     mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });
 
     // --- controls: the kit's intents plus the other stick ---
@@ -186,7 +201,7 @@ async function boot() {
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
 
     // --- friends ---
-    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, cards: Awaited<ReturnType<typeof wireCards>> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
+    let switched = () => {}, toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, cards: Awaited<ReturnType<typeof wireCards>> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
@@ -207,12 +222,11 @@ async function boot() {
         const wiped = readTagged(detail.data, PANE); if (wiped) panes?.hear(wiped, from.uid);
     });
 
-    // --- comfort and sound, on the radial menu ---
-    const menu = radialMenu(Promise.resolve(true));
-    const choice = (label: string, key: "steady", then: () => void) => menu.add({ label, toggle: { on: settings[key] }, press(on) { settings[key] = on; storage.write("alpspace.settings.v3", settings); then(); } });
-    choice("Steady view", "steady", () => game.settings()); // the view stays upright through flips
-    const HOW = [["STICK", "The stick steers, the button jumps"], ["LEANING", "Lean to steer, crouch and spring up to jump"], ["YOUR ARMS", "Lower hand: that way. Throw both up: jump"]] as const;
-    menu.add({ label: "Stick, lean or arms", press() { settings.body = (settings.body + 1) % HOW.length; storage.write("alpspace.settings.v3", settings); game.settings(); game.note(`RIDE WITH ${HOW[settings.body][0]}`, HOW[settings.body][1]); } });
+    // --- the board TRICK SCHOOL: every trick, and this player's own way to steer, kept on their device (lesson.ts, tools/RideBuild.cs) ---
+    lesson(words).forEach((text, i) => world.say(`Lesson${i}`, text));
+    const ways = () => { world.say("LessonHow", steering(words, settings.body, words === KEYS)); world.say("LessonView", view(settings.steady)); for (const i of [0, 1, 2]) world.show(`BodyLit${i}`, settings.body === i); world.show("SteadyLit", settings.steady); }; ways();
+    const own = (name: string, change: () => void) => { if (world.has(name)) world.get(name).On("click", () => { change(); keep(); game.settings(); world.sound("click"); ways(); }); };
+    for (const i of [0, 1, 2]) own(`Body${i}`, () => { settings.body = i; }); own("Steady", () => { settings.steady = !settings.steady; }); // the view stays upright through flips
 
     // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
@@ -289,13 +303,16 @@ async function boot() {
         for (const i of [0, 1]) if (world.has(`ChalkTray${i}`)) world.get(`ChalkTray${i}`).On("click", () => f.drop());
         scene.On("key-press", e => { if (Number(e.detail.key) === MOUSE) f.click(); });
         setInterval(f.tick, 100);
-        // whoever wants none of it plays without: nothing to pick up, and nobody's snowball hits
-        const shown = () => world.say("ItemSwitchText", `POWER-UPS + SNOWBALLS\n<b><color=${settings.items === false ? "#FFFFFF88>OFF" : "#FFD640>ON"}</color></b>`); shown();
-        if (world.has("ItemSwitch")) world.get("ItemSwitch").On("click", () => { settings.items = settings.items === false; storage.write("alpspace.settings.v3", settings); world.sound("click"); shown(); });
+        // a room that wants none of it plays without: nothing to pick up, and nobody's snowball hits. The switch belongs to the table
+        const shown = switched = () => world.say("ItemSwitchText", `POWER-UPS + SNOWBALLS\n<b><color=${settings.items === false ? "#FFFFFF88>OFF" : "#FFD640>ON"}</color></b>`); shown();
+        if (world.has("ItemSwitch")) world.get("ItemSwitch").On("click", () => { if (!game.idle() || !game.touch()) return; settings.items = settings.items === false; keep(); table.choose({ items: settings.items }); world.sound("click"); shown(); });
     }
 
     void world.pinHands();
-    setInterval(() => { game.tick(); dress(); }, 100);
+    setInterval(() => {
+        game.tick(); dress(); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
+        const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }
+    }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);
 }
 void boot().catch(error => console.error("Alpspace could not start", error));

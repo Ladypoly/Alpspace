@@ -1,5 +1,5 @@
 using System.Linq; using UnityEngine;
-// What a headset would draw: renderers and triangles inside a Quest 2 sized view, along the run and round the hut. No occlusion counted, avatars not included.
+// What a headset would draw: renderers and triangles inside a Quest 2 sized view, along the run and round the hut. No occlusion counted, avatars not included. Good for the hut only: its run follows the course before the turns are bent in, so each bent mountain counts with its own Cost.
 public static class AlpCost {
     public static string Run(string slope) {
         var hub = new Vector3(slope == "Ember" ? 3000 : 0, 2560, -1250); var line = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText($"Assets/Alpspace/{slope}/course.json"))["line"].Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();

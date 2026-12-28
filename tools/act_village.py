@@ -1,9 +1,13 @@
 """Village. Late: blow the giant alphorn and the left wall of the landing comes down after you, piece by piece: a crack runs ahead, slabs slide, a wall of snow rolls over the left half of the run. Early: open the gate of the cheese rack and eight wheels of cheese bound down the run. blender -b --factory-startup --python tools/act_village.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import act_lib
+for q in sys.argv: # --root=<folder>: a mountain that is not in Assets yet
+    if q.startswith('--root='): act_lib.ROOT = os.path.abspath(q[7:]); act_lib.OUT = act_lib.ROOT + '/output/acts/'
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Village'; begin(); snow = Snow(NAME)
-O = np.array([-76., float(snow(-76., 2362.)), 2362.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
-TRIG = np.array([-9., 2076.]); STAND = np.array([-28., float(snow(-28., 2078)), 2078]); YAW = -28.
+MORE = 2400 # the last wall and its landing lie so much further down since the run became longer
+O = np.array([-76., float(snow(-76., 2362. + MORE)), 2362. + MORE]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
+TRIG = np.array([-9., 2076. + MORE]); STAND = np.array([-28., float(snow(-28., 2078 + MORE)), 2078 + MORE]); YAW = -28.
 Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
 
 def timber(a, b, c, long_=(1., 1., .10), white=.60): return lambda n: snowy(n, n.mix(n.ramp(n.noise(3.2, 8., .65, n.at(long_), .7), (.25, a), (.52, b), (.75, c)), (.80, .52, .26), n.math('MULTIPLY', n.edge(.05), .7)), white)
@@ -74,8 +78,43 @@ def rack():
 def gate(): # turns round its hinge: x along the bar
     parts = [obj('bar', tube([(-.5, 0, 0), (4.7, 0, 0)], .17, 8), PETAL)] + [obj('s', tube([(x, 0, 0), (x + .5, 0, 0)], .185, 8), RED) for x in (.1, 1.1, 2.1, 3.1, 4.1)]; parts.append(shift(obj('w', lathe([(0, -.36), (.36, -.30), (.42, 0), (.36, .30), (0, .36)], 10, False), GOLD), (-.6, 0, 0), Ry(90))); return join('gate', parts)
 def cow(): return join('cow', [obj('bell', lathe([(0, 0), (.30, -.06), (.44, -.35), (.60, -1.15), (.68, -1.25), (.56, -1.22), (.30, -.3)], 12, False), GOLD), obj('strap', tube([(0, 0, -.05), (0, 0, .55)], .10, 6), RED), obj('cl', lathe([(0, -1.42), (.15, -1.32), (.05, -.9), (0, -.4)], 7, False), DARK)])
-P = dict(horn=horn(), cradle=cradle(), ring=ring_(), crack=crack(), fir=fir(), **{f'billow{k}': billow(k) for k in range(3)}, **{f'slab{k}': slab(k) for k in range(3)}, wheel=wheel(), wedge=wedge(), rack=rack(), gate=gate(), cow=cow()); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(horn=.62, cradle=.55, ring=.5, crack=2.2, fir=.35, billow0=1.3, billow1=1.3, billow2=1.3, slab0=2.6, slab1=2.6, slab2=2.6, wheel=1.1, wedge=1.0, rack=.5, gate=.5, cow=.6), ao=.6, reach=.9)
+# --- the mill: a sack hoist with a lever. the alm: a ringer's post. the quarry: a plunger box; and what they send down the run ---
+CLOTH = paint('cloth', lambda n: n.mix(n.ramp(n.noise(5., 6.), (.3, (.62, .52, .36)), (.7, (.86, .77, .60))), (.98, .96, .90), n.math('MULTIPLY', n.edge(.12), .8)))
+STONE = paint('stone', lambda n: n.mix(n.ramp(n.noise(1.1, 9., .7, None, .8), (.3, (.56, .54, .52)), (.5, (.80, .78, .74)), (.7, (.93, .91, .87))), (.99, .98, .95), n.math('MULTIPLY', n.edge(.10), .8)))
+def sack(): # stands on its bottom, tied with a red cord
+    a = obj('b', lathe([(0, -1.5), (.78, -1.48), (1.08, -1.15), (1.16, -.4), (1.10, .4), (.84, 1.02), (.34, 1.34), (.26, 1.46), (.42, 1.74), (.50, 1.98), (.30, 1.90), (0, 1.80)], 18, False), CLOTH); bm = bmesh.new(); bm.from_mesh(a.data)
+    for v in bm.verts: q = math.atan2(v.co.y, v.co.x); k = 1 + .07 * math.cos(4 * q) + .05 * math.sin(3 * q + v.co.z * 2); v.co.x *= k; v.co.y *= k * .86
+    bm.to_mesh(a.data); bm.free(); return join('sack', [a, obj('c', tube([(.29 * math.cos(q), .26 * math.sin(q), 1.44) for q in np.linspace(0, 2 * math.pi, 15)], .075, 6, False), RED), shift(edelweiss((0, 0, 0), (0, -1, 0), .55), (0, -.98, -.25))])
+def ball(): # a snowball that has rolled down half a mountain: lumps in its skin, larch twigs and a torn red ribbon rolled in
+    from mathutils import noise; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.9)
+    for v in bm.verts: n = v.co.normalized(); v.co *= 1 + .10 * noise.fractal(n * 2.1 + Vector((3, 1, 7)), .9, 2., 4) + .05 * abs(noise.noise(n * 5.))
+    parts = [modify(obj('b', bm, WHITE), 'DECIMATE', ratio=.30)]; r = np.random.default_rng(8)
+    for k in range(9): d = Vector(r.normal(size=3)).normalized(); e = d.cross(Vector((.3, .5, .8))).normalized(); parts.append(obj('t', tube([d * 1.80 - e * .55, d * 2.02, d * 1.98 + e * .60], [.085, .06, .03], 5, False), DARK if k % 3 else HONEY))
+    a = np.linspace(.2, 2.5, 9); parts.append(obj('r', tube([(1.99 * math.cos(q), .35 * math.sin(q * 3), 1.99 * math.sin(q)) for q in a], [.05, .13, .13, .13, .13, .13, .13, .13, .04], 5, False), RED)); return join('ball', parts)
+def lump(): return obj('lump', chunk((1.6, 1.4, 1.1), 5, .34, 16), WHITE)
+def block(seed): # as the wedges left it: sawn sides, broken corners, a row of half drill holes
+    r = np.random.default_rng(seed); o = obj(f'block{seed}', box((2.7, 1.9, 1.8), (0, 0, 0), .16, 1), STONE); [setattr(v, 'co', Vector((v.co.x + r.uniform(-.13, .13), v.co.y + r.uniform(-.13, .13), v.co.z + r.uniform(-.13, .13)))) for v in o.data.vertices]; q = [o]
+    for x in np.linspace(-1.05, 1.05, 6): q.append(obj('h', tube([(x, -.985, -.05), (x, -.985, .80)], .07, 6), DARK))
+    return flat(join(f'block{seed}', q), 30)
+def hoist(): # a post with an arm, a wheel for the rope, a drift at its foot
+    parts = [flat(obj('post', tube([(0, 0, -1.4), (.05, 0, 3), (.10, 0, 7.2)], [.42, .34, .32], 7, True, 1., (0, 1, 0)), DARK), 30), flat(obj('arm', tube([(-1.2, 0, 6.6), (3.6, 0, 6.9)], [.26, .22], 7), DARK), 30), flat(obj('brace', tube([(.1, 0, 4.4), (2.3, 0, 6.7)], .17, 6), HONEY), 30), shift(obj('ball', lathe([(0, -.05), (.36, .02), (.44, .3), (.30, .6), (0, .72)], 12, False), GOLD), (0, 0, 7.2))]
+    for h in (1.7, 5.6): parts.append(shift(obj('b', lathe([(.34, -.17), (.44, -.12), (.44, .12), (.34, .17)], 9, False), GOLD), (.03, 0, h)))
+    parts.append(shift(obj('w', lathe([(0, -.16), (.62, -.16), (.50, 0), (.62, .16), (0, .16)], 16, False), RED), (3.2, 0, 6.35), Rx(90))); parts.append(flat(obj('box', box((1.0, .9, 1.5), (0, -.1, 1.1), .07, 1), HONEY), 30))
+    m = obj('drift', lathe([(4.0, -.7), (3.1, -.02), (2., .26), (.9, .42), (0, .5)], 18), WHITE); [setattr(v, 'co', Vector((v.co.x, v.co.y, v.co.z * (1 + .4 * math.sin(v.co.x * 1.3))))) for v in m.data.vertices]; parts.append(m); return join('hoist', parts)
+def lever(): return join('lever', [flat(obj('a', tube([(0, 0, 0), (0, 0, 2.5)], [.13, .10], 7), DARK), 30), shift(obj('k', lathe([(0, -.36), (.30, -.24), (.38, 0), (.30, .24), (0, .36)], 12, False), RED), (0, 0, 2.6))])
+def rope(): return obj('rope', tube([(0, 0, 0), (0, 0, 1)], .07, 5), CANE)
+def ringer(): # two carved posts with a little roof: a brass bell hangs between them
+    parts = []
+    for s_ in (1, -1): parts.append(flat(obj('p', tube([(s_ * 2.1, 0, -1.4), (s_ * 1.95, 0, 3), (s_ * 1.8, 0, 7.3)], [.36, .30, .30], 7), DARK), 30)); parts.append(flat(obj('r', plate([(-.1, -.12), (3.1, -1.75), (3.1, -1.45), (-.1, .18)], 2.6, .04), HONEY), 30)); (s_ < 0) and shift(parts[-1], (0, 0, 0), Rz(180)); shift(parts[-1], (0, 0, 9.2)); [parts.append(shift(obj('b', lathe([(.29, -.17), (.39, -.12), (.39, .12), (.29, .17)], 9, False), GOLD), (s_ * 1.95, 0, h))) for h in (1.8, 6.2)]
+    parts.append(flat(obj('beam', tube([(-2.4, 0, 7.1), (0, 0, 7.4), (2.4, 0, 7.1)], .27, 7), DARK), 30)); parts.append(shift(edelweiss((0, 0, 0), (0, -1, 0), .75), (0, -.30, 7.45)))
+    m = obj('drift', lathe([(4.6, -.8), (3.6, -.02), (2.3, .26), (1., .42), (0, .5)], 18), WHITE); parts.append(m); return join('ringer', parts)
+def charge(): # the box the quarrymen press: as tall as a rider, brass at its corners, a drum of cable beside it
+    parts = [flat(obj('b', box((2.6, 2.0, 2.3), (0, 0, 1.2), .10, 2), RED), 30)] + [obj('c', box((.34, .34, 2.4), (x, y, 1.2), .05, 1), GOLD) for x in (-1.25, 1.25) for y in (-.95, .95)]; parts.append(shift(obj('col', lathe([(.46, 0), (.40, .30), (.26, .36), (0, .36)], 12, False), GOLD), (0, 0, 2.35)))
+    for h in (-.75, .75): parts.append(shift(obj('rim', lathe([(0, -.08), (1.15, -.08), (1.15, .08), (0, .08)], 16, False), HONEY), (3.1, h, 1.0), Rx(90)))
+    parts.append(shift(obj('wire', lathe([(.80, -.68), (.84, 0), (.80, .68)], 14, False), CANE), (3.1, 0, 1.0), Rx(90))); parts.append(shift(edelweiss((0, 0, 0), (0, -1, 0), .8), (0, -1.04, 1.25))); m = obj('drift', lathe([(5.0, -.8), (3.9, -.04), (2.6, .22), (1.1, .34), (0, .4)], 18), WHITE); parts.append(m); return join('charge', parts)
+def handle(): return join('handle', [obj('s', tube([(0, 0, -1.8), (0, 0, 1.5)], .12, 8), GOLD), flat(obj('t', tube([(-1.15, 0, 1.5), (0, 0, 1.58), (1.15, 0, 1.5)], [.20, .17, .20], 8), DARK), 30)])
+P = dict(sack=sack(), ball=ball(), lump=lump(), **{f'block{k}': block(k) for k in range(3)}, hoist=hoist(), lever=lever(), rope=rope(), ringer=ringer(), charge=charge(), handle=handle(), horn=horn(), cradle=cradle(), ring=ring_(), crack=crack(), fir=fir(), **{f'billow{k}': billow(k) for k in range(3)}, **{f'slab{k}': slab(k) for k in range(3)}, wheel=wheel(), wedge=wedge(), rack=rack(), gate=gate(), cow=cow()); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(horn=.62, cradle=.55, ring=.5, crack=2.2, fir=.35, billow0=1.3, billow1=1.3, billow2=1.3, slab0=2.6, slab1=2.6, slab2=2.6, wheel=1.1, wedge=1.0, rack=.5, gate=.5, cow=.6, sack=1.2, ball=1.1, lump=1., block0=1., block1=1., block2=1., hoist=.5, lever=.6, rope=.4, ringer=.5, charge=.8, handle=.6), ao=.6, reach=.9)
 
 # --- the horn: rears up as somebody blows it, trembles, settles ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['cradle'], T.bones(one((0, 0, 0)))); up = smooth(0, .25, t) * (1 - smooth(1.7, 3.4, t)); T.put(P['horn'], T.bones(one((0, 3.55, 0)), 1 + .05 * up * np.sin(t * 11), quat((1, 0, 0), 17 * up + 2.2 * np.sin(t * 5) * np.exp(-t * .5)))); trigger = T
@@ -130,6 +169,28 @@ B2 = Stage(NAME, O2, TRIG2, snow, 11.5, lit=(1., .36, .0)); C, soft2, danger2 = 
 for k, (lane, t0, pace) in enumerate(zip((-17, 15, -9, 6, 0, -12, 9, -3), (.08, .30, .52, 1.05, 1.7, 2.4, 3.1, 3.9), (27, 26, 24.5, 20, 19, 18.5, 18, 18.5))): B2.roller(P['wheel'], CR, lane, t0, out, 657 + 3 * (k % 3), pace, 842 - 5 * (k % 4), 9.6 + .12 * k, 'CHEESED!', puffs_=k % 2 == 0, shatter=[P['wedge']])
 flash(soft2, out, .05, 22, (1., .75, .3), .5); burst(soft2, out - np.array([0, 3, 0]), .05, 5, 4, 13, 8, 8, 1.6); B2.struck(); danger2.report()
 soft.keep = lambda p: 1.2 * float(np.clip((p[0] + 25) / 60, 0, 1)) # the powder at the avalanche's front edge stays, behind it one cloud does for two
+
+# --- after the gorge: the mill runs wild and throws its flour down the valley ---
+mid = lambda z: float(snow.mid(z)); spot = lambda x, z: np.array([x, float(snow(x, z)), z]); bump = lambda tt, a, b: smooth(a, a + .22, tt) * (1 - smooth(b, b + 1.2, tt)); still = lambda T_: (lambda p: np.tile(np.array(p, float), (T_.n, 1)))
+MARK = json.load(open(f'{act_lib.ROOT}/Assets/Alpspace/{NAME}/course.json')); cx = lambda z: float(np.interp(z, [p[2] for p in MARK['line']], [p[0] for p in MARK['line']]))
+TRIG3 = np.array([mid(2614.), 2614.]); STAND3 = spot(TRIG3[0] - 12.5, 2616.); YAW3 = -14.; O3 = spot(mid(2800.), 2800.); T3 = Show(25, 10); tt = T3.t; one = still(T3); T3.put(P['hoist'], T3.bones(one((0, 0, 0)))); T3.put(P['lever'], T3.bones(one((-.75, 1.5, -.1)), 1., quat((0, 0, 1), 38 - 82 * bump(tt, 0, 22)))); drop = bump(tt, .05, 21.5); T3.put(P['rope'], T3.bones(np.stack([3.2 + 0 * tt, 6.3 - 2.0 + 1.3 * drop, 0 * tt], -1), 2.0 - 1.3 * drop)); T3.put(P['sack'], T3.bones(np.stack([3.2 + .15 * np.sin(tt * 1.7), 2.5 + 1.3 * drop, 0 * tt], -1), .85, quat((0, 1, 0), 25 * np.sin(tt * .9))))
+B3 = Stage(NAME, O3, TRIG3, snow, 11.5, seed=31, lit=(1., .36, .0)); C3, soft3, danger3 = B3.S, B3.soft, B3.danger; mill = spot(cx(2652.) - 43., 2652.) + [0, 13., 0] - O3; FLOUR = (1., .98, .93)
+for k, ((z_, hit), aside) in enumerate(zip(FRONT(B3.follow(9, 158, 290, 32., .4), TRIG3[1], {0: (150, 4.6), 1: (184, 5.6)}), (-7, 7, 0, -10, 10, -3, 6, -8, 3))): B3.lob(P['sack'], mill + [2. * (k % 3), 0, 3], B3.line(z_, aside), z_, hit, 1.55 + .12 * (k % 4), 3.9, 1.25, 12., 'FLOURED!', 1.5, snow_=FLOUR, fire=(1., .86, .55), smoke=FLOUR, deep=.4, light=1.2)
+for k in range(4): soft3.add(mill + [0, 2, 0], (2 - k, 5 + k, 4 + 2 * k), .1 + .9 * k, 2.2, 3, 9, .9, -.3, 0, 0, FLOUR, .8)
+B3.struck(); danger3.report()
+
+# --- the high alm: whoever rides under the great bell rings it, and at every toll the slopes let go of a snowball ---
+TRIG4 = np.array([mid(2868.), 2868.]); STAND4 = spot(TRIG4[0] + 14.5, 2871.); YAW4 = 12.; O4 = spot(mid(3000.), 3000.); T4 = Show(25, 10); tt = T4.t; one = still(T4); T4.put(P['ringer'], T4.bones(one((0, 0, 0)))); T4.put(P['cow'], T4.bones(one((0, 7.0, 0)), 2.1, quat((1, 0, 0), 46 * np.sin(tt * 5.2) * np.exp(-tt * .33) * smooth(0, .12, tt))))
+B4 = Stage(NAME, O4, TRIG4, snow, 11.5, seed=37, lit=(1., .36, .0)); C4, soft4, danger4 = B4.S, B4.soft, B4.danger; barns = [spot(cx(2890.) + u_, 2890.) + [0, 6., 0] - O4 for u_ in (-46., 46.)]
+for k, (lane, t0, pace) in enumerate(zip((-13, 12, -5, 7, -10, 2, 13), (.15, .75, 1.35, 1.95, 2.55, 3.3, 4.05), (26, 25, 22, 20, 19, 18.5, 18.5))): B4.roller(P['ball'], 1.95, lane, t0, barns[k % 2], 2920 + 4 * (k % 3), pace, 3100 - 6 * (k % 4), 9.6 + .12 * k, 'SNOWBALLED!', puffs_=k % 2 == 0, shatter=[P['lump']], fly=1.0)
+soft4.lay('shock', (TRIG4[0] - O4[0], TRIG4[1] - O4[2] + 6), 19, 0., .9, B4.ground, tint=(1., .72, .28)); danger4.report()
+
+# --- the quarry: the plunger goes down, and the wall comes across ---
+TRIG5 = np.array([mid(3588.), 3588.]); STAND5 = spot(TRIG5[0] - 15.5, 3590.); YAW5 = -10.; O5 = spot(mid(3730.), 3730.); T5 = Show(25, 10); tt = T5.t; one = still(T5); T5.put(P['charge'], T5.bones(one((0, 0, 0)))); T5.put(P['handle'], T5.bones(np.stack([0 * tt, 3.9 - 1.25 * bump(tt, 0, 22), 0 * tt], -1)))
+B5 = Stage(NAME, O5, TRIG5, snow, 11.5, seed=41, lit=(1., .36, .0)); C5, soft5, danger5 = B5.S, B5.soft, B5.danger; DUST = (.96, .92, .85)
+for k, ((z_, hit), aside) in enumerate(zip(FRONT(B5.follow(10, 60, 235, 28., .9), TRIG5[1], {0: (58, 1.9), 1: (92, 2.8)}), (5, -6, 9, -2, -10, 6, 0, 11, -8, 3))):
+    s_ = 1 if k % 2 else -1; w_ = spot(cx(z_ - 6) + s_ * 47., z_ - 6) + [0, 9., 0] - O5; B5.lob(P[f'block{k % 3}'], w_, B5.line(z_, aside), z_, hit, 1.25 + .1 * (k % 3), 4.2, 1.15, 14., 'FLATTENED!', 1.6, snow_=DUST, fire=(1., .80, .50), smoke=DUST if k % 3 == 0 else None); burst(soft5, w_, hit - 1.3, 3, 3.5, 10, 6, 7, 1.7, DUST)
+B5.struck(); danger5.report()
 if 'near' in ARG:
     light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME, trigger, S, soft, IM, [('t', (4.5, 3.6, -13), (0, 3.6, 0), 0, 50), ('t', (-9, 3.5, -7), (0, 3.6, 0), .5, 50), ('t', (1.5, 3., -7.5), (0, 2.7, -2), 0, 45), ('sc', (75, 14, -50), (0, 8, 0), 2.6, 75), ('sc', (75, 14, -50), (0, 8, 0), 3.8, 75), ('sc', (75, 14, -50), (0, 8, 0), 5.2, 75)])
 if 'look' in ARG:
@@ -138,3 +199,6 @@ if 'cheese' in ARG:
     light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME + 'B', trigger2, C, soft2, IM, [('t', (9, 7, 17), (0, 4, 0), 0, 50), ('t', (-13, 5, 9), (0, 4, 0), 0, 50)]); R = Ride(NAME, O2, trigger2, STAND2, YAW2, C, soft2, IM, snow.mid, z0=TRIG2[1]); R.pics((-1.6, -.5, .5, 1.2, 2.2, 3.4, 4.6, 6., 7.6), 'cheese_ride.jpg')
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='AVALANCHE!', sub='You blew the giant horn', radius=11)
 save(NAME, O2, trigger2, C, soft2, danger2, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='CHEESE ROLL!', sub='You opened the gate of the cheese rack', radius=11)
+for b_, o_, T_, S_, F_, D_, R_, A_, Y_, W_, U_ in (('C', O3, T3, C3, soft3, danger3, TRIG3, STAND3, YAW3, 'FLOUR POWER!', 'You let the old mill run wild'), ('D', O4, T4, C4, soft4, danger4, TRIG4, STAND4, YAW4, 'DING DONG!', 'You rang the bell and woke the snow'), ('E', O5, T5, C5, soft5, danger5, TRIG5, STAND5, YAW5, 'FIRE IN THE HOLE!', 'You pressed the plunger')):
+    if 'new' in ARG: light((1., .80, .52), (.45, .53, .80), 3.0, strength=.7); studio(NAME + b_, T_, S_, F_, IM, [('t', (6, 6, -14), (0, 3.5, 0), 0, 50), ('t', (-9, 4, -10), (0, 3.5, 0), 1., 50)]); q_ = Ride(NAME, o_, T_, A_, Y_, S_, F_, IM, snow.mid, z0=R_[1]); q_.pics((-1.6, -.5, .6, 1.6, 2.6, 3.8, 5., 6.4, 8.), 'new' + b_ + '.jpg'); [bpy.data.objects.remove(z) for z in list(bpy.data.objects) if z.type in ('LIGHT', 'MESH') and z.name not in P]
+    save(NAME, o_, T_, S_, F_, D_, b_, ring=[R_[0], float(snow(*R_)), R_[1]], at=list(A_), yaw=Y_, word=W_, sub=U_, radius=11)

@@ -7,9 +7,12 @@ import type { P } from "./run.ts";
 export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
 // on the platform in front of the gondola, looking at the hut: for whoever finds it full. Friends stand side by side
 export const OFF_YAW = -138; const DOCK = layout.cableCar;
-export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * .7, y: DOCK.position[1] + .05, z: DOCK.position[2] + (i % 2 ? .45 : -.45) });
-// six places in a cabin: the hut's (it looks along +x) and the travelling one, of which every group has its own
-const APART_BY = 200, CARS = 30, inside_ = (i: number) => ({ side: i % 2 ? .5 : -.5, along: 1.1 - Math.floor((i % 6) / 2) });
+export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * .7, y: DOCK.position[1] + .05, z: DOCK.position[2] + (Math.floor(i / 3) % 3 - 1) * .7 });
+// Places in a cabin. The first twelve stand in four rows of three, the middle one a step further back, so that nobody is closer than three quarters of a metre;
+// whoever comes after that squeezes in between: the hut's
+// (it looks along +x) and the travelling one, of which every group has its own
+const GAPS = [...[.7, -.1, -.9, -1.7, 1.5].flatMap(along => [{ side: -.65, along }, { side: .65, along }]), ...[1.1, .3, -.5, -1.3, 1.5].map(along => ({ side: 0, along })), ...Array.from({ length: 24 }, (_, k) => ({ side: k % 2 ? .325 : -.325, along: 1.55 - .29 * (k >> 1) }))];
+const APART_BY = 200, CARS = 30, inside_ = (i: number) => (i < 12 ? { side: [-.65, .65, 0][i % 3], along: 1.1 - .8 * Math.floor(i / 3) - (i % 3 === 2 ? .4 : 0) } : GAPS[(i - 12) % GAPS.length]);
 export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOCK.gondola[0] + s.along, y: DOCK.gondola[1] + .05, z: DOCK.gondola[2] - s.side }; }, BOARD_YAW = 90;
 // A gondola standing in a station. Every ride ends in one: the fog outside goes white, the cabin brakes, and behind the same white the same cabin
 // hangs in its station; the fog thins out and the doors open. The hut has its own (Dock), the other (Station) stands at the start of the chosen mountain

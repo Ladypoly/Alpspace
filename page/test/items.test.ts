@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BACK, COUNT, HAND, JUMPED, kindAt, makeItems, MEN, NAMES, type Plan, readBall, ROWS, SAFE } from "../src/items.ts";
+import { SLOTS } from "../src/run.ts";
 
 const plan: Plan = { rows: Array.from({ length: ROWS }, (_, r) => [-5, 0, 5].map(x => [x, 0, 100 + r * 100])), men: Array.from({ length: MEN }, (_, i) => [10, 0, 150 + i * 80]) };
 // one mountain, everybody's page on it; graphs answer as told
@@ -44,13 +45,13 @@ test("whoever jumps is missed and paid; a shield takes one hit and is gone", () 
     hit(0, 1); assert.equal(b.p.slowed, 0); assert.ok(!b.items.shielded()); assert.ok(a.p.told.includes("Snow:shield=10")); assert.equal(b.items.block(), false);
 });
 test("alone on the mountain there are snowmen: hit once each, paid, and back in a while", () => {
-    const { all: [a], ride, hit, time } = make(1); ride(0, -5, 100); hit(0, 8); assert.equal(a.p.paid, 300); assert.ok(!a.p.shown.has("Man0")); hit(0, 8); assert.equal(a.p.paid, 300);
-    a.items.throw(); assert.equal(Number(a.p.told.filter(t => t.startsWith("Snow:mask=")).at(-1)!.split("=")[1]), 0b1111_1110 << 8); time.now += 20; a.items.tick(); assert.ok(a.p.shown.has("Man0"));
+    const { all: [a], ride, hit, time } = make(1); ride(0, -5, 100); hit(0, SLOTS); assert.equal(a.p.paid, 300); assert.ok(!a.p.shown.has("Man0")); hit(0, SLOTS); assert.equal(a.p.paid, 300);
+    a.items.throw(); assert.equal(Number(a.p.told.filter(t => t.startsWith("Snow:mask=")).at(-1)!.split("=")[1]), 0b1111_1110); time.now += 20; a.items.tick(); assert.ok(a.p.shown.has("Man0"));
 });
 test("nobody in reach costs nothing", () => { const { all: [a], ride } = make(1); ride(0, -5, 100); a.items.throw(); a.items.hear("aim:-1"); assert.equal(a.items.balls(), HAND); assert.ok(a.p.said.includes("NOBODY IN REACH")); });
 test("a page only believes the rider of the board, on its own mountain", () => {
     const { all: [a] } = make(3), m = { by: 1, to: 0, course: 3 }; a.items.ball("u2", m); a.items.ball("u1", { ...m, course: 4 }); assert.equal(a.p.told.length, 0); a.items.ball("u1", m); a.items.ball("u1", m); assert.deepEqual(a.p.told, ["Snow:fly=100"]);
-    for (const bad of [{ by: 1, to: 1, course: 3 }, { by: -1, to: 0, course: 3 }, { by: 1, to: 16, course: 3 }, { by: "1", to: 0, course: 3 }, {}]) assert.equal(readBall(bad), null);
+    for (const bad of [{ by: 1, to: 1, course: 3 }, { by: -1, to: 0, course: 3 }, { by: 1, to: SLOTS + MEN, course: 3 }, { by: SLOTS, to: 0, course: 3 }, { by: "1", to: 0, course: 3 }, {}]) assert.equal(readBall(bad), null);
     a.items.struck("u1", { by: 0, how: 0 }); assert.equal(a.p.paid, 0, "no throw, no pay");
 });
 test("switched off nothing hangs there and no ball hits", () => {

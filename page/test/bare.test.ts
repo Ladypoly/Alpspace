@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { SLOTS } from "../src/run.ts";
 import { ahead, GRASS, makeBare, PLANKS, readGround, SNOW, STONE, type BareFile } from "../src/bare.ts";
 
 const file = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/bare.json", import.meta.url), "utf8")) as Record<string, BareFile>;
@@ -21,5 +22,5 @@ test("the mountains stay mountains of snow: every way is nearly all white, the s
     const thaw = all("Thaw", "thaw"); for (const w of thaw) { assert.ok(w.bare < .4, `${w.bare}`); assert.ok(w.seen.slice(0, w.seen.length >> 1).filter(Boolean).length < w.seen.length * .08); } assert.ok(thaw.some(w => w.seen.includes(GRASS)));
 });
 test("only a real board and a real ground are believed from others", () => {
-    assert.deepEqual(readGround({ slot: 3, under: 2 }), { slot: 3, under: 2 }); for (const m of [{ slot: 9, under: 1 }, { slot: 1 }, { slot: 1.5, under: 1 }, { slot: 1, under: 44 }, { slot: "1", under: 1 }, { slot: 1, under: NaN }]) assert.equal(readGround(m), null);
+    assert.deepEqual(readGround({ slot: 3, under: 2 }), { slot: 3, under: 2 }); for (const m of [{ slot: SLOTS, under: 1 }, { slot: 1 }, { slot: 1.5, under: 1 }, { slot: 1, under: 44 }, { slot: "1", under: 1 }, { slot: 1, under: NaN }]) assert.equal(readGround(m), null);
 });

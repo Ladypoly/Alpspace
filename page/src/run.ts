@@ -56,10 +56,12 @@ export class Spot {
     }
 }
 
+export const SLOTS = 50; // boards in the scene (RideBuild.Slots): one for everybody a room can hold. Number 0 waits in the middle of the first row, the others to its sides and behind (RideBuild.Stand)
+
 // One rider ran into another. Whoever saw it first says so, and the other one's own machine moves them: which board, how hard, which way (m/s).
 export interface Shove { tag: "alp:shove"; to: number; by: number; x: number; z: number }
 export function readShove(m: Record<string, unknown>): Shove | null {
-    const slot = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 8, push = (v: unknown) => typeof v === "number" && Math.abs(v) <= 15; // false for NaN too
+    const slot = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < SLOTS, push = (v: unknown) => typeof v === "number" && Math.abs(v) <= 15; // false for NaN too
     return slot(m.to) && slot(m.by) && m.to !== m.by && push(m.x) && push(m.z) ? { tag: "alp:shove", to: m.to as number, by: m.by as number, x: m.x as number, z: m.z as number } : null;
 }
 

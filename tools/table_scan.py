@@ -1,5 +1,6 @@
 """What a mountain looks like from straight above, for its model on the hut's table: height and colour of the snow, and the tops of what is built on it.
-blender -b --factory-startup --python tools/table_scan.py -- City        writes output/hub/map/scan_City.npz (rows z, columns x, both in the course's metres)"""
+blender -b --factory-startup --python tools/table_scan.py -- City        writes output/hub/map/scan_City.npz (rows z, columns x, both in the course's metres)
+... -- City folder file.npz        the same from models that are not in Assets yet"""
 import sys
 from pathlib import Path
 
@@ -9,8 +10,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parent.parent
-name = sys.argv[sys.argv.index("--") + 1]
-D = ROOT / "Assets/Alpspace" / name
+name, *other = [q for q in " ".join(sys.argv[sys.argv.index("--") + 1:]).split(" --look")[0].split()]
+D = ROOT / (other[0] if other else f"Assets/Alpspace/{name}")
+TO = ROOT / (other[1] if other[1:] else f"output/hub/map/scan_{name}.npz")
 STEP = 2.0
 
 
@@ -61,10 +63,10 @@ if "--look" in sys.argv:
 import json  # noqa: E402
 
 zs = np.arange(-60, -V[:, 1].min(), STEP) + STEP / 2
-half = min(230.0, max(abs(V[:, 0].min()), V[:, 0].max()))
+line = np.array(json.loads((D / "course.json").read_text(encoding="utf-8"))["line"])
+half = min(max(230.0, np.abs(line[:, 0]).max() + 170), max(abs(V[:, 0].min()), V[:, 0].max()))  # the way itself wanders beside the middle
 xs = np.arange(-half, half, STEP) + STEP / 2
 tree = BVHTree.FromPolygons(V.tolist(), F.tolist(), all_triangles=True)
-line = np.array(json.loads((D / "course.json").read_text(encoding="utf-8"))["line"])
 MISS = {s: float(np.mean([abs((tree.ray_cast(Vector((s * p[0], -p[2], p[1] + 12)), Vector((0, 0, -1)))[0] or Vector((0, 0, p[1] - 30))).z - p[1]) for p in line[::5]])) for s in (1, -1)}
 print("miss", MISS)
 SIDE = -1  # Blender has these files mirrored; the way on the ground says so
@@ -109,7 +111,6 @@ for key, file in (("built", f"{name}Mass.fbx"), ("solid", f"{name}Solid.fbx")):
     if o:
         v, f, *_ = soup(o)
         out[key] = shine(BVHTree.FromPolygons(v.tolist(), f.tolist(), all_triangles=True))[0]
-W = ROOT / "output/hub/map"
-W.mkdir(parents=True, exist_ok=True)
-np.savez(W / f"scan_{name}.npz", **out)
+TO.parent.mkdir(parents=True, exist_ok=True)
+np.savez(TO, **out)
 print("side", SIDE, "seen", np.isfinite(H).mean().round(3), {k: float(np.isfinite(v).mean().round(3)) for k, v in out.items() if k in ("built", "solid")})

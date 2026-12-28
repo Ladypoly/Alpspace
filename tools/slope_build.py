@@ -26,8 +26,11 @@ from meshkit import Geo, frame, rock, rot_y
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 QUICK, RENDER = "--quick" in ARGS, "--render" in ARGS
 SLOPES = dict(
-    village=dict(course="village_course", folder="Village", dress="village_dress.py", back=20.0, pieces=25, trees=1550, seed=12,
-                 inner=lambda z: 590 < z < 790 or 380 < z < 560 or 1640 < z < 1930 or 1000 < z < 1340, bare=lambda z: -.32 if 380 < z < 1000 else -.08, clear=1950, sunny=(1.20, 1.0, .78), shady=(.40, .52, .84)),
+    village=dict(course="village_course", folder="Village", dress="village_dress.py", back=20.0, pieces=49, trees=3000, seed=12, work="output/long_village/build",
+                 inner=lambda z: 590 < z < 790 or 380 < z < 560 or 1640 < z < 1930 or 1000 < z < 1340 or 2130 < z < 2690 or 3190 < z < 3460,
+                 bare=lambda z: -.32 if 380 < z < 1000 or 3180 < z < 3520 else .22 if 2770 < z < 3150 else .30 if 3560 < z < 4130 else -.08, clear=4350,
+                 leaf=lambda z, k: 2 if 3180 < z < 3548 else (0, 1, 3, 3)[k], draw=lambda z, r: r.uniform(3186, 3545) if r.random() < .17 else z,
+                 cliffs=lambda z, u: not 3560 < z < 4125, high=lambda z, u: not 3560 < z < 4000 or abs(u) > 100, sunny=(1.20, 1.0, .78), shady=(.40, .52, .84)),
     ember=dict(course="ember_course", folder="Ember", dress="ember_dress.py", back=-80.0, pieces=24, trees=420, seed=31,
                inner=lambda z: 1330 < z < 1600, bare=lambda z: .30 if z < 1250 else .02, clear=1900, sunny=(.60, .33, .27), shady=(.20, .19, .30)))
 NAME = next((a for a in ARGS if not a.startswith("-")), "village")
@@ -39,7 +42,7 @@ else:  # any other mountain brings its own settings in BUILD, in its course file
     vc = importlib.import_module(NAME)
     CFG = vc.BUILD
 PRE = CFG["folder"]  # files are called after it: EmberTerrain.fbx
-OUT, WORK = ROOT / "Assets/Alpspace" / PRE, ROOT / "output" / NAME
+OUT, WORK = ROOT / next((a[6:] for a in ARGS if a.startswith("--out=")), "Assets/Alpspace/" + PRE), ROOT / CFG.get("work", "output/" + NAME)
 OUT.mkdir(parents=True, exist_ok=True)
 WORK.mkdir(parents=True, exist_ok=True)
 CH, N, ZB = 100.0, CFG["pieces"], CFG["back"]  # sections of 100 m, counted from ZB
@@ -614,7 +617,8 @@ for q in COURSE["lips"]:
         w0, w1 = .95 * math.sin(math.pi * (.16 + .84 * a0)) ** .6, .95 * math.sin(math.pi * (.16 + .84 * a1)) ** .6 if k < n - 1 else .1
         p0, p1 = np.array([x + s * .15 * (1 + a0), y + 1.4 + 3.1 * a0, z]), np.array([x + s * .15 * (1 + a1), y + 1.4 + 3.1 * a1, z])
         q4 = [p0, p0 + [s * w0, 0, 0], p1 + [s * w1, 0, 0], p1]
-        for w4 in (q4, q4[::-1]):
+        off = np.array([0, 0, s * .02])  # two sheets back to back, 4 cm apart: the prop shaders draw front faces only
+        for w4 in ([p + off for p in q4], [p - off for p in q4[::-1]]):
             g.poly(w4, "steel", PNK, (0, 1, 0))
 say("props", sum(len(g.f) for g in props.values()))
 
@@ -627,6 +631,8 @@ count = 0
 while count < want and tries < 60000:
     tries += 1
     z = rng.uniform(70, END - 10)
+    if "draw" in CFG:  # a wood that stands closer than the rest
+        z = CFG["draw"](z, rng)
     a = rng.uniform(0, 1)
     wide = float(vc.floor_w(z))
     u = rng.choice((-1, 1)) * (wide + 2 + (a ** 1.4) * 62)
@@ -655,7 +661,7 @@ while count < want and tries < 60000:
     if any(min(gy(x - d, z), gy(x + d, z)) - y > .07 * d for d in (5, 8)):  # the bottom of a gully: the snow leads every rider right through here
         continue
     h = (rng.uniform(9, 18) if rng.random() < .68 else rng.uniform(4, 8)) * (1 if abs(u) > wide else .8)
-    trees[chunk(z)].append((x, y - .35, z, h, int(rng.integers(0, 4)), rng.uniform(0, 180), lit((x, y + h * .6, z)), rng.uniform(.88, 1.08), abs(u) < wide + 14))
+    trees[chunk(z)].append((x, y - .35, z, h, CFG.get("leaf", lambda z, k: k)(z, int(rng.integers(0, 4))), rng.uniform(0, 180), lit((x, y + h * .6, z)), rng.uniform(.88, 1.08), abs(u) < wide + 14))
     busy.append((x, z, 1.4 + h * .08))
     if abs(u) < wide + 14:
         trunks[chunk(z)].tube([[x, y - 1, z], [x, y + 5, z]], .34, 5, "beam", cap=False)

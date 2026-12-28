@@ -1,0 +1,64 @@
+// The board TRICK SCHOOL between the hut and the gondola: every trick and how it is done, in three columns, and under them the keys for how this player steers.
+// Names and points come from tricks.ts, so the board never says anything else than the game does. Places: tools/hub_lesson.py, objects: tools/RideBuild.cs.
+import { airName, big, COMBO_SECONDS, grabName, POSES, SPECIALS, TOP_COMBO, toyFor, WORD, type Stick } from "./tricks.ts";
+import type { Words } from "./words.ts";
+
+type Way = Exclude<Stick, "none">;
+const WAYS: readonly Stick[] = ["none", "up", "right", "down", "left"];
+// what the arms do, by the numbers of POSES (the graph tells them apart: RideGraph.cs)
+export const ARMS: Record<number, string> = {
+    1: "Both arms out to the sides", 2: "Both hands above your head", 3: "One hand up high, the other one low", 4: "Palms together in front of you", 5: "One hand on your face",
+    6: "Flap both arms up and down", 7: "Both hands on your head", 8: "Both arms stretched out ahead", 9: "Both arms low behind your back",
+};
+const GOLD = (t: string) => `<color=#FFD640>${t}</color>`, ICE = (t: string) => `<color=#BFE2FF>${t}</color>`;
+const head = (t: string) => `<size=125%>${GOLD(t)}</size>`, row = (...cells: [string, ...[number, string][]]) => cells.map(c => (typeof c === "string" ? c : `<pos=${c[0]}%>${c[1]}`)).join("");
+const column = (...lines: string[]) => `<line-height=78%>${lines.join("\n")}`;
+
+export function lesson(w: Words): [string, string, string] {
+    const stick = w.stick, sticks = stick.endsWith("s"), arrows = stick !== "Stick", way = (s: Stick) => ({ none: "At rest", up: arrows ? "Up" : "Forward", right: "Right", down: arrows ? "Down" : "Back", left: "Left" })[s];
+    const both = (a: string, b: string) => `${a}, ${b.toLowerCase()}`, sides = both(way("left"), way("right")), along = both(way("up"), way("down"));
+    const how = (name: string, text: string) => row(name, [37, text]);
+    const riding = column(
+        head("RIDING"),
+        how("Steer", `${stick}: ${sides.toLowerCase()}`), how("Faster, brake", `${stick}: ${along.toLowerCase()}`),
+        how("Jump", `Hold ${w.jump}, let go at the edge`), how("Boost", `Hold ${w.boost}. Tricks fill it up`),
+        how("Grind", "Land on a rail or a roof ridge"), how("Snowball", `Pick them up, tap ${w.grip} to throw`),
+        how("Back to the hut", `${w.leave} twice. Hold: start over`),
+        how("Free ride", "Lay it in the snow, then click it"),
+        "", head("TURNS IN THE AIR"),
+        how(airName(360, 0, []), `${stick} ${way("right").toLowerCase()}. Skis: ${airName(360, 0, [], undefined, 0, true)}`), how(airName(-360, 0, []), `${stick} ${way("left").toLowerCase()}. Skis: ${airName(-360, 0, [], undefined, 0, true)}`),
+        how(airName(0, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()}`), how(airName(0, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()}`),
+        how(airName(0, 0, [], undefined, 360), `Hold ${w.grip}, ${stick} ${sides.toLowerCase()}`),
+        how(airName(360, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()} + side`), how(airName(360, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()} + side`),
+        how(`${airName(720, 360, [])}`, `The same, two turns and more`), how(airName(720, -360, []), "The same, two turns and more"),
+        "", ICE(`Let go of the ${stick.toLowerCase()} and you land straight.`), ICE(`Hold ${w.jump} with the ${stick.toLowerCase()} to a side: a faster spin.`),
+    );
+    // both sides do the same with the board, so they share a line
+    const toys = WAYS.filter(s => s !== "left" || toyFor("left", false).id !== toyFor("right", false).id), side = (s: Stick) => (s === "right" && toys.length < WAYS.length ? "To a side" : way(s));
+    const board = column(
+        head("GRABS"), ICE(`In the air hold ${w.grip} with the ${stick.toLowerCase()} at rest.`),
+        ICE(arrows ? `Another grab: tap an arrow first, let go, then ${w.grip}.` : "Another grab: push the stick there first, or"), ...(arrows ? [] : [ICE("reach for that side of the board with your hand.")]),
+        row("", [30, GOLD("Board")], [62, GOLD("Skis")]), ...WAYS.map(s => row(way(s), [30, grabName("board", s)], [62, grabName("skis", s)])),
+        "", head("THE BOARD FLIES OFF"), ICE(`In the air tap ${w.boost}. It comes back by itself.`),
+        row(stick, [30, GOLD(`Tap ${w.boost}`)], [62, GOLD(`${w.grip} held as well`)]), ...toys.map(s => row(side(s), [30, toyFor(s, false).name], [62, toyFor(s, true).name])),
+        "", head("POINTS"), how("Combo", `Next trick within ${COMBO_SECONDS} s: up to x${TOP_COMBO}`), how("Something new", "The same trick again pays less"), how(WORD, `${WORD.length} specials in one run`),
+    );
+    const earned = SPECIALS.filter(q => q.unlock).map(q => `${q.name} ${big(q.unlock)}`);
+    const show = column(
+        head("SPECIALS"), ICE(`Boost full: ${w.grip} + ${w.boost} in the air. The ${stick.toLowerCase()} pick${sticks ? "" : "s"} one.`),
+        ...(["up", "right", "down", "left"] as Way[]).flatMap(s => SPECIALS.filter(q => q.way === s).map((q, i) => row(i ? "" : way(s), [17, GOLD(q.name)], [41, `<size=84%>${q.line}</size>`]))),
+        ICE("Career points bring the others, the harder one takes over:"),
+        ...[0, 3, 6].map(k => ICE(earned.slice(k, k + 3).join("   "))),
+        "", head("WITH YOUR ARMS"), ICE(arrows ? "In a headset: hold it for a moment in the air." : "Hold it for a moment in the air."),
+        ...Object.keys(POSES).map(Number).map(id => row(GOLD(POSES[id].name), [30, ARMS[id] ?? ""])),
+    );
+    return [riding, board, show];
+}
+// the keys under the lessons: how this player steers, and whether the view stays level. Each one keeps their own
+export const BODY = ["STICK", "LEAN", "ARMS"] as const;
+export function steering(w: Words, body: number, flat: boolean): string {
+    const keys = `${w.stick} steer${w.stick.endsWith("s") ? "" : "s"}, ${w.jump} jumps`;
+    const [name, ...how] = [["STICK", keys, "Works sitting down and with one hand"], ["LEAN", "Lean to a side to steer", "Crouch: faster. Spring up: jump"], ["ARMS", "Your lower hand is the way you go", "Hands together in front: faster", "Throw both hands up: jump"]][body] ?? ["STICK", keys];
+    return `<size=125%>${GOLD(name)}</size>\n${flat && body > 0 ? `Only in a headset. Here:\n${keys}` : how.join("\n")}`;
+}
+export const view = (steady: boolean) => `<size=125%>${GOLD(steady ? "VIEW STAYS LEVEL" : "VIEW TURNS ALONG")}</size>\n${steady ? "Flips turn only the board" : "You see every flip"}`;

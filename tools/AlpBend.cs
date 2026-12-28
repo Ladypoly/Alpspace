@@ -23,7 +23,7 @@ public static class AlpBend {
             }
             var mf = t.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh && !Eye.Contains(mf.sharedMesh.name) && done.Add(mf.sharedMesh)) {
                 var path = AssetDatabase.GetAssetPath(mf.sharedMesh); bool own = path.EndsWith(".asset"), made = path.Contains("/Light/Far/") || mf.sharedMesh.name.StartsWith("Far"); if (own && !(fresh && made)) { Shape(mf.sharedMesh, was, now); meshes++; } }
-            var l = t.GetComponent<LODGroup>(); if (l) { l.localReferencePoint = Turn(was, now, l.localReferencePoint); lods++; }
+            var l = t.GetComponent<LODGroup>(); if (l && !(fresh && t.name.StartsWith("Section_") && t.parent && t.parent.name == "Far")) { l.localReferencePoint = Turn(was, now, l.localReferencePoint); lods++; } // fresh sections measure from their snow, which is bent already
             foreach (Transform c in t) if (c != old) Down(c);
         }
         Down(w); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); var mark = new GameObject("Bent " + hash).transform; mark.SetParent(home, false);

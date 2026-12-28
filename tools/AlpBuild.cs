@@ -114,7 +114,7 @@ public static class AlpBuild {
             var c = ground.GetComponent<MeshFilter>().sharedMesh.bounds.center; c.y = ground.GetComponent<MeshCollider>().Raycast(new Ray(world.position + new Vector3(c.x, 900, c.z), Vector3.down), out var hit, 3000) ? hit.point.y - world.position.y : c.y;
             Detail(g.gameObject, c, FullDetail, new[] { ground, Old("Rocks", "Rocks_" + id), Old("Props", "Props_" + id), Old("Basalt", "Basalt_" + id), trees }.Where(r => r).ToArray(), low.ToArray());
             // past 1.1 km the haze hides single trees
-            var l = g.GetComponent<LODGroup>(); var was = l.GetLODs(); float deep = was[0].screenRelativeTransitionHeight * FullDetail / 1100; l.SetLODs(new[] { was[0], new LOD(deep, was[1].renderers), new LOD(0, low.Where(r => r != trees).ToArray()) }); l.size = 100 / Mathf.Max(g.lossyScale.x, .001f);
+            var l = g.GetComponent<LODGroup>(); var was = l.GetLODs(); float deep = was[0].screenRelativeTransitionHeight * FullDetail / 1100; l.SetLODs(new[] { was[0], new LOD(deep, was[1].renderers), new LOD(0, low.Where(r => r != trees).ToArray()) }); l.size = 100 / Mathf.Max(g.lossyScale.x, .001f); l.localReferencePoint = c; /* SetLODs measures both anew */
         }
     }
     [Serializable] public class Rail { public string id, kind; }

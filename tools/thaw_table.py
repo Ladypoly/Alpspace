@@ -62,7 +62,7 @@ def height(x, y):
     peak = .055 * np.exp(-((x + .02) ** 2 + ((y - TOP - .03) * 1.4) ** 2) / .012)  # the summit
     k = mine(x, y)
     h = np.maximum(out, .004) * (1 - k) + real(x, y) * k + peak * (1 - k)
-    return .035 + np.maximum(h, 0) * (1 - ease(.80, 1.09, np.hypot(x, y)))
+    return .035 + .98 * np.maximum(h, 0) * (1 - ease(.80, 1.09, np.hypot(x, y)))
 
 
 def paint(n=1024):
@@ -89,8 +89,12 @@ def paint(n=1024):
     c = np.clip(c * lit, 0, 1) * (1 - k) + own * k
     # the woods, a dark dot a tree: the mountain's own, and more of them over the ridges' feet
     dots, t = np.zeros((n, n), np.float32), np.load(ROOT / "output/first_thaw/trunks.npy")
-    px, py = SPOT(t[:, 1], t[:, 2])
     rng = np.random.default_rng(5)
+    hut = np.hypot(t[:, 1], t[:, 2] - 28)  # the forest round the hut on the summit is so thick that it would be one dark square: fewer of it, and fewer still towards its edges
+    first = np.zeros(len(t), bool)
+    first[np.unique(np.floor(t[:, 1:3] / 27).astype(int), axis=0, return_index=True)[1]] = True
+    t = t[(hut > 330) | (first & (rng.random(len(t)) > ease(60, 260, hut)))]
+    px, py = SPOT(t[:, 1], t[:, 2])
     qx, qy = rng.uniform(-1.05, 1.05, 15000), rng.uniform(-1.05, .05, 15000)
     ij = np.clip(((np.stack([qy, qx]) + R) / (2 * R) * n).astype(int), 0, n - 1)
     ok = (k[..., 0][ij[0], ij[1]] < .4) & (snow[..., 0][ij[0], ij[1]] < .6) & (rock[..., 0][ij[0], ij[1]] < .4) & (noise(qx, qy, .16, 71) > -.05)

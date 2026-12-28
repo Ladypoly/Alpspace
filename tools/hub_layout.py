@@ -23,6 +23,7 @@ def at_map(x, z):
     q = FL.turn(x, z, MAP_YAW); return MAP[0] + q[0], MAP[1] + q[1]
 # the three gates are gone since the mode is set at the table; hub_flow.py still knows where they stood (hub_tableout.py takes them out)
 GATES = {'gateRace': -6.0, 'gateTricks': 0.0, 'gateFreeride': 6.0}; GATE_Z = 8.6      # as hub_yard.py models them, like PODIUM below; where they stand now: hub_flow.py
+LESSON, LESSON_YAW, LESSON_W = (9.20, 3.05), 97, 3.30      # the big board that teaches riding and tricks, in the gap of the fence left of the hut; read from the hut's side. Clockwise from above
 BOWL = (-6.9, 3.0); CABLE = (12.1, 2.6); DOCK, DOCK_Y = (13.6, 13.4), .12      # CABLE: where hub_yard.py models the station; DOCK: where it stands since the hut lies on its cliff (hub_bowl.py moves it), middle of the walk-in gondola, its door to -x
 CAP = (0.0, -2.0, 24.0)
 
@@ -53,8 +54,8 @@ _t = 2.87
 STRINGS_IN = [((-7.5, _t, -3.4), (0, _t + .12, -3.4), .42, 11), ((0, _t + .12, -3.4), (7.5, _t, -3.4), .42, 11),
               ((-7.5, _t, -6.4), (-1.875, _t + .1, -6.4), .38, 8), ((1.875, _t + .1, -6.4), (7.5, _t, -6.4), .38, 8),
               ((0, _t + .12, -11.95), (7.5, _t, -11.95), .42, 11), ((-7.5, _t, -11.95), (0, _t + .12, -11.95), .42, 11)]
-STRINGS_OUT = [((-8.4, 3.02, -1.0), (-9.75, 3.05, 5.2), .5, 9), ((-9.75, 3.05, 5.2), (-9.75, 3.05, 10.7), .45, 8),
-               ((8.4, 3.02, -1.0), (9.75, 3.05, 5.2), .5, 9), ((9.75, 3.05, 5.2), (9.75, 3.05, 10.7), .45, 8)]
+STRINGS_OUT = [((-8.4, 3.02, -1.0), (-9.75, 3.05, 5.2), .5, 9), ((-9.75, 3.05, 5.2), (-9.75, 3.05, 10.7), .45, 8),      # on the right the string ends at its post: the big board stands where it ran on to the eave
+               ((9.75, 3.05, 5.2), (9.75, 3.05, 10.7), .45, 8)]
 
 def box(cx, cz, w, d, y0, y1, rot=0, name=''): return dict(c=[round(cx, 3), round((y0 + y1) / 2, 3), round(cz, 3)], s=[round(w, 3), round(y1 - y0, 3), round(d, 3)], rotY=round(rot, 2), name=name)
 def arc_boxes(c, r0, r1, a0, a1, n, y0, y1, name):
@@ -88,8 +89,8 @@ def solids():
     t = -math.degrees(math.atan2(SHOW_R[1], SHOW_R[0])); s += [box(show(r, 0)[0], show(r, 0)[2], .13, .13, 0, 2.62, t, 'show_post') for r in (-SHOW_POST, SHOW_POST)] + [box(*SHOW, .55, .55, 0, .16, a, 'show_drum') for a in (0, 45)]
     s += [box(TABLE[0] + x, TABLE[1] + z, .30, .30, 0, .44, a, 'round_stool') for x, z in STOOLS for a in (0, 45)]
     s += [box(*MAP, 2.4, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (0, 90)] + [box(*MAP, 2.3, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (45, 135)]
-    s += [box(*at_map(0, 1.80), 2.35, .14, 0, 1.5, MAP_YAW, 'news_board')]      # hub_tableout.py's low board behind the table
-    GF = (-.7, 18.2); s += [box(GF[0] + a * 2.0, GF[1], .52, .50, -.8, 2.5, 0, 'free_gate') for a in (-1, 1)] + [box(2.85, 17.65, 1.95, .14, -.7, 1.1, 14, 'free_sign'), box(10.1, 17.95, 1.55, .14, -.7, 1.1, 22, 'sled_sign')]      # hub_tableout.py's start of the free ride
+    s += [box(*at_map(a * 1.33, .30), .14, .14, -.3, 2.3, MAP_YAW, 'table_post') for a in (-1, 1)]      # hub_table.py's frame over the map
+    s += [box(*LESSON, LESSON_W + .2, .16, -.7, 2.9, LESSON_YAW, 'lesson')]      # hub_lesson.py
     # terrace rails, open at the gondola and along the whole front
     import hub_terrace      # its rail, seats and lookout, and the old left rail with the way out to it
     s += hub_terrace.solids() + [box(9.9, .2, .16, 2.6, 0, 1.05, 0, 'rail'), box(9.9, 7.3, .16, 7.2, 0, 1.05, 0, 'rail')]
@@ -103,7 +104,6 @@ def solids():
     s += [box(d[0], d[1] + sg * 1.6, 4.7, .2, y - .3, y + 2.8, 0, 'dock_side') for sg in (-1, 1)] + [box(d[0] + 2.35, d[1], .2, 3.3, y - .3, y + 2.8, 0, 'dock_front'), box(d[0], d[1], 4.8, 3.3, y + 2.62, y + 2.9, 0, 'dock_roof')]
     s += [box(d[0] - 2.33, d[1] + sg * 1.22, .16, .66, y - .3, y + 2.8, 0, 'dock_jamb') for sg in (-1, 1)] + [box(d[0] + .12, d[1] + sg * 1.24, 2.55, .48, y, y + .5, 0, 'dock_bench') for sg in (-1, 1)]
     s += [box(d[0] - 3.3, d[1] + sg * 1.06, 1.6, .08, y - .2, y + 1.0, 0, 'dock_rail') for sg in (-1, 1)] + [box(d[0] - 3.3, d[1] + 1.85, .3, 1.9, -.3, 2.6, -30, 'dock_sign')]
-    s += [box(-11.9, 14.2, 1.1, 1.1, -.6, 1.3, 0, 'snowman')]
     # what the second hut brought: long table and its benches, jukebox, drying rack, benches, trough, bell and gong
     for x, z, sx, sz, y1, n in ((4.1, -5.9, 3.4, .7, .8, 'long_table'), (4.1, -6.6, 3.1, .32, .45, 'long_bench'), (4.1, -5.2, 3.1, .32, .45, 'long_bench'), (-7.42, -2.66, .5, .9, 1.56, 'jukebox'), (-3.15, -1.98, 1.75, .5, 1.52, 'drying_rack'),
                                 (4.37, -1.98, 2.1, .46, .45, 'window_bench'), (7.46, -7.575, .38, 1.1, .45, 'coat_bench'), ): s.append(box(x, z, sx, sz, 0, y1, 0, n))

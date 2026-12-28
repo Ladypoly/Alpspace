@@ -95,9 +95,9 @@ def viaduct(z0, up, big=25.0, left=-47.0, right=38.5):
             m.barrel(c, r, sp, -w, w, 14 if coarse else 30 if r > 9 else 10, foot=lambda a: max(y0, low(a) - 1.5), tint=(.86, .86, .92), ring=0 if coarse else 1.25 if r > 9 else .7)
         for a in (-(big + 1.7), big + 1.7):  # the great piers stand out from the wall and carry a small look-out
             m.block(a - 1.5, a + 1.5, y0, top, -w - .7, w + .7, low=low, tint=(1.04, 1.02, 1.0))
-        facing(m.g, [m.P(left - 3, up, -w - .5), m.P(left - 3, up, w + .5), m.P(right + 3, up, w + .5), m.P(right + 3, up, -w - .5)], m.U, "snow")
+        facing(m.g, [m.P(left - 3, up + .03, -w - .5), m.P(left - 3, up + .03, w + .5), m.P(right + 3, up + .03, w + .5), m.P(right + 3, up + .03, -w - .5)], m.U, "snow")
     m = Masonry(g, o, A, S)
-    M = np.stack([S, m.U, A], 1)
+    M = np.stack([-S, m.U, A], 1)  # right-handed, or every block would stand inside out
     for sg in (-1, 1):
         g.beam(m.P(left - 3, top + .3, sg * (w + .25)), m.P(right + 3, top + .3, sg * (w + .25)), .9, .6, "stone", (1.1, 1.08, 1.04), bevel=0)
         for a in np.arange(left, right, 2.1):  # corbels under the cornice
@@ -131,7 +131,7 @@ def viaduct(z0, up, big=25.0, left=-47.0, right=38.5):
         for sg in (-1, 1):
             side.wall(-12, 0, up - 1, up + 8, sg * 5, sg)
         g.beam(Q.P(-5.4, up + 8.2, .1), Q.P(5.4, up + 8.2, .1), .8, .55, "stone", (1.12, 1.1, 1.05), up=(0, 1, 0), bevel=0)
-        N_ = np.stack([Q.A, Q.U, Q.S], 1)
+        N_ = np.stack([np.cross(Q.U, Q.S), Q.U, Q.S], 1)
         g.soft_slab(Q.P(0, up + 8.4, -5.6), (11.4, .9, 12.4), N_, (6, 5), .5, seed=int(a))
         W_ = Masonry(walls[i], o + A * a, S * look, A * look)
         W_.block(-5, 5, up + 5, up + 8, -11, 0, step=3.0)
@@ -380,7 +380,8 @@ PHASE = []
 R_, Y_, W_, B_, K_ = (.86, .07, .05), (1.0, .62, .06), (.95, .93, .88), (.05, .25, .62), (.95, .20, .42)
 for k, (z, u, up, size, paint) in enumerate((
         (318, 62, 96, 1.0, lambda j, k: (R_, W_)[k // 2 % 2]), (704, -58, 88, 1.15, lambda j, k: (Y_, R_)[(k // 2 + j) % 2]), (1130, 66, 84, .95, lambda j, k: B_ if 2 < j < 5 else (W_, B_)[k // 2 % 2]),
-        (1262, -64, 100, 1.1, lambda j, k: (K_, Y_, W_, Y_)[j % 4]), (1520, 52, 92, .9, lambda j, k: (R_, Y_)[(k + j) // 2 % 2]), (2230, -62, 86, 1.2, lambda j, k: W_ if j in (3, 4) else R_))):
+        (1262, -64, 100, 1.1, lambda j, k: (K_, Y_, W_, Y_)[j % 4]), (1520, 52, 92, .9, lambda j, k: (R_, Y_)[(k + j) // 2 % 2]), (2230 + vc.MORE, -62, 86, 1.2, lambda j, k: W_ if j in (3, 4) else R_),
+        (2440, 74, 104, 1.0, lambda j, k: (Y_, W_)[(k // 2) % 2]), (2960, -84, 80, 1.25, lambda j, k: (R_, W_, R_, Y_)[j % 4]), (3080, 96, 96, .95, lambda j, k: (B_, W_)[(k // 2 + j) % 2]), (3560, 70, 110, 1.1, lambda j, k: (K_, W_)[k // 2 % 2]))):
     n0 = len(SKY.f)
     balloon(SKY, [float(vc.centre(z)) + u, gy(float(vc.centre(z)), z) + up, z], size, paint, k * .7)
     PHASE += [(k * .37 + .05) % 1] * (len(SKY.f) - n0)

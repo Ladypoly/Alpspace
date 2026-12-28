@@ -429,7 +429,7 @@ def _nrm(a):
     return a / (math.sqrt(a @ a) + 1e-9)
 
 
-# as Fall, Hop and Leap in tools/RideGraph.cs: how hard the air pulls down (in the mountain's own gravity), a tapped jump and a full one in m/s, and the pull over a gap with no snow below, where everyone has to get across
+# as Fall, HopKick and Kick in tools/RideGraph.cs (off ramps; on plain snow riders jump higher, for the rails): how hard the air pulls down (in the mountain's own gravity), a tapped jump and a full one in m/s, and the pull over a gap with no snow below, where everyone has to get across
 AIR = np.array([1.4, 3.2, 6.6, .9])
 
 

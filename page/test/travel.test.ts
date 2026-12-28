@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Place } from "../src/maps.ts";
-import { cabinAt, cabOf, boardAt, makeTravel, SEAT, stationAt } from "../src/travel.ts";
+import { GROUP } from "../src/heat.ts";
+import { cabinAt, cabOf, boardAt, getOff, makeTravel, SEAT, stationAt } from "../src/travel.ts";
 
 const same = (a: unknown, b: { x: number; y: number; z: number }) => { const p = a as typeof b; return p.x === b.x && p.y === b.y && p.z === b.z; }, STEP = { x: 8, y: 1, z: 5, yaw: 90 };
 // time only moves when everyone waits, so a minute's download is over at once
@@ -69,5 +70,6 @@ test("on a mountain it stands behind the start, and is put there while nobody se
     const put: string[] = [], w = world({ hut: 0, village: 9000 }), t = makeTravel({ ...w.wiring, station: at => void put.push(`${at.x} after ${w.went.at(-1)}`) }, false), stop = stationAt({ x: 5, y: 1, z: 3 });
     assert.equal(await w.run(t.to("village", undefined, undefined, cabOf("a1", 2, "Race"))), true); assert.equal(t.inside(), true); await w.run(t.alight(stop, 2, 0));
     assert.deepEqual(put, ["5 after ("]); assert.equal(t.inside(), false); assert.deepEqual(w.told.filter(m => m[0].startsWith("Station")).map(m => m[0]), ["Station:shut", "Station:open"]); assert.equal(w.told.filter(m => m[0] === "World:slope").at(-1)?.[1], 0);
-    const seats = [0, 1, 2, 3, 4, 5].map(i => stop.seat(i)); for (const [i, a] of seats.entries()) { assert.ok(Math.abs(a.x - 5) < 1.2 && Math.abs(a.z - 3) < 1.9); for (const b of seats.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .9); }
+    const seats = Array.from({ length: GROUP }, (_, i) => stop.seat(i)); for (const [i, a] of seats.entries()) { assert.ok(Math.abs(a.x - 5) < .7 /* between the benches */ && Math.abs(a.z - 3) < 1.75); for (const [k, b] of seats.entries()) if (k > i) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (k < 12 ? .75 : .28), `${i} ${k}`); }
+    const off = Array.from({ length: 9 }, (_, i) => getOff(i)); for (const [i, a] of off.entries()) for (const b of off.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .69);
 });

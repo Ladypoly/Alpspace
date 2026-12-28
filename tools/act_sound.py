@@ -134,5 +134,48 @@ def abyss2():
     for a in strikes('Abyss', 1):
         if a > last + .3: last = a; q = T(.9); put(x, np.sin(2 * np.pi * np.cumsum(220 * (4 ** (q / .9))) / SR) * (q / .9) ** 2, a - .9, .22); y = shards(); put(x, y, a, .9); put(x, y[::-1], a + 1.1, .10)
     save('Abyss', 'ShowB', hall(x, 3.4, .5, 4500))
-ALL = dict(Village=village, Ember=ember, Abyss=abyss, City=city, Rails=rails, Wave=wave_, City2=city2, Rails2=rails2, Wave2=wave2, Abyss2=abyss2)
+def abyss3(): # the last tower of the icefall: the wedge springs, it groans over, and the ground takes it
+    x = np.zeros(int(3. * SR)); put(x, crack(.7), 0, 1.5); [put(x, bell(f, 2., GLASS, 1.6), .03 * k, .35) for k, f in enumerate((1318.5, 1760., 987.8))]; put(x, knock(140, .5, 9), .30, 1.1); put(x, growl(1.6, 38, 52, 4.), .4, .5); save('Abyss', 'StrikeC', hall(x, 2., .28, 4500))
+    n = 11.3; x = np.zeros(int(n * SR)); t = T(n); put(x, growl(2.7, 30, 64, 6.), .35, 1.1); [put(x, crack(.4), a, .4) for a in (.5, .9, 1.35, 1.6, 2.1)]; q = T(1.75); put(x, band(noise(1.75), 90, 700) * (q / 1.75) ** 2.4 * 1.6, 1.35, 1.)
+    put(x, boom(3.4, 40, 1.5), 3.1, 2.4); put(x, crack(1.), 3.1, 1.6); x += (band(noise(n), 40, 300) * 3. + band(noise(n), 300, 2400) * .7) * env(t, (0, 0), (3.08, 0), (3.16, 1.), (4.6, .45), (8, .10), (n, 0)); last = 3.6
+    for a in strikes('Abyss', 2):
+        if a > last + .2: last = a; put(x, boom(1., 62, 5), a, 1.1); put(x, crack(.5), a, .7)
+    save('Abyss', 'ShowC', hall(x, 2.2, .25, 3000))
+def abyss4(): # the frozen fall: a run up the icicles, then blades that ring as they fall, and water that comes and stops again
+    x = np.zeros(int(3.6 * SR)); [put(x, bell(f, 2.6, GLASS), .055 * k, .7 - .04 * k) for k, f in enumerate((587.3, 659.3, 784., 880., 1046.5, 1174.7, 1318.5, 1568., 1760., 2093.))]; save('Abyss', 'StrikeD', hall(x, 3.4, .65, 6000))
+    n = 11.9; x = np.zeros(int(n * SR)); t = T(n); water = env(t, (0, 0), (2.4, 0), (3.6, .8), (8.2, .8), (9.3, 0), (n, 0)); x += (band(noise(n), 200, 2600) * 1.3 + band(noise(n), 2600, 9000) * .5 + band(noise(n), 30, 160) * 2.2) * water * np.clip(1 + 14 * band(noise(n), None, 7), .5, 1.5); last = -9
+    for k, a in enumerate(strikes('Abyss', 3)):
+        if a > last + .2: last = a; put(x, bell((392., 440., 523.3, 587.3, 659.3)[k % 5] / 2, 2.2, GLASS, 1.4), a - .55, .35); put(x, shards(), a, .8); put(x, boom(1., 66, 5), a, .8)
+    [put(x, bell(f, 3., GLASS, 1.1), 9.25 + .04 * k, .3) for k, f in enumerate((1174.7, 880., 587.3))]; put(x, crack(.6), 9.25, .6); save('Abyss', 'ShowD', hall(x, 4., .5, 4200))
+def trumpet(s, f): q = T(s); w = f * (1 + .55 * np.sin(np.pi * np.minimum(q / s * 1.25, 1)) + .02 * np.sin(2 * np.pi * 27 * q)); ph = 2 * np.pi * np.cumsum(w) / SR; return np.tanh(1.6 * sum(np.sin(ph * k) / k ** .55 for k in range(1, 12))) * np.minimum(q / .10, 1) * np.minimum((s - q) / .35, 1) + band(noise(s), 500, 3500) * .5 * np.sin(np.pi * q / s)
+def abyss5(): # the giant wakes: the frost bursts, it breathes and calls, and hooves of ice go down the hall
+    x = np.zeros(int(3.4 * SR)); [put(x, bell(f, 2.4, ((1, 1, 1.4), (2, .4, 2.4), (3, .2, 4))), .16 * k, .5) for k, f in enumerate((392., 493.9, 587.3, 784.))]; put(x, growl(2.2, 26, 40, 2.), .7, .8); save('Abyss', 'StrikeE', hall(x, 3., .5, 4500))
+    n = 11.5; x = np.zeros(int(n * SR)); t = T(n); put(x, crack(1.), .7, 1.9); put(x, shards(), .72, 1.1); put(x, trumpet(1.9, 190.), 1.0, .55); put(x, trumpet(1.3, 240.), 4.1, .28); put(x, trumpet(2.2, 165.), 8.3, .22)
+    for t0, g in ((1.0, 1.), (1.7, .7), (2.5, .8), (3.6, .6), (4.7, .9)):
+        a = t0 + .9
+        while a < 10.4: put(x, boom(.6, r.uniform(48, 66), 8), a, 1.0 * g * np.exp(-(a - t0) * .10)); put(x, knock(r.uniform(260, 420), .2, 24), a, .30 * g * np.exp(-(a - t0) * .12)); a += .143 * r.uniform(.9, 1.1) * (1 if r.uniform() < .8 else 1.7)
+    x += band(noise(n), 35, 240) * 2.2 * env(t, (0, 0), (1.6, .2), (3.5, .9), (7, .7), (n, 0)); save('Abyss', 'ShowE', hall(x, 3.2, .4, 3000))
+def rails3(): # the bell of the avalanche men, then the snow slides off the gallery, bay after bay
+    B = ((.5, .5, .4), (1, 1, .6), (1.19, .7, .9), (1.5, .4, 1.1), (2, .7, 1.4), (2.74, .35, 2.2), (4.1, .2, 3.6)); x = np.zeros(int(3.6 * SR)); [put(x, bell(523.3, 2.4, B, 1.3), .02 + .51 * k, 1. - .11 * k) for k in range(6)]; save('Rails', 'StrikeC', hall(x, 2., .3, 5000))
+    n = 11.7; x = np.zeros(int(n * SR)); t = T(n); x += (band(noise(n), 60, 420) * 2.6 + band(noise(n), 420, 2600) * .9 + band(noise(n), 2600, 8000) * .3) * env(t, (0, 0), (.5, .1), (1.6, .8), (3.7, 1.), (7.8, .7), (10., .12), (n, 0)) * np.clip(1 + 22 * band(noise(n), None, 6), .5, 1.6)
+    [put(x, bell(523.3, 1.6, B, 1.8), .51 * k, .16 * np.exp(-k * .16)) for k in range(6, 16)]
+    for a in strikes('Rails', 2): put(x, boom(1.1, 58, 5), a, 1.3); q = T(1.2); put(x, band(noise(1.2), 300, 3200) * np.exp(-q * 4) * np.minimum(q / .03, 1), a, .8)
+    save('Rails', 'ShowC', hall(x, 2.2, .3, 2600))
+def rails4(): # points thrown, then a hand car: joints under it, the pump, a hop, and snow
+    x = np.zeros(int(2. * SR)); [put(x, knock(f, .35, 15), a, g) for f, a, g in ((210, 0, 1.4), (430, .05, .9), (150, .30, 1.3), (620, .34, .6))]; put(x, bell(1180., .9, decay=3.), .36, .4); save('Rails', 'StrikeD', hall(x, 1.1, .22, 4500))
+    n = 16.7; x = np.zeros(int(n * SR)); t = T(n); on = env(t, (0, 0), (.3, .1), (1.2, .9), (7.5, 1.), (7.6, .05), (7.95, .05), (8.05, 1.), (11.6, .9), (11.7, .05), (n, 0)); x += (band(noise(n), 90, 700) * 1.1 + band(noise(n), 1500, 5000) * .22) * on; a, k = .8, 0
+    while a < 11.6:
+        if on[int(a * SR)] > .3: put(x, knock(270, .16, 34), a, .75); put(x, knock(255, .16, 34), a + .07, .6)
+        if k % 3 == 0 and on[int(a * SR)] > .3: put(x, knock(690, .14, 30), a + .15, .3) # the pump
+        a += .235; k += 1
+    put(x, boom(1.2, 66, 5), 8.0, 1.5); put(x, crack(.5), 8.0, .8); q = T(2.6); put(x, boom(1.2, 60, 5), 12.1, 1.); put(x, band(noise(2.6), 250, 3000) * np.exp(-q * 1.5) * np.minimum(q / .04, 1), 12.1, 1.1); save('Rails', 'ShowD', hall(x, 1.6, .25, 3200))
+def rails5(): # the shift whistle, and engine after engine blows off its steam
+    def toot(s, f): q = T(s); e = np.minimum(q / .10, 1) * np.minimum((s - q) / .25, 1); return (sum(a * np.sin(2 * np.pi * np.cumsum(f * m * (1 - .07 * np.exp(-q * 12))) / SR) for m, a in ((1, 1), (1.26, .8), (1.5, .7), (2, .35))) + band(noise(s), 1200, 6000) * .8) * e
+    x = np.zeros(int(3.2 * SR)); put(x, toot(1.6, 392.), .05, .9); put(x, toot(.5, 392.), 1.85, .8); save('Rails', 'StrikeE', hall(x, 2.2, .35, 4500))
+    n = 12.7; x = np.zeros(int(n * SR)); t = T(n); hiss = lambda s: (band(noise(s), 900, 9000) + band(noise(s), 150, 600) * .7) * np.minimum(T(s) / .05, 1) * np.exp(-T(s) * 2.6)
+    for k, a in enumerate((.8, 2.6, 6.9, 7.4, 7.9)): put(x, hiss(1.6), a, .8); put(x, toot(.55, (587.3, 523.3, 493.9, 440., 659.3)[k]), a + .25, .30)
+    for a in strikes('Rails', 4): put(x, hiss(1.1), a, 1.1); put(x, knock(180, .3, 16), a, .5)
+    for k in range(20): put(x, band(noise(.22), 100, 1400) * np.sin(np.pi * T(.22) / .22) ** 2, 7. + k * .24 * (1 - .012 * k), 1.3 * np.exp(-k * .05))
+    save('Rails', 'ShowE', hall(x, 2.4, .35, 3200))
+ALL = dict(Village=village, Ember=ember, Abyss=abyss, City=city, Rails=rails, Wave=wave_, City2=city2, Rails2=rails2, Rails3=rails3, Rails4=rails4, Rails5=rails5, Wave2=wave2, Abyss2=abyss2, Abyss3=abyss3, Abyss4=abyss4, Abyss5=abyss5)
 for k in sys.argv[1:] or ALL: ALL[k]()

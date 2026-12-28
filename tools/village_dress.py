@@ -44,10 +44,14 @@ banner_arch(vc.START + 6, 11, 6.2, 3, RED, title="VILLAGE RUN", back="ALPSPACE")
 banner_arch(vc.FINISH, 24, 8.5, 2, YEL, title="FINISH", ink=(1, .72, .10), plate=(.035, .035, .05))
 # every other way down is announced: yellow arrows over a cut, pink over a high road
 for c in vc.CUTS:
-    banner_arch(c["z0"] + 26, 8.5, 6.0, 4, YEL, title="SHORTCUT", u=float(c["u"](c["z0"] + 26)))
+    sign_z = c["z0"] + (44 if c["id"] == "raven_cut" else 26)  # past the bend, where riders no longer drift into its outer leg
+    banner_arch(sign_z, 8.5, 6.0, 4, YEL, title="SHORTCUT", u=float(c["u"](sign_z)))
 for q in vc.ISLANDS:
     banner_arch(q["a"] + 62, 9.0, 6.6, 4, (1.0, .27, .60), title="HIGH LINE", u=q["hi"] * 31.0)
 exec(compile((ROOT / "tools/village_sets.py").read_text(encoding="utf-8"), "village_sets.py", "exec"))
+exec(compile((ROOT / "tools/village_new.py").read_text(encoding="utf-8"), "village_new.py", "exec"))
+exec(compile((ROOT / "tools/village_story.py").read_text(encoding="utf-8"), "village_story.py", "exec"))
+(OUT / "lamps.json").write_text(json.dumps(LAMPS), encoding="utf-8")
 
 
 def ground_colour(x, z, u, col, ice):

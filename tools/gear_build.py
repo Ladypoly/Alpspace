@@ -56,7 +56,7 @@ class M:
         self.cap(rings[0], uv, col, True)
         self.cap(rings[-1], uv, col)
 
-    def slab(self, prof, y0, y1, col, T=np.eye(4), uv=WHITE, bevel=.006):
+    def slab(self, prof, y0, y1, col, T=np.eye(4), uv=WHITE, bevel=.006, floor=False):
         """A flat outline (x, z) raised from y0 to y1 with a soft top rim."""
         prof = np.asarray(prof, float)
         c = prof.mean(0)
@@ -65,6 +65,8 @@ class M:
         rings = [r @ T[:3, :3].T + T[:3, 3] for r in rings]
         self.grid(rings, uv, col, wrap=True, flip=True)
         self.cap(rings[-1], uv, col, True)
+        if floor:
+            self.cap(rings[0], uv, col)
 
     def make(self, name, smooth=40):
         me = bpy.data.meshes.new(name)
@@ -128,40 +130,103 @@ def deck(m, length, tip, waist, tipz, rise, thick, u0, u1, x0=0.0, rows=26, cols
     return lambda q: float(np.interp(q, z, lift)) + thick
 
 
+def shell(m, P, spine, half, thick, col, inner, z=None):
+    """A bent band: spine points with their normals, half its width along z at each. Both faces, both rims, both ends."""
+    p, n = (np.asarray(q, float) for q in spine)
+    half = np.broadcast_to(half, len(p))
+    d = np.array([0, 0, 1.0]) if z is None else np.asarray(z, float)
+    ring = []
+    for off, s in ((thick * .55, -1), (thick, -.72), (thick, .72), (thick * .55, 1), (0, .9), (0, -.9)):
+        ring.append(p + n * off + d * (half * s)[:, None])
+    ring = [P(q) for q in ring]
+    m.grid(ring[:4], WHITE, col)
+    m.grid([ring[3], ring[4]], WHITE, inner)
+    m.grid(ring[4:], WHITE, inner)
+    m.grid([ring[5], ring[0]], WHITE, inner)
+
+
+def buckle(m, T, at, n, along, col):
+    """A ratchet: its bed on the strap, the lever over it, both bent like the strap."""
+    n, along = np.asarray(n, float) / np.linalg.norm(n), np.asarray(along, float) / np.linalg.norm(along)
+    B = np.eye(4)
+    B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = along, n, np.cross(along, n), at
+    m.slab(oval(.044, .026, 8, 5), 0, .007, (.30, .32, .36, .9), T @ B, METAL, .002, True)
+    L = np.eye(4)
+    L[:3, :3], L[:3, 3] = np.array([[.98, -.17, 0], [.17, .98, 0], [0, 0, 1]]), (.006, .007, 0)
+    m.slab(oval(.040, .016, 8, 4), 0, .006, col, T @ B @ L, METAL, .002, True)
+
+
 def binding(m, T, col):
-    """Snowboard binding: base with pad, curved highback, two padded straps and their buckles."""
+    """Snowboard binding round a boot 11 cm wide: chassis with raised sides and a heel hoop, disc with its screws, ribbed footbed, winged highback with windows, ankle and toe strap with ladders and ratchets."""
     P = lambda pts: np.asarray(pts, float) @ T[:3, :3].T + T[:3, 3]
-    m.slab(oval(.125, .285, 18, 3.2), 0, .016, (*DARK, .3), T)
-    m.slab(oval(.10, .25, 18, 3.0), .016, .024, (*GREY, .15), T)
-    disc = oval(.075, .075, 14, 2)
-    m.slab(disc, .024, .028, (.8, .82, .86, .9), T, METAL)
-    a = np.linspace(-1.25, 1.25, 11)
+    CHASSIS, PAD, LADDER, STEEL = (.055, .06, .07, .55), (.10, .105, .12, .12), (.12, .125, .14, .35), (.80, .83, .88, .95)
+    lite = tuple(min(1, q * .55 + .42) for q in col)
+    m.slab(oval(.132, .275, 14, 4), 0, .012, CHASSIS, T)
+    m.slab(oval(.104, .262, 12, 3.4), .012, .021, PAD, T, bevel=.005)
+    m.slab(oval(.074, .074, 12, 2), .020, .0235, STEEL, T, METAL, .003)
+    for x, z in ((-.018, -.018), (.018, -.018), (-.018, .018), (.018, .018)):
+        m.slab(oval(.011, .011, 6, 2), .0232, .0262, (.16, .17, .19, .9), T @ turn(at=(x, 0, z)), METAL, .002)
+    for z in (.078, .096, .114):
+        m.slab(oval(.074, .008, 6, 5), .021, .0245, col + (.2,) if len(col) == 3 else col, T @ turn(at=(0, 0, z)), bevel=.002)
+    # the hoop: up along both sides and round the heel in one piece
+    q = np.linspace(0, 1, 19)
+    side = np.interp(q, [0, .30, .5, .70, 1], [1, 1, 0, -1, -1])
+    ang = np.clip((q - .28) / .44, 0, 1) * math.pi
+    x = np.cos(ang) * .066
+    z = np.where(q < .28, .108 - q / .28 * .153, np.where(q > .72, .108 - (1 - q) / .28 * .153, -.045 - np.sin(ang) * .078))
+    top = .024 + .052 * np.clip(np.minimum(q, 1 - q) / .24, 0, 1) ** 1.3 + .020 * np.sin(ang) ** 2
+    out = np.column_stack([np.cos(ang), np.zeros(19), -np.sin(ang)])
+    out[q < .28], out[q > .72] = (1, 0, 0), (-1, 0, 0)
+    mid = np.column_stack([x, np.zeros(19), z])
+    up = lambda h: np.array([0, 1, 0]) * np.asarray(h)[:, None]
+    rail = [mid + up(np.full(19, .004)) + out * .006, mid + up(top * .8) + out * .006, mid + up(top) + out * .003, mid + up(top) - out * .003, mid + up(np.full(19, .004)) - out * .003]
+    m.grid([P(r) for r in rail], WHITE, CHASSIS)
+    for e, fl in ((0, False), (-1, True)):
+        m.cap([P([r[e]])[0] for r in rail], WHITE, CHASSIS, fl)
+    # the highback: three ribs of plastic with two windows between them, wings that reach round the calf, a grip at the top
+    a = np.linspace(-1.2, 1.2, 9)
+    H = np.array([0, .16, .34, .52, .70, .86, 1])
     rows, rin = [], []
-    for k, h in enumerate(np.linspace(0, 1, 7)):
-        w = .072 * (1 - .10 * h) * (1.06 if k in (2, 3) else 1)
-        lean = .035 * h
-        cut = 1 - .55 * h ** 3
-        y = .022 + .235 * h - .02 * h * np.abs(a) ** 2
-        rows.append(P(np.column_stack([np.sin(a * cut) * w, y, -.095 - lean - np.cos(a * cut) * .055])))
-        rin.append(P(np.column_stack([np.sin(a * cut) * (w - .007), y, -.095 - lean - np.cos(a * cut) * .048])))
-    m.grid(rows, WHITE, (*col, .6), flip=True)
-    m.grid(rin, WHITE, (*DARK, .2))
-    m.grid(np.stack([rows[-1], rin[-1]]), WHITE, (*DARK, .2), flip=True)
-    for q in (0, -1):
-        m.grid(np.stack([[r[q] for r in rows], [r[q] for r in rin]]), WHITE, (*DARK, .2), flip=q == 0)
-    for z0, h, wd in ((-.045, .105, .024), (.088, .066, .019)):
-        b = np.linspace(0, math.pi, 11)
-        arc = np.column_stack([np.cos(b) * .068, .02 + np.sin(b) ** .8 * h, np.full(11, z0) + np.sin(b) * .02])
-        nrm = np.column_stack([np.cos(b), np.sin(b), np.zeros(11)])
-        ring = [arc + nrm * o + np.array([0, 0, d]) for o, d in ((.007, -wd), (.012, 0), (.007, wd), (-.001, wd), (-.001, -wd))]
-        m.grid([P(q) for q in ring + ring[:1]], WHITE, (*col, .35))
-        c = arc[2] + nrm[2] * .012
-        R = turn(at=(0, 0, 0))
-        box = np.array([(-.007, -.016), (.007, -.016), (.007, .016), (-.007, .016)])
-        B = np.eye(4)
-        n = nrm[2]
-        B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = np.array([n[1], -n[0], 0]), n, (0, 0, 1), c
-        m.slab(box * np.array([2.2, 1]), 0, .009, (.85, .87, .9, 1), T @ B, METAL, .002)
+    for h in H:
+        w = np.interp(h, [0, .35, .75, 1], [.066, .062, .060, .050])
+        wing = np.interp(h, [0, .3, .7, 1], [.80, .62, .98, .55])
+        y = .050 + .232 * h - .030 * (np.abs(a) / 1.2) ** 2.2 * h
+        lean = .030 * h + .012 * h * h
+        rows.append(np.column_stack([np.sin(a * wing) * w, y, -.066 - lean - np.cos(a * wing) * .064]))
+        rin.append(np.column_stack([np.sin(a * wing) * (w - .008), y, -.066 - lean - np.cos(a * wing) * .055]))
+    hole = {(2, 3), (2, 4), (4, 3), (4, 4)}
+    for R, fl, k in ((rows, True, (*col, .6)), (rin, False, PAD)):
+        for i in range(6):
+            for lo, hi in ((0, 3), (3, 5), (5, 8)):
+                if (i, lo) in hole:
+                    continue
+                m.grid([P(R[i][lo:hi + 1]), P(R[i + 1][lo:hi + 1])], WHITE, k, flip=fl)
+    for i in (2, 4):  # the rims of the windows
+        o, n_ = [rows[i][3], rows[i][4], rows[i][5], rows[i + 1][5], rows[i + 1][4], rows[i + 1][3]], [rin[i][3], rin[i][4], rin[i][5], rin[i + 1][5], rin[i + 1][4], rin[i + 1][3]]
+        m.grid([P(o), P(n_)], WHITE, (*lite, .4), wrap=True, flip=True)
+    m.grid([P(rows[-1]), P(rin[-1])], WHITE, (*lite, .4), flip=True)
+    m.grid([P(rows[0]), P(rin[0])], WHITE, PAD)
+    for e in (0, -1):
+        m.grid([P([r[e] for r in rows]), P([r[e] for r in rin])], WHITE, (*lite, .4), flip=e == 0)
+    m.slab(oval(.030, .020, 8, 3), 0, .010, STEEL, T @ turn(0, -90, (0, .115, -.143)), METAL, .003)  # the forward lean's block
+    # straps: a padded part over the boot, ladders at both ends down to the chassis, the ratchet on the outside
+    for z0, h, wide, lean in ((-.030, .125, .027, .030), (.092, .072, .019, -.004)):
+        b = np.linspace(0, math.pi, 15)
+        arc = np.column_stack([np.cos(b) * .069, .020 + np.sin(b) ** .72 * h, z0 + np.sin(b) * lean])
+        g = np.gradient(arc, axis=0)
+        nrm = np.column_stack([g[:, 1], -g[:, 0], np.zeros(15)])
+        nrm /= np.linalg.norm(nrm, axis=1)[:, None]
+        nrm *= np.where((nrm * (arc - (0, .02, z0))).sum(1) < 0, -1, 1)[:, None]
+        w = np.interp(np.arange(15), [0, 3, 4, 7, 10, 11, 14], [.0085, .0085, wide * .8, wide, wide * .8, .0085, .0085])
+        th = .0045
+        shell(m, P, (arc[:5], nrm[:5]), w[:5].clip(0, .0085), th, LADDER, LADDER)
+        shell(m, P, (arc[10:], nrm[10:]), w[10:].clip(0, .0085), th, LADDER, LADDER)
+        shell(m, P, (arc[3:12] + nrm[3:12] * .002, nrm[3:12]), np.r_[w[4] * .7, w[4:11], w[10] * .7], .012, (*col, .4), PAD)
+        shell(m, P, (arc[5:10] + nrm[5:10] * .0125, nrm[5:10]), w[5:10] * .45, .003, (*lite, .5), (*lite, .5))
+        buckle(m, T, arc[3] + nrm[3] * .008, nrm[3], g[3], STEEL)
+    for s in (-1, 1):  # the bolts the straps turn on
+        for y, z in ((.030, -.030), (.019, .092)):
+            m.slab(oval(.014, .014, 6, 2), 0, .005, STEEL, T @ turn(at=(s * .071, y, z)) @ np.array([[0, s, 0, 0], [-s, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1.0]]), METAL, .002)
 
 
 def board(k, name, col):
@@ -176,18 +241,32 @@ def board(k, name, col):
 def skis(k, name, col):
     m = M()
     u = k * .25
+    SHOE, STEEL = (.06, .065, .075, .55), (.82, .85, .90, .95)
+    lite = tuple(min(1, q * .55 + .42) for q in col)
     for s in (-1, 1):
         a, b = (u + .055, u + .122) if s < 0 else (u + .128, u + .195)
         y = deck(m, 1.78, .128, .088, .70, .14, .02, a, b, x0=s * .125, rows=24, cols=3, tail=.45)
         h = y(0)
-        base = lambda z, p=0: turn(0, p, (s * .125, h - .004, z))
-        m.slab(oval(.075, .34, 14, 4), 0, .02, (*DARK, .4), base(0))
-        m.slab(oval(.07, .10, 12, 3), .02, .062, (*col, .7), base(.175), bevel=.014)
-        m.slab(oval(.05, .05, 10, 2), .062, .072, (.85, .87, .9, 1), base(.17), METAL, .004)
-        m.slab(oval(.072, .11, 12, 3), .02, .07, (*col, .7), base(-.165), bevel=.014)
-        m.tube([(s * .125, h + .05, -.20), (s * .125, h + .085, -.235), (s * .125, h + .092, -.275)], [.016, .014, .011], (*DARK, .5), 8, flat=.6)
+        base = lambda z, p=0, yy=0: turn(0, p, (s * .125, h - .004 + yy, z))
+        m.slab(oval(.072, .44, 14, 5), 0, .013, SHOE, base(-.01), bevel=.004)  # the rail both pieces slide on
+        m.slab(oval(.030, .40, 8, 6), .012, .016, STEEL, base(-.01), METAL, .002)
+        # toe piece: a rounded housing, two wings that hold the boot's nose, the spring's knob in front with its scale
+        m.slab(oval(.074, .090, 14, 3), .013, .040, SHOE, base(.185), bevel=.010)
+        m.slab(oval(.062, .072, 14, 2.6), .040, .062, (*col, .7), base(.188), bevel=.016)
+        m.slab(oval(.022, .034, 8, 3), .0615, .0645, (*lite, .8), base(.196), bevel=.002)
+        m.tube([(s * .125, h + .030, .222), (s * .125, h + .030, .243)], [.013, .011], STEEL, 8, METAL)
         for q in (-1, 1):
-            m.tube([(s * .125 + q * .038, h + .03, .15), (s * .125 + q * .043, h + .05, .1)], .007, (.85, .87, .9, 1), 6, METAL)
+            m.tube([(s * .125 + q * .020, h + .036, .150), (s * .125 + q * .037, h + .036, .138), (s * .125 + q * .043, h + .036, .112)], [.012, .011, .007], (*col, .7), 6, flat=1.25)
+        m.slab(oval(.050, .046, 8, 4), .013, .021, STEEL, base(.118), METAL, .003)  # the plate the sole glides on
+        # heel piece: housing, the jaw over the boot's heel, the lever to step out with, the brake's two arms along the ski
+        m.slab(oval(.070, .105, 14, 3.4), .013, .044, SHOE, base(-.185), bevel=.009)
+        m.slab(oval(.060, .080, 14, 2.8), .044, .076, (*col, .7), base(-.190, -8), bevel=.016)
+        m.slab(oval(.050, .030, 10, 3), .036, .050, STEEL, base(-.138), METAL, .004)
+        m.tube([(s * .125, h + .066, -.215), (s * .125, h + .092, -.252), (s * .125, h + .098, -.292)], [.015, .013, .010], SHOE, 8, flat=.55)
+        m.slab(oval(.024, .030, 8, 3), .0, .004, (*lite, .7), turn(0, 0, (s * .125, h + .1015, -.276)), bevel=.002)
+        for q in (-1, 1):
+            m.tube([(s * .125 + q * .030, h + .016, -.095), (s * .125 + q * .047, h + .017, -.120), (s * .125 + q * .049, h + .022, -.255)], .0042, STEEL, 5, METAL)
+            m.tube([(s * .125 + q * .049, h + .020, -.245), (s * .125 + q * .049, h + .024, -.292)], [.0085, .007], (.75, .05, .03, .4), 6)
     return m.make("Skis_" + name)
 
 

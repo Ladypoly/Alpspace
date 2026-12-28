@@ -93,7 +93,10 @@ for i in range(99):
             if s[2] < 1.1 or s[1] < .45 and s[2] < 14:
                 kill += part
         bmesh.ops.delete(b, geom=kill, context="VERTS")
+        bmesh.ops.dissolve_degenerate(b, dist=.004, edges=b.edges)  # flat slivers can keep the decimate below busy for ever (Whiteout City, section 8)
+        bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
         b.to_mesh(k.data)
+        k.data.validate()
         b.free()
         if len(k.data.polygons):
             cut(k, min(.5, 1900 / max(1, tris(k))))

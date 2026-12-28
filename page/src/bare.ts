@@ -1,6 +1,6 @@
 // Ground the snow has left: rock at the lava, the decks of the ship, glass roofs, spring meadows. It brakes a board and strikes sparks from it.
 // Where it lies comes out of tools/slopes/bare.py, in straight metres. No app calls in here.
-import type { P } from "./run.ts";
+import { SLOTS, type P } from "./run.ts";
 
 export interface BareFile { cell: number; boxes: number[][] } // [z, x, how many z, how many x, kind, height], in cells; kind 1 grass and earth, 2 stone, 3 planks, glass and bone
 export const GROUND = "alp:ground"; // [slot, what is under that board]: so every screen shows the same sparks
@@ -20,5 +20,5 @@ export const ahead = (at: P, was: P | null): P => {
     if (!was) return at; const d = { x: at.x - was.x, y: at.y - was.y, z: at.z - was.z }; return Math.hypot(d.x, d.y, d.z) > 9 ? at : { x: at.x + d.x, y: at.y + d.y, z: at.z + d.z };
 };
 export function readGround(m: Record<string, unknown>): { slot: number; under: number } | null {
-    const { slot, under } = m; return Number.isInteger(slot) && (slot as number) >= 0 && (slot as number) < 8 && typeof under === "number" && under >= 0 && under <= 4 ? { slot: slot as number, under } : null;
+    const { slot, under } = m; return Number.isInteger(slot) && (slot as number) >= 0 && (slot as number) < SLOTS && typeof under === "number" && under >= 0 && under <= 4 ? { slot: slot as number, under } : null;
 }
