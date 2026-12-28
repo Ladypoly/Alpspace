@@ -82,7 +82,7 @@ test("six friends race: all on boards, off together, places, one result, and a r
     await r.reach("ride", 5000); // nobody else can come: off they go
     r.restart(); const speed = [17, 18, 19, 20, 21, 22]; await r.run(60000, r.down(speed)); assert.match(r.all[0].text.get("HudTop")!, /6th of 6/); assert.match(r.all[5].text.get("HudTop")!, /1st of 6/);
     assert.ok(r.all[0].told.filter(([m]) => m.endsWith(":boost")).length > 10, "the last one is helped along"); assert.ok(r.all[0].log.some(l => l.includes("CATCH UP")));
-    await r.run(90000, r.down(speed)); assert.deepEqual(r.phases(), everyone(6, "done"));
+    await r.run(230000, r.down(speed)); assert.deepEqual(r.phases(), everyone(6, "done"));
     await r.run(10000); assert.equal(r.all[5].text.get("HudTrick"), "YOU WIN!"); assert.ok(r.all[5].game.progress.skins.includes(7) && r.all[5].log.some(l => l.includes("Moon Wolf")), "winning earns the wolf"); assert.ok(!r.all[0].game.progress.skins.includes(7)); assert.equal(r.all[0].text.get("HudTrick"), "6TH OF 6"); const board = r.all[0].text.get("HudCount")!; assert.equal((board.match(/Rider \d|You/g) ?? []).length, 6, board); assert.match(board, /1 {2}Rider 5/); assert.match(board, /1 win\b/);
     await r.press(2, "jump"); await r.run(1500); assert.match(r.all[0].text.get("HudCount")!, /Rider 2 goes again! Enter: join/);
     for (const i of [0, 1, 3, 4, 5]) await r.press(i, "jump"); await r.run(4000); assert.deepEqual(r.phases(), everyone(6, "count")); await r.run(16000); assert.deepEqual(r.phases(), everyone(6, "ride")); assert.match(r.all[1].text.get("HudTop")!, / of 6/);
@@ -117,7 +117,7 @@ test("the one who steers gets off: the friend behind is brought back too", { tim
 test("two at one gate in the same instant both get a board", { timeout: 60000 }, () => together(2, async r => { r.all[1].mounts.view = r.all[1].mounts.view; start(r.all[0], 2); start(r.all[1], 2); await r.run(20000); assert.deepEqual(r.phases(), ["ride", "ride"]); }));
 test("a friend who vanishes in the race is shown as gone, and the others get their result", { timeout: 60000 }, () => together(3, async r => {
     for (const p of r.all) start(p, 0); await r.reach("ride");
-    await r.run(20000, r.down([20, 21, 22])); r.all[2].vanish(); await r.run(8000, r.down([20, 21, 22])); assert.ok(r.all[0].log.some(l => l.includes("Rider 2 is out"))); await r.run(110000, r.down([20, 21, 22])); assert.equal(r.all[1].text.get("HudTrick"), "YOU WIN!"); assert.match(r.all[0].text.get("HudCount")!, /Rider 2 {2}left/);
+    await r.run(20000, r.down([20, 21, 22])); r.all[2].vanish(); await r.run(8000, r.down([20, 21, 22])); assert.ok(r.all[0].log.some(l => l.includes("Rider 2 is out"))); await r.run(240000, r.down([20, 21, 22])); assert.equal(r.all[1].text.get("HudTrick"), "YOU WIN!"); assert.match(r.all[0].text.get("HudCount")!, /Rider 2 {2}left/);
 }));
 test("alone in the room the countdown is short, and one slip on the exit button ends nothing", { timeout: 60000 }, () => together(1, async r => {
     start(r.all[0], 0); await r.run(1000); r.all[0].game.goNow(); await r.reach("ride", 16_000); await r.run(5000, r.down([20]));
@@ -130,7 +130,7 @@ test("someone in the hut is called to the waiting gondola, and joins it", { time
 test("friends on the other mountain are joined by stepping in with them, and everything there counts for that mountain", () => together(2, async r => {
     r.all[0].game.pickSlope(1); start(r.all[0], 0); await r.run(4000); assert.match(r.all[1].text.get("Welcome") ?? "", /EMBER BOWL/);
     start(r.all[1], 0); await r.run(30_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "ride")); assert.deepEqual(r.all.map(p => p.game.slope()), [1, 1]);
-    await r.run(200_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "done"));
+    await r.run(280_000, r.down([22, 20])); assert.deepEqual(r.phases(), everyone(2, "done"));
     const p = r.all[0].game.progress; assert.ok(p.ember.race > 60); assert.equal(p.race, 0); assert.ok(r.all[0].log.some(l => l.includes("YOU WIN"))); assert.ok(r.all[0].told.some(([m, v]) => m === "World:slope" && v === 1)); assert.ok(!r.all[0].log.some(l => l.includes("BACK ON TRACK")));
 }));
 test("the first in the gondola sets where it goes; who wants to go elsewhere takes the next one", () => together(3, async r => {
@@ -161,7 +161,7 @@ test("a run on one mountain never meets a group on the other", () => together(2,
 }));
 test("after a race with others each one comes back to their own step on the podium, alone in no race", { timeout: 60000 }, () => together(3, async r => {
     for (const p of r.all) start(p, 0); await r.reach("ride");
-    const speed = [20, 24, 22]; await r.run(130000, r.down(speed)); assert.deepEqual(r.phases(), everyone(3, "done"));
+    const speed = [20, 24, 22]; await r.run(280000, r.down(speed)); assert.deepEqual(r.phases(), everyone(3, "done"));
     for (let i = 0; i < 3; i++) { await r.press(i, "exit"); await r.run(3500); }
     assert.deepEqual(r.phases(), everyone(3, "hut")); assert.deepEqual(r.all.map(p => p.steps), [[3], [1], [2]]);
     assert.deepEqual(r.all[0].shown[0], ["Rider 1", "Rider 2", "Rider 0"]);

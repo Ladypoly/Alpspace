@@ -64,7 +64,7 @@ test("every special ends straight, and better ones replace the first", () => {
     assert.equal(specialFor(2e6, "left").name, "Summit Storm");
 });
 test("medals and gear", () => {
-    assert.deepEqual([raceMedal(110), raceMedal(120), raceMedal(140), raceMedal(200)], [3, 2, 1, 0]);
+    assert.deepEqual([raceMedal(230), raceMedal(260), raceMedal(300), raceMedal(400)], [3, 2, 1, 0]);
     assert.deepEqual([trickMedal(1), trickMedal(50000), trickMedal(1e6)], [0, 1, 3]);
     assert.ok(gearOpen(FRESH, 0) && gearOpen(FRESH, 4) && !gearOpen(FRESH, 1) && !gearOpen(FRESH, 3));
     assert.deepEqual(readProgress("junk"), FRESH);
@@ -76,10 +76,10 @@ test("one plain skin to start with, every other one is earned, by a way of its o
     const file = (n: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${n}/course.json`, import.meta.url), "utf8")).bells.length;
     assert.deepEqual(["Village", "Ember", "City", "Rails", "Wave", "Abyss", "Fair", "Dragon", "Moon"].map(file), [BELLS.village, BELLS.ember, BELLS.city, BELLS.rails, BELLS.wave, BELLS.abyss, BELLS.fair, BELLS.dragon, BELLS.moon]);
     const some = (n: number) => Array.from({ length: n }, (_, i) => i), have = (p: Partial<Progress>) => DESIGNS.filter(d => d.open({ ...FRESH, ...p })).map(d => d.name).slice(1), em = (b: Partial<Progress["ember"]>) => ({ ember: { ...FRESH.ember, ...b } });
-    assert.deepEqual(have({ race: 160 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(12) }), []); assert.deepEqual(have({ bells: some(13) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
+    assert.deepEqual(have({ race: 330 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(25) }), []); assert.deepEqual(have({ bells: some(26) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(9) })), ["Bella"]);
     assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ feats: ["down:ember", "down:thaw"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
-    assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]); assert.deepEqual(have({ bells: some(13), city: { race: 0, trick: 0, bells: some(9) } }), ["Bella", "Frost Fox"]); assert.deepEqual(have({ city: { race: 90, trick: 0, bells: [] }, feats: ["down:thaw"] }), ["Dragon", "Marmot"]);
-    assert.equal(have({ race: 100, trick: 3e5, bells: some(13), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(9) } }).length, DESIGNS.length - 1);
+    assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]); assert.deepEqual(have({ bells: some(26), city: { race: 0, trick: 0, bells: some(9) } }), ["Bella", "Frost Fox"]); assert.deepEqual(have({ city: { race: 90, trick: 0, bells: [] }, feats: ["down:thaw"] }), ["Dragon", "Marmot"]);
+    assert.equal(have({ race: 100, trick: 3e5, bells: some(26), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(9) } }).length, DESIGNS.length - 1);
 });
 test("skin numbers: old saves keep their board, the rack shows each one once, an earned one stays", () => {
     assert.deepEqual([0, 3, 4, 7, 8, 15, 16, 23].map(g => [kindOf(g), designOf(g)]), [["board", 0], ["board", 3], ["skis", 0], ["skis", 3], ["board", 4], ["board", 11], ["skis", 4], ["skis", 11]]);

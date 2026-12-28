@@ -44,9 +44,9 @@ test("a push is never hard enough to throw anybody down, and gains nobody anythi
 });
 // --- the nine mountains themselves ---
 const DIRS: Partial<Record<SlopeId, string>> = { village: "Village", ember: "Ember", city: "City", rails: "Rails", wave: "Wave", abyss: "Abyss", fair: "Fair", dragon: "Dragon", moon: "Moon" };
-for (const [slope, dir] of Object.entries(DIRS)) test(`${dir}: two acts, each gets in the way, with a line past it`, () => {
+for (const [slope, dir] of Object.entries(DIRS)) test(`${dir}: two acts or more, each gets in the way, with a line past it`, () => {
     const c = JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${dir}/course.json`, import.meta.url), "utf8")) as { line: number[][]; halfWidth: number[]; start: number; finish: number }, acts = ACTS[slope as SlopeId]!;
-    assert.equal(acts.length, 2); assert.ok(Math.abs(acts[0].at.z - acts[1].at.z) > 250, "an early one and a late one"); assert.ok(POINTS > 0);
+    const zs = acts.map(a => a.at.z).sort((a, b) => a - b); assert.ok(acts.length >= 2); for (let i = 1; i < zs.length; i++) assert.ok(zs[i] - zs[i - 1] > 250, "well apart, an early one and a late one"); assert.ok(POINTS > 0);
     const at = (z: number) => { const k = Math.max(1, c.line.findIndex(p => p[2] >= z)), p = c.line[k], q = c.line[k - 1], f = (z - q[2]) / (p[2] - q[2]); return { x: q[0] + (p[0] - q[0]) * f, half: c.halfWidth[k] }; };
     for (const a of acts) {
         assert.ok(a.hits.length > 0); let narrow = Infinity;

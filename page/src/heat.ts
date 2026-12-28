@@ -15,7 +15,7 @@ export const GROUP = 6;
 export const BOARDING = 5_000, BOARDING_MOST = 20_000; // the gondola leaves so long after the last one got in, and never later than that after the first
 export const GATHER = 15_000, FULL = 6_000, QUICK = 3_400, SEATING = 5_000, LONGEST = 240_000 /* as long as maps.ts gives a download */, LOCK = 3_000;
 export const SILENT = 6_000, LOADING = 60_000; // an app that unpacks a mountain can stand still for many seconds and say nothing
-const SAY = 500, WAIT_FOR_LAST = 60_000, CLEAR = 8, TOLD = 8_000; // CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
+const SAY = 500, WAIT_FOR_LAST = 180_000, CLEAR = 8, TOLD = 8_000; // WAIT_FOR_LAST: a beginner needs two and a half minutes more than a good rider on a mountain of 5 km; CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
