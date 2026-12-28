@@ -247,10 +247,38 @@ def draw(V, U, C, F, tex, W, H, half, ca, sa, low):
     return img
 
 
-def trees():
+def snowed(q, seed):
+    """Fresh snow on a bough: thick pads along its twigs, lit from the trunk's side (which is up, for the bough hangs), green tips and undersides left free."""
+    from scipy.ndimage import distance_transform_edt as edt
+    n = q.shape[0]
+    al = q[..., 3] / 255
+    body = gaussian_filter(al, 7) > .42
+    rim = np.clip(edt(body) / 30, 0, 1)
+    lump = gaussian_filter(fbm(n, 12, seed, 3, .6), 1.5)
+    twig = gaussian_filter(fbm(n, 28, seed + 9, 2), 1)
+    up = np.linspace(0, 1, n)[:, None]  # 1 at the foot
+    d = rim * 1.05 + lump * .62 + twig * .36 - .74 - .30 * np.clip(up - .9, 0, .1) * 10
+    cover = np.clip(d * 5, 0, 1) ** 1.2
+    cover = cover * cover * (3 - 2 * cover) * (gaussian_filter(al, 9) > .3)
+    h = gaussian_filter(np.clip(d, 0, .55) ** .6 * 15 + lump * 3, 1.6)
+    gy, gx = np.gradient(h)
+    nz = 1 / np.sqrt(1 + (gx * .8) ** 2 + (gy * .8) ** 2)
+    light = np.clip((-gy * .8 * .62 - gx * .8 * .25) * -1 * nz + nz * .74, 0, 1.12)
+    light = np.clip(.30 + .78 * light, 0, 1)[..., None]
+    snow = np.array([150, 176, 222]) * (1 - light) + np.array([250, 252, 255]) * light
+    fall = np.clip(gaussian_filter(np.roll(cover, -9, 0), 4) - cover, 0, 1)[..., None]  # the pad's own shadow on the needles towards the tip
+    green = q[..., :3] * (1 - .62 * fall) * np.array([.86, .92, 1.0])
+    dust = np.clip(twig * 1.6 + .1, 0, .34)[..., None]
+    green = green * (1 - dust) + np.array([205, 218, 238]) * dust
+    c = cover[..., None]
+    return np.dstack([green * (1 - c) + snow * c, np.maximum(q[..., 3], np.clip(cover * 1.5, 0, 1) * 255)])
+
+
+def trees(snow=False):
     atlas = np.zeros((AH, AW, 4))
     for k in range(4):
-        atlas[:512, k * 512:(k + 1) * 512] = bough(k // 2, 512, 512, 20 + k)
+        q = bough(k // 2, 512, 512, 20 + k)
+        atlas[:512, k * 512:(k + 1) * 512] = snowed(q, 300 + k * 17) if snow else q
     x = np.linspace(0, 1, 56)
     bark = np.clip(.5 + zoom(tile_noise(512, 32, 70)[:, :56], 1) * .5 + .22 * np.sin(x * 40 + tile_noise(512, 8, 71)[:, :56] * 9), 0, 1)
     atlas[:512, 1992:] = np.dstack([92 * (.5 + bark * .8), 74 * (.5 + bark * .8), 60 * (.5 + bark * .8), np.full_like(bark, 255)])
@@ -258,6 +286,8 @@ def trees():
     for kind in (0, 1):
         for v in range(4):
             m = tree(0, v)
+            if snow:
+                m[2][:, 0] **= .42  # snow throws the light about: softer in the shade of the boughs above
             if kind:  # a larch: the same tree, slimmer, its boughs held higher and airy with new needles
                 V, U = m[0], m[1]
                 bough_ = U[:, 0] < .97
@@ -271,6 +301,8 @@ def trees():
             f = lambda q: q.reshape(512, 3, 256, 3, -1).mean((1, 3))
             s = f(al)
             rgb = f(big[..., :3] * al) / np.maximum(s, 1e-3)
+            if snow:
+                rgb = np.clip((rgb / 255 * 1.42) ** 1.25 * 255, 0, 255)  # the pads as bright as in the near models, the needles between them darker
             for _ in range(24):
                 blur = np.dstack([gaussian_filter(rgb[..., q] * (s[..., 0] > .1), 2) for q in range(3)]) / np.maximum(gaussian_filter((s[..., 0] > .1) * 1.0, 2), 1e-3)[..., None]
                 rgb = np.where(s > .1, rgb, blur)
@@ -289,13 +321,19 @@ def trees():
                 continue  # the shader makes the larch out of the spruce
             pack += [V.astype(np.float32), U.astype(np.float32), C.astype(np.float32), F.astype(np.int32)]
             print("tree", kind, v, "triangles", len(F))
-    Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8)).save(DST / "ThawTrees.png")
+    Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8)).save(DST / ("ThawTreesSnow.png" if snow else "ThawTrees.png"))
+    if snow:
+        return
     blob(OUT / "bin/treemodels.bin", *pack)
 
 
+if __name__ == "__main__" and "snow" in sys.argv:  # only the snowed trees round the hut
+    trees(True)
+    sys.exit()
 if __name__ == "__main__":
     soil()
     trees()
+    trees(True)
     a = Image.open(DST / "ThawTrees.png")
     bg = Image.new("RGBA", a.size, (150, 180, 210, 255))
     bg.alpha_composite(a)

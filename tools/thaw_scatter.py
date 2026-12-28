@@ -195,6 +195,41 @@ for _ in range(700):
         if free(x, z, 2.6 * s):
             rock(("boulder_a", "boulder_b")[own.integers(0, 2)], x, z, own.uniform(0, 360), s * own.uniform(.85, 1.2, 3), sink=.45, hard=s > .6)
 
+# --- the wood round the hut: a picture of its own (ThawTree.shader, _Wood), one tree at most every HT metres
+ROPES = 13.4  # as DOCK in tools/hub_layout.py
+HX0, HZ0, HW, HH, HT = -301.0, -329.0, 86, 77, 7.0
+hrng = np.random.default_rng(77)
+cx, cz = np.meshgrid(HX0 + HT * (np.arange(HW) + .5), HZ0 + HT * (np.arange(HH) + .5))
+ox, oz = hrng.uniform(-2.9, 2.9, cx.shape), hrng.uniform(-2.9, 2.9, cx.shape)
+x, z = cx + ox, cz + oz
+q = ft.perch(x, z, at(h, x, z))
+y, sl, d, e = at(h, x, z), at(slope, x, z), q["d"], np.where(z > 20, np.minimum(q["e"], q["side"]), q["e"])
+wood = noise(x, z, 95, 320, 2)
+want = np.where(d > 0, smooth(5, 9, d) * np.clip(.97 - smooth(95, 185, y + 34 * wood) * 1.0, 0, 1), 0)  # up the mountain to the tree line
+want = np.where((e > 24) & (d < 0) & (x < -50) & (z < 95), .85, want)  # in the hollow under the terrace
+want *= (sl < 51) * (np.hypot(x, z + 2) > 29) * (z < 185) * (np.abs(x) < 285)
+want *= ~((x > 8) & (x < 128) & (np.abs(z - ROPES) < 10.5))  # the lane of the cable car
+want *= ~((z > 8) & (np.abs(x - .02 * z) < 44 + .42 * (z - 8)) & (x > -50))  # the way down stays free
+want *= 1 - smooth(70, 185, z) * .85
+stand = hrng.random(cx.shape) < want
+for a, b, c in busy:
+    j, i = int((a - HX0) / HT), int((b - HZ0) / HT)
+    r = int(c / HT) + 1
+    s = np.s_[max(0, i - r):i + r + 1, max(0, j - r):j + r + 1]
+    if i > -3 and j > -3 and stand[s].size:
+        stand[s] &= (x[s] - a) ** 2 + (z[s] - b) ** 2 > (c * .55 + 1.2) ** 2
+high = np.clip(hrng.normal(15.0, 3.2, cx.shape) * (1 - .45 * smooth(60, 170, y)), 5.5, 23)
+hut = np.zeros((HH, HW, 4), np.uint8)
+hut[..., 0], hut[..., 1], hut[..., 2] = np.round((ox / HT + .5) * 255), np.round((oz / HT + .5) * 255), np.round((high - 4) / 24 * 255)
+hut[..., 3] = np.where(stand, 100 + hrng.integers(0, 40, cx.shape), 0)
+ox, oz, high = (hut[..., 0] / 255 - .5) * HT, (hut[..., 1] / 255 - .5) * HT, hut[..., 2] / 255 * 24 + 4
+x, z = cx + ox, cz + oz
+near = sorted(np.hypot(x, z)[stand])[:6]
+Thut = np.stack([x[stand], at(h, x, z)[stand] - .25, z[stand], high[stand], 0 * high[stand], (np.round((x[stand] - ox[stand] - HT / 2) / HT).astype(int) * 3 % 4 + np.round((z[stand] - oz[stand] - HT / 2) / HT).astype(int) * 7) % 4], 1)
+blob(OUT / "bin/huttrees.bin", hut.reshape(HH, -1))
+blob(OUT / "bin/hutlist.bin", np.float32(Thut))
+print("wood round the hut:", len(Thut), "trees, nearest", [round(float(v)) for v in near])
+
 # --- trees
 cx, cz = np.meshgrid(TX0 + TREE * (np.arange(TW) + .5), TZ0 + TREE * (np.arange(TH) + .5))
 ox, oz = rng.uniform(-3.6, 3.6, cx.shape), rng.uniform(-3.6, 3.6, cx.shape)
@@ -226,7 +261,7 @@ x, z = cx + ox, cz + oz
 y = at(h, x, z)
 T = np.stack([x[stand], y[stand] - .25, z[stand], high[stand], larch[stand], (np.nonzero(stand)[0] * 7 + np.nonzero(stand)[1] * 3) % 4], 1)
 near = np.abs(T[:, 0] - centre(T[:, 2])) < 660
-np.save(OUT / "trunks.npy", np.concatenate([np.stack([.16 + .012 * T[near][:, 3], T[near][:, 0], T[near][:, 2], T[near][:, 1]], 1),
+np.save(OUT / "trunks.npy", np.concatenate([np.stack([.16 + .012 * T[near][:, 3], T[near][:, 0], T[near][:, 2], T[near][:, 1]], 1), np.stack([.16 + .012 * Thut[:, 3], Thut[:, 0], Thut[:, 2], Thut[:, 1]], 1),
                                             np.array([[1.9 * s[0], a, c, b] for nm, a, b, c, yw, s, hd in rocks if nm.startswith("boulder") and hd])]))
 
 
@@ -361,6 +396,7 @@ while k < 34:
 # --- files
 F32 = lambda a: np.asarray(a, np.float32)
 np.save(OUT / "things.npy", np.concatenate([np.stack([T[:, 0], T[:, 1], T[:, 2], T[:, 3], T[:, 3] * np.where(T[:, 4] > 0, .19, .17), T[:, 4] * 0], 1),
+                                            np.stack([Thut[:, 0], Thut[:, 1], Thut[:, 2], Thut[:, 3], Thut[:, 3] * .17, Thut[:, 4] * 0], 1),
                                             np.array([(a, b, c, np.ptp(PIECE[nm + "_v"][:, 1]) * s[1] * .8, 2.3 * s[0], 1) for nm, a, b, c, yw, s, hd in rocks if nm.startswith("boulder")]),
                                             np.array([(a, b, c, np.ptp(PIECE[nm + "_v"][:, 1]) * s[1] * .8, 4.5 * s[0], 1) for nm, a, b, c, yw, s, hd in rocks if nm in ("tower", "spire")])]))
 (OUT / "bin").mkdir(exist_ok=True)

@@ -1,7 +1,7 @@
 // Where something can be set off: light on the snow, a low curtain of it, and a spark above that is seen from far away. The same on every mountain. It bursts when a rider goes through, is gone, and grows back.
 // uv: round (0 to 1), across or up (0 to 1). uv2 x: 0 on the snow, 1 the curtain, 2 the spark (vertex: its shape; uv2 y: how high its middle floats), 3 a narrow column of light that stands above it all (uv x: -1 to 1 across).
 Shader "Alpspace/ActRing" {
-Properties { _Tint ("Colour", Color) = (1,.55,.03,1) _Core ("Its heart", Color) = (1,.90,.55,1) _T ("Seconds since it went off", Float) = 0 _Back ("Seconds until it is back", Float) = 25 _Wide ("Radius", Float) = 5.6 }
+Properties { _Tint ("Colour", Color) = (1,.55,.03,1) _Core ("Its heart", Color) = (1,.90,.55,1) _T ("Seconds since it went off", Float) = 0 _Back ("Seconds until it is back", Float) = 25 _Wide ("Radius", Float) = 5.6 [HideInInspector] _Lift ("How far it is drawn above the snow (0 only to compare)", Float) = 1 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-3" "DisableBatching"="True" "IgnoreProjector"="True" }
     Pass {
@@ -11,7 +11,7 @@ SubShader {
         #pragma fragment frag
         #pragma multi_compile_instancing
         #include "Alp.hlsl"
-        CBUFFER_START(UnityPerMaterial) half4 _Tint, _Core; float _T, _Back, _Wide; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half4 _Tint, _Core; float _T, _Back, _Wide, _Lift; CBUFFER_END
         struct A { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float2 kind : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 on : TEXCOORD1; half4 fog : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
@@ -25,8 +25,10 @@ SubShader {
                 float3 mid = TransformObjectToWorld(float3(0, i.kind.y * .62 + .2 * sin(_Time.y * 1.7) + hit * 5, 0)), eye = TransformWorldToObjectDir(_WorldSpaceCameraPos - mid, false); float l = length(mid - _WorldSpaceCameraPos);
                 float a = atan2(-eye.x, eye.z) + .75 * sin(_Time.y * 1.6) + hit * 9, s = sin(a), c = cos(a), beat = 1 + .07 * sin(_Time.y * 3.1); // turned to the rider, swaying
                 float size = .40 * beat * (waits ? 1 : back > 0 ? back : 1 + hit * .5); gone = 1 - smoothstep(90, 150, l); lit = .72 + .28 * abs(i.normal.x * c + i.normal.z * s); p = float3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) * size; p.y += i.kind.y * .62 + .2 * sin(_Time.y * 1.7) + hit * 5;
-            } else { p.xz *= 1 + hit * .22; if (k > .5) p.y += i.uv.y * (2.3 + .45 * sin(i.uv.x * 25.13 + _Time.y * 1.4) + hit * .8) * (waits ? 1 : back > 0 ? back : 1); }
-            float3 ws = TransformObjectToWorld(p); float d = length(ws - _WorldSpaceCameraPos); o.pos = TransformWorldToHClip(ws); o.uv = float4(i.uv, k, 0); o.fog = AlpFog(ws);
+            } else { if (k < .5 && !waits) here = back; /* the wave that runs out over the snow takes its place at once: two sheets never lie on one another */ p.xz *= 1 + hit * .22; if (k > .5) p.y += i.uv.y * (2.3 + .45 * sin(i.uv.x * 25.13 + _Time.y * 1.4) + hit * .8) * (waits ? 1 : back > 0 ? back : 1); }
+            float3 ws = TransformObjectToWorld(p); float d = max(length(ws - _WorldSpaceCameraPos), .01);
+            float4 lift = 0; if (k < 1.5) { float3 e = (_WorldSpaceCameraPos - ws) / d; lift = TransformWorldToHClip(ws + e * min(_Lift * (.10 + d * .006) / max(e.y, .05), d * .2)); } // only its depth comes nearer, more so from afar, where the snow is a coarser mesh: the snow never comes through (as in AlpActSoft)
+            o.pos = TransformWorldToHClip(ws); if (k < 1.5) o.pos.z = lift.z / lift.w * o.pos.w; o.uv = float4(i.uv, k, 0); o.fog = AlpFog(ws);
             o.on = half4(here * (k > 2.5 ? lit : k > 1.5 ? gone : smoothstep(2, 9, d)), hit, lit, 0); return o; // the curtain opens before the eyes
         }
         half4 frag(V i) : SV_Target {

@@ -28,7 +28,7 @@ export async function readScene(scene: Scene) {
     // the seats of the hut and the gondola (tools/SeatBuild.cs): the last one clicked on
     let sat: Chair | null = null; for (const [name, o] of all) if (/^Sit\d/.test(name)) o.On("click", () => { sat = part<Chair>(name, "Seat"); });
     return {
-        get, has: (name: string) => all.has(name),
+        get, has: (name: string) => all.has(name), names: (like: RegExp) => [...all.keys()].filter(n => like.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
         say(name: string, text: string) {
             if (said.get(name) === text) return;
             said.set(name, text);

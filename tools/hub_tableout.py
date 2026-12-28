@@ -1,5 +1,6 @@
 """The map table moves out onto the terrace, where the three gates stood (their job, the mode, is a key at the table now). Edits the delivered models in place, once:
-HutYard loses the gates, their pads and snow, and gets the table's body (taken from HutRoom) under a little shingled roof on four posts, with a board for the news on both sides;
+HutYard loses the gates, their pads and snow, and gets the table's body (taken from HutRoom) with a low board for the news behind it, never before the hut's own sign. The FREERIDE gate comes
+back further out: with ropes, pennants and the sleds it is the one clear place where the free ride starts;
 HutRoom keeps its round table, now with a top of boards, mugs, a lantern and stools round it. HutFine loses what hung on the gates. Then both bakes.
 bash tools/hub_run.sh hub_tableout.py [folder to write to]      base: output/tableout/base (copies made at the first run)"""
 import json, math, os, shutil, sys
@@ -38,45 +39,63 @@ def drop(o, test):
             v = [me.vertices[i].co for i in p]; mids[tuple((min(q[k] for q in v) + max(q[k] for q in v)) / 2 for k in range(3))] = 1
     return WR.drop(o, lambda x, y, z: (x, y, z) not in mids and test(x, y, z))
 
-# ------------------------------------------------------------------------------------------------ the little roof
-def shelter():
-    P_, TOP, EAVE = L.ROOF_POST, 2.62, 2.36      # posts; height of the plate they carry; half width of the roof at its eaves
+# ------------------------------------------------------------------------------------------------ what comes
+ZONE = {}      # the words on the boards, for tools/RideBuild.cs
+class Ground:
+    """The snow out here as it stands: height at a place."""
+    def __init__(self, objs):
+        from mathutils.bvhtree import BVHTree
+        v, f = [], []
+        for o in objs: n = len(v); v += [tuple(q.co) for q in o.data.vertices]; f += [[n + i for i in q.vertices] for q in o.data.polygons]
+        self.t = BVHTree.FromPolygons(v, f)
+    def __call__(self, x, y):
+        at = self.t.ray_cast(Vector((x, y, 1.2)), Vector((0, 0, -1)), 4)[0]; return at.z if at else L.snow_y(x, y)
+def cushion(M, w, d, h, s):
+    """Fresh snow lying on a narrow top, along x."""
+    def f(u, v):
+        a = -2 * math.pi * u; q = v * (1 + .05 * nz((math.cos(a) * 2, math.sin(a) * 2, s), 1, 2)); c, k = math.cos(a), math.sin(a); e = 5; m = (abs(c) ** e + abs(k) ** e) ** (-1 / e); x, y = w * q * c * m, d * q * k * m
+        return x, y, h * (1 - v ** 4) ** .5 * (1 + .22 * nz((x * 4, y * 3, s), 1, 3)) - .006
+    return put(FT.snowy(f, 30, 9, 110, f'cu{s}', .8, wrap=True), M=M)
+def sign(name, x, y, yaw, w, h, z, s, both=False, foot=0.0):
+    """A board between two short hewn posts, with iron straps and snow on top. x, y: its middle; yaw: clockwise from above, 0 is read from the side of the hut (-y); z: middle of the board above the snow."""
+    M = Matrix.Translation((x, y, foot)) @ Matrix.Rotation(math.radians(-yaw), 4, 'Z'); top = z + h / 2 + .13; X = w / 2 + .035; k = dict(wane=(.008, .022), wob=.003, seg=.7)
+    def hw(pts, a, b, q, reg='beam_a', **kw): return put(hewn([V(*p) for p in pts], a, b, reg, f'{s}{q}', **{**k, **kw}), M=M)
     for a in (-1, 1):
-        for b in (-1, 1):
-            wood([(a * P_, b * P_, -.02), (a * P_, b * P_, 1.3), (a * P_, b * P_, TOP)], .19, .19, f'po{a}{b}', up=(0, 1, 0), caps=(False, False)); put(FT.snowy(lambda u, v, a=a, b=b: mound(u, v, a * P_, b * P_, .42 + .06 * a, .36 + .05 * b, .19 + .03 * a * b, a * 3 + b), 28, 9, 110, f'pf{a}{b}', .8, wrap=True))
-            iron(rbox(.215, .215, .07, .006).mv(a * P_, b * P_, .30), a, .9)
-            for d in ((-a, 0), (0, -b)): up_ = .14 if d[0] == 0 else 0; wood([(a * P_ + d[0] * .06, b * P_ + d[1] * .06, TOP - .60 + up_), (a * P_ + d[0] * .34, b * P_ + d[1] * .34, TOP - .22 + up_), (a * P_ + d[0] * .60, b * P_ + d[1] * .60, TOP + .03 + up_)], .10, .12, f'br{a}{b}{d}', 'beam_c', up=(d[1], d[0], .01), caps=(False, False), bow=.02)
-    for s in (-1, 1):
-        wood([(-P_ - .34, s * P_, TOP + .085), (0, s * P_, TOP + .085), (P_ + .34, s * P_, TOP + .085)], .19, .19, f'pl{s}'); wood([(s * P_, -P_ - .34, TOP + .235), (s * P_, 0, TOP + .235), (s * P_, P_ + .34, TOP + .235)], .18, .17, f'pm{s}', 'beam_b')
-    # a hipped roof: four sides of boards seen from below, courses of split shingles above, deep snow on top
-    z0, rise = TOP + .30, 1.38; peak = z0 + rise
-    def on(side, u, t, up=0.0):      # u -1..1 along the eave, t 0 eave .. 1 peak
-        w = EAVE * (1 - t); x, y = u * w, -w; a = math.radians(90 * side); c, s = math.cos(a), math.sin(a); n = V(0, -rise, EAVE).normalized() * up; x, y, z = x, y + n.y, z0 + rise * t + n.z; return V(x * c - y * s, x * s + y * c, z)
-    for side in range(4):
-        r = rnd(f'sh{side}'); k = 7
-        for i in range(k):      # boards under it, along the eave
-            # lapped: a board's lower edge hangs a little under the one below it, and a riser closes the step. Corners meet those of the next side, so no sky anywhere
-            t0, t1 = i / k * .9985, (i + 1) / k * .9985; low = V(0, 0, .016); f = [on(side, -1, t0) - low, on(side, -1, t1), on(side, 1, t1), on(side, 1, t0) - low, on(side, -1, t0), on(side, 1, t0)]; e0, e1 = EAVE * (1 - t0), EAVE * (1 - t1); T = r.uniform(.80, 1.05)
-            q = Part(f, [[0, 3, 2, 1], [4, 5, 3, 0]], [[(-e0, t0 * 2.6), (e0, t0 * 2.6), (e1, t1 * 2.6), (-e1, t1 * 2.6)], [(-e0, t0 * 2.6 - .016), (e0, t0 * 2.6 - .016), (e0, t0 * 2.6), (-e0, t0 * 2.6)]])
-            if (q.v[3] - q.v[0]).cross(q.v[2] - q.v[0]).z > 0: q.f = [w[::-1] for w in q.f]; q.uv = [w[::-1] for w in q.uv]
-            put(to(q, r.choice(('beam_b', 'beam_c')), 'strip', (side, i), ang=5, ld=.7).tint(T))
-        wood([on(side, -1.015, -.012, .055), on(side, 0, -.012, .055), on(side, 1.015, -.012, .055)], .07, .17, f'ea{side}', 'beam_b', caps=(True, True))
-        for j, t in enumerate((-.045, .045)):      # two rows of shingles look out from under the snow
-            m = 17; x = -1.0
-            for i in range(m):
-                a, b = -1 + 2 * i / m + .006, -1 + 2 * (i + 1) / m - .006; d = r.uniform(-.012, .012); th = .020 + r.uniform(0, .008); o = .035 + j * .022; c = [on(side, a, t + d, o), on(side, b, t + d, o), on(side, b, t + .15, o), on(side, a, t + .15, o), on(side, a, t + d, o + th), on(side, b, t + d, o + th), on(side, b, t + .15, o + .006), on(side, a, t + .15, o + .006)]
-                q = Part(c, [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [3, 0, 4, 7]]).boxuv(); put(to(q, r.choice(('plank', 'beam_c')), 'window', (side, j, i), ang=10, ld=.5).tint(r.uniform(.62, .95)))
-    def snow(u, v):      # one cushion over all four sides
-        a = -2 * math.pi * u; c, s = math.cos(a), math.sin(a); k = 1 / max(abs(c), abs(s)); k = lerp(k, min(k, 1.36), .9); t = 1 - v; e = min(1, v / .10) ; R = EAVE * (1 - .075) * v; x, y = R * k * c, R * k * s; flat = max(abs(x), abs(y)) / EAVE; h = z0 + rise * (1 - flat)
-        d = .36 * (1 - .30 * flat) * min(1, max(0, (1 - v) / .13)) ** .5 + .05 * nz((x, y, 0), .9, 4) * (1 - v ** 6); return x, y, h - .16 * math.exp(-(v / .13) ** 2) + d + .012 * nz((x, y, 1), 4, 2) + .018
-    q = FT.snowy(snow, 96, 34, 620, 'roof', .8, wrap=True); q.ld = .40; put(q)
-    iron(lathe([(.03, peak + .02), (.028, peak + .46), (.045, peak + .47), (.045, peak + .50), (0, peak + .52)], 10.0), 3, 1.1, 'brass')
-    # the board for the news on the front beam, a second one for who comes from the gondola
-    for s in (-1, 1):
-        y = s * (P_ + .135); wood([(-1.30, y, TOP - .115), (1.30, y, TOP - .115)], .055, .50, f'bo{s}', 'beam_b', wane=(.008, .02), tint=.62, seg=.5)
-        for x in (-1.12, 1.12): iron(tube([V(x, y, TOP + .10), V(x, y, TOP + .30)], .012, 8.0, up=(0, 1, 0)), x, .9); iron(rbox(.05, .070, .10, .005).mv(x, y, TOP + .09), x, .95)
-    # a lantern under the peak: the table is bright at dusk too
-    grab(RM.lantern_, 0, 0, 0, 1.55, M=HERE @ Matrix.Translation((0, 0, 2.18))); CO.flame(L.MAP[0], L.MAP[1], 2.18 + .104 * 1.55, 1.6); iron(tube([V(0, 0, 2.70), V(0, 0, peak - .06)], .007, 6.0, up=(0, 1, 0)), 5, .9)
+        hw([(a * X, 0, -.35), (a * X, 0, top)], .125, .125, f'p{a}', up=(0, 1, 0), worn=1.1, caps=(False, True)); cushion(M @ Matrix.Translation((a * X, 0, top)), .070, .070, .060, s * 7 + a)
+        for q in (-1, 1): put(to(rbox(.150, .150, .034, .004).mv(a * X, 0, z + q * h * .30), 'iron', 'window', a + q, ang=40).tint(.9, .9, .9, .9), M=M)
+        put(FT.snowy(lambda u, v, a=a: mound(u, v, a * X, 0, .26 + .03 * a, .22, .11, a + s), 22, 7, 70, f'pf{s}{a}', .8, wrap=True), M=M)
+    hw([(-X, 0, z), (X, 0, z)], .050, h, 'b', 'beam_b', wane=(.006, .016), tint=.60, seg=.5, caps=(False, False)); cushion(M @ Matrix.Translation((0, 0, z + h / 2 - .004)), w / 2 - .05, .030, .045, s * 7 + 3)
+    q = M @ Vector((0, 0, z)); ZONE[name] = dict(at=[round(q.x, 4), round(q.z, 4), round(q.y, 4)], yaw=yaw, w=round(w - .16, 3), h=round(h - .09, 3), out=.034, both=both)
+GATE, SLEDS_X, LINE_Z = (-0.7, 18.2), (4.8, 6.6, 8.4), 18.2      # the gate one walks through to the free ride; where the sleds for two stand; how far out the ropes hang
+def startzone(g, ground):
+    """The free ride starts at one clear place: its gate, ropes with pennants on both sides of it, and a bay with the sleds."""
+    old, new_, a = FL.MOVES['gateFreeride']; back = Matrix.Rotation(math.radians(a), 4, 'Z') @ Matrix.Translation((-new_[0], -new_[1], 0)); gx, gy = GATE; h0 = ground(*new_); slope = (ground(gx, gy + 1.2) - ground(gx, gy - 1.2)) / 2.4; h1 = ground(gx, gy); print('[out] snow under the gate', round(h0, 3), '->', round(h1, 3), 'falls', round(slope, 3)); out = {}
+    for n, o in g['HutYard'].items():
+        if n.endswith('_Far'): continue
+        def far(x, y, z): q = back @ Vector((x, y, 0)); return not (abs(q.x) < 2.5 and abs(q.y) < .65)
+        big = {tuple((min(q[k] for q in v) + max(q[k] for q in v)) / 2 for k in range(3)) for v in ([o.data.vertices[i].co for i in p] for p in WR.pieces(o.data) if not small(o.data, p))}
+        c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); WR.drop(c, lambda x, y, z: (x, y, z) in big or far(x, y, z))
+        if not len(c.data.polygons): bpy.data.objects.remove(c); continue
+        c.data.transform(back); nor = [tuple(q.vector) for q in c.data.corner_normals]
+        for v in c.data.vertices: v.co = Vector((v.co.x + gx, v.co.y + gy, v.co.z - h0 + h1 + slope * v.co.y))      # it stands upright, its foot follows the slope
+        c.data.normals_split_custom_set(nor); n == 'HutYard_Stone' and WR.drop(c, lambda x, y, z: abs(x - gx - 1.615) < .08 and abs(y - gy - .25) < .4 and 2.12 < z < 2.32)  # two hooks that held nothing
+        out[n] = c; print('[out] the gate', n, count(c))
+    ropes = [(-10.5, GATE[0] - 2.75), (GATE[0] + 2.75, SLEDS_X[0] - 1.05), (SLEDS_X[-1] + 1.05, 10.5)]
+    for j, (x0, x1) in enumerate(ropes):
+        n = max(1, round((x1 - x0) / 2.1)); xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]; tops = []
+        for i, x in enumerate(xs):
+            r = rnd(f'rp{j}{i}'); y = LINE_Z + r.uniform(-.05, .05); z = ground(x, y); t = V(x + r.uniform(-.025, .025), y + r.uniform(-.02, .02), z + .98); put(roundlog((x, y, z - .3), t, .046, 'bark', f'rp{j}{i}', 9, .5, up=(0, 1, 0), caps=(False, True)), M=None); tops.append(t)
+            put(FT.snowy(lambda u, v: (lambda q: (q[0], q[1], q[2] + z))(mound(u, v, x, y, .20, .18, .09, i + j * 5)), 20, 6, 50, f'rm{j}{i}', .8, wrap=True), M=None); put(FT.snowy(lambda u, v: (lambda q: (q[0], q[1], q[2] + t.z - .012))(mound(u, v, t.x, t.y, .050, .050, .045, i)), 12, 5, 26, f'rc{j}{i}', .8, wrap=True), M=None)
+        for i, (p, q) in enumerate(zip(tops, tops[1:])):
+            p, q = p - V(0, 0, .10), q - V(0, 0, .10); on = lambda t: p.lerp(q, t) - V(0, 0, .13 * 4 * t * (1 - t)); put(to(tube([on(k / 10) for k in range(11)], .011, 6.0), 'beam_c', 'strip', i, ang=60).tint(1.25, .95, .62), M=None)
+            m = 4
+            for k in range(m):      # little pennants on the rope, blue like the gate, seen from both sides
+                c = on((k + .5) / m); d = (on((k + .8) / m) - on((k + .2) / m)).normalized(); w, ln = .15, .21
+                for sd in (-1, 1):
+                    P = sheet(lambda u, v: tuple(c + d * ((u - .5) * w * (1 - v)) + V(0, sd * .004 + .018 * math.sin(v * 2.4 + k) * v, -.009 - ln * v * .98)), 2, 4, flip=sd > 0); f = to(P, 'white', 'window', k, ang=80); us = [u / 2 for u in range(3) for _ in range(5)]; vs = [v / 4 for _ in range(3) for v in range(5)]
+                    f.c = [[tuple(.5 * e for e in (FT.BLUE if (i + k) % 2 else FT.CREAM)) + (vs[o] * .45,) for o in t_] for t_ in f.f]; new.setdefault(('Yard', 'Sway'), []).append(f)
+    y = LINE_Z - .55; sign('ZoneFree', GATE[0] + 3.55, y, 14, 1.75, .60, 1.12, 3, foot=ground(GATE[0] + 3.55, y)); y = LINE_Z - .25; x = SLEDS_X[-1] + 1.70; sign('ZoneSled', x, y, 22, 1.35, .52, 1.08, 4, foot=ground(x, y))
+    return out
 def mound(u, v, x, y, rx, ry, h, s):
     a = -2 * math.pi * u; q = v * (1 + .16 * nz((math.cos(a) * 1.3, math.sin(a) * 1.3, s), 1, 2)); return x + rx * q * math.cos(a), y + ry * q * math.sin(a), -.02 + h * (1 - v * v) ** 1.4 + .02
 def grab(fn, *a, M, zone='Yard', **k):
@@ -121,6 +140,8 @@ def rug(o):
 def count(o): return sum(len(f.vertices) - 2 for f in o.data.polygons)
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True); g = {f: FT.read(os.path.join(BASE, f + '.fbx')) for f in FILES}; was = {n: count(o) for f in g.values() for n, o in f.items()}
+    ground = Ground([o for f in ('HutYard', 'HutOuter') for n, o in g[f].items() if 'Snow' in n and not n.endswith('_Far')]); g0 = {'HutYard': {}}
+    for n, o in g['HutYard'].items(): c = o.copy(); c.data = o.data.copy(); g0['HutYard'][n] = c
     for f in ('HutYard', 'HutOuter'):
         for n, o in g[f].items(): k = drop(o, gate); k and print('[out] gates out of', n, was[n], '->', count(o))
     for n, o in g['HutFine'].items():
@@ -130,11 +151,15 @@ def main():
     for n in ('HutRoom_Boards', 'HutRoom_Stone', 'HutRoom_Timber'):
         o = g['HutRoom'][n]; c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); WR.drop(c, lambda *p, low=.3 if n.endswith('Boards') else -1: not (body(*p) and p[2] > low)); c.data.transform(HERE @ Matrix.Translation((-tx, -ty, 0))); got[n[8:]] = c; print('[out] the table', n, count(c))
     k = WR.drop(g['HutRoom']['HutRoom_Props'], lambda x, y, z: math.hypot(x - tx, y - ty) < 1.12 and .78 < z < 1.4); print('[out] mountain', k)
-    k = WR.drop(g['HutRoom']['HutRoom_Stone'], lambda x, y, z: math.hypot(x - tx, y - ty) < .5 and .85 < z < 1.3); k2 = WR.drop(g['HutRoom']['HutRoom_Boards'], lambda x, y, z: math.hypot(x - tx, y - ty) < 1.12 and .85 < z < 1.6); print('[out] houses and pins on it', k, k2)
-    rug(g['HutRoom']['HutRoom_Soft']); shelter(); [put(FT.snowy(lambda u, v: mound(u, v, 0, 0, .98, .92, .11, 8), 36, 9, 150, 'pfT', .8, wrap=True))]; roundtable(); coll = bpy.context.scene.collection; w = {'Yard': {}, 'Room': {}}
+    plate = lambda x, y, z: abs(x - tx) < .75 and -1.50 < y - ty < -1.18 and .74 < z < .86      # the golden name of the mountain hung on the hut's side
+    k = WR.drop(g['HutRoom']['HutRoom_Stone'], lambda x, y, z: math.hypot(x - tx, y - ty) < 1.22 and .849 < z < 1.5); k3 = WR.drop(g['HutRoom']['HutRoom_Boards'], plate); k3 += WR.drop(g['HutRoom']['HutRoom_Stone'], plate) + sum(WR.drop(g['HutRoom'][n], plate) for n in ('HutRoom_Timber',)); k2 = WR.drop(g['HutRoom']['HutRoom_Boards'], lambda x, y, z: math.hypot(x - tx, y - ty) < 1.12 and .85 < z < 1.6); print('[out] houses and pins on it', k, k2, 'name plate', k3)
+    rug(g['HutRoom']['HutRoom_Soft']); sign('News', *(HERE @ Vector((0, 1.80, 0))).xy, L.MAP_YAW, 2.15, .52, 1.20, 1, both=True); gate_ = startzone(g0, ground); [put(FT.snowy(lambda u, v: mound(u, v, 0, 0, .98, .92, .11, 8), 36, 9, 150, 'pfT', .8, wrap=True))]; roundtable(); coll = bpy.context.scene.collection; w = {'Yard': {}, 'Room': {}}
     for (zone, sh), ps in new.items(): w[zone][f'Hut{zone}_{sh}'] = finish(f'new_{zone}_{sh}', ps, coll, bpy.data.materials.new('x'))
+    for c in [*got.values(), *gate_.values()]:      # these have places on a light map already, not metres: they keep their size there
+        for q in c.data.uv_layers['lm'].data: q.uv = q.uv * (2048 / 62)
     for n, c in got.items():      # the copy keeps its shape on the light map, but gets a place in the yard's
         t = f'HutYard_{n}'; (WR.join(w['Yard'][t], c) if t in w['Yard'] else w['Yard'].update({t: c}))
+    for t, c in gate_.items(): (WR.join(w['Yard'][t], c) if t in w['Yard'] else w['Yard'].update({t: c}))
     print('[out] new', {n: count(o) for z in w.values() for n, o in z.items()}, 'flames', len(CO.cards)); print('[out] has', sorted(g['HutYard']), sorted(g['HutRoom']))
     WR.DENS = 62 / 2048; WR.bring({**g['HutYard'], **g['HutOuter']}, w['Yard']); WR.DENS = 100 / 2048; WR.bring(g['HutRoom'], w['Room'])
     WR.join(g['HutShared']['HutAll_Fx'], finish('new_fx', CO.cards, coll, bpy.data.materials.new('x')))
@@ -143,5 +168,6 @@ def main():
     if OUT == L.OUT:
         p = os.path.join(L.OUT, 'hub_lights.json'); d = json.load(open(p)); warm = dict(type='point', color=[1, .62, .28]); keep = lambda q: q['name'] not in ('MapLantern', 'RoundLantern')
         d['lights'] = [q for q in d['lights'] if keep(q)] + [dict(warm, name='RoundLantern', position=[L.TABLE[0] + .05, L.TABLE_H + .15, L.TABLE[1] + .02], strength=.05, radius=.03)]
-        d['outside']['lights'] = [q for q in d['outside']['lights'] if keep(q)] + [dict(warm, name='MapLantern', position=[L.MAP[0], 2.35, L.MAP[1]], strength=.55, radius=.06)]; json.dump(d, open(p, 'w'), indent=1)
+        d['outside']['lights'] = [q for q in d['outside']['lights'] if keep(q)]; json.dump(d, open(p, 'w'), indent=1)
+        json.dump(dict(note='tools/hub_tableout.py: boards for words, places in the hut (x, height, z), and where the sleds stand', signs=ZONE, sleds=[[x, LINE_Z - .75] for x in SLEDS_X], line=LINE_Z), open(os.path.join(L.OUT, 'zone.json'), 'w'), indent=1)
 if __name__ == '__main__': main()

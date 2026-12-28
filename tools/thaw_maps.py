@@ -42,6 +42,9 @@ def season(g, X, Z, h, gx, gz, fine):
     ledge = noise(X * .35 + h * .2, h * 1.0 + Z * .12, 17, 203, 3)  # bands of snow lie on the ledges, more of them the higher up
     cut = 39 + n2 * 6 + n3 * 2 - 4 * wall + high * (7 + ledge * 16)
     rock = smooth(cut - 3, cut + 7, slope)
+    if "high" in g:  # the great mountain over the hut: more snow stays on it than on the walls riders pass
+        m = smooth(4, 40, A("high"))
+        rock = rock * (1 - m) + m * smooth(-4, 5, slope - (58 + n2 * 12 + n3 * 3 + ledge * 6))
     rock = np.maximum(rock, smooth(.5, 1.6, A("bare") * wall) * .9)
     rock = np.maximum(rock, smooth(.35, .75, A("cliff") + n3 * .2))
     rock = np.where(ice > .3, rock * (1 - smooth(.3, .6, ice)), rock)

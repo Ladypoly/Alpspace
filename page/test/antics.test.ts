@@ -16,6 +16,6 @@ test("the graph knows as many ways as the page", () => {
 });
 test("antics pay without a spin, are named, and a crash still takes them", () => {
     assert.equal(airPoints(0, 0, .9, 0), 0); assert.ok(airPoints(0, 0, .9, 0, undefined, 0, 900) >= 900);
-    const s = new Scorer(), l = s.air(360, 0, 1.5, 2, ["Indy", "Pizza Toss", "Penguin"], .4, 1, undefined, 0, 1300); assert.ok(l && l !== "crash" && l.name === "360 + Indy + Pizza Toss + Penguin" && l.points > 1700);
+    const s = new Scorer(), l = s.air(360, 0, 1.5, 2, ["Indy", "Pizza Toss", "Penguin"], .4, 1, undefined, 0, 1300); assert.ok(l && l !== "crash" && l.name === "Backside 360 + Indy + Pizza Toss + Penguin" && l.points > 1700);
     assert.equal(s.air(0, 0, 2, 0, ["Disco"], 0, 2, undefined, 0, 400), "crash");
 });

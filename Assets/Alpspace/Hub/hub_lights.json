@@ -2242,22 +2242,6 @@
     ],
     "strength": 0.09,
     "radius": 0.035
-   },
-   {
-    "type": "point",
-    "color": [
-     1,
-     0.62,
-     0.28
-    ],
-    "name": "MapLantern",
-    "position": [
-     4.5,
-     2.35,
-     6.4
-    ],
-    "strength": 0.55,
-    "radius": 0.06
    }
   ]
  }

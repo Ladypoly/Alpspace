@@ -817,7 +817,7 @@ def check(s, say=print):
         fail("fewer than two lips throw a rider without a button")
     for lv in ("calm", "steady"):  # with earned boost the hardest way may win: only reported
         t = [out["ways"][w][lv]["time"] for w in s.WAYS]
-        if max(t) - min(t) > 4.5:
+        if max(t) - min(t) > max(4.5, .035 * float(np.mean(t))):  # 4.5 s on a run of about 70 s; a long mountain gets the same share
             fail("routes", lv, "lie", round(max(t) - min(t), 1), "s apart:", dict(zip(s.WAYS, t)))
     # race medals in the spirit of the Village Run: its 115, 135 and 165 s are 1.1, 1.3 and 1.6 times its steady test rider
     t = float(np.mean([out["ways"][w]["steady"]["time"] for w in s.WAYS]))

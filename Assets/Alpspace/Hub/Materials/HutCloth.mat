@@ -44,7 +44,7 @@ Material:
     - _Breath: 0
     - _Clip: 1
     - _Cloth: 1
-    - _Cull: 0
+    - _Cull: 2
     - _Cutoff: 0.4
     - _DetailAmount: 0.5
     - _DetailTile: 14

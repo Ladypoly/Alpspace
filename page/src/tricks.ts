@@ -60,14 +60,14 @@ export const POSES: Record<number, { name: string; points: number }> = {
 };
 
 const TIMES = ["", "", "Double ", "Triple ", "Quad ", "Quint "];
-export function airName(spin: number, flip: number, grabs: readonly string[], special?: string, roll = 0): string {
+export function airName(spin: number, flip: number, grabs: readonly string[], special?: string, roll = 0, skis = false): string {
     const turns = Math.round(Math.abs(spin) / 180) * 180, flips = Math.min(5, Math.round(Math.abs(flip) / 360)), rolls = Math.min(5, Math.round(Math.abs(roll) / 360));
     const parts: string[] = [];
     if (special) parts.push(special);
-    else if (flips && turns >= 360) parts.push(`${TIMES[flips]}${flip > 0 ? "Front " : ""}Cork ${turns}`);
+    else if (flips && turns) parts.push(`${TIMES[flips]}${turns > 540 ? (flip > 0 ? "Front Cork" : "Cork") : flip > 0 ? "Misty" : "Rodeo"} ${turns}`);
     else {
         if (flips) parts.push(`${TIMES[flips]}${flip > 0 ? "Frontflip" : "Backflip"}`);
-        if (turns) parts.push(`${turns}`);
+        if (turns) parts.push(`${skis ? (spin > 0 ? "Right" : "Left") : spin > 0 ? "Backside" : "Frontside"} ${turns}`);
     }
     if (!special && rolls) parts.push(`${TIMES[rolls]}Barrel Roll`);
     parts.push(...grabs);
@@ -76,7 +76,7 @@ export function airName(spin: number, flip: number, grabs: readonly string[], sp
 export function airPoints(spin: number, flip: number, air: number, grabbed: number, special?: Special, roll = 0, antics = 0): number {
     const half = Math.round(Math.abs(spin) / 180), flips = Math.round(Math.abs(flip) / 360), rolls = Math.round(Math.abs(roll) / 360);
     if (!half && !flips && !rolls && !grabbed && !special && !antics) return air > 1.2 ? Math.round(air * 80 / 10) * 10 : 0;
-    const base = special ? special.points : 120 * half * (1 + .12 * Math.max(0, half - 1)) + 450 * flips * (1 + .35 * Math.max(0, flips - 1)) + 500 * rolls * (1 + .35 * Math.max(0, rolls - 1));
+    const base = special ? special.points : 120 * half * (1 + .12 * Math.max(0, half - 1)) + 450 * flips * (1 + .35 * Math.max(0, flips - 1)) + 500 * rolls * (1 + .35 * Math.max(0, rolls - 1)) + (flips && half ? 90 * half * flips : 0); // both at once is the hard way
     return Math.round((base + (grabbed > 0 ? 200 : 0) + 350 * Math.min(3, grabbed) + 60 * Math.min(6, air) ** 1.4 + antics) / 10) * 10;
 }
 const REPEAT = [1, .7, .45, .25];
@@ -91,6 +91,7 @@ export interface Landed { name: string; points: number; quality: number; mult: n
 // One run's score. A trick joins the open combo; the combo banks when its time runs out or at once at the top multiplier.
 // A crash loses the multiplier and keeps the plain points, so one fall never wipes out a whole run.
 export class Scorer {
+    skis = false; // a board stands sideways, so its turns have other names
     score = 0;
     pot = 0;
     mult = 0;
@@ -127,7 +128,7 @@ export class Scorer {
         if (quality === 0) return this.crash();
         const points = airPoints(spin, flip, air, grabbed, special, roll, antics);
         if (!points) return null;
-        return this.add(airName(spin, flip, grabs, special?.name, roll) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
+        return this.add(airName(spin, flip, grabs, special?.name, roll, this.skis) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
     }
     rail(seconds: number, now: number): Landed | null { // always crosswise: the graph turns the board
         if (seconds < .35) return null;
@@ -199,6 +200,7 @@ export const DESIGNS: readonly Design[] = [
 ];
 const downs = (p: Progress) => Number(p.feats.includes("down:thaw")) + TRACKS.filter(({ id }) => p.feats.includes(`down:${id}`) || bestOn(p, id).race > 0 || bestOn(p, id).trick > 0).length;
 const golds = (p: Progress) => both(medals(p).race, 3) + both(medals(p).trick, 3);
+export const SLED = DESIGNS.length * 2; // what the graph calls the sled for two
 export const GEARS = DESIGNS.length * 2; // every design as a board and as skis
 export const kindOf = (gear: number): Gear => (gear > 15 || (gear > 3 && gear < 8) ? "skis" : "board");
 export const designOf = (gear: number) => (gear < 8 ? gear % 4 : 4 + gear % 8);

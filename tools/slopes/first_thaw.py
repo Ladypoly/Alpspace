@@ -389,6 +389,27 @@ def perch(X, Z, h):
     return dict(low=low, up=up, d=d, e=e, side=side, face=np.clip(4 * k * (1 - k), 0, 1) * smooth(5, 12, drop) * (Z < 70), drop=drop)
 
 
+def massif(X, Z, h, d):
+    """The great mountain that stands over the hut: three summits behind it, their ribs and walls, as a height that h is raised to. d: how far into the mountain (perch)."""
+    turn = lambda x, z, k: np.arctan2(X - x, Z - z)
+    up = np.full(X.shape, -9999.0)
+    for x, z, high, wide, seed in ((-45, -462, 580, 505, 420), (300, -455, 385, 395, 430), (-345, -500, 405, 400, 440)):
+        r = np.hypot((X - x) * .82, Z - z)
+        a = np.arctan2(X - x, Z - z)
+        rib = noise(np.cos(a) * 260 + x, np.sin(a) * 260 + r * .22, 150, seed, 3, ridged=True) - .42  # ridges that run down from the top
+        t = np.clip(r / (wide * (1 + .42 * rib * smooth(20, 160, r))), 0, 1)
+        y = high * (1 - t) ** 1.45
+        up = np.maximum(up, y) + 9 * np.exp(-((up - y) / 28) ** 2)
+    rough = smooth(30, 190, up)
+    up = up + rough * ((noise(X + .3 * Z, Z, 128, 450, 4, ridged=True) - .42) * 52 + (noise(X, Z, 44, 451, 3, ridged=True) - .42) * 10)
+    layer = up / 62 + .9 * noise(X, Z, 240, 452, 2) + .12 * X / 62  # beds of rock that lean: snow lies on each, a wall stands under it
+    up = up + rough * 8.6 * np.sin(layer * 2 * np.pi) * (.55 + .9 * np.clip(noise(X, Z, 150, 453, 2) + .4, 0, 1))
+    up = up - 1.7 * np.clip(-Z - 560, 0, None) - 1.5 * np.clip(np.abs(X) - 470, 0, None)  # its far sides fall away
+    up = up - 1.0 * np.clip(-X - 70, 0, None) * smooth(-300, -70, Z) - .5 * np.clip(X - 200, 0, None) * smooth(-300, -70, Z)
+    k = smooth(9, 62, d) * (1 - smooth(-60, -14, Z))
+    return h + (np.maximum(up, h) - h) * k
+
+
 @njit(cache=True)
 def _drops(h, m, n, seed):
     np.random.seed(seed)
@@ -502,6 +523,11 @@ def load(fresh=False):
         g["h"] = g["h"] * (1 - k) + W * k
         i, j = np.meshgrid(np.arange(FN), np.arange(FN), indexing="ij")
         fx, fz = FX0 + FAR * j, FZ0 + FAR * i
+        near = (np.abs(fx) < 1400) & (np.abs(fz + 400) < 1000)  # the mountain over the hut stands in both fields
+        F[near] = massif(fx[near], fz[near], F[near], np.hypot(fx[near], fz[near] + 2) - 23)
+        old = g["h"].copy()
+        g["h"] = massif(X, Z, g["h"], perch(X, Z, g["h"])["d"])
+        g["high"] = g["h"] - old
         into = (fx > X0) & (fx < -X0) & (fz > Z0) & (fz < Z0 + CELL * (NZ - 1))
         F[into] = sample(g["h"], fx[into], fz[into])
         g["far"] = F

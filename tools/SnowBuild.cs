@@ -78,10 +78,10 @@ public static partial class RideBuild {
         Left(g, () => {
             g.If(g.V("Quiet") < .5f, () => {
                 var at = g.Let(At(g, g.V("Me"))); g.Set("Push", g.Get(g.V("Body"), typeof(Rigidbody), "linearVelocity"));
-                g.If((g.V("Desk") > .5f) & (g.Len(g.V("Push")) < 3f), () => { // let go without a swing, by who has no arm to swing: it comes down on what the eye rests on, up to 24 metres away
-                    var state = g.Add(new GetLocalUserState()); var eye = g.Let(new X(state.userPosition)); g.Put(g.V("Me"), TraT, "rotation", new X(state.userRotation)); var look = g.Let(g.Get(g.V("Me"), TraT, "forward")); g.Set("Mark", g.VAdd(eye, g.VMul(look, 17f)));
-                    var (seen, spot) = Ray(g, eye, look, 24f, RideGraph.Ground | 1 << TargetLayer, .06f); g.If(seen, () => g.Set("Mark", g.Get(spot, RayT, "point")));
-                    var gap = g.Let(g.VSub(g.V("Mark"), at)); var time = g.Let(g.Clamp(g.Len(gap) / 15f, .22f, 1.6f)); g.Set("Push", g.VAdd(g.VMul(gap, (X)1f / time), g.VMul(up, time * (9.81f * .5f))));
+                g.If((g.V("Desk") > .5f) & (g.Len(g.V("Push")) < 3f), () => { // let go without a swing, by who has no arm to swing: it comes down on what the eye rests on, up to 40 metres away
+                    var state = g.Add(new GetLocalUserState()); var eye = g.Let(new X(state.userPosition)); g.Put(g.V("Me"), TraT, "rotation", new X(state.userRotation)); var look = g.Let(g.Get(g.V("Me"), TraT, "forward")); g.Set("Mark", g.VAdd(eye, g.VMul(look, 26f)));
+                    var (seen, spot) = Ray(g, eye, look, 40f, RideGraph.Ground | 1 << TargetLayer, .06f); g.If(seen, () => g.Set("Mark", g.Get(spot, RayT, "point")));
+                    var gap = g.Let(g.VSub(g.V("Mark"), at)); var time = g.Let(g.Clamp(g.Len(gap) / 23f, .18f, 1.7f)); g.Set("Push", g.VAdd(g.VMul(gap, (X)1f / time), g.VMul(up, time * (9.81f * .5f))));
                 });
                 var from = g.Let(g.VSub(at, new X((object)Hub))); var push = g.Let(g.V("Push")); TellAt(g, g.V("Page"), Join(g, Six(g, "go", Mm(C(from, "x")), Mm(C(from, "y")), Mm(C(from, "z")), Mm(C(push, "x")), Mm(C(push, "y")), Mm(C(push, "z"))), g.Text(":{0}", g.Int(g.V("Side")))));
             });

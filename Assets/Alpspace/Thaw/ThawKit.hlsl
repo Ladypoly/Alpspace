@@ -10,6 +10,9 @@ TEXTURE2D(_Cover); SAMPLER(sampler_Cover); TEXTURE2D(_Light); SAMPLER(sampler_Li
 #define FARLAND float2(-16384, -14080)
 #define FARLAND_SIZE (32.0 * 1023)
 #define THAW_LIGHT 1.25
+#define PEAK_R0 47.0
+#define PEAK_R1 690.0
+#define PEAK_TURN 1.466
 #define LAKE_Y -1345.0
 
 float3 ThawAt() { return float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23); }
@@ -38,6 +41,8 @@ float Ground(float2 xz) {
     float y; if (all(u >= 0) && all(u <= FIELD_N - 1)) y = FieldAt((int2)round(u)); else y = Farland(xz);
     return y;
 }
+// The peak behind the hut is a mesh of its own (tools/thaw_peak.py): under it the ground stays far below. The same line stands in that file.
+float PeakRoom(float2 xz) { float r = length(xz), turn = abs(atan2(xz.x, -xz.y)); return smoothstep(PEAK_R0 + 10, PEAK_R0 + 34, r) * (1 - smoothstep(PEAK_R1 - 60, PEAK_R1 - 20, r)) * (1 - smoothstep(PEAK_TURN - .10, PEAK_TURN - .03, turn)); }
 float2 FieldUV(float2 xz) { return (xz - FIELD) / FIELD_SIZE; }
 // Headsets stop drawing at 1500 m. What lies further off is pulled closer along the line of sight: it covers the same place in the picture and keeps its order.
 float3 ThawReach(float3 ws) { return AlpReach(ws, 900, 540, .00028); }

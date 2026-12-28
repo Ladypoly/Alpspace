@@ -7,8 +7,8 @@ import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 
 test("tricks are named by what was done", () => {
-    assert.equal(airName(540, 0, []), "540");
-    assert.equal(airName(-355, 8, ["Method"]), "360 + Method");
+    assert.equal(airName(540, 0, []), "Backside 540");
+    assert.equal(airName(-355, 8, ["Method"]), "Frontside 360 + Method"); assert.equal(airName(360, 0, [], undefined, 0, true), "Right 360"); assert.equal(airName(180, -360, []), "Rodeo 180"); assert.equal(airName(-360, 360, []), "Misty 360");
     assert.equal(airName(0, -720, []), "Double Backflip");
     assert.equal(airName(720, 360, ["Indy"]), "Front Cork 720 + Indy");
     assert.equal(airName(10, 20, []), "");

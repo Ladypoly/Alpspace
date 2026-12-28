@@ -97,6 +97,13 @@ pic[row, col, 3] = 1 + (T[:, 4] > 0) * 120 + np.round(light * 118).astype(int)
 blob(OUT / "bin/treepic.bin", pic.reshape(310, -1))
 blob(OUT / "bin/treeput.bin", np.float32(np.concatenate([T, light[:, None], ((row * 7 + col * 3) % 4)[:, None]], 1)))
 
+Th = np.fromfile(OUT / "bin/hutlist.bin", np.float32, offset=8).reshape(-1, 6)
+hut = np.fromfile(OUT / "bin/huttrees.bin", np.uint8, offset=8).reshape(77, 86, 4).copy()
+light = np.clip(at(sun, Th[:, 0] + SUN[0] * 7, Th[:, 2] + SUN[2] * 7), 0, 1)
+hut[(*np.nonzero(hut[..., 3]), 3)] = 1 + np.round(light * 118).astype(int)
+blob(OUT / "bin/huttreepic.bin", hut.reshape(77, -1))
+blob(OUT / "bin/huttreeput.bin", np.float32(np.concatenate([Th[:, :5], 0 * Th[:, :1], light[:, None], Th[:, 5:]], 1)))
+
 # --- colliders of what stands on the snow: sculpted hulls for rocks, thin prisms for trunks, pillars nobody could sit on
 solid = {}
 
@@ -116,7 +123,7 @@ for r in rocks:
     if (n * (v[f].mean(1) - (v.min(0) + v.max(0)) / 2)).sum() < 0:
         f = f[:, ::-1]
     add(r["p"][0], r["p"][2], v * np.array(r["s"]) @ rot(r["yaw"]).T + r["p"], f)
-for x, y, z, high, *_ in T:
+for x, y, z, high, *_ in np.concatenate([T, Th[Th[:, 2] > -20]]):  # nobody rides behind the hut
     if abs(x - ft.centre(np.array([z]))[0]) > 760 or z > 4900:
         continue
     a = np.arange(5) * 2 * math.pi / 5

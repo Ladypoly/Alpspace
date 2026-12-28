@@ -37,8 +37,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Cell: 10
     - _Far: 0
+    - _Snow: 0
     - _Switch: 51
-    m_Colors: []
+    m_Colors:
+    - _Wood: {r: -1100, g: 2300, b: 220, a: 310}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -8,8 +8,10 @@ from scipy import ndimage as ni
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/slopes")]
 # what counts on which track: colour rule, the colliders it may lie on, the stretch of the track, kind
-RULES = dict(ember=("Ember", [("dark", "Terrain", 380, 1200, 2)]), wave=("Wave", [("brown", "Solid", 750, 910, 3)]),
-             city=("City", [("blue", "Solid", 876, 946, 3), ("blue", "Solid", 1012, 1042, 3)]), dragon=("Dragon", [("brown", "Solid", 340, 1390, 3)]))
+# On every mountain: whatever is built and not covered (planks, roofs, wagons, glass) and rock that shows through the snow
+EVERY = [("dark", "Terrain", 60, 9999, 2), ("dark", "Solid", 60, 9999, 3), ("warm", "Solid", 60, 9999, 3)]
+RULES = dict(village=("Village", EVERY), ember=("Ember", EVERY), city=("City", EVERY + [("blue", "Solid", 876, 946, 3), ("blue", "Solid", 1012, 1042, 3)]), rails=("Rails", EVERY),
+             wave=("Wave", EVERY), abyss=("Abyss", EVERY), fair=("Fair", EVERY), dragon=("Dragon", EVERY), moon=("Moon", EVERY))
 
 def boxes(kind, z0, x0, high=None):
     """runs of equal cells, grown over as many rows as they reach"""
@@ -29,7 +31,7 @@ def track(name, rules):
     for f in sorted(glob.glob(str(ROOT / f"output/bare/c_{name}_*.txt"))):
         for l in open(f):
             p = l.split(); cells.setdefault((round(float(p[1]) - .5) // 2, int(np.floor(float(p[0]) / 2))), []).append((float(p[2]), p[3], np.array([list(map(int, q.split(","))) for q in p[4:9]], float)))
-    snow = np.median([v[0][2][0] for v in cells.values()], 0).mean(); Z = max(k[0] for k in cells) + 1; X0 = min(k[1] for k in cells); X = max(k[1] for k in cells) - X0 + 1
+    white = np.median([v[0][2][0] for v in cells.values()], 0); snow, tint = white.mean(), max(0, white[0] - white[2]); Z = max(k[0] for k in cells) + 1; X0 = min(k[1] for k in cells); X = max(k[1] for k in cells) - X0 + 1
     kind, high = np.zeros((Z, X), int), np.zeros((Z, X))
     for rule, on, z0, z1, what in rules:
         G = np.zeros((Z, X), bool)
@@ -37,10 +39,10 @@ def track(name, rules):
             if not z0 <= z * 2 <= z1: continue
             for y, who, c in seen:
                 r, _, b = c.T; l = c.mean(1)
-                q = (l < snow * .60) & (abs(r - b) < 25) if rule == "dark" else (r - b > 22) & (r - b < 85) & (l < snow * .85) if rule == "brown" else (b - r > 12) & (l < snow * .82)
+                q = (l < snow * .60) & (abs(r - b) < 25) if rule == "dark" else (r - b > tint + 26) & (l < snow * (.85 + .2 * ((r - b) > tint + 45))) if rule == "warm" else (b - r > 12) & (l < snow * .82)
                 if who.startswith(on) and q.sum() >= 3: G[z, x - X0] = True; high[z, x - X0] = y
         full = ni.binary_closing(np.pad(G, 2), np.ones((3, 3)))[2:-2, 2:-2]; lab, n = ni.label(full, np.ones((3, 3)))  # small gaps under masts and ropes close, crumbs go
-        keep = np.isin(lab, [i for i in range(1, n + 1) if (lab == i).sum() >= 6]); near = ni.distance_transform_edt(~G, return_indices=True)[1]
+        keep = np.isin(lab, [i for i in range(1, n + 1) if (lab == i).sum() >= 4]); near = ni.distance_transform_edt(~G, return_indices=True)[1]
         high = np.where(keep & ~G, high[near[0], near[1]], high); kind[keep] = what
     return dict(cell=2, boxes=boxes(kind, 0, X0, high)), kind
 

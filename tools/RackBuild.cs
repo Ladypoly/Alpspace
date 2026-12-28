@@ -18,14 +18,14 @@ public static partial class RideBuild {
         var face = Quaternion.LookRotation(-fw); var ink = new Color(1, .96f, .86f); Words(h, "AL_GearCard", At("header", foot + Vector3.up * 2.34f + fw * .06f) + fw * .012f, 1.35f, ink, new Vector2(1.14f, .35f)).localRotation = face;
         foreach (var (n, part, s) in new[] { ("AL_KindBoard", "paddleBoard", 1f), ("AL_KindSkis", "paddleSkis", -1f) }) {
             var t = G(h, n, At(part, foot + side * .60f * s + Vector3.up * 1.02f + fw * .09f), 5); t.localRotation = face; Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(.40f, .40f, .22f);
-            var lit = Show(h, n + "Lit", "RackRing", bell, t.localPosition + fw * .012f); lit.localRotation = Quaternion.LookRotation(fw); Id(lit);
+            var frame = Show(h, n + "Lit", "RackRing", lit, t.localPosition + fw * .012f); frame.localRotation = Quaternion.LookRotation(fw); Id(frame);
         }
         var run = wall.gameObject.AddComponent<Variables>(); run.declarations.Set("Hero", hero); wall.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.SaveRack(R + "Graphs/Rack.asset"));
     }
     // only the wall and the frame, in the game scene as it is
     public static string RackAgain() {
         var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) { AlpStage.Only(); s = EditorSceneManager.GetActiveScene(); }
-        mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json")); bell = Mat("Lamp", "Gear", ("_MainTex", R + "Gear.png")); bell.SetFloat("_Glow", 1.1f);
+        mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json")); Lit();
         var h = s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).First(t => t.name == "Hut" && t.parent && t.GetComponentInChildren<BSObjectId>(true));
         foreach (var t in h.Cast<Transform>().Where(t => t.name.StartsWith("AL_Gear") || t.name.StartsWith("AL_Kind") || t.name == "Rack" || t.name == "Hero" || t.name == "Plate").ToArray()) if (t && (t.name != "Plate" || t.localPosition.x > 8)) UnityEngine.Object.DestroyImmediate(t.gameObject);
         Rack(h); var lod = h.GetComponent<LODGroup>(); if (lod) { var l = lod.GetLODs(); l[0].renderers = h.GetComponentsInChildren<MeshRenderer>(true); lod.SetLODs(l); }

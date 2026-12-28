@@ -43,12 +43,15 @@ import { SEND_EVERY, TAG as CHALK, wireChalk } from "./chalk.ts";
 import { chalkSheet } from "./chalkpaint.ts";
 import { wireCurling } from "./curlplay.ts";
 import { TAG as SNOW, makeFight } from "./fight.ts";
+import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
+import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
 import { readBeacon } from "./heat.ts";
 import { readShove } from "./run.ts";
+import { SLEDS, TAG as SLEDGE } from "./sled.ts";
 import { START, makeJukebox } from "./jukebox.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
@@ -58,7 +61,7 @@ import { cabinAt, makeTravel } from "./travel.ts";
 import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const SLOTS = 8;
@@ -69,16 +72,16 @@ const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ butto
 const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const slopes: Slope[] = [
-    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf(courseFile), course: readCourse(courseFile), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
+    { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf(courseFile), course: readCourse(courseFile, bareFile.village), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
     { id: "ember", index: 1, name: "EMBER BOWL", at: placeOf(emberCourse), course: readCourse(emberCourse, bareFile.ember), bend: makeBend(emberBend), pace: emberPace, times: EMBER_MEDALS, homes: homes.ember, ghosts: "PaceE" },
     { id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thawCourse), course: readCourse(thawCourse, bareFile.thaw), bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: RACE_MEDALS, homes: homes.thaw, ghosts: "", free: true },
     { id: "city", index: 3, name: "WHITEOUT CITY", at: placeOf(cityCourse), course: readCourse(cityCourse, bareFile.city), bend: makeBend(cityBend), pace: cityPace, times: CITY_MEDALS, homes: homes.city, ghosts: "PaceC" },
-    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse), bend: makeBend(railsBend), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
+    { id: "rails", index: 4, name: "RUNAWAY EXPRESS", at: placeOf(railsCourse), course: readCourse(railsCourse, bareFile.rails), bend: makeBend(railsBend), pace: railsPace, times: RAILS_MEDALS, homes: homes.rails, ghosts: "PaceR" },
     { id: "wave", index: 5, name: "FROZEN WAVE", at: placeOf(waveCourse), course: readCourse(waveCourse, bareFile.wave), bend: makeBend(waveBend), pace: wavePace, times: WAVE_MEDALS, homes: homes.wave, ghosts: "PaceW" },
-    { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse), bend: makeBend(abyssBend), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
-    { id: "fair", index: 7, name: "MIDNIGHT FAIR", at: placeOf(fairCourse), course: readCourse(fairCourse), bend: makeBend(fairBend), pace: fairPace, times: FAIR_MEDALS, homes: homes.fair, ghosts: "PaceF" },
+    { id: "abyss", index: 6, name: "BLACK ABYSS", at: placeOf(abyssCourse), course: readCourse(abyssCourse, bareFile.abyss), bend: makeBend(abyssBend), pace: abyssPace, times: ABYSS_MEDALS, homes: homes.abyss, ghosts: "PaceA" },
+    { id: "fair", index: 7, name: "MIDNIGHT FAIR", at: placeOf(fairCourse), course: readCourse(fairCourse, bareFile.fair), bend: makeBend(fairBend), pace: fairPace, times: FAIR_MEDALS, homes: homes.fair, ghosts: "PaceF" },
     { id: "dragon", index: 8, name: "DRAGON'S REST", at: placeOf(dragonCourse), course: readCourse(dragonCourse, bareFile.dragon), bend: makeBend(dragonBend), pace: dragonPace, times: DRAGON_MEDALS, homes: homes.dragon, ghosts: "PaceD" },
-    { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
+    { id: "moon", index: 9, name: "MOON DROP", at: placeOf(moonCourse), course: readCourse(moonCourse, bareFile.moon), bend: makeBend(moonBend), pace: moonPace, times: MOON_MEDALS, homes: homes.moon, ghosts: "PaceM", pull: 5.4 },
 ];
 
 for (const s of slopes) if (!s.free) { s.station = (stations as Partial<Record<string, number[]>>)[s.id]; s.items = (itemPlans as unknown as Partial<Record<string, Plan>>)[s.id]; }
@@ -127,20 +130,23 @@ async function boot() {
     void travel.home(myTurn());
 
     const gearPath = (i: number) => `alp.gear.${i}`;
-    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (Number.isInteger(g) && g >= 0 && g < GEARS) void tell(`Ride${i}:gear`, g); };
+    // a board is seen only under a rider: none lies about in front of the hut
+    const gears: number[] = Array(SLOTS).fill(0), worn: number[] = Array(SLOTS).fill(-2);
+    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && Number.isInteger(g) && g >= 0 && g < GEARS + 1) gears[i] = g; };
+    const dress = () => { for (let i = 0; i < SLOTS; i++) { if (i === game.slot()) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
     const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
     // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
     const game = makeGame({
         world, slopes, slots: SLOTS, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
-        words, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
+        words, flat: words === KEYS, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn, present: uid => room.room().has(uid), alone: () => room.room().size < 2,
-        setGear: (i, g) => void store.share(gearPath(i), g, "Boards"),
+        setGear: (i, g) => { gears[i] = g; void store.share(gearPath(i), g, "Boards"); },
         ranked: (kind, slope) => boards[slope]?.offer(kind),
         picked: slope => boards[slope]?.draw(),
     });
-    for (let i = 0; i < SLOTS; i++) { store.watch(gearPath(i), v => { if (i !== game.slot()) wear(i, v); }); wear(i, await store.read(gearPath(i), "Boards")); }
+    for (let i = 0; i < SLOTS; i++) { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
     for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name, s.free));
@@ -154,6 +160,7 @@ async function boot() {
         if (!world.has(`Mode${m}`)) continue;
         world.get(`Mode${m}`).On("click", () => game.pickMode(m));
     }
+    SLEDS.forEach((_, k) => { if (world.has(`SledPad${k}`)) world.get(`SledPad${k}`).On("click", () => game.sledge(k)); });
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
     if (world.has("DockIn")) {
         world.get("DockIn").On("trigger-enter", e => { if (isMe(e)) game.boarded(); }); world.get("DockIn").On("trigger-exit", e => { if (isMe(e)) game.steppedOut(); });
@@ -163,7 +170,7 @@ async function boot() {
     if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { if (isMe(e)) void game.wander(); });
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
     if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
-        if (!isMe(e)) return; setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(myTurn()); }, 900);
+        if (!isMe(e)) return; if (game.phase() === "guest" && !travel.busy()) { void game.left(); return; } setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(myTurn()); }, 900);
     });
     GRAPHS.forEach((g, i) => world.get(g).On("browser-message", e => { if (i === game.slot()) game.hear(String(e.detail)); }));
     mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });
@@ -179,7 +186,7 @@ async function boot() {
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
 
     // --- friends ---
-    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
+    let toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, cards: Awaited<ReturnType<typeof wireCards>> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
     scene.On("one-shot", ({ detail }) => {
         const from = senderOf(scene, detail.fromId);
         if (!from || from.uid === me()?.uid) return;
@@ -191,10 +198,12 @@ async function boot() {
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
         const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
         const floor = readTagged(detail.data, GROUND), under = floor && readGround(floor); if (under) game.grounded(from.uid, under);
+        const sledge = readTagged(detail.data, SLEDGE); if (sledge) game.sled(from.uid, sledge);
         const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
         const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
         const drawn = readTagged(detail.data, CHALK); if (drawn) chalk?.hear(drawn, from.uid);
+        const asks = readTagged(detail.data, HAH); if (asks) cards?.hear(asks, from.uid);
         const wiped = readTagged(detail.data, PANE); if (wiped) panes?.hear(wiped, from.uid);
     });
 
@@ -209,7 +218,7 @@ async function boot() {
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
     const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: urlOf(s.file) }] : []));
     const jukebox = await makeJukebox({
-        store, storage, riding: () => (["count", "ride", "done"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);
@@ -221,6 +230,18 @@ async function boot() {
         world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
     }
     toys = await wireToys({ store, tell, origin: HUB, buzz: side => { if (words !== KEYS) world.buzz(.16, .05, side); }, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
+
+    // --- cards at the round table: hahplay.ts and tools/CardBuild.cs ---
+    if (world.has("CardBox")) {
+        const c = cards = await wireCards({
+            store, me: () => me()?.uid ?? "local", isHost: room.isHost, nameOf: uid => nameOf(room.nameOf(uid)), here: uid => room.room().has(uid), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(),
+            shout: m => void scene.OneShot?.(m), say: world.say, show: world.show, place: (n, at, yaw) => world.place(n, at, yaw), sound: which => world.sound(which), buzz: () => { if (words !== KEYS) world.buzz(.15, .04); },
+        });
+        world.names(/^Sit\d+_Round$/).slice(0, STUMPS).forEach((n, seat) => world.get(n).On("click", () => c.sit(seat)));
+        for (let i = 0; i < CARDS; i++) world.get(`Card${i}`).On("click", () => c.card(i)); for (let i = 0; i < ANSWERS; i++) world.get(`Answer${i}`).On("click", () => c.answer(i));
+        world.get("CardBox").On("click", c.join); world.get("CardBox").On("browser-message", e => { if (String(e.detail).includes("far")) c.leave(); });
+        setInterval(() => c.tick(), 500);
+    }
 
     // --- the misted panes of the travelling cabin, drawn on with a finger: window.ts and tools/MistBuild.cs ---
     if (world.has("Panes")) {
@@ -274,7 +295,7 @@ async function boot() {
     }
 
     void world.pinHands();
-    setInterval(() => game.tick(), 100);
+    setInterval(() => { game.tick(); dress(); }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);
 }
 void boot().catch(error => console.error("Alpspace could not start", error));

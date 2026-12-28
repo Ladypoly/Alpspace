@@ -2,7 +2,7 @@
 // key, or a click that throws it at what one looks at. The ball in the hand (BallGraph, tools/SnowBuild.cs) says from where and how fast, and every machine lets the same ball fly.
 // What it hits is judged where it matters: each player's own machine knows whether they were hit; cans and hats answer on every machine alike.
 export interface FightPlan { heaps: number[][]; targets: { name: string; at: number[]; middle?: number[]; r: number }[] }
-export const TAG = "alp:snow", BALLS = 10, REST = 3.5, PAUSE = .3, FASTEST = 24, WIDE = 30;
+export const TAG = "alp:snow", BALLS = 10, REST = 3.5, PAUSE = .3, FASTEST = 36, WIDE = 40, POWER = .7;
 const READY = .3, SPLAT = 1.2, G = 9.81, STEP = 1000, MIDDLE = 50_000; // seconds after taking it in which a click is still the one that took it; millimetres
 export interface FightWiring {
     plan: FightPlan;
@@ -19,6 +19,8 @@ export interface FightWiring {
     took(): void;
     vr(): boolean;
 }
+// An arm in a headset throws without a weight in the hand and lets go early: a real swing gets as much again as it lacks, a ball that is only dropped stays a drop
+export function strong(v: readonly number[]): number[] { const k = 1 + POWER * Math.min(1, Math.max(0, (Math.hypot(v[0], v[1], v[2]) - 2) / 3)); return v.map(a => a * k); }
 // seven numbers for the graph, each six digits wide
 export const pack = (ball: number, v: readonly number[]) => `${ball}${v.map(n => String(Math.round(n) + MIDDLE).padStart(6, "0")).join("")}`;
 export function readThrow(m: Record<string, unknown>, heaps: readonly number[][]): number[] | null {
@@ -32,7 +34,7 @@ export function assist(from: readonly number[], v: readonly number[], marks: rea
     for (const m of marks) {
         const x = m[0] - from[0], y = m[1] - from[1], z = m[2] - from[2], d = Math.hypot(x, z); if (d < 1.2 || d > WIDE) continue;
         const off = Math.abs(Math.atan2(v[0] * z - v[2] * x, v[0] * x + v[2] * z)) * 180 / Math.PI, score = off + d * .15; if (off > cone * 2 || score >= best) continue;
-        const t = d / Math.min(Math.max(flat, 7), 17), to = [x / t, y / t + G * t / 2, z / t]; if (flat < d * .42 || Math.hypot(to[0], to[1], to[2]) > FASTEST - .5) continue;
+        const t = d / Math.min(Math.max(flat, 9), 26), to = [x / t, y / t + G * t / 2, z / t]; if (flat < d * .34 || Math.hypot(to[0], to[1], to[2]) > FASTEST - .5) continue;
         const k = Math.min(1, 2 - off / cone); best = score; out = v.map((a, i) => a + (to[i] - a) * k);
     }
     return best < Infinity || out[1] > -2 || flat < -out[1] ? out : [out[0], out[1] * .45, out[2]]; // a hand opened late sends it into the ground: half of that is forgiven
@@ -61,7 +63,7 @@ export function makeFight(w: FightWiring) {
                 held.set(n[0], w.now()); if (!w.free()) { drop(); return; } w.took(); void w.tell("Fight:ball", w.vr() ? 0 : 1); w.buzz(.3, .06, n[0]);
             } else if (what === "go" && n.length === 7) {
                 const side = n[6]; if (!held.delete(side) || !w.free() || w.now() - (last.get(w.me()) ?? -Infinity) < PAUSE) return; last.set(w.me(), w.now());
-                const v = assist(n.slice(0, 3).map(a => a / STEP), n.slice(3, 6).map(a => a / STEP), marks(), w.vr() ? 8 : 3), fast = Math.hypot(v[0], v[1], v[2]), most = Math.min(1, (FASTEST - .1) / Math.max(fast, .1)), out = [...n.slice(0, 3), ...v.map(a => Math.round(a * most * STEP))];
+                const v = assist(n.slice(0, 3).map(a => a / STEP), w.vr() ? strong(n.slice(3, 6).map(a => a / STEP)) : n.slice(3, 6).map(a => a / STEP), marks(), w.vr() ? 8 : 3), fast = Math.hypot(v[0], v[1], v[2]), most = Math.min(1, (FASTEST - .1) / Math.max(fast, .1)), out = [...n.slice(0, 3), ...v.map(a => Math.round(a * most * STEP))];
                 if (!readThrow({ v: out }, w.plan.heaps)) return; // carried too far away
                 w.buzz(Math.min(1, .25 + fast * .035), .06, side); w.shout({ tag: TAG, do: "throw", v: out }); fly(w.me(), out);
             } else if (what === "hit") {

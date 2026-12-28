@@ -35,7 +35,7 @@ SubShader {
             }
             float e = max(c, 8);
             o.n = normalize(half3(Ground(xz - float2(e, 0)) - Ground(xz + float2(e, 0)), 2 * e, Ground(xz - float2(0, e)) - Ground(xz + float2(0, e))));
-            o.p = float3(xz.x, y, xz.y); float3 ws = o.p + at - float3(0, low, 0);
+            o.p = float3(xz.x, y, xz.y); float3 ws = o.p + at - float3(0, low + (y > -90 ? PeakRoom(xz) * (12 + .45 * max(y, 0)) : 0), 0);
             o.pos = TransformWorldToHClip(ThawReach(ws)); o.fog = ThawFog(ws); o.v.xyz = _WorldSpaceCameraPos - ws;
             float2 edge = min(xz - FIELD, FIELD + FIELD_SIZE - xz); o.v.w = saturate(min(edge.x, edge.y) / 220); // 0: far land only
             return o;
@@ -81,6 +81,7 @@ SubShader {
                 // --- under it: rock, gravel, last year's grass, green
                 half soil = b.g, wet = saturate(1 - b.b * 2) * (1 - ice);
                 half3 rock = lerp(half3(.075, .071, .070), half3(.56, .52, .47), saturate(r1 * .62 + r2 * .58 - .12)); rock *= lerp(half3(.92, .97, 1.06), half3(1.10, 1.0, .88), w.a); rock = lerp(rock, rock * half3(.78, .84, .62), saturate(w.a * 1.6 - 1) * warm);
+                half cold = smoothstep(-160, -40, i.p.y); rock = lerp(rock, half3(.15, .155, .17) + half3(.42, .41, .405) * saturate(r1 * .95 + r2 * .60 - .42), cold); // round the hut the grey of the great peak
                 half3 grit = lerp(half3(.10, .088, .078), half3(.46, .425, .385), s.b * lerp(1, .6, w.g));
                 half3 straw = lerp(half3(.14, .100, .052), half3(.58, .47, .27), saturate(s.r * .9 + (w.a - .5) * .25));
                 half3 green = lerp(half3(.040, .068, .020), half3(.30, .405, .115), saturate(s.r * .95 + (w.a - .5) * .35)); green = lerp(green, green * half3(1.35, 1.12, .75), smoothstep(.45, .8, w.r));

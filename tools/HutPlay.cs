@@ -320,6 +320,7 @@ public static partial class RideBuild {
           foreach (var a in new[] { -1, 1 }) { var post = G(pod, "Post", new Vector3(.82f, 1.6f, a * 1.62f)).gameObject.AddComponent<BoxCollider>(); post.size = new Vector3(.22f, 3.2f, .22f); }
           AlpBuild.DetailIn(pod.gameObject, new Vector3(0, 1.5f, 0), 24, pod.GetComponentsInChildren<MeshRenderer>(true), null); }
         Chalk(root, ink); // drawing on the two boards: tools/ChalkBuild.cs
+        HoloCards(root); // the card game at the round table: tools/CardBuild.cs
         int seats = SeatsIn(root); // tools/SeatBuild.cs
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "hut play built: " + seats + " seats, " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<BSSyncedObject>(true).Length + " synced, " + root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>()).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles in all, scene saved";
     }

@@ -27,6 +27,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Back: 25
+    - _Lift: 1
     - _T: 0
     - _Wide: 5.6
     m_Colors:

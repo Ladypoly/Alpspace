@@ -12,7 +12,7 @@ half4 ActFlat(float2 p, half3 w, half4 f, half4 col, half4 fog) {
     half dark = 0, light = 0, glow = 0, heart = 0; half2 lean = g.rg * .8 + h.rg;
     if (f.x < 1.5) { half s = (1 - smoothstep(.30, 1, r / (.45 + .55 * u))) * (.25 + .75 * u) * col.a; return half4(half3(.015, .03, .08) * s, s * .72); }
     if (f.x < 2.5) {
-        half t = saturate(u / f.z), x = r + lump * .16, bed = 1 - smoothstep(.70, .96, x), in1 = lerp(.74, .06, t), d = x - in1;
+        half t = saturate(u / f.z), x = r + lump * .055, bed = 1 - smoothstep(.70, .96, x), in1 = lerp(.74, .06, t), d = x - in1;
         half rim = smoothstep(.70, .84, x) * (1 - smoothstep(.84, 1, x)), turn = abs(frac(atan2(p.x, p.y) * .159155 * f.w + u * .8) - .5) * 2, stroke = smoothstep(.30, .62, turn + lump * .3) * smoothstep(.50, .62, x) * (1 - smoothstep(.66, .78, x)), close = (1 - smoothstep(0, .07, d)) * smoothstep(-.20, 0, d);
         glow = (rim * .85 + stroke * .80 + close * .95 + bed * (.10 + .26 * t * t)) * on; heart = saturate(close * .8 + rim * .25); dark = bed * (.12 + .26 * t) * away; light = dot(lean, w.yz) * bed * away * .5;
     } else if (!track) {
