@@ -2,8 +2,8 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Ember'; begin(); snow = Snow(NAME)
-O = np.array([-32., float(snow(-32., 1884.)), 1884.]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
-TRIG = np.array([48., 1690.]); STAND = np.array([39., float(snow(39., 1692)), 1692]); YAW = -12.
+K = 2400.; O = np.array([-32., float(snow(-32., 1884. + K)), 1884. + K]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
+TRIG = np.array([48., 1690. + K]); STAND = np.array([39., float(snow(39., 1692 + K)), 1692 + K]); YAW = -12.
 Rx = lambda a: Matrix.Rotation(math.radians(a), 4, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 4, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 4, 'Z')
 
 HOT = lambda n, f: n.ramp(f, (.0, (.34, .012, .002)), (.35, (.95, .10, .006)), (.7, (1., .38, .03)), (1., (1., .78, .28)))
@@ -65,8 +65,28 @@ def jet(): # a stem of lava that bursts open at the top
     for k in range(17): a = 2.4 * k; o = r.uniform(.8, 3.4); h = 9.6 - .42 * o * o + r.uniform(-1.6, 1.); s = r.uniform(.20, .46); bm = lathe([(0, -.9), (1., .0), (.5, 1.1), (0, 2.6)], 4, False); P.append(shift(obj('drop', bm, MELT), (o * math.cos(a), o * math.sin(a), h), Rz(math.degrees(a)) @ Ry(-min(165, 30 + 42 * o)), s))
     for k in range(6): a = 2 * math.pi * k / 6 + .3; P.append(shift(flat(obj('crust', chunk((1.3, 1.1, .8), 300 + k, .3, 11), ASH), 25), (2.0 * math.cos(a), 2.0 * math.sin(a), .1)))
     return join('jet', P)
-P = dict(gong=gong(), disc=disc(), jet=jet(), crown=crown(), bubble=bubble(), volcano=volcano(), vein=vein(), drop=drop(), **{f'bomb{k}': rock(60 + k) for k in range(2)}, **{f'clod{k}': flat(obj(f'clod{k}', chunk((1.9, 1.5, 1.2), 80 + k, .35, 13), ASH), 25) for k in range(2)}); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(gong=.6, disc=.9, jet=.6, crown=.85, bubble=1.2, volcano=.32, vein=2.6, drop=.7, bomb0=1.5, bomb1=1.5, clod0=.6, clod1=.6), ao=.6, reach=1.4)
+# --- the three of the middle: rolling cinders, the steam organ, the glass bell ---
+GLASS = paint('glass', lambda n: n.mix(n.ramp(n.noise(1.4, 6., .6, n.at((1, 1, .35))), (.25, (.05, .20, .30)), (.6, (.22, .48, .60)), (.9, (.62, .82, .90))), (.90, .97, 1.), n.math('MULTIPLY', n.edge(.10), .9)))
+SINT = paint('sinter', lambda n: n.mix(n.ramp(n.noise(2.4, 8., .62, n.at((1, 1, 2.4))), (.25, (.30, .22, .15)), (.6, (.58, .46, .34)), (.9, (.80, .72, .60))), (.94, .90, .82), n.math('MULTIPLY', n.edge(.07), .7)))
+def pipe(r, h, seed): # one organ pipe grown out of stone: a waist, a lip, a dark mouth
+    q = np.random.default_rng(seed); w = lambda: q.uniform(.94, 1.06); return shift(obj('pipe', lathe([(r * 1.7, -1.), (r * 1.45, .15), (r * 1.05 * w(), .6), (r * .95 * w(), h * .5), (r * .92 * w(), h * .86), (r * 1.16, h * .93), (r * 1.12, h), (r * .74, h), (r * .66, h - .5)], 11, False), SINT), (0, 0, 0), Rx(q.uniform(-2.5, 2.5)) @ Ry(q.uniform(-2.5, 2.5)))
+def organ(): return join('organ', [shift(pipe(.42 - .03 * k, 5.6 - .62 * k, 400 + k), ((k - 3) * 1.12, .35 * math.cos(k * 1.4), 0)) for k in range(7)] + [shift(obj('foot', lathe([(1.35, -1.), (1.2, .10), (.95, .28), (0, .30)], 13, False), SINT), ((k - 1.5) * 2.0, 0, 0)) for k in range(4)])
+def pipes(): return join('pipes', [shift(pipe(r_, h, 420 + k), (x, y, 0), Ry(8 * x) @ Rx(-8 * y)) for k, (r_, h, x, y) in enumerate(((.40, 3.6, 0, 0), (.32, 2.7, .82, .2), (.30, 2.3, -.74, .34), (.28, 1.9, .1, -.80)))])
+def lance(): # a long tear of glass, broken off at its root
+    q = np.random.default_rng(77); bm = lathe([(0, -2.9), (.14, -2.1), (.30, -.9), (.44, .3), (.50, 1.2), (.40, 1.5), (0, 1.35)], 7, False)
+    for v in bm.verts: v.co.x += .10 * math.sin(v.co.z * 1.6); v.co.y += .08 * math.cos(v.co.z * 1.3); v.co *= 1 + q.uniform(-.05, .05)
+    return flat(obj('lance', bm, GLASS), 32)
+def gallows(): # a bow of old ice that carries the bell
+    P = [flat(obj('bow', tube([(-2.6, 0, -1.2), (-2.5, .1, 1.6), (-2.0, 0, 3.6), (-.9, -.05, 4.9), (.5, 0, 5.2), (1.7, .05, 4.4), (2.4, 0, 2.6), (2.7, 0, -1.2)], [.72, .58, .50, .44, .44, .48, .56, .74], 8), GLASS), 34)]
+    for k in range(7): a = 2 * math.pi * k / 7; P.append(shift(flat(obj('foot', lathe([(.34, -.8), (.30, .5), (0, 1.1 + .5 * (k % 3))], 6, False), GLASS), 30), ((-2.6 if k % 2 else 2.7) + .7 * math.cos(a), .7 * math.sin(a), 0), Rz(k * 40) @ Ry(14)))
+    return join('gallows', P)
+def bell(): return join('bell', [obj('b', lathe([(1.02, -2.2), (.98, -2.05), (.76, -1.5), (.66, -.9), (.52, -.45), (.22, -.22), (.12, 0), (0, .02)], 18, False), GLASS), obj('in', lathe([(0, -.5), (.44, -.6), (.60, -1.2), (.84, -2.0), (1.02, -2.2)], 18, False), GLASS), obj('clapper', lathe([(0, -2.55), (.20, -2.42), (.22, -2.2), (.07, -1.9), (.05, -.6), (0, -.5)], 9, False), MELT)])
+def kiln(): # a cinder cone as high as a rider, a shoulder of it kicked open
+    q = np.random.default_rng(31); bm = lathe([(2.5, -1.), (2.15, .1), (1.70, .8), (1.22, 1.7), (.94, 2.4), (.84, 2.7), (.62, 2.6), (.52, 2.1)], 15, False)
+    for v in bm.verts: a = math.atan2(v.co.y, v.co.x); k = 1 + .10 * math.sin(3 * a + 1) + .07 * math.sin(5 * a + v.co.z * 2) + q.uniform(-.03, .03); v.co.x *= k; v.co.y *= k
+    return join('kiln', [flat(obj('k', bm, CRUST), 40), obj('m', lathe([(.60, 2.2), (.3, 2.3), (0, 2.28)], 11, False), MELT)] + [shift(flat(obj('lump', chunk((.8, .7, .6), 340 + k, .3, 11), ASH), 25), (2.5 * math.cos(k * 1.3), 2.5 * math.sin(k * 1.3), .1)) for k in range(5)])
+P = dict(organ=organ(), pipes=pipes(), lance=lance(), gallows=gallows(), bell=bell(), kiln=kiln(), gong=gong(), disc=disc(), jet=jet(), crown=crown(), bubble=bubble(), volcano=volcano(), vein=vein(), drop=drop(), **{f'bomb{k}': rock(60 + k) for k in range(2)}, **{f'clod{k}': flat(obj(f'clod{k}', chunk((1.9, 1.5, 1.2), 80 + k, .35, 13), ASH), 25) for k in range(2)}); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(organ=.7, pipes=.7, lance=.8, gallows=.55, bell=.9, kiln=.9, gong=.6, disc=.9, jet=.6, crown=.85, bubble=1.2, volcano=.32, vein=2.6, drop=.7, bomb0=1.5, bomb1=1.5, clod0=.6, clod1=.6), ao=.6, reach=1.4)
 
 # --- the crown: its bubble swells and bursts, a new one grows ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['crown'], T.bones(one((0, 0, 0)), light=1 + 1.0 * smooth(0, .2, t) * (1 - smooth(.8, 3., t)) - .55 * smooth(2.5, 5, t) * (1 - smooth(20, 24.5, t)))); T.put(P['bubble'], T.bones(one((0, .85, 0)), np.interp(t, [0, .1, .2, 16, 19, 22, 24.5, 25], [1, 1.35, 0, 0, .35, .62, 1.04, 1]))); trigger = T
@@ -118,5 +138,42 @@ for k, (aside, d, hit) in enumerate(((-24, 62, 1.3), (25, 88, 1.9), (-27, 118, 2
 g2 = B_.on(STAND2[0], STAND2[2], 4.4); flash(B_.soft, g2, .02, 24, FIRE, .5); B_.struck(tint=FIRE); B_.danger.report()
 if 'look' in ARG:
     light((1., .52, .28), (.50, .30, .42), 2.4, strength=.7); studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (3, 5, -13), (0, 3.6, 0), 0, 50), ('sc', B_.on(-7, 215, 6), B_.on(-20, 260, 3), 2.6, 70)])
+FEW = lambda A: setattr(A.soft, 'many', 34)
+def still(T_, *q): return T_.bones(np.tile(np.array(q, float), (T_.n, 1)))
+def spot(z, aside, off=0.): x = float(snow.mid(z)) + aside; return np.array([x, float(z)]), np.array([x + off, float(snow(x + off, z + 2)), z + 2.])
+
+# --- the cinder apron: kick the little cone, and its bigger brothers let go of what they were cooking: glowing balls bound down beside you ---
+TRIG3, STAND3 = spot(2532., 0., 12.); T3 = Show(25, 10); tt = T3.t; T3.put(P['kiln'], T3.bones(np.tile([0., 0, 0], (T3.n, 1)) + np.stack([.10 * np.sin(tt * 31) * np.exp(-tt * 1.6), 0 * tt, 0 * tt], -1), 1 + .10 * np.sin(np.clip(tt / .4, 0, 1) * np.pi), light=1 + .9 * np.exp(-tt * .9)))
+O3 = np.array([float(snow.mid(2660.)), float(snow(snow.mid(2660.), 2660.)), 2660.]); C_ = Stage(NAME, O3, TRIG3, snow, 13., 20, mark=(1., .10, .0), seed=12); FEW(C_)
+for k, (side, zc, lane, t0, z0, pace, z1) in enumerate(((-72, 2536, -20, .45, 2606, 27, 2772), (74, 2544, 21, .95, 2612, 26, 2778), (-86, 2640, -9, 2.2, 2702, 25, 2818), (84, 2636, 11, 3.0, 2706, 24, 2818), (-72, 2536, -27, 3.6, 2604, 24, 2760), (74, 2544, 28, 4.3, 2612, 24, 2764), (-86, 2640, 1, 5.4, 2710, 23, 2812))):
+    s = (1.25, 1.0, 1.4, 1.1)[k % 4]; out = C_.on(snow.mid(zc) + side, zc, 4.); C_.roller(P[f'bomb{k % 2}'], 1.05 * s, lane, t0, out, z0, pace, z1, 11.5, say='ROLLED OVER!', scale=s, light=1.35, hop=.9, puffs_=k % 2 == 0)
+    for q in range(4): C_.soft.add(out, (C_.r.uniform(-3, 3) - side * .05, C_.r.uniform(7, 11), C_.r.uniform(0, 5)), t0 + .04 * q, .9, .5, .18, .5, 15, .08, 1., FIRE, 1., 3)
+C_.struck(tint=FIRE); C_.danger.report()
+
+# --- the terraces: strike the organ of sinter, and its pipes come up through the snow one chord after another, each with a breath of steam ---
+TRIG4, STAND4 = spot(2824., 4., 12.); T4 = Show(25, 10); tt = T4.t; T4.put(P['organ'], still(T4, 0, 0, 0))
+O4 = np.array([float(snow.mid(3000.)), float(snow(snow.mid(3000.), 3000.)), 3000.]); D_ = Stage(NAME, O4, TRIG4, snow, 14., 20, mark=(.10, .62, 1.), seed=14); FEW(D_); STEAM = (.90, .95, 1.)
+def breath(x, z, hit, stay):
+    e = D_.on(x, z, 2.6)
+    for q in range(2): D_.soft.add(e, (D_.r.uniform(-.8, .8), 11 - 3 * q, D_.r.uniform(-.8, .8)), hit + .02 + q * .32, 1.25, 1.0, 3.6, 1.1, -.4, 0, 0, STEAM, .7)
+SIDE = (-13, 0, 13, -5, 7, -15, 15, 2, -9, 10)
+for k, (z, hit) in enumerate(FRONT(D_.follow(20, 40, 260, 22., .35), TRIG4[1], {4: (128, 3.0), 9: (214, 5.0)})):
+    x = D_.line(z, SIDE[k % 10]); D_.poke(P['pipes'], x, z, hit, .95, 2.7, 1., 3.7, 'STEAMED!', push=(0, 7), light=1.1, wobble=1.2, boom=.45, fire=(.45, .8, 1.), lead=1.7); breath(x, z, hit, .95)
+for k in range(7): D_.soft.add([STAND4[0] - O4[0] + (k - 3) * 1.12, STAND4[1] - O4[1] + 5.6 - .62 * k, STAND4[2] - O4[2]], (0, 5, 0), .08 + .11 * k, 1.1, .5, 2.0, 1.2, -.3, 0, 0, STEAM, .7)
+D_.struck(tint=(.35, .8, 1.)); D_.danger.report()
+
+# --- the frozen lavafall: ring the glass bell, and the ribs over the pipe let go of their long tears of glass ---
+TRIG5, STAND5 = spot(3266., 0., 13.); T5 = Show(25, 10); tt = T5.t; T5.put(P['gallows'], still(T5, 0, 0, 0)); T5.put(P['bell'], T5.bones(np.tile([.2, 4.85, 0.], (T5.n, 1)), 1., quat((0, 0, 1), 26 * np.sin(tt * 5.2) * np.exp(-tt * .28) * smooth(0, .08, tt)), light=1 + .8 * np.exp(-tt * .5)))
+O5 = np.array([float(snow.mid(3440.)), float(snow(snow.mid(3440.), 3440.)), 3440.]); E_ = Stage(NAME, O5, TRIG5, snow, 14., 20, mark=(.10, .62, 1.), seed=15); FEW(E_); RIB = (3310.5, 3429.5, 3536.5, 3681.)
+for k, (z, hit) in enumerate(FRONT(E_.follow(17, 46, 280, 24., .5), TRIG5[1], {3: (118, 2.9), 7: (232, 5.6)})):
+    aside = (-6, 5, -16, 9, 0, 15, -10, 3, 18, -4, 11, -14, 6)[k % 13]; up = [q for q in RIB if 4 < z - q < 130] or [RIB[0]]; q = up[-1]; fly = min(1.5, hit - .7); src = E_.on(E_.line(q), q) + [aside * 1.5, 33., 0]; E_.lob(P['lance'], src, E_.line(z, aside), z, hit, fly, 2.9, 1.25, 11., 'SHARDS!', lie=1.5, push=6., light=1.25, sink=1.6, boom=.5, fire=(.45, .85, 1.), lead=1.8, turn=None)
+    for w in range(3): a = w * 2.1 + k; E_.soft.add(E_.on(E_.line(z, aside), z, 1.), (6 * math.cos(a), E_.r.uniform(5, 9), 6 * math.sin(a)), hit, .8, .4, .15, .5, 16, .07, 1., (.55, .9, 1.), 1., 3)
+E_.struck(tint=(.35, .8, 1.)); E_.danger.report()
+if 'look' in ARG:
+    light((1., .52, .28), (.50, .30, .42), 2.4, strength=.7)
+    for nm, Q, TT, ST in (('C', C_, T3, STAND3), ('D', D_, T4, STAND4), ('E', E_, T5, STAND5)): Ride(NAME, Q.o, TT, ST, 0., Q.S, Q.soft, IM, snow.mid).pics((-1., .6, 1.8, 3., 4.4, 6.), f'ember_ride{nm}.jpg'); [bpy.data.objects.remove(o) for o in list(bpy.context.scene.objects) if o.type == 'MESH' and o.name not in P]
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='ERUPTION!', sub='You burst the lava bubble')
 save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='FIRE GEYSERS!', sub='You beat the fire gong', radius=9)
+save(NAME, O3, T3, C_.S, C_.soft, C_.danger, 'C', ring=[TRIG3[0], float(snow(*TRIG3)), TRIG3[1]], at=list(STAND3), yaw=float(0), word='ROLLING FIRE!', sub='You kicked the cinder cone', radius=9)
+save(NAME, O4, T4, D_.S, D_.soft, D_.danger, 'D', ring=[TRIG4[0], float(snow(*TRIG4)), TRIG4[1]], at=list(STAND4), yaw=float(-10), word='STEAM ORGAN!', sub='You struck the first note', radius=9)
+save(NAME, O5, T5, E_.S, E_.soft, E_.danger, 'E', ring=[TRIG5[0], float(snow(*TRIG5)), TRIG5[1]], at=list(STAND5), yaw=float(0), word='GLASS RAIN!', sub='You rang the glass bell', radius=9)

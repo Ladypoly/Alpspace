@@ -7,7 +7,7 @@
 import { SLOTS } from "./run.ts";
 
 export const LINGER = 3000; // a board stays this long after its rider has got off, so that it isn't gone under somebody who gets on again
-const HERS = /^Ride(\d+):(\w+)$/, LOOKS = new Set(["gear", "soft"]), CHOOSES = new Set(["ride", "guest", "home", "claim", "where"]);
+const HERS = /^Ride(\d+):(\w+)$/, LOOKS = new Set(["gear", "soft", "fire"]), CHOOSES = new Set(["ride", "guest", "home", "claim", "where"]);
 export interface BoardWiring {
     tell(message: string, value: number): unknown;
     now(): number;

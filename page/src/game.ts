@@ -1,5 +1,6 @@
 // One player's run: pick a mode, be carried to a board, count down, ride, land tricks, see the result, go again.
 import { ahead, GROUND, LAKE } from "./bare.ts";
+import { FIRE, makeFire } from "./fire.ts";
 import type { ControlIntents, Mounts, TravelVeil } from "altspacevr-kit/features";
 import type { DeviceStorage } from "altspacevr-kit/sdk";
 import { Astray, GATE_PENALTY, Headway, Run, Spot, type P, type Shove } from "./run.ts";
@@ -496,6 +497,7 @@ export function makeGame(w: Wiring) {
         const to = seen(c.position), way = slope.bend.yaw(c.position); hill = way;
         for (const [k, v] of [["hill", way], ["yaw", c.yaw + way], ["x", to.x + HUB.x], ["y", to.y + HUB.y + 1.6], ["z", to.z + HUB.z], ["goto", 1]] as const) void toRide(k, v);
     }
+    const fire = makeFire(on => w.shout({ tag: FIRE, slot, on }));
     function hear(text: string) {
         const [what, ...rest] = text.replace(/"/g, "").split(":"); const n = rest.map(Number);
         if (n.some(v => !Number.isFinite(v)) || phase === "hut") return;
@@ -503,7 +505,7 @@ export function makeGame(w: Wiring) {
         if (what === "p" && strayed({ x: n[0] / 10 - HUB.x, y: n[1] / 10 - HUB.y, z: n[2] / 10 - HUB.z })) return;
         if (what === "p") return moved(slope.bend.back({ x: n[0] / 10 - HUB.x - slope.at.x, y: n[1] / 10 - HUB.y - slope.at.y, z: n[2] / 10 - HUB.z - slope.at.z }));
         if (what === "s") {
-            speed = n[0] / 10; if (phase === "ride") topSpeed = Math.max(topSpeed, Math.round(speed * 3.6)); boost = n[1] / 100; const was = st; st = n[2];
+            speed = n[0] / 10; if (phase === "ride") topSpeed = Math.max(topSpeed, Math.round(speed * 3.6)); boost = n[1] / 100; const was = st; st = n[2] % 10; fire(now(), n[2] >= 10); // ten more: it burns
             if (st === 1 && was !== 1) launched = secs(); if (st !== 0) gripped = -1;
             if (phase === "ride" && hud.boost(boost)) world.buzz(.5, .15);
         } else if (what === "pose") { if (n[0] === FLAP && inAir()) antic(POSES[FLAP].name, POSES[FLAP].points, "Flap, flap, flap"); else { pose = inAir() ? n[0] : 0; poseAt = now(); } }
@@ -670,6 +672,7 @@ export function makeGame(w: Wiring) {
         shoved(uid: string, s: Shove) { if (phase !== "ride" || carried || s.to !== slot || mounts.view(s.by).rider !== uid) return; void toRide("px", s.x); void toRide("pz", s.z); void toRide("push", s.by); },
         // what lies under a friend's board, for the sparks and the water on this screen
         grounded(uid: string, g: { slot: number; under: number }) { if (g.slot !== slot && mounts.view(g.slot).rider === uid) void w.tell(`Ride${g.slot}:soft`, g.under); },
+        fired(uid: string, f: { slot: number; on: boolean }) { if (f.slot !== slot && mounts.view(f.slot).rider === uid) void w.tell(`Ride${f.slot}:fire`, f.on ? 1 : 0); },
         // another rider set something off: whoever comes down towards it is told what is coming
         acted(id: number) { const a = acts.heard(id), ahead = a && run.last && acts.loose(slope.id).some(l => l.id === id) ? a.at.z - run.last.z : NaN; if (a && phase === "ride" && ahead > -250 && ahead < 400) { hud.pop("LOOK OUT!", a.word, 1.8, 3); world.sound("beep"); world.buzz(.5, .2); } },
         heats, items,

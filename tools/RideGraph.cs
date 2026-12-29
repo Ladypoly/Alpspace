@@ -109,7 +109,7 @@ public static class RideGraph {
     // The heavy graph is there once, for the player's own ride: "Ride:board" tells it which of the boards that is, and it takes these from it. What everybody sees of
     // every board, the look and the snow it throws, is a small graph on each (Board). So fifty can ride and each app still works out one ride.
     static readonly string[] Parts = { "Body", "Sync", "Rig", "RigA", "RigB", "SeatB", "SeatBT", "SeatS", "SeatST", "SeatD", "SeatDT", "SeatP", "Twin", "TwinSync", "HudBar", "Seat", "SeatT", "Home" };
-    static readonly string[] Snow = { "Track", "TrackR", "Line", "Wake", "Wing", "Bow", "Spray", "Splash", "MatB", "MatS", "RigB", "Look", "LookR" };
+    static readonly string[] Snow = { "Track", "TrackR", "Line", "Wake", "Wing", "Bow", "Spray", "Splash", "MatB", "MatS", "RigB", "Look", "LookR", "Blaze" };
     static readonly Type RB = typeof(Rigidbody), T3 = typeof(Transform), V3 = typeof(Vector3), F1 = typeof(float), Au = typeof(AudioSource), Ps = typeof(ParticleSystem);
 
     public static FlowGraph Build(bool test = false) { // the test bench has everything on one object, and nobody to run into
@@ -366,7 +366,7 @@ public static class RideGraph {
             g.If(V("Rep") > .095f, () => {
                 g.Set("Rep", 0f);
                 g.Tell(g.Text("p:{0}:{1}:{2}", g.Int(g.Get(pos, V3, "x") * 10f), g.Int(g.Get(pos, V3, "y") * 10f), g.Int(g.Get(pos, V3, "z") * 10f)));
-                g.Tell(g.Text("s:{0}:{1}:{2}", g.Int(speed * 10f), g.Int(V("Boost") * 100f), g.Int(V("St"))));
+                g.Tell(g.Text("s:{0}:{1}:{2}", g.Int(speed * 10f), g.Int(V("Boost") * 100f), g.Int(V("St") + V("Fire") * 10f)));
             });
             });
         }));
@@ -518,7 +518,7 @@ public static class RideGraph {
     // One small graph for all boards, whoever rides them: how it looks and what it does to the snow
     static FlowGraph Board() {
         var g = new G { vars = new Dictionary<string, object>() }; X V(string n) => g.V(n);
-        foreach (var n in new[] { "TWas", "Way", "Tail" }) g.vars[n] = n == "Way" ? Vector3.forward : Vector3.zero; foreach (var n in new[] { "Drawn", "Turn", "Kick", "Heap", "Flew", "Dug", "Much", "Wet", "Lit", "Swam", "Crown" }) g.vars[n] = 0f; foreach (var n in new[] { "Sunny", "Big" }) g.vars[n] = 1f;
+        foreach (var n in new[] { "TWas", "Way", "Tail" }) g.vars[n] = n == "Way" ? Vector3.forward : Vector3.zero; foreach (var n in new[] { "Drawn", "Turn", "Kick", "Heap", "Flew", "Dug", "Much", "Wet", "Lit", "Swam", "Crown", "FireT", "Burn", "BurnT", "BurnV" }) g.vars[n] = 0f; foreach (var n in new[] { "Sunny", "Big" }) g.vars[n] = 1f;
         foreach (var k in g.vars) g.g.variables.Set(k.Key, k.Value);
         // these sit on the object: its own parts, its number, and what the ride's graph and the page know of it
         foreach (var n in Snow.Concat(new[] { "Own", "Looks", "Soft", "Ice", "OnR", "Fire", "Skis", "Local", "Twin", "RigA", "SeatBT", "SeatST" })) { g.vars[n] = null; g.refs.Add(n); }
@@ -528,6 +528,7 @@ public static class RideGraph {
                 g.Put(V("Look"), typeof(MeshFilter), "sharedMesh", g.Of(V("Looks"), g.Text("m{0}", g.Int(v)))); g.Put(V("LookR"), typeof(Renderer), "sharedMaterial", g.Of(V("Looks"), g.Text("s{0}", g.Int(v))));
                 g.Set("Skis", g.Pick(((v > 3.5f) & (v < 7.5f)) | (v > 15.5f), 1f, 0f)); }); g.Put(V("LookR"), typeof(Renderer), "enabled", there); });
         Its("soft", v => g.If(V("Local") < .5f, () => g.Set("Soft", v)));
+        Its("fire", v => g.If(V("Local") < .5f, () => { g.Set("Fire", v); g.Set("FireT", 0f); })); // its rider boosts; page/src/fire.ts says it again while it burns
         // --- what the board does to the snow, on every player's screen: each copy finds the snow under its own board, whoever rides it ---
         g.Each<UV.Update>(() => {
             // on everyone else's screen the board turns as its rider's does, and flies off when theirs does; less than that is only the two of them arriving a moment apart
@@ -588,6 +589,14 @@ public static class RideGraph {
                 });
                 g.If(wet, () => { g.Set("Swam", 1f); g.Set("Flew", 0f); }, () => g.If(lake, () => { }, () => g.Set("Swam", 0f)));
             }, () => { Dry(); g.If(V("Heap") > .05f, () => { g.Set("Heap", g.Mv(V("Heap"), 0f, t * .8f)); Settle(); }); }); // standing still, it settles
+            // the flames of a friend's boost. Whoever rides sees their own on the board, the others see it from behind
+            g.If(V("Local") < .5f, () => { g.Set("FireT", V("FireT") + t); g.If(V("FireT") > 2.6f, () => g.Set("Fire", 0f)); });
+            var burns = g.Let((V("Fire") > .5f) & (V("Local") < .5f)); g.Set("Burn", g.Mv(V("Burn"), g.Pick(burns, 1f, 0f), t * g.Pick(burns, 7f, 2.6f)));
+            g.If(V("Burn") > .01f, () => {
+                g.If(V("BurnT") < .0001f, () => Shown("Blaze", true)); g.Set("BurnT", V("BurnT") + t + .0001f); g.Set("BurnV", g.Lerp(V("BurnV"), g.Clamp(went / g.F(typeof(Mathf), "Max", new[] { F1, F1 }, t, .004f), 1f, 45f), g.Clamp(t * 6f, 0f, 1f)));
+                g.Put(V("Blaze"), T3, "position", g.VAdd(at, new Vector3(0, -.80f, 0), g.VMul(V("Way"), -.74f))); g.Put(V("Blaze"), T3, "rotation", g.F(typeof(Quaternion), "LookRotation", new[] { V3, V3 }, V("Way"), Vector3.up));
+                g.Put(V("Blaze"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("Burn"), 1f + g.Clamp(V("BurnT") * 1.4f, 0f, 1f), V("BurnV")));
+            }, () => g.If(V("BurnT") > 0f, () => { g.Set("BurnT", 0f); Shown("Blaze", false); }));
             g.If(V("Crown") > 0f, () => { g.Set("Crown", g.Mv(V("Crown"), 0f, t * .75f)); g.Put(V("Splash"), T3, "localScale", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("Big") + .01f, V("Crown") + .01f, 1f)); g.If(V("Crown") < .001f, () => Shown("Splash", false)); });
         });
 

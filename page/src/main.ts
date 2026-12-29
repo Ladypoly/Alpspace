@@ -1,4 +1,5 @@
 import { GROUND, readGround } from "./bare.ts";
+import { FIRE, readFire } from "./fire.ts";
 import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents, type Mounts } from "altspacevr-kit/features";
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
 import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable, watchLocalPresence } from "altspacevr-kit/sdk";
@@ -213,6 +214,7 @@ async function boot() {
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
         const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
         const floor = readTagged(detail.data, GROUND), under = floor && readGround(floor); if (under) game.grounded(from.uid, under);
+        const blaze = readTagged(detail.data, FIRE), burns = blaze && readFire(blaze); if (burns) game.fired(from.uid, burns);
         const sledge = readTagged(detail.data, SLEDGE); if (sledge) game.sled(from.uid, sledge);
         const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
         const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);

@@ -20,7 +20,7 @@ test("this player's ride is told which board it is on, once", () => {
     b.tell("Ride8:where", 1); b.kit("Ride8:turn", 1); assert.ok(!heard().some(m => m.startsWith("Ride:")), "nothing moves a rider to another board"); b.kit("Ride3:ride", 0); b.tell("Ride8:where", 1); assert.deepEqual(heard(), ["Ride:ride=0", "Ride:board=8", "Ride:where=1"]);
 });
 test("a friend's board: what it is and what lies under it, and nothing of it reaches this player's ride", () => {
-    const { b, riders, heard } = make(); b.tell("Ride4:gear", 2); riders[4] = "a"; heard(); b.tick(); heard(); b.tell("Ride4:gear", 24); b.tell("Ride4:soft", 2); b.tell("Ride4:gear", -1); assert.deepEqual(heard(), ["Board:gear=424", "Board:soft=402", "Board:gear=499"]);
+    const { b, riders, heard } = make(); b.tell("Ride4:gear", 2); riders[4] = "a"; heard(); b.tick(); heard(); b.tell("Ride4:gear", 24); b.tell("Ride4:soft", 2); b.tell("Ride4:fire", 1); b.tell("Ride4:gear", -1); assert.deepEqual(heard(), ["Board:gear=424", "Board:soft=402", "Board:fire=401", "Board:gear=499"]);
     b.kit("Ride4:home", 1); assert.deepEqual(heard(), [], "the kit sends boards home that nobody rides: they are off");
 });
 test("behind a friend on the sled, and off again", () => {

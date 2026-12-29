@@ -47,6 +47,9 @@ test("jukebox: next is for everybody, loudness for oneself, and a joiner hears t
     assert.equal(readLevel(99, 3), 3); assert.equal(readLevel("2", 3), 3);
 });
 
+test("songs: rides of one mode take turns through its songs", () => {
+    const of = SONGS.filter(s => s.mode === 1); assert.ok(of.length > 1); assert.deepEqual(of.map((_, i) => forMode(1, SONGS, i)), of); assert.equal(forMode(1, SONGS, of.length), of[0]); assert.equal(forMode(null, SONGS, 3), null);
+});
 test("jukebox: a stream that gives up is tried again, later each time, and never while muted", async () => {
     const a = box(shared().page()), A = await a.made; await Promise.resolve(); a.wait(9000); A.next(); assert.equal(a.log.playing, "b.mp3");
     for (const pause of [2000, 2000]) { a.tick(); a.fails(); a.tick(); assert.equal(a.log.playing, "", "not at once"); a.wait(pause + 1); a.tick(); assert.equal(a.log.playing, "b.mp3"); }

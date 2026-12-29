@@ -16,6 +16,7 @@ export interface JukeboxWiring {
     storage: { read(key: string): unknown; write(key: string, value: unknown): unknown };
     first: number; // loudness step for someone who has never set one
     songs?: readonly Song[];
+    turn?: number; // which of a mode's songs the first ride gets; any, if not said
     now?(): number;
     every?(run: () => void, ms: number): unknown;
 }
@@ -23,7 +24,7 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
-    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity;
+    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
     const draw = () => w.say(`${song.title}\n<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`);
     function apply() {
         const file = (ride ?? song).file;
@@ -39,15 +40,15 @@ export async function makeJukebox(w: JukeboxWiring) {
     apply();
     void w.streams.then(s => { streams = s; }, () => undefined).then(() => { settled = true; silent = now(); apply(); });
     (w.every ?? setInterval)(() => {
-        const to = forMode(w.riding?.() ?? null, songs); if (to !== ride) { ride = to; silent = now(); stand = false; apply(); }
+        const mode = w.riding?.() ?? null; if (mode !== way) { way = mode; ride = forMode(mode, songs, mode === null ? 0 : turn++); silent = now(); stand = false; apply(); }
         if (!streams) return;
         void streams.update(now()); const v = streams.view(), id = v.track?.id ?? "";
         const file = (ride ?? song).file; if (!file) return;
         // the player gives up for good when the deck is late with one answer, as it is now and then while the world is still loading: ask again
         if (v.playing) tries = 0; if (v.wanted || !level) retry = Infinity; else if (retry === Infinity) retry = now() + AGAIN[Math.min(tries, AGAIN.length - 1)]; else if (now() >= retry) { retry = Infinity; tries++; apply(); }
         if (v.playing || !level) { silent = now(); if (stand) { stand = false; apply(); } } else if (!stand && now() - silent > PATIENCE) { stand = true; apply(); }
-        // a song has run out: the player went on to the next by itself. In the hut whoever hears it first says so to everyone; on the way down it starts again
-        if (v.wanted && v.playing && id !== heard) { heard = id; if (id !== file) { if (ride) { streams.choose(file); heard = file; } else { const s = songOf(id, songs); if (s) share(s); } } }
+        // a song has run out: the player went on to the next by itself. In the hut whoever hears it first says so to everyone; on the way down the next one of that mode plays
+        if (v.wanted && v.playing && id !== heard) { heard = id; if (id !== file) { if (ride) { ride = forMode(way, songs, turn++) ?? ride; heard = ride.file ?? file; streams.choose(heard); draw(); } else { const s = songOf(id, songs); if (s) share(s); } } }
     }, POLL);
     return {
         next() { const t = now(); if (t - pressed < NEXT_EVERY) return; pressed = t; w.press("Next"); share(after(idOf(song), songs)); },

@@ -21,4 +21,4 @@ Models, sounds, music, shaders and the course are made for this project by the s
 
 ## Songs
 
-Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill. Streamed from the release `world-files`.
+Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill; Grind It Down; Launchpad Nobody Asked About; In Love with the Slope; Robots Don't Rust in the Snow. Streamed from the release `world-files`.

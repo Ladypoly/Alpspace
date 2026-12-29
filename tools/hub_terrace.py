@@ -28,7 +28,7 @@ def railing():
     """Corner points of the rail, from the old deck's back post round to its front post."""
     p = offset(EDGE, IN); p[0] = (-9.9, p[0][1]); p[-1] = (-9.9, p[-1][1]); return [(-9.9, -.95)] + p
 LOUNGE = [((-19.72, 2.30), 6), ((-19.86, 3.95), 0), ((-19.80, 5.60), -7)]      # middle of each, turned out of the straight view to the left
-BENCH = (-11.35, -16.35, -2.13); TABLE = (-13.85, -1.22); STUMPS = ((-14.55, -.42, .43), (-13.55, -.28, .40), (-12.62, -.62, .45)); SCOPE = look(.72, 0); STEP = look(.02, .10)
+BENCH = (-11.35, -16.35, -2.13); TABLE = (-13.85, -1.22); STUMPS = ((-14.55, -.42, .43), (-13.55, -.28, .40), (-12.62, -.62, .45)); WIDE = .46; SCOPE = look(.72, 0); STEP = look(.02, .10)      # seats as modelled here; hub_seats.py makes them wider: WIDE and the boxes in solids() are what stands since
 PLANT = ((-10.62, .10, 0), (-10.62, 10.12, 0), (-17.42, -1.66, 45), (-16.95, 10.00, 45)); LANT = 1.92
 INNS = ((-12.80, 2.45), (-12.80, 7.95))      # tables under parasols, long along the hut's depth; between them the way to the lookout
 FIRE = (-16.12, 5.20)      # low fire dish; two plank benches along x, two stools, round it
@@ -41,10 +41,10 @@ def solids():
     s += [b(-9.9, (-1.1 + OPEN[0]) / 2, .16, OPEN[0] + 1.1, 0, 1.05, 0, 'rail'), b(-9.9, (OPEN[1] + 11) / 2, .16, 11 - OPEN[1], 0, 1.05, 0, 'rail'), b(-9.75, 5.2, .2, .2, 0, 3.0, 0, 'string_post')]
     s += [b(x, z, .2, .2, 0, 3.0, 0, 'string_post') for x, z in strings_at()]
     for (x, z), a in LOUNGE: c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); s += [b(x - .28 * c, z - .28 * q, 1.42, .68, 0, .40, -a, 'lounger'), b(x + .70 * c, z + .70 * q, .60, .68, 0, .86, -a, 'lounger')]
-    s += [b((BENCH[0] + BENCH[1]) / 2, BENCH[2], BENCH[0] - BENCH[1], .46, 0, .46, 0, 'terrace_bench'), b(*TABLE, 2.1, .78, 0, .74, 0, 'terrace_table')] + [b(x, z, .34, .34, 0, h, 0, 'stump') for x, z, h in STUMPS]
+    s += [b((BENCH[0] + BENCH[1]) / 2, BENCH[2] + .073, BENCH[0] - BENCH[1], .60, 0, .46, 0, 'terrace_bench'), b(*TABLE, 2.1, .78, 0, .74, 0, 'terrace_table')] + [b(x + (.06 if k == 2 else 0), z + (.06 if k == 2 else 0), WIDE, WIDE, 0, h, 0, 'stump') for k, (x, z, h) in enumerate(STUMPS)]
     s += [b(*SCOPE, .42, .42, 0, 1.18, 45, 'telescope'), b(-11.55, 10.62, 1.3, .30, 0, 1.05, 0, 'skis')] + [b(x, z, .54, .54, 0, .46, a, 'planter') for x, z, a in PLANT]
-    for x, z in INNS: s += [b(x, z, .80, 1.80, 0, .75, 0, 'inn_table'), b(x, z, .09, .09, .75, 2.65, 0, 'parasol')] + [b(x + q * .60, z, .30, 1.70, 0, .46, 0, 'inn_bench') for q in (-1, 1)]
-    x, z = FIRE; s += [b(x, z, .84, .84, 0, .42, a, 'fire_dish') for a in (0, 45)] + [b(x, z + q * .98, 1.20, .30, 0, .43, 0, 'fire_bench') for q in (-1, 1)] + [b(x + q * .96, z, .32, .32, 0, .44, 0, 'fire_stool') for q in (-1, 1)]
+    for x, z in INNS: s += [b(x, z, .80, 1.80, 0, .75, 0, 'inn_table'), b(x, z, .09, .09, .75, 2.65, 0, 'parasol')] + [b(x + q * .7485, z, .60, 1.70, 0, .46, 0, 'inn_bench') for q in (-1, 1)]
+    x, z = FIRE; s += [b(x, z, .84, .84, 0, .42, a, 'fire_dish') for a in (0, 45)] + [b(x, z + q * 1.1325, 1.40, .605, 0, .43, 0, 'fire_bench') for q in (-1, 1)] + [b(x + q * .96, z, WIDE, WIDE, 0, .44, 0, 'fire_stool') for q in (-1, 1)]
     return s
 def strings_at(): p = railing(); return [p[2], p[3], p[4], p[9]]      # the four corners with a tall post
 def strings():

@@ -10,7 +10,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/slopes")]
 # what counts on which track: colour rule, the colliders it may lie on, the stretch of the track, kind
 # On every mountain: whatever is built and not covered (planks, roofs, wagons, glass) and rock that shows through the snow
 EVERY = [("dark", "Terrain", 60, 9999, 2), ("dark", "Solid", 60, 9999, 3), ("warm", "Solid", 60, 9999, 3)]
-RULES = dict(village=("Village", EVERY), ember=("Ember", EVERY), city=("City", EVERY + [("blue", "Solid", 876, 946, 3), ("blue", "Solid", 1012, 1042, 3)]), rails=("Rails", EVERY),
+RULES = dict(village=("Village", EVERY), ember=("Ember", EVERY), city=("City", EVERY + [("blue", "Solid", 876, 946, 3), ("blue", "Solid", 1012, 1052, 3)]), rails=("Rails", EVERY),
              wave=("Wave", EVERY), abyss=("Abyss", EVERY), fair=("Fair", EVERY), dragon=("Dragon", EVERY), moon=("Moon", EVERY))
 
 def boxes(kind, z0, x0, high=None):

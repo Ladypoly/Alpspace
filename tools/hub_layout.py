@@ -87,7 +87,7 @@ def solids():
     s += [box(7.49, -4.45, .42, 5.1, 0, 2.3, 0, 'rack'), box(0, -12.95, 2.0, .35, .95, 2.3, 0, 'trophies')]
     s += [box(-5.5, -4.2, .8, .8, 0, .95, 0, 'barrel_table')]
     t = -math.degrees(math.atan2(SHOW_R[1], SHOW_R[0])); s += [box(show(r, 0)[0], show(r, 0)[2], .13, .13, 0, 2.62, t, 'show_post') for r in (-SHOW_POST, SHOW_POST)] + [box(*SHOW, .55, .55, 0, .16, a, 'show_drum') for a in (0, 45)]
-    s += [box(TABLE[0] + x, TABLE[1] + z, .30, .30, 0, .44, a, 'round_stool') for x, z in STOOLS for a in (0, 45)]
+    s += [box(TABLE[0] + x, TABLE[1] + z, .46, .46, 0, .44, a, 'round_stool') for x, z in STOOLS for a in (0, 45)]
     s += [box(*MAP, 2.4, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (0, 90)] + [box(*MAP, 2.3, 1.0, 0, TABLE_H, MAP_YAW + a, 'map_table_out') for a in (45, 135)]
     s += [box(*at_map(a * 1.33, .30), .14, .14, -.3, 2.3, MAP_YAW, 'table_post') for a in (-1, 1)]      # hub_table.py's frame over the map
     s += [box(*LESSON, LESSON_W + .2, .16, -.7, 2.9, LESSON_YAW, 'lesson')]      # hub_lesson.py
@@ -96,8 +96,8 @@ def solids():
     s += hub_terrace.solids() + [box(9.9, .2, .16, 2.6, 0, 1.05, 0, 'rail'), box(9.9, 7.3, .16, 7.2, 0, 1.05, 0, 'rail')]
     s += [box(sg * 9.9, 11.0, .34, .34, 0, 2.0, 0, 'rail_post') for sg in (-1, 1)]
     s += [box(*BOWL, 1.05, 1.05, 0, .62, a, 'fire_bowl') for a in (0, 45)]
-    s += arc_boxes(BOWL, 1.75, 2.2, 125, 235, 3, 0, .46, 'bowl_bench')
-    s += [box(5.6, .05, 2.2, .5, 0, .46, 0, 'bench'), box(-3.4, -.55, 1.0, .7, 0, .95, 8, 'crates'), box(8.7, -.4, 1.1, .8, 0, 1.0, -6, 'crates')]
+    s += arc_boxes(BOWL, 1.75, 2.38, 125, 235, 3, 0, .46, 'bowl_bench')
+    s += [box(5.6, .123, 2.0, .60, 0, .46, 0, 'bench'), box(-3.4, -.55, 1.0, .7, 0, .95, 8, 'crates'), box(8.7, -.4, 1.1, .8, 0, 1.0, -6, 'crates')]
     # cable car: station platform rails, mast, docked gondola
     s += [box(DOCK[0] - .95, DOCK[1] - 2.57, 1.4, 1.2, -.4, 5.0, 0, 'mast')]
     d, y = DOCK, DOCK_Y      # the gondola's walls, benches and roof; doors are shut by the page (AL_DockShut) while none stands here
@@ -105,8 +105,8 @@ def solids():
     s += [box(d[0] - 2.33, d[1] + sg * 1.22, .16, .66, y - .3, y + 2.8, 0, 'dock_jamb') for sg in (-1, 1)] + [box(d[0] + .12, d[1] + sg * 1.24, 2.55, .48, y, y + .5, 0, 'dock_bench') for sg in (-1, 1)]
     s += [box(d[0] - 3.3, d[1] + sg * 1.06, 1.6, .08, y - .2, y + 1.0, 0, 'dock_rail') for sg in (-1, 1)] + [box(d[0] - 3.3, d[1] + 1.85, .3, 1.9, -.3, 2.6, -30, 'dock_sign')]
     # what the second hut brought: long table and its benches, jukebox, drying rack, benches, trough, bell and gong
-    for x, z, sx, sz, y1, n in ((4.1, -5.9, 3.4, .7, .8, 'long_table'), (4.1, -6.6, 3.1, .32, .45, 'long_bench'), (4.1, -5.2, 3.1, .32, .45, 'long_bench'), (-7.42, -2.66, .5, .9, 1.56, 'jukebox'), (-3.15, -1.98, 1.75, .5, 1.52, 'drying_rack'),
-                                (4.37, -1.98, 2.1, .46, .45, 'window_bench'), (7.46, -7.575, .38, 1.1, .45, 'coat_bench'), ): s.append(box(x, z, sx, sz, 0, y1, 0, n))
+    for x, z, sx, sz, y1, n in ((4.1, -5.9, 3.4, .7, .8, 'long_table'), (4.1, -6.6, 3.1, .60, .45, 'long_bench'), (4.1, -5.2, 3.1, .60, .45, 'long_bench'), (-7.42, -2.66, .5, .9, 1.56, 'jukebox'), (-3.15, -1.98, 1.75, .5, 1.52, 'drying_rack'),
+                                (4.37, -2.053, 2.1, .59, .45, 'window_bench'), (7.46, -7.575, .38, 1.1, .45, 'coat_bench'), ): s.append(box(x, z, sx, sz, 0, y1, 0, n))
     s += [box(*FL.at(k), sx, sz, 0, y1, FL.MOVES[k][2], n) for k, sx, sz, y1, n in (('trough', .6, 1.7, .64, 'snow_trough'), ('bell', 1.1, .3, 2.1, 'bell_frame'), ('gong', 1.2, .3, 2.0, 'gong_frame'))]
     f = fence_path()
     for a, b in zip(f, f[1:]):
