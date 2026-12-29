@@ -1,5 +1,5 @@
 """Black Abyss: what stands and hangs in the caves: crystals that glow along every way, icicles, the snow on the two bridges of ice, shafts of light under the holes. After abyss_mesh.py, before abyss_light.py:
-the crystals light the ice round them. Writes output/abyss/extras.npz, lamps.npz, shafts.npz. python tools/slopes/abyss_extras.py"""
+the crystals light the ice round them. Block c also holds the mammoth in its wall (kind 9), block a its shadow in the wall of the cathedral. python tools/slopes/abyss_extras.py a|b|c"""
 import math
 import sys
 from pathlib import Path
@@ -8,14 +8,15 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abyss_parts as parts
 import black_abyss as ab
 from slopelib import noise
 
-OUT = Path(__file__).resolve().parents[2] / "output/abyss"
+BLOCK, (FRONT, BACK) = parts.BLOCK, parts.GLACIER[parts.BLOCK]
 S = ab.S
-q = np.load(OUT / "field.npz")
+q = np.load(parts.field())
 F, zz, uu, hh, cx, by, gnd, CR = (q[k] for k in "F zz uu hh cx by gnd CR".split())
-m = np.load(OUT / "ice.npz")
+m = np.load(parts.of("ice"))
 STEP = zz[1] - zz[0]
 rng = np.random.default_rng(12)
 WAY = [ab.way(k) for k in ab.WAYS]
@@ -106,19 +107,33 @@ def wall_from(z, u, sg):
 
 bridge = lambda z, u: any(d["z0"] - 4 < z < d["z1"] + 4 and abs(u - float(d["u"](z))) < d["w"] + 3 for d in S.DECKS)
 for k, name in enumerate(ab.WAYS):  # they mark the way in the dark: every bend shows the next ones
-    z, sg = 312.0, 1 if k % 2 else -1
-    while z < 1284:
+    z, sg = dict(a=312.0, b=9e9, c=2700.0)[BLOCK], 1 if k % 2 else -1  # out in the sun none glow
+    while z < BACK - 8:
         u = float(ab.way(name)(z))
         w = wall_from(z, u, sg)
         if w and w[1] > 6:
             uq = w[0] - sg * .6
             size = rng.uniform(1.7, 3.0) if w[1] < 14 else rng.uniform(3.0, 5.4)
+            if 3790 < z < 4124:  # the crystal steps: high as trees
+                size *= rng.uniform(1.3, 2.1)
+            elif 3420 < z < 3500 or 4124 < z:  # it is dark before the mammoth, and daylight comes into the throat
+                size *= .55
             if free(z, uq) > 4.6 + size * .45 and not bridge(z, uq) and all(math.hypot(z - a, uq - b) > 11 for a, b in taken):
                 burst(z, uq, size, rng.uniform(.8, 1.15), -sg * .28)
                 sg = -sg
         z += rng.uniform(7, 13)
-for z, u, size in ((312, -44, 5.5), (311, 44, 5.5), (314, -14, 4.6), (314, 14, 4.6), (1040, 6, 4.4), (1046, -6, 3.6), (1290, 26, 4), (1286, -27, 4.6), (92, -24, 3.4), (128, 25, 4), (214, -30, 4.2), (222, 29, 3.4), (1410, -34, 4), (1452, 36, 4.4), (1500, -30, 3.4)):
-    if z > zz[-1] or free(z, u) < 5 + size * .4 or crack(z, u) < 3:
+SET = dict(a=((312, -44, 5.5), (311, 44, 5.5), (314, -14, 4.6), (314, 14, 4.6), (1040, 6, 4.4), (1046, -6, 3.6), (1290, 26, 4), (1286, -27, 4.6), (92, -24, 3.4), (128, 25, 4), (214, -30, 4.2), (222, 29, 3.4)),
+           b=((2352, -46, 3.4), (2366, 47, 3.4), (2520, -44, 3.0)),
+           c=((2696, -30, 4.6), (2698, 34, 5.0), (2704, -6, 3.6), (1410 + ab.D, -34, 4), (1452 + ab.D, 36, 4.4), (1500 + ab.D, -30, 3.4)))[BLOCK]
+if BLOCK == "c":  # out of the lips of the long cracks: whole ones on the far side, and in the middle what it broke
+    for c in S.CRACKS:
+        if c.get("crystals"):
+            for z in np.arange(c["z0"] + 6, c["z1"] - 4, 9.0):
+                out = 1 if float(c["u"](z)) > 0 else -1
+                SET += ((z, float(c["u"](z)) + out * (c["half"] + 2.6) * (1 if rng.random() < .7 else -1), rng.uniform(2.2, 4.6)),)
+    SET += ((3800, 7, 5.5), (3802, -8, 5.0))
+for z, u, size in SET:
+    if free(z, u) < 5 + size * .4 or crack(z, u) < (1.6 if 3800 < z < 4124 else 3):
         continue
     burst(z, u, size, .9)
 bursts = len(taken)
@@ -127,7 +142,7 @@ bursts = len(taken)
 P, Nw, ab_, kd = m["V"], m["N"], m["above"], m["kind"]
 z, u = P[:, 2], P[:, 0] - np.interp(P[:, 2], zz, cx)
 near = np.min([np.abs(u - w(z)) for w in WAY], 0)
-cand = np.flatnonzero((Nw[:, 1] < -.62) & (ab_ > 7.5) & (ab_ < 34) & (kd != 3) & (near < 34) & (z > 292) & (z < 1300))
+cand = np.flatnonzero((Nw[:, 1] < -.62) & (ab_ > 7.5) & (ab_ < 34) & (kd != 3) & (near < 34) & (z > FRONT - 30) & (z < BACK + 8) & ~((z > 3180) & (z < 3320) & (ab_ > 26)))
 rng.shuffle(cand)
 live, rows, at_ = np.ones(len(cand), bool), 0, P[cand]
 room_ = np.where(near[cand] < 14, 15, 26)
@@ -136,7 +151,7 @@ for nr_, c in enumerate(cand):
         continue
     live &= np.linalg.norm(at_ - P[c], axis=1) > room_
     rows += 1
-    big = np.clip((ab_[c] - 6) / 16, .3, 1.0) * rng.uniform(.6, 1.3) * (1.35 if z[c] < 346 else 1)
+    big = np.clip((ab_[c] - 6) / 16, .3, 1.0) * rng.uniform(.6, 1.3) * (1.35 if z[c] < FRONT + 24 else 1)
     t_ = np.cross(Nw[c], [rng.uniform(-.4, .4), 0, 1.0 if rng.random() < .5 else rng.uniform(-1, 1)])
     along = np.array([t_[0], 0, t_[2]]) / (math.hypot(t_[0], t_[2]) + 1e-6)
     s, end = -rng.uniform(1.5, 5), rng.uniform(1.5, 5)
@@ -178,6 +193,8 @@ for nr_, c in enumerate(cand):
 
 # ---- the snow on the bridges: ridden, so it follows the numbers exactly; its rims hang over the ice ----
 for d in S.DECKS:
+    if not zz[0] < d["z0"] < zz[-1]:
+        continue
     zq = np.arange(d["z0"], d["z1"] + .01, 1.5)
     k = 2.2 / d["w"]
     cols = np.r_[-1, -1 + k * np.array([.25, .5, .75, 1]), np.linspace(-1 + k, 1 - k, 5)[1:-1], 1 - k * np.array([1, .75, .5, .25]), 1]
@@ -201,6 +218,8 @@ for d in S.DECKS:
 # ---- rails: a sharp crest of clear ice on a drift, the edge itself full of light ----
 for r in S.rails():
     p = np.asarray(r["points"], float)
+    if not zz[0] < p[0, 2] < zz[-1]:
+        continue
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     at = np.arange(0, s[-1], 1.2)
     p = np.stack([np.interp(at, s, p[:, k]) for k in range(3)], 1)
@@ -221,11 +240,32 @@ for r in S.rails():
     f = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 3)])
     put(R.reshape(-1, 3), nn.reshape(-1, 3), np.stack([np.tile([.05, .15, .3, .5, .8, .5, .3, .15, .05], len(p)), np.ones(len(p) * 9), np.tile([1, .85, .6, .35, .15, .35, .6, .85, 1], len(p)), np.zeros(len(p) * 9)], 1), f, 8)
 
+# ---- the one that sleeps in the wall ----
+mam = np.load(parts.OUT / "mammoth.npz")
+
+
+def beast(lod, z, u, up, turn, big, kind):
+    v, n = mam[lod + "_V"].astype(float), mam[lod + "_N"].astype(float)
+    c, s = math.cos(turn), math.sin(turn)
+    spin = lambda a: np.stack([a[:, 0] * c - a[:, 2] * s, a[:, 1], a[:, 0] * s + a[:, 2] * c], 1)
+    # soak carries what it is made of (0 hair, 1 tusk, 2 eye), rime the frost on it, down how far up its trunk
+    frost = np.clip((n[:, 1] - .25) * 1.6, 0, 1)
+    put(spin(v) * big + world(z, u, ground(z, u) + up), spin(n), np.stack([mam[lod + "_kind"].astype(float), mam[lod + "_dark"], frost, mam[lod + "_lift"] * 62], 1), mam[lod + "_T"], kind)
+
+
+if BLOCK == "c":
+    x_, y_, z_, turn, big = np.load(parts.OUT / "beast_at.npz")["at"]
+    beast("near", z_, x_ - float(np.interp(z_, zz, cx)), -.4, turn, big, 9)
+    beast("far", z_, x_ - float(np.interp(z_, zz, cx)), -.4, turn, big, 10)
+    for lod, kind in (("near", 11), ("far", 12)):  # and out in the sun beside the finish
+        beast(lod, 1544 + ab.D, 33.0, -.4, math.radians(-152), 4.2, kind)
+if BLOCK == "a":
+    pass  # the shape in the cathedral's wall is painted into the ice itself: abyss_pack.py
 V, N, A, T, KIND = np.concatenate(V), np.concatenate(N), np.concatenate(A), np.concatenate(T), np.concatenate(KIND)
 fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])  # every face looks the way its corners say, as the ice's faces do
 back = (fn * N[T].mean(1)).sum(1) < 0
 T[back] = T[back][:, ::-1]
-np.savez(OUT / "extras.npz", V=V.astype(np.float32), N=N.astype(np.float32), A=A.astype(np.float32), T=T.astype(np.int32), kind=KIND)
-L = np.array(LAMPS)
-np.savez(OUT / "lamps.npz", at=L[:, :3], color=L[:, 3:6] * .32, reach=L[:, 6])
-print("[extras] bursts", bursts, "rows of icicles", rows, "triangles", {k: int((KIND[T[:, 0]] == n).sum()) for k, n in (("crystals", 5), ("icicles", 6), ("bridges", 7), ("rails", 8))})
+np.savez(parts.of("extras"), V=V.astype(np.float32), N=N.astype(np.float32), A=A.astype(np.float32), T=T.astype(np.int32), kind=KIND)
+L = np.array(LAMPS, float).reshape(-1, 7)
+np.savez(parts.of("lamps"), at=L[:, :3], color=L[:, 3:6] * .32, reach=L[:, 6])
+print("[extras] bursts", bursts, "rows of icicles", rows, "triangles", {k: int((KIND[T[:, 0]] == n).sum()) for k, n in (("crystals", 5), ("icicles", 6), ("bridges", 7), ("rails", 8), ("mammoth", 9))})

@@ -1,6 +1,6 @@
 """Grows the glacier of Black Abyss: one body of ice as a field of distances, with everything the water and the cracks have taken out of it: tunnels, halls, chapels, wells to the sky, crevasses in
 its back that let the light through, cracks without a floor, pillars and frozen falls left standing. The surface is meshed, thinned where nobody comes near, and every corner learns how much
-daylight soaks through the ice behind it. Run by plain Python after black_abyss.py: python tools/slopes/abyss_ice.py [--quick]; writes output/abyss/ice.npz for black_abyss_dress.py and AbyssBuild.cs."""
+daylight soaks through the ice behind it. Run by plain Python after black_abyss.py: python tools/slopes/abyss_ice.py a|b|c [--quick]; writes field_a.npz and so on. What stands where is in abyss_scene_a.py, _b and _c."""
 import json
 import math
 import sys
@@ -11,16 +11,15 @@ import numpy as np
 from numba import njit, prange
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abyss_parts as parts
 import black_abyss as ab
 from slopelib import LEVELS, Rider, noise as noise2, pchip, smooth
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "output/abyss"
 QUICK = "--quick" in sys.argv
 STEP = 1.2 if QUICK else .8
-Z0, Z1, U1, H0, H1 = 44.0, 1556.0, 116.0, -74.0, 96.0
+(Z0, Z1), U1, H0, H1 = parts.SPAN[parts.BLOCK], 116.0, -74.0, 96.0
 SUN = np.array([.5505, -.4204, -.7206])  # the way the light travels
-FRONT, BACK = 322.0, 1292.0  # where the wall of ice stands, and where it ends
+FRONT, BACK = parts.GLACIER[parts.BLOCK]  # where the wall of ice stands, and where it ends
 DEEP = 62.0  # nobody sees further down a crack than this
 T0 = time.time()
 S = ab.S
@@ -100,17 +99,20 @@ def eased(g, most):
     return g
 
 
-inside = smooth(FRONT - 8, FRONT + 14, zz) * (1 - smooth(BACK - 14, BACK + 6, zz))
+inside = smooth(FRONT - 8, FRONT + 14, zz) * (1 - smooth(BACK - 14, BACK + 6, zz)) if BACK > FRONT else zz * 0
 soft = eased(rim, .62)
 over = ab.S._channel("over")
 keep = ((np.abs(U - over["u"](Z)) < over["w"] + .5) & (Z > 1030) & (Z < 1262) & ((Z < 1098) | (Z > 1198))) * 1.0
 gnd = np.where(keep > 0, rim, rim * (1 - inside[:, None]) + soft * inside[:, None])
 
 
+MINE = [c for c in S.CRACKS if (c["z0"] < Z1 + 20 and c["z1"] > Z0 - 20 if "path" in c else Z0 - 20 < c["z"] < Z1 + 20)]
+
+
 def crack_fields():
     """For every crack how far a place lies outside its edge (below zero: over the hole), the same numbers as Slope.pit."""
     out = []
-    for c in S.CRACKS:
+    for c in MINE:
         if "path" in c:
             wide = c["half"] * np.sqrt(np.clip(np.minimum(zz - c["z0"], c["z1"] - zz) / 26, 0, 1)) * (1 + .22 * noise2(zz, zz * 0, 9, c["z0"]))
             q = np.abs(U - c["u"](zz)[:, None]) - wide[:, None]
@@ -141,25 +143,15 @@ def tube(z0, z1, u, w, h, floor=None, p=2.0, seed=1):
     TUBES.append((z0, z1, u, np.broadcast_to(w, NZ).astype(float), np.broadcast_to(h, NZ).astype(float), fl, p, seed))
 
 
-mouth = 1 - .30 * np.exp(-((zz - 322) / 13) ** 2)  # three tall gates with a pillar of ice between them: from the start on a rider counts three
-# narrow and high turns to wide and low and back again
 ph = lambda z, a, b, n, s: np.sin((z - s) * 2 * np.pi / n) * b + a
-tube(FRONT - 14, 612, road["west"]["u"], mouth * ph(zz, 13.6, 2.6, 92, 330), ph(zz, 16.5, -5.0, 92, 330) + 10 * np.exp(-((zz - 326) / 17) ** 2), p=2.2, seed=1)
-tube(FRONT - 14, 612, road["deep"]["u"], mouth * ph(zz, 13.0, 2.0, 74, 344), ph(zz, 14.0, -3.0, 74, 344) + 9 * np.exp(-((zz - 326) / 17) ** 2), p=2.0, seed=2)
-tube(FRONT - 14, 612, road["east"]["u"], mouth * ph(zz, 14.0, 3.0, 104, 300), ph(zz, 17.0, -5.0, 104, 300) + 10 * np.exp(-((zz - 326) / 17) ** 2), p=2.4, seed=3)
 swell = lambda a, b: np.clip(np.sin(np.pi * np.clip((zz - a) / (b - a), 0, 1)), 0, 1)
 mid0 = lambda z: np.asarray(z, float) * 0
-tube(578, 872, mid0, 47 + 15 * swell(560, 880) ** .6, 27 + 22 * swell(560, 890) ** .7, floor=np.interp(zz, zz, np.median(gnd[:, np.abs(uu) < 40], 1)), p=2.3, seed=4)
-tube(852, 1052, mid0, 43 + 13 * swell(836, 1066) ** .6, 30 + 22 * swell(830, 1080) ** .7, floor=np.median(gnd[:, np.abs(uu) < 36], 1), p=2.2, seed=5)
 deck = {d["id"]: d for d in S.DECKS}
-cross = deck["cross"]
-fl_over = np.where((zz > cross["z0"]) & (zz < cross["z1"]), cross["y"](np.clip(zz, cross["z0"], cross["z1"])) - by, floor_of(road["over"]["u"](zz)))
-fl_over = np.convolve(np.pad(fl_over, 5, "edge"), np.ones(11) / 11, "valid")
-tube(1036, BACK + 18, road["over"]["u"], ph(zz, 13.0, 1.6, 80, 1040), ph(zz, 16.0, 3.0, 80, 1060), floor=fl_over, p=2.1, seed=6)
-tube(1036, BACK + 18, road["under"]["u"], ph(zz, 12.2, 1.4, 66, 1040) - 1.2 * np.exp(-((zz - 1148) / 22) ** 2), 13.5 - 3.6 * np.exp(-((zz - 1148) / 24) ** 2), p=2.1, seed=7)
-tube(1262, BACK + 18, mid0, 33 + 8 * smooth(1262, 1296, zz), 20 + 8 * smooth(1262, 1296, zz), floor=np.median(gnd[:, np.abs(uu) < 28], 1), p=2.2, seed=8)
-T_num = np.array([[t[0], t[1], t[6], t[7]] for t in TUBES])
-T_arr = np.array([np.stack([t[2], t[3], t[4], t[5]], 1) for t in TUBES])  # tube, row, (u, w, h, floor)
+HOLES = []  # ways through standing ice: as TUBES
+scene = (Path(__file__).with_name(f"abyss_scene_{parts.BLOCK}.py")).read_text(encoding="utf-8").split("# ---- PART ----\n")  # tunnels; what stands and hangs; pillars; frozen falls and what rides through
+exec(scene[0])
+T_num = np.array([[t[0], t[1], t[6], t[7]] for t in TUBES]).reshape(-1, 4)
+T_arr = np.array([np.stack([t[2], t[3], t[4], t[5]], 1) for t in TUBES]).reshape(-1, NZ, 4)  # tube, row, (u, w, h, floor)
 
 # ---- round holes in the ice: chapels beside the way, the chamber where two tunnels cross, wells to the sky ----
 BALLS, WELLS, SLITS, POSTS, BLOCKS = [], [], [], [], []  # (x, y, z, rx, ry, rz) / (x, y, z, dx, dy, dz, r, from, to) / polylines / pillars / broken blocks
@@ -171,34 +163,11 @@ def ball(z, u, up, rx, ry, rz):
     BALLS.append((*W3(z, u, up), rx, ry, rz))
 
 
-for k, name in enumerate(("west", "deep", "east", "over", "under")):  # chapels: left and right in turn, never the same size
-    a, b = (344, 566) if k < 3 else (1078, 1262)
-    z, side = a + rng.uniform(0, 14), rng.choice((-1, 1))
-    while z < b:
-        t = TUBES[k if k < 3 else k + 2]
-        i = int(round((z - Z0) / STEP))
-        r = rng.uniform(5.5, 9.5)
-        if not (k > 2 and abs(z - 1148) < 30):
-            ball(z, t[2][i] + side * (t[3][i] + r * .15), rng.uniform(2, 6), r, r * rng.uniform(.9, 1.5), r * rng.uniform(1.0, 1.7))
-        side, z = -side, z + rng.uniform(17, 34)
-for z, sg, r in ((622, -1, 15), (655, 1, 17), (716, -1, 19), (745, 1, 16), (800, -1, 17), (826, 1, 15), (925, -1, 17), (950, 1, 18), (1000, -1, 14), (1012, 1, 14)):  # side chapels of the halls
-    t = TUBES[3 if z < 860 else 4]
-    ball(z, sg * (t[3][int((z - Z0) / STEP)] - 2), 9, r, r * 1.15, r * 1.1)
-bz = float(np.interp(1148, zz, T_arr[5][:, 3])) + float(S.base(1148))
-BALLS.append((float(S.centre(1148)), bz + 4.0, 1148.0, 24, 19, 27))  # the crossing: from the bridge a rider sees the other tunnel below
-
-
 def well(z, u, r, sun=True, lo=20, tilt=None):
     """A shaft up through the roof. sun: laid along the light, so that a patch of sun lies on the snow at z, u."""
     p = np.array(W3(z, u, 0))
-    d = -SUN if sun else np.array([.12, 1.0, .10]) / np.linalg.norm([.12, 1, .10])
+    d = parts.to_sun(z) if sun else np.array([.12, 1.0, .10]) / np.linalg.norm([.12, 1, .10])
     WELLS.append((*p, *d, r, lo, 200.0))
-
-
-for q in ((384, -50, 5.5), (470, -60, 6.5), (430, 60, 6.5), (520, 50, 6.0), (560, -6, 4.5), (668, 24, 10), (742, -30, 11), (832, 36, 8), (636, -30, 7), (948, 20, 10), (1000, -14, 9), (1104, 12, 6), (1214, -16, 6), (1236, 19, 6.5)):
-    well(*q, lo=17)
-for q in ((452, 1, 3.2), (700, 6, 7), (1148, 2, 5.5), (780, 44, 5), (690, -52, 5)):
-    well(*q, sun=False, lo=9)
 
 
 def slit(points, half, gap):
@@ -208,14 +177,6 @@ def slit(points, half, gap):
         SLITS.append((*a, *b, half, gap))
 
 
-for z0 in np.arange(338, 1270, 21.0):  # across the glacier, bent like bows
-    n, bend, h_ = rng.integers(2, 4), rng.uniform(-9, 9), rng.uniform(1.6, 3.4)
-    for _ in range(n):
-        u0, long = rng.uniform(-84, 50), rng.uniform(26, 62)
-        q = np.linspace(0, 1, 5)
-        slit([(z0 + rng.uniform(-8, 8) + bend * math.sin(math.pi * t) + rng.uniform(-2.5, 2.5), u0 + long * t) for t in q], h_, rng.uniform(1.0, 3.2))
-for z0, u0 in ((640, -8), (700, 6), (760, -4), (900, 5), (960, -8), (1010, 4), (1110, 6), (1190, -10)):  # and along it
-    slit([(z0 + 11 * k + rng.uniform(-2, 2), u0 + rng.uniform(-6, 6)) for k in range(5)], rng.uniform(1.8, 3.2), rng.uniform(1.6, 3.2))
 SP = [ab.way(k) for k in ab.WAYS]
 free = lambda z, u: min(abs(u - float(w(z))) for w in SP)
 
@@ -224,13 +185,6 @@ def post(z, u, r, twist=0.0):
     """What still holds the roof up."""
     x, y, z = W3(z, u, 0)
     POSTS.append((x, y - 3, z, r, rng.uniform(0, 9), rng.uniform(-.10, .10), rng.uniform(-.10, .10)))
-
-
-for z, u, r in ((634, 13, 3.0), (668, -53, 3.6), (690, 27, 2.6), (724, 56, 4.0), (752, -22, 2.8), (786, -47, 3.6), (812, 47, 3.4), (838, -36, 3.0), (614, -56, 3.2), (612, 54, 3.2), (930, -40, 3.6), (962, 36, 3.8), (992, -34, 3.0), (1016, 34, 3.0), (1030, 1, 4.2), (1272, 0, 4.2)):
-    if free(z, u) > r * 1.6 + 5:
-        post(z, u, r)
-    else:
-        say("no room for a pillar at", z, u, round(free(z, u), 1))
 
 
 def block(z, u, w, h, d, yaw, lean=0.0, sink=3.0):
@@ -249,13 +203,15 @@ def seracs(z, u, big, n=5, spread=1.0):
         block(zq, uq, s * rng.uniform(.38, .62), s * rng.uniform(.9, 1.7), s * rng.uniform(.38, .62), rng.uniform(0, 180), rng.uniform(-.16, .16))
 
 
-for q in ((98, 0, 9.0, 4, .5), (74, 1, 5.0, 3, .5), (124, 0, 6.0, 3, .5)):  # the first choice: left or right of a broken fin
-    seracs(*q[:3], n=q[3], spread=q[4])
-for z, u, b in ((60, -38, 9), (66, 42, 10), (120, -46, 12), (132, 48, 11), (166, -58, 13), (163, 59, 13), (196, -56, 12), (200, 58, 13), (232, -50, 13), (262, 52, 12), (276, -52, 14), (290, 58, 13), (288, -30, 6), (292, 24, 6)):
-    seracs(z, u, b)
-for z, u, b in ((1300, -48, 13), (1306, 50, 13), (1334, -56, 14), (1330, 58, 13), (1376, -56, 13), (1380, 58, 14), (1398, -46, 8), (1400, 47, 8)):
-    seracs(z, u, b)
+def pillars(rows):
+    for z, u, r in rows:
+        if free(z, u) > r * 1.6 + 5:
+            post(z, u, r)
+        else:
+            say("no room for a pillar at", z, u, round(free(z, u), 1))
 
+
+exec(scene[1])
 # ---- a rider's room is never narrower than this: everything the test riders fly through, and a lane along every way ----
 R = Rider(S)
 LANE = []
@@ -263,8 +219,8 @@ for w in S.WAYS:
     for lv in LEVELS:
         for side in (0.0, -3.5, 3.5):
             log = R.go(w, lv, side)[0]
-            q = log[(log[:, 3] > FRONT - 30) & (log[:, 3] < Z1 - 6) & (log[:, 6] < 40)]
-            hall = ((q[:, 3] > 560) & (q[:, 3] < 1090))
+            q = log[(log[:, 3] > max(Z0 + 2, FRONT - 30 if FRONT < 9e8 else Z0)) & (log[:, 3] < Z1 - 6) & (log[:, 6] < 40)]
+            hall = ((q[:, 3] > 560) & (q[:, 3] < 1090)) if parts.BLOCK == "a" else q[:, 3] > 0
             q = q[hall | (q[:, 2] - ab.rim(q[:, 1], q[:, 3]) < 7)]
             LANE.append(np.stack([q[:, 1], q[:, 2] + 1.6, q[:, 3], np.where(q[:, 5] == 1, 6.0, 5.0)], 1)[::2])
 LANE = np.concatenate(LANE)
@@ -279,7 +235,7 @@ for x, y, z, r, *rest in POSTS:  # a pillar stands from floor to roof or not at 
     else:
         say("no room for a pillar at", round(z), round(x - float(S.centre(z))))
 falls = 0
-for z0, sg, k, n in ((640, -1, 3, 11), (694, 1, 3, 13), (772, -1, 3, 12), (794, 1, 3, 10), (930, -1, 4, 12), (974, 1, 4, 13), (1004, -1, 4, 9), (424, -1, 0, 8), (486, 1, 1, 7), (452, 1, 2, 9), (1118, 1, 5, 7), (1232, -1, 5, 8)):
+for z0, sg, k, n in FALLS:
     t_ = TUBES[k]  # water that ran down a wall and froze: ribs side by side, none like the next, grown together
     for q in range(n):
         z = z0 + (q - n / 2) * 1.75 + rng.uniform(-.35, .35)
@@ -293,15 +249,15 @@ for z0, sg, k, n in ((640, -1, 3, 11), (694, 1, 3, 13), (772, -1, 3, 12), (794, 
 say("ribs of frozen waterfalls", falls)
 POSTS = stand
 say("lane", len(LANE), "balls", len(BALLS), "wells", len(WELLS), "slits", len(SLITS), "posts", len(POSTS), "blocks", len(BLOCKS))
-top_u = 64 * smooth(545, 640, zz) + 31 * (1 - smooth(545, 640, zz))
-top_u = top_u - 24 * smooth(1052, 1110, zz) + 0
+exec(scene[2])
 G = top_u[:, None] + noise2(X, Z, 46, 61) * 5 + noise2(X, Z, 17, 62) * 2.2
-G += 8 * np.exp(-((Z - FRONT) / 26) ** 2) * noise2(X, Z, 11, 63) + 9 * np.exp(-((Z - BACK) / 24) ** 2) * noise2(X, Z, 12, 64)
+if BACK > FRONT:
+    G += 8 * np.exp(-((Z - FRONT) / 26) ** 2) * noise2(X, Z, 11, 63) + 9 * np.exp(-((Z - BACK) / 24) ** 2) * noise2(X, Z, 12, 64)
 
 
 # ---- the field: above zero is ice ------------------------------------------------
 @njit(fastmath=True, cache=True, error_model="numpy")
-def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP):
+def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, UPC, Tn, Ta, Hn, Ha, WL, beast, bat, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP):
         NU, NH = len(uu), len(hh)
         z = zz[i]
         st = zz[1] - zz[0]
@@ -358,7 +314,7 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
                         if r > wells[b, 6] * 2.2 + 6:
                             continue
                         ang = math.atan2(dy, dx + dz)
-                        rr = wells[b, 6] * (1 + .26 * vnoise(math.cos(ang) * 1.4 + b, math.sin(ang) * 1.4, s / 16, 5) + .008 * max(0.0, h - 20))
+                        rr = wells[b, 6] * (1 + (.26 if wells[b, 6] < 20 else .09) * vnoise(math.cos(ang) * 1.4 + b, math.sin(ang) * 1.4, s / 16, 5) + .008 * max(0.0, h - 20))
                         c_ = smin(c_, max(r - rr, wells[b, 7] - s), 3.0)
                     # crevasses in the glacier's back
                     for b in ls:
@@ -370,7 +326,7 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
                             wide = slits[b, 4] * min(1.0, max(0.0, (h - 4) / 17)) + .15
                             c_ = min(c_, max(d - wide, slits[b, 5] - inner))
                     # the great crack goes on up through the roof
-                    if qk == 2 and h > g0 + 4:
+                    if qk == UPC and h > g0 + 4:
                         c_ = smin(c_, q + 3.2 + vnoise(x / 7, y / 9, z / 7, 9) * 1.6, 3.0)
                     rough = 0.0
                     if abs(c_) < 5:
@@ -436,7 +392,18 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
                             ln = min(ln, blocks[b, 4] * (.86 + .14 * _h(f, 5, 1, sd)) - dy - (ax * (_h(f, 7, 1, sd) - .5) + az * (_h(f, 8, 1, sd) - .5)) * 1.9)
                     if ln > -4:
                         ln += (cups(x / 2.6, y / 2.2, z / 2.6, 51) - .55) * -.5
+                    if ln > -6 and WL[0] < z < WL[1] and blocks[b, 3] > 3.5:  # a lake once stood round this one and gnawed a groove into it
+                        ln -= 1.5 * math.exp(-((dy - WL[2]) / .8) ** 2) + .5 * math.exp(-((dy - WL[2] + 3.4) / .5) ** 2) + (.8 if dy < WL[2] else 0.0)
                     solid = max(solid, ln)
+                # ways through it
+                for b in range(len(Hn)):
+                    if Hn[b, 0] - 6 < z < Hn[b, 1] + 6:
+                        dy = h - Ha[b, i, 3] + wy * .5
+                        a = abs(u - Ha[b, i, 0] + wx * .6) / Ha[b, i, 1]
+                        rr = (a ** 2.2 + (dy / Ha[b, i, 2] if dy > 0 else -dy / 4.0) ** 2.2) ** (1 / 2.2)
+                        d = max((rr - 1) * Ha[b, i, 1], max(Hn[b, 0] - z, z - Hn[b, 1])) - (cups(x / 4.4, y / 3.4, z / 4.4, 21) - .55) * 1.1
+                        if h > g0 - 1:
+                            solid = smin(solid, d, 1.5)
                 # what is left of the glacier's tongue further down: arches, thick at the feet, worn thin overhead
                 for b in range(len(arcs)):
                     if abs(z - arcs[b, 2]) < 30:
@@ -453,6 +420,18 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
                         if ln > -4:
                             ln += -(cups(x / 6.5, y / 5.0, z / 6.5, 61) - .55) * 1.7 - (cups(x / 2.8, y / 2.2, z / 2.8, 62) - .55) * .6
                         solid = -smin(-solid, -ln, 2.5) if ln > -6 else solid
+                # the beast in the wall
+                hair = -9.0
+                if len(beast) > 1 and abs(z - bat[2]) < 24:
+                    dx, dy, dz = x - bat[0], y - bat[1], z - bat[2]
+                    fx, fz = (dx * bat[3] + dz * bat[4]) / bat[5], (-dx * bat[4] + dz * bat[3]) / bat[5]
+                    bi, bj, bk = int((fx - bat[6]) / bat[9] + .5), int((dy / bat[5] - bat[7]) / bat[9] + .5), int((fz - bat[8]) / bat[9] + .5)
+                    if 0 <= bi < beast.shape[0] and 0 <= bj < beast.shape[1] and 0 <= bk < beast.shape[2]:
+                        hair = beast[bi, bj, bk] * bat[5]
+                        if hair < solid:
+                            hair = -9.0
+                        else:
+                            solid = hair
                 # room to ride
                 for b in ll:
                     dx, dy, dz = x - lane[b, 0], y - lane[b, 1], z - lane[b, 2]
@@ -461,7 +440,9 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
                         if h > g0 - 1:
                             solid = smin(solid, d, 2.6)  # worn round, no cut edge
                 kind = 0
-                if solid != body:
+                if hair > -9.0 and solid == hair:
+                    kind = 5
+                elif solid != body:
                     kind = 4
                 elif FRONT - 30 < z < BACK + 30 and body == outer:
                     kind = 2
@@ -480,15 +461,15 @@ def one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, po
 
 
 @njit(parallel=True, cache=True, error_model="numpy")
-def grow(zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP):
+def grow(zz, uu, hh, cx, by, gnd, G, CR, UPC, Tn, Ta, Hn, Ha, WL, beast, bat, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP):
     F = np.empty((len(zz), len(uu), len(hh)), np.float32)
     K = np.zeros((len(zz), len(uu), len(hh)), np.uint8)  # what made the surface: 1 snow ground, 2 the glacier's outside, 3 crack, 4 standing ice
     for i in prange(len(zz)):
-        one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, Tn, Ta, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP)
+        one(i, F, K, zz, uu, hh, cx, by, gnd, G, CR, UPC, Tn, Ta, Hn, Ha, WL, beast, bat, balls, wells, slits, posts, blocks, arcs, lane, decks, FRONT, BACK, DEEP)
     return F, K
 
 
-ARCS = [(*W3(1498, 2, 0), 29, 20, 4.6, .10, 1.0), (*W3(1524, -31, 0), 14, 12, 3.1, -.35, 4.0)]  # ridden under after the last leap: x, y, z, half, height, thick, turn, seed
+exec(scene[3])
 dk = np.zeros((len(S.DECKS), NZ, 6))
 for n, d in enumerate(S.DECKS):
     q = np.clip(zz, d["z0"], d["z1"])
@@ -496,7 +477,9 @@ for n, d in enumerate(S.DECKS):
     dk[n, :, 2], dk[n, :, 3], dk[n, :, 4], dk[n, :, 5] = d["u"](q), d["w"], d["y"](q) - by, (3.0 if d["id"] == "ice_bridge" else 2.6) + 8 * t ** 2.4
     dk[n, 0, 0], dk[n, 0, 1] = d["z0"], d["z1"]
 A = lambda a, n: np.array(a, float).reshape(-1, n)
-F, K = grow(zz, uu, hh, cx, by, gnd, G, CR, T_num, T_arr, A(BALLS, 6), A(WELLS, 9), A(SLITS, 6), A(POSTS, 7), A(BLOCKS, 9), A(ARCS, 8), LANE, dk, FRONT, BACK, DEEP)
+H_num = np.array([[t[0], t[1], t[6], t[7]] for t in HOLES]).reshape(-1, 4)
+H_arr = np.array([np.stack([t[2], t[3], t[4], t[5]], 1) for t in HOLES]).reshape(-1, NZ, 4)
+F, K = grow(zz, uu, hh, cx, by, gnd, G, CR, UPC, T_num, T_arr, H_num, H_arr, np.array(WL, float), BEAST, np.array(BAT, float), A(BALLS, 6), A(WELLS, 9), A(SLITS, 6), A(POSTS, 7), A(BLOCKS, 9), A(ARCS, 8), LANE, dk, FRONT, BACK, DEEP)
 say("grown", F.shape, "ice share", round(float((F > 0).mean()), 2))
-np.savez(OUT / "field.npz", F=F.astype(np.float16), K=K, zz=zz, uu=uu, hh=hh, cx=cx, by=by, gnd=gnd, G=G, CR=CR, wells=A(WELLS, 9), sun_wells=np.array([abs(w[4] - .4204) < .01 for w in WELLS]))
+np.savez_compressed(parts.field(), F=(np.round(F * 256) / 256).astype(np.float16), K=K, zz=zz, uu=uu, hh=hh, cx=cx, by=by, gnd=gnd, G=G, CR=CR, wells=A(WELLS, 9), sun_wells=np.array([abs(w[4] - .4204) < .01 for w in WELLS]))
 say("field kept")

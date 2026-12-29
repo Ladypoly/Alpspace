@@ -1,5 +1,5 @@
 """Black Abyss, third step: light inside the ice. Sun and sky as they fall through every hole, the glow of the ice where daylight soaks through, and how both are thrown on from wall to wall and down onto the snow.
-Every corner of the ice keeps its own light; the snow gets a picture from above of the ice's glow alone (the sun and sky on it are Bakery's). python tools/slopes/abyss_light.py"""
+Every corner of the ice keeps its own light; the snow gets a picture from above of the ice's glow alone (the sun and sky on it are Bakery's). python tools/slopes/abyss_light.py a|b|c"""
 import json
 import time
 from pathlib import Path
@@ -9,15 +9,18 @@ from numba import njit, prange
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "output/abyss"
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abyss_parts as parts
+
 T0 = time.time()
 say = lambda *a: print("[light %4.0fs]" % (time.time() - T0), *a, flush=True)
-q = np.load(OUT / "field.npz")
+q = np.load(parts.field())
 F, zz, uu, hh, cx, by, gnd, CR = (q[k] for k in "F zz uu hh cx by gnd CR".split())
 F = F.astype(np.float32)
 STEP = zz[1] - zz[0]
-m = np.load(OUT / "ice.npz")
+m = np.load(parts.of("ice"))
 S = np.array([-.5505, .4204, .7206])  # to the sun, world
 SUN, NDIR, GAP = np.array([.96, .77, .53]) * 1.55, 96, 2
 C3 = lambda *a: np.array(a, float)
@@ -51,7 +54,7 @@ def cast(F, g, n, dirs, off):
             if dx * n[m, 0] + dy * n[m, 1] + dz * n[m, 2] < .03:
                 o[m, d] = -2
                 continue
-            x, y, z = g[m, 0] + n[m, 0] * off, g[m, 1] + n[m, 1] * off, g[m, 2] + n[m, 2] * off
+            x, y, z = g[m, 0] + n[m, 0] * off[m], g[m, 1] + n[m, 1] * off[m], g[m, 2] + n[m, 2] * off[m]
             r = -1
             for s in range(700):
                 i, j, k = int(x + .5), int(y + .5), int(z + .5)
@@ -87,26 +90,31 @@ gn = np.stack([-hz[IZ, IU], -hu[IZ, IU], np.ones(IZ.shape)], -1).reshape(-1, 3)
 gn /= np.linalg.norm(gn, axis=1, keepdims=True)
 gp = np.stack([IZ, IU, (gnd[IZ, IU] - hh[0]) / STEP], -1).reshape(-1, 3).astype(np.float64)
 nM = len(g)
-if (OUT / "extras.npz").exists():  # what stands and hangs in there is lit too
-    x = np.load(OUT / "extras.npz")
+if parts.of("extras").exists():  # what stands and hangs in there is lit too
+    x = np.load(parts.of("extras"))
     v, n = x["V"].astype(float), x["N"].astype(float)
     g = np.r_[g, np.stack([(v[:, 2] - zz[0]), v[:, 0] - np.interp(v[:, 2], zz, cx) - uu[0], v[:, 1] - np.interp(v[:, 2], zz, by) - hh[0]], 1) / STEP]
-    Ng, soak = np.r_[Ng, n[:, [2, 0, 1]]], np.r_[soak, np.where(x["kind"] == 5, 0, x["A"][:, 0] * .3)]
+    Ng, soak = np.r_[Ng, n[:, [2, 0, 1]]], np.r_[soak, np.where((x["kind"] == 5) | (x["kind"] > 8), 0, x["A"][:, 0] * .3)]
 nI = len(g)
 P, N = np.r_[g, gp], np.r_[Ng, gn]
 hole = np.min(CR, 0)[IZ, IU].ravel() < 0
+OFF = np.full(nI, 1.8)
+if nI > nM:
+    OFF[nM:][x["kind"] > 8] = 2.6  # its shape in the field is a coarse one
 i = np.arange(NDIR) + .5
 el, az = np.arccos(1 - 2 * i / NDIR), np.pi * (1 + 5 ** .5) * i
 D = np.stack([np.cos(az) * np.sin(el), np.cos(el), np.sin(az) * np.sin(el)], 1)
-hit = np.concatenate([cast(F, P[:nI], N[:nI], ax(D), 1.8), cast(F, P[nI:], N[nI:], ax(D), 1.6)])
+hit = np.concatenate([cast(F, P[:nI], N[:nI], ax(D), OFF), cast(F, P[nI:], N[nI:], ax(D), np.full(len(gp), 1.6))])
 say("looked round from", len(P), "places; sky seen", round(float((hit == -1).mean()), 3))
 rng = np.random.default_rng(2)
 sun = np.zeros(len(P))
-for _ in range(10):  # a sun with a little width: soft rims on its patches
-    d = S + rng.normal(size=3) * .018
-    d /= np.linalg.norm(d)
-    sun += np.concatenate([cast(F, P[:nI], N[:nI], ax(d[None]), 1.8), cast(F, P[nI:], N[nI:], ax(d[None]), 1.6)])[:, 0] == -1
-sun = sun / 10 * np.clip(N @ ax(S), 0, 1)
+slab = ((P[:, 0] * STEP + zz[0]) // 20).astype(int)
+Sl, far_ = parts.to_sun(slab * 20 + 10.0), np.r_[OFF, np.full(len(gp), 1.6)]
+for s_ in np.unique(slab):  # the mountain turns under the sun: every 20 m have their own way to it
+    on_ = np.flatnonzero(slab == s_)
+    d = Sl[on_[0]] + rng.normal(size=(10, 3)) * .018  # a sun with a little width: soft rims on its patches
+    sun[on_] = (cast(F, P[on_], N[on_], ax(d / np.linalg.norm(d, axis=1, keepdims=True)), far_[on_]) == -1).mean(1)
+sun = sun * np.clip((N * ax(Sl)).sum(1), 0, 1)
 # ---- every cell of ice that was looked at takes the light of the nearest place
 cells, back = np.unique(hit[hit >= 0], return_inverse=True)
 b, c = F.shape[1:]
@@ -147,8 +155,8 @@ def solve(direct, emit, n=5):
 
 skylight = (W * seen) @ sk
 extra = np.zeros((len(P), 3))
-if (OUT / "lamps.npz").exists():  # crystals and what else glows by itself
-    L = np.load(OUT / "lamps.npz")
+if parts.of("lamps").exists():  # crystals and what else glows by itself
+    L = np.load(parts.of("lamps"))
     for p, col, r in zip(L["at"], L["color"], L["reach"]):
         d = p - P * STEP
         l = np.linalg.norm(d, axis=1)
@@ -157,5 +165,5 @@ total = solve(skylight + sun[:, None] * SUN + extra, emit)
 only = solve(extra, emit)  # the glow and what it does, for the snow
 say("light on the ice", np.percentile(total[:nI].mean(1), (5, 50, 95)).round(3), "on snow", np.percentile(total[nI:].mean(1), (5, 50, 95)).round(3), "of it glow", np.percentile(only[nI:].mean(1), (5, 50, 95)).round(3))
 pic = lambda a: gaussian_filter(a.reshape(len(iz), len(iu), -1), (.9, .9, 0))
-np.savez(OUT / "light.npz", ice=total[:nM].astype(np.float32), sun=sun[:nM].astype(np.float32), extra=total[nM:nI].astype(np.float32), extra_sun=sun[nM:nI].astype(np.float32), snow=pic(total[nI:]).astype(np.float32), glow=pic(only[nI:]).astype(np.float32), gn=gn.astype(np.float32), hole=hole, iz=iz, iu=iu)
+np.savez(parts.of("light"), ice=total[:nM].astype(np.float32), sun=sun[:nM].astype(np.float32), extra=total[nM:nI].astype(np.float32), extra_sun=sun[nM:nI].astype(np.float32), snow=pic(total[nI:]).astype(np.float32), glow=pic(only[nI:]).astype(np.float32), gn=gn.astype(np.float32), hole=hole, iz=iz, iu=iu)
 say("saved")

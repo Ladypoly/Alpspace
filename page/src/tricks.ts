@@ -155,7 +155,7 @@ export const EMBER_MEDALS = [125, 98, 84] as const;
 export const CITY_MEDALS = [100, 75, 55] as const;
 export const RAILS_MEDALS = [100, 78, 62] as const;
 export const WAVE_MEDALS = [92, 74, 60] as const;
-export const ABYSS_MEDALS = [92, 74, 60] as const;
+export const ABYSS_MEDALS = [250, 200, 165] as const;
 export const FAIR_MEDALS = [88, 66, 51] as const;
 export const DRAGON_MEDALS = [94, 75, 61] as const;
 export const MOON_MEDALS = [110, 82, 62] as const;
@@ -168,14 +168,14 @@ export interface Best { race: number; trick: number; bells: number[] }
 export const LATER = ["ember", "thaw", "city", "rails", "wave", "abyss", "fair", "dragon", "moon"] as const;
 export type Later = typeof LATER[number];
 const perMountain = (of: (id: Later) => Best) => Object.fromEntries(LATER.map(id => [id, of(id)])) as Record<Later, Best>;
-export interface Progress extends Best, Record<Later, Best> { career: number; gear: number; learned: string[]; slope: number; feats: Feat[]; skins: number[] } // skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
-export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ...perMountain(() => ({ race: 0, trick: 0, bells: [] })), slope: 0, feats: [], skins: [0] };
+export interface Progress extends Best, Record<Later, Best> { career: number; gear: number; learned: string[]; slope: number; feats: Feat[]; skins: number[]; ran: Record<string, number>; past: Record<string, { race: number; bells: number[] }> } // ran: how long each track was when its bests were set, past: the bests of a track that is gone; skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
+export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ...perMountain(() => ({ race: 0, trick: 0, bells: [] })), slope: 0, feats: [], skins: [0], ran: {}, past: {} };
 // what a rider has done once and for all, for the skins no record can tell of
 export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", "down:city", "down:rails", "down:wave", "down:abyss", "down:fair", "down:dragon", "down:moon"] as const;
 export type Feat = typeof FEATS[number];
 // Every design comes as a board and as skis, and both open together. Only the first is there from the start.
 // A gear number is one of the two in one design: 0-3 boards, 4-7 skis, then 8-15 boards, 16-23 skis (the first eight keep the numbers players have saved).
-export const BELLS = { village: 26, ember: 9, city: 9, rails: 9, wave: 10, abyss: 9, fair: 11, dragon: 11, moon: 11 } as const, IBEX = 500000; // the tests hold these against the courses
+export const BELLS = { village: 26, ember: 9, city: 9, rails: 9, wave: 10, abyss: 16, fair: 11, dragon: 11, moon: 11 } as const, IBEX = 500000; // the tests hold these against the courses
 // the mountains with gates and bells; a new one makes every skin easier to earn, never harder
 const TRACKS = [{ id: "village", times: RACE_MEDALS }, { id: "ember", times: EMBER_MEDALS }, { id: "city", times: CITY_MEDALS }, { id: "rails", times: RAILS_MEDALS }, { id: "wave", times: WAVE_MEDALS }, { id: "abyss", times: ABYSS_MEDALS }, { id: "fair", times: FAIR_MEDALS }, { id: "dragon", times: DRAGON_MEDALS }, { id: "moon", times: MOON_MEDALS }] as const;
 const bestOn = (p: Progress, id: typeof TRACKS[number]["id"]): Best => (id === "village" ? p : p[id]);
@@ -215,9 +215,22 @@ export function readProgress(raw: unknown): Progress {
     const n = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(hi, v) : 0);
     const best = (o: Record<string, unknown>): Best => ({ race: n(o.race, 3600), trick: n(o.trick, 1e9), bells: Array.isArray(o.bells) ? [...new Set(o.bells.filter((b): b is number => Number.isInteger(b) && b >= 0 && b < 64))] : [] });
     const other = (o: unknown) => best((typeof o === "object" && o ? o : {}) as Record<string, unknown>);
-    const p: Progress = { career: n(r.career, 1e9), ...best(r), ...perMountain(id => other(r[id])), slope: Math.floor(n(r.slope, LATER.length)), gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
+    const p: Progress = { career: n(r.career, 1e9), ...best(r), ...perMountain(id => other(r[id])), slope: Math.floor(n(r.slope, LATER.length)), gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], ran: {}, past: {}, learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
+    p.ran = Object.fromEntries(Object.entries(typeof r.ran === "object" && r.ran ? r.ran : {}).filter(([id, v]) => (id === "village" || LATER.includes(id as Later)) && n(v, 1e5) > 0)) as Record<string, number>;
+    p.past = Object.fromEntries(Object.entries(typeof r.past === "object" && r.past ? r.past : {}).filter(([id]) => id === "village" || LATER.includes(id as Later)).map(([id, o]) => { const { race, bells } = other(o); return [id, { race, bells }]; }));
     p.skins = DESIGNS.flatMap((_, i) => (skinOpen(p, i) ? [i] : []));
     if (!gearOpen(p, p.gear)) p.gear = 0;
+    return p;
+}
+export const LONG = 3000; // metres: a track from here on is one of the long ones, which replaced the short ones of the first days
+/** A track that got a new shape starts afresh: nobody could ever beat the time of the short one, and its bells hang elsewhere now. What was earned stays earned, the old bests stay in the save. */
+export function freshTracks(p: Progress, finishes: Readonly<Record<string, number>>) {
+    for (const [id, finish] of Object.entries(finishes)) {
+        const b: Best = id === "village" ? p : p[id as Later], was = p.ran[id];
+        const gone = was === undefined ? finish > LONG && b.race < 140 : Math.abs(was - finish) > finish * .1; // saved before this was kept: a time under 140 s can only be from a short track
+        if (gone && (b.race || b.bells.length)) { p.past[id] = { race: b.race, bells: b.bells }; b.race = 0; b.bells = []; }
+        p.ran[id] = finish;
+    }
     return p;
 }
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;

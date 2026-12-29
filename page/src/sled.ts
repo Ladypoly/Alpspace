@@ -11,7 +11,7 @@ const whole = (v: unknown, hi: number) => typeof v === "number" && Number.isInte
 // a place far from the start is nobody's sled
 export function readSled(m: Record<string, unknown>, slots = SLOTS): Out | { ask: string } | null {
     if (m.ask !== undefined) return name(m.ask) && m.ask ? { ask: m.ask as string } : null;
-    const at = m.at as unknown[]; if (!Array.isArray(at) || at.length !== 3 || !within(at[0], -12, 12) || !within(at[1], -3, 3) || !within(at[2], 10, 24)) return null;
+    const at = m.at as unknown[]; if (!Array.isArray(at) || at.length !== 3 || !within(at[0], -15, 15) || !within(at[1], -60, 3) || !within(at[2], 10, 152)) return null;
     if (!whole(m.slot, slots - 1) || !whole(m.st, 3) || typeof m.z !== "number" || !Number.isFinite(m.z) || !name(m.guest)) return null;
     return { tag: TAG, slot: m.slot as number, st: m.st as Out["st"], at: at as Out["at"], z: m.z, guest: m.guest as string };
 }

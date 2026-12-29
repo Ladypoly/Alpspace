@@ -63,7 +63,7 @@ import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { wireTable } from "./table.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
@@ -159,7 +159,7 @@ async function boot() {
     await Promise.all(gears.map(async (_, i) => { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }));
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
-    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, s.index ? `${s.id}.` : "", s.name, s.free));
+    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, `${s.index ? `${s.id}.` : ""}${!s.free && s.course.finish > LONG ? "long." : ""}`, s.name, s.free)); // the long tracks have lists of their own
 
     // --- hands on things ---
     DESIGNS.forEach((_, i) => world.get(`Gear${i}`).On("click", () => game.pickGear(i)));
@@ -173,7 +173,7 @@ async function boot() {
 
     // boards, skis and sleds taken in the hand and laid in the snow: lay.ts and tools/LayBuild.cs
     if (world.has("Lay")) {
-        world.get("Lay").On("browser-message", e => game.laid(String(e.detail))); world.get("LayPad").On("click", game.mountUp); for (const n of ["LayPad", "LayText"]) world.show(n, false);
+        world.get("Lay").On("browser-message", e => game.laid(String(e.detail))); world.names(/^LayPad\d*$/).forEach(n => { world.show(n, false); world.get(n).On("click", () => game.mountUp(Number(n.slice(6)))); }); for (const n of world.names(/^LayText\d*$/)) world.show(n, false);
         world.names(/^SledSpot\d+$/).forEach((n, i) => { world.show(n, false); world.get(n).On("click", () => game.behindFriend(i)); });
     }
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);

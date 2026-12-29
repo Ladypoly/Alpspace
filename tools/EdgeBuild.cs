@@ -40,7 +40,7 @@ public static class EdgeBuild {
                 mine.Add(ok); }
             for (int i = 0; i < walk.Count; i++) { if (mine[i] || (i > 0 && i + 1 < walk.Count && mine[i - 1] && mine[i + 1])) run.Add(walk[i]); else Close(); } Close(); }
         // a shape that only stands roughly round something drawn has edges nobody sees: both ends must lie on the picture
-        var drawn = world.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.GetComponent<MeshFilter>().sharedMesh is Mesh m && m.isReadable).ToArray(); var corners = new Dictionary<MeshRenderer, Vector3[]>();
+        var drawn = world.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.GetComponent<MeshFilter>().sharedMesh is Mesh).ToArray(); var corners = new Dictionary<MeshRenderer, Vector3[]>();
         bool Seen(Vector3 p) { var w = world.TransformPoint(p); return drawn.Any(r => { var b = r.bounds; b.Expand(1.2f); if (!b.Contains(w)) return false; if (!corners.TryGetValue(r, out var v)) corners[r] = v = r.GetComponent<MeshFilter>().sharedMesh.vertices; var q = r.transform.InverseTransformPoint(w); return v.Any(x => (x - q).sqrMagnitude < .36f); }); }
         int unseen = kept.RemoveAll(k => !Seen(k[0]) || !Seen(k[k.Count - 1]));
         // can a rider get up there from the snow, with a full jump at 12 to 28 m/s?

@@ -1,10 +1,10 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using BS; using BS.VisualScripting; using Unity.VisualScripting; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UV = Unity.VisualScripting;
 
-// The easy way into the free ride: take a board or skis off the hut's wall, or a sled that leans outside, let go of it over the snow and it lies down there, nose downhill.
+// The easy way into the free ride: take the board or skis just chosen out of the show frame, or a sled that leans outside, throw it into the snow and it lies there, nose downhill, for everybody to see.
 // Every one taken is a copy of its own, so there are as many as people want. Where it lies goes to the page (lay.ts), which puts a place to click on it; a click is the start.
 // RideBuild.Lay puts it all into the scene as a root of its own (after RideBuild.All: it needs the gear's meshes and materials; part of tools/hutplay.sh).
 public static partial class RideBuild {
-    const float Back = 120; /* seconds until a copy nobody holds is gone; KEEP in lay.ts is a little less */ const int SledKind = 2;
+    const float Back = 900; /* seconds until a copy nobody holds is gone; KEEP in lay.ts is a little less */ const int SledKind = 2, Pads = 3; // PADS in lay.ts
     static readonly Type BodT = typeof(Rigidbody), ColT = typeof(Collider);
     // posts of the front wall, clear of the door, the windows, the bench, the crates and the shovels
     static readonly float[] SledPosts = { -6.11f, 1.80f, 3.96f }; const float WallFace = -1.095f, Planks = -.002f, LeanBy = 12; // measured on HutYard: one runner on the wood, clear of the shovels
@@ -26,11 +26,11 @@ public static partial class RideBuild {
     static void LayGrips() {
         Grips["board"] = Edge(.143f, .021f, 0, -.022f, .092f, -.30f, V4(-.30f, .20f, .20f, -.20f), V4(.45f, .15f, .11f), V4(.50f, .05f, .03f), V4(.45f, .10f, .07f), V4(.35f, .20f, .14f));
         Grips["skis"] = Edge(.170f - Closer, .0225f, -.03f, -.030f, .104f, -.60f, V4(-.30f, .10f, .10f, -.10f), V4(.35f, .25f, .17f), V4(.35f, .25f, .17f), V4(.35f, .20f, .14f), V4(.30f, .10f, .07f));
-        Grips["sled"] = Edge(.200f, .262f, -.10f, -.022f, .074f, -.15f, V4(-.30f, 0, 0, -1), V4(.45f, .10f, .03f), V4(.45f, .10f, .03f), V4(.45f, 0, 0), V4(.40f, .05f, .02f));
+        Grips["sled"] = Edge(.200f, .262f, -.17f, -.022f, .074f, -.15f, V4(-.30f, 0, 0, -1), V4(.45f, .10f, .03f), V4(.45f, .10f, .03f), V4(.45f, 0, 0), V4(.40f, .05f, .02f));
     }
 
     static X LaySays(G g, string what) => g.Text(what + ":{0}:{1}:{2}", g.Int(g.V("Id")), g.Int(g.V("Kind")), g.Int(g.V("Design")));
-    // On the one that stays and on every copy. The one that stays can only be taken when it is the design this player has chosen on the wall (always one they have earned); a copy only by whoever took it first
+    // On the one that stays and on every copy. All that can be chosen stand in the show frame together; only the one this player has chosen (always one they have earned) can be taken there. A copy only by whoever took it first
     static void GearGraph(G g) {
         { var e = g.Add(new UV.Start { coroutine = true }); g.On(e, e.trigger); var n = g.Add(new UV.NullCheck()); g.Wire(n.input, g.Get(g.V("Me"), TraT, "parent")); g.Do(n.enter, null); g.On(n, n.ifNull); // a copy lies under nothing
           g.Set("Copy", 1f); Active(g, g.V("Look"), true); var w = g.Add(new UV.WaitForSecondsUnit()); w.defaultValues[w.seconds.key] = 3f; g.Do(w.enter, w.exit); g.Put(g.V("Col"), ColT, "enabled", g.V("Mine") > .5f); }
@@ -52,13 +52,14 @@ public static partial class RideBuild {
     // a child, awake only while the thing goes down onto the snow: a third of a second, then it says where it lies. Nothing flat below: it falls
     static void DownGraph(G g) {
         var to = new X((object)Vector3.forward); X Mm(X v, string axis) => g.Int(g.Get(v, VecT, axis) * 1000f);
-        g.Each<UV.OnEnable>(() => g.Set("T", -1f));
+        g.Each<UV.OnEnable>(() => { g.Set("T", -1f); g.Set("Air", 0f); });
         g.Each<UV.Update>(() => g.If(g.V("T") < 0f, () => {
-            var from = g.Let(At(g, g.V("Me"))); var (seen, spot) = Ray(g, g.VAdd(from, new X((object)(Vector3.up * .6f))), new X((object)Vector3.down), 4f, RideGraph.Ground); var up = g.Let(g.Get(spot, RayT, "normal"));
-            g.If(seen & (g.Get(up, VecT, "y") > .9f), () => {
+            // thrown, it flies on until the snow is near; whatever misses every snow for three seconds just falls
+            g.Set("Air", g.V("Air") + Delta(g)); var from = g.Let(At(g, g.V("Me"))); var (seen, spot) = Ray(g, g.VAdd(from, new X((object)(Vector3.up * .8f))), new X((object)Vector3.down), 1.5f, RideGraph.Ground); var up = g.Let(g.Get(spot, RayT, "normal"));
+            g.If(seen & (g.Get(up, VecT, "y") > .8f), () => {
                 g.Set("From", from); g.Set("FromR", g.Get(g.V("Me"), TraT, "rotation")); g.Set("To", g.VAdd(g.Get(spot, RayT, "point"), g.VMul(up, .01f))); g.Set("ToR", g.F(QuaT, "LookRotation", new[] { VecT, VecT }, g.Flat(to, up), up));
                 g.Put(g.V("Body"), BodT, "isKinematic", new X((object)true)); g.Set("T", 0f);
-            }, () => { g.Put(g.V("Col"), ColT, "isTrigger", new X((object)false)); TellAt(g, g.V("Page"), LaySays(g, "fell")); Active(g, g.V("Self"), false); });
+            }, () => g.If(g.V("Air") > 3f, () => { g.Put(g.V("Col"), ColT, "isTrigger", new X((object)false)); TellAt(g, g.V("Page"), LaySays(g, "fell")); Active(g, g.V("Self"), false); }));
         }, () => {
             g.Set("T", g.Clamp(g.V("T") + Delta(g) * 3f, 0f, 1f)); var t = g.Let(g.F(typeof(Mathf), "SmoothStep", new[] { FloT, FloT, FloT }, 0f, 1f, g.V("T")));
             g.Call(g.V("Me"), TraT, "SetPositionAndRotation", new[] { VecT, QuaT }, g.F(VecT, "Lerp", new[] { VecT, VecT, FloT }, g.V("From"), g.V("To"), t), g.F(QuaT, "Slerp", new[] { QuaT, QuaT, FloT }, g.V("FromR"), g.V("ToR"), t));
@@ -71,25 +72,24 @@ public static partial class RideBuild {
         Material Look3(string n) => AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/" + n + ".mat") ?? throw new Exception("no material " + n + ": run RideBuild.All first"); foreach (var n in new[] { "Free", "Trick", "Gold", "Race" }) mesh["Pair_" + n] = Pair("Skis_" + n); var sheets = new[] { Look3("Gear"), Look3("Gear2"), Look3("Gear3") }; var sled = Look3("Sled");
         // what the page talks to: where all of them send their messages, this player's own place to click with words above it, and one place to click for every board a friend may sit on a sled with
         Transform Press(string n, Vector3 size) { var t = G(root, n, new Vector3(0, -40, 0), 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = size; return t; } // out of the way until the page places it
-        var page = G(root, "AL_Lay", Vector3.zero); Id(page); Press("AL_LayPad", new Vector3(1, .9f, 1.9f)); for (int i = 0; i < Slots; i++) Press("AL_SledSpot" + i, new Vector3(1, .9f, 1.9f));
-        Words(root, "AL_LayText", new Vector3(0, -40, 0), .9f, new Color(1, .96f, .86f), new Vector2(2.2f, .5f));
+        var page = G(root, "AL_Lay", Vector3.zero); Id(page); for (int i = 0; i < Pads; i++) { var nth = i == 0 ? "" : i.ToString(); Press("AL_LayPad" + nth, new Vector3(1, .9f, 1.9f)); Words(root, "AL_LayText" + nth, new Vector3(0, -40, 0), .9f, new Color(1, .96f, .86f), new Vector2(2.2f, .5f)); } for (int i = 0; i < Slots; i++) Press("AL_SledSpot" + i, new Vector3(1, .9f, 1.9f));
 
         void One(string n, int kind, int design, Vector3 at, Quaternion turn, string shape, Material mat, string grip, float mass, int most, Vector3 middle, Vector3 size) {
             var hold = Grips[grip].at; var (t, handle, body) = Spawned(root, n, at, turn, mass, most, Back, grip, o => {
                 var c = o.gameObject.AddComponent<BoxCollider>(); c.center = middle - hold; c.size = size; c.isTrigger = true; c.excludeLayers = 1 << 20; c.enabled = kind == SledKind; });
             body.centerOfMass = middle; body.inertiaTensor = new Vector3(size.y * size.y + size.z * size.z, size.x * size.x + size.z * size.z, size.x * size.x + size.y * size.y) * (mass / 12);
-            var look = Show(t, "Look", shape, mat, Vector3.zero); look.gameObject.SetActive(kind == SledKind); // the wall shows boards and skis itself
+            var look = Show(t, "Look", shape, mat, Vector3.zero); look.gameObject.SetActive(kind == SledKind); // the frame shows boards and skis itself
             var down = G(t, "Down", Vector3.zero); down.gameObject.SetActive(false); var col = handle.GetComponent<Collider>(); int bit = kind == SledKind ? 1 : 1 << design;
-            Run(down.gameObject, "LayDown", DownGraph, ("Me", t), ("Self", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Id", new Own(0)), ("Kind", new Own(kind)), ("Design", new Own(design)), ("T", -1f), ("From", Vector3.zero), ("To", Vector3.zero), ("FromR", Quaternion.identity), ("ToR", Quaternion.identity));
+            Run(down.gameObject, "LayDown", DownGraph, ("Me", t), ("Self", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Id", new Own(0)), ("Kind", new Own(kind)), ("Design", new Own(design)), ("T", -1f), ("Air", 0f), ("From", Vector3.zero), ("To", Vector3.zero), ("FromR", Quaternion.identity), ("ToR", Quaternion.identity));
             Run(t.gameObject, "LayGear", GearGraph, ("Handle", handle), ("Me", t), ("Self", t.gameObject), ("Look", look.gameObject), ("Down", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Kind", new Own(kind)), ("Design", new Own(design)), ("Bit", new Own(bit)), ("Id", 0f), ("Mine", 0f), ("Copy", 0f), ("Open", 0f), ("Shown", 0f));
         }
-        var hung = Quaternion.LookRotation(Vector3.up, Vector3.left); // on the wall: nose up, the top to the room
+        var frame = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json"))["gearShow"]; var stand = P(frame["position"]) + Vector3.up * .98f; var hung = Quaternion.LookRotation(Vector3.up, P(frame["forward"]).normalized); // in the frame (Hero in RackBuild.cs): nose up, the top to the room
         for (int kind = 0; kind < 2; kind++) for (int i = 0; i < 12; i++) { // the same numbers as gearAt in tricks.ts
-            var (shape, sheet) = Look((i < 4 ? i : i + 4) + (kind == 0 ? 0 : i < 4 ? 4 : 8)); One((kind == 0 ? "LayBoard" : "LaySkis") + i, kind, i, WallAt(i), hung, shape.Replace("Skis_", "Pair_"), sheets[sheet], kind == 0 ? "board" : "skis", 3, 4, new Vector3(0, .05f, 0), new Vector3(kind == 0 ? .36f : .24f, .2f, 1.7f));
+            var (shape, sheet) = Look((i < 4 ? i : i + 4) + (kind == 0 ? 0 : i < 4 ? 4 : 8)); One((kind == 0 ? "LayBoard" : "LaySkis") + i, kind, i, stand, hung, shape.Replace("Skis_", "Pair_"), sheets[sheet], kind == 0 ? "board" : "skis", 3, 50, new Vector3(0, .05f, 0), new Vector3(.40f, .40f, 1.7f)); // it turns in there: as wide as it is deep
         }
         // sleds stand on their tails and lean with the noses of their runners against a post: the lowest corner on the planks, the furthest back at the wood
         var stands = Quaternion.LookRotation(Quaternion.Euler(-LeanBy, 0, 0) * Vector3.up, Quaternion.Euler(-LeanBy, 0, 0) * Vector3.forward); var corners = mesh["Sled"].vertices.Select(v => stands * v).ToArray(); var foot = new Vector3(0, Planks - corners.Min(v => v.y), WallFace - corners.Min(v => v.z));
-        for (int i = 0; i < SledPosts.Length; i++) One("LaySled" + i, SledKind, 0, foot + Vector3.right * SledPosts[i], stands, "Sled", sled, "sled", 6, 6, new Vector3(0, .16f, .05f), new Vector3(.46f, .33f, 1.7f));
+        for (int i = 0; i < SledPosts.Length; i++) One("LaySled" + i, SledKind, 0, foot + Vector3.right * SledPosts[i], stands, "Sled", sled, "sled", 6, 50, new Vector3(0, .16f, .05f), new Vector3(.46f, .33f, 1.7f));
     }
 
     public static string Lay() {

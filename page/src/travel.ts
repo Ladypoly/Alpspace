@@ -98,14 +98,15 @@ export function makeTravel(w: TravelWiring, aboard = true) {
             back(); inside = false; void w.tell("Mist:to", 0); await w.wait(CLEAR); void w.tell(`${stop.name}:open`, 1); await w.wait(OPEN);
         } finally { trips--; }
     }
-    // step: a place on the podium, where a racer goes on to from the gondola
+    // step: a place on the podium, where a racer goes on to from the gondola, or where somebody got off in front of the hut
     async function home(turn = 0, leave?: () => Promise<void>, step?: P & { yaw: number }) {
         trips++;
         try {
             let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            await to("hut", once); await alight(DOCK_STOP, turn, SPRING, once); up = true; clear("hut"); void w.distant(false);
+            const near = !!step && !inside && w.maps.hut.ready(); await to("hut", once); // near: the hut still stands, so only the few metres to that place
+            if (near && step) await w.carry(async () => { await once(); await w.teleport(step, step.yaw); await w.tell("World:slope", SPRING); }); else await alight(DOCK_STOP, turn, SPRING, once); up = true; clear("hut"); void w.distant(false);
             void w.maps.thaw.load().then(ok => { if (ok && up) void w.distant(false); }); // the mountain the hut stands on: who walks out is on it at once
-            if (step) await w.carry(async () => { await w.teleport(step, step.yaw); });
+            if (step && !near) await w.carry(async () => { await w.teleport(step, step.yaw); });
         } finally { trips--; }
     }
     return { to, home, alight, inside: () => inside, busy: () => trips > 0, out() { inside = false; back(); } };

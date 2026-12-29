@@ -64,6 +64,7 @@ test("whoever has arrived sits in the cabin until the others have, too, and the 
 });
 test("a ride ends in fog: the cabin brakes, the gondola stands in its station with shut doors, the fog goes, the doors open", async () => {
     const w = world({ hut: 9000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(4, undefined, STEP)); assert.equal(w.went.join(" "), "( arrival ) ( podium )"); assert.equal(t.inside(), false);
+    const near = world({ hut: 0, thaw: 0 }), n = makeTravel(near.wiring, false); await near.run(near.maps.hut.load()); await near.run(n.home(4, undefined, STEP)); assert.equal(near.went.join(" "), "( podium )", "off in front of the hut: no trip, only the few steps");
     assert.deepEqual(w.told.filter(m => /^(Mist|Dock)/.test(m[0])), [["Mist:to", 1], ["Dock:shut", 1], ["Mist:set", 1], ["Mist:to", 0], ["Dock:open", 1]]);
 });
 test("on a mountain it stands behind the start, and is put there while nobody sees anything", async () => {

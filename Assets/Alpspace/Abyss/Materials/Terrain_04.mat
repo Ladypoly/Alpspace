@@ -39,6 +39,6 @@ Material:
     m_Floats:
     - _Own: 0
     m_Colors:
-    - _GlowAt: {r: 44, g: 1512, b: 116, a: 0}
+    - _GlowAt: {r: 44, g: 4612, b: 116, a: 320}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

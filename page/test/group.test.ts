@@ -118,13 +118,15 @@ test("two on one sled: the second sits down behind the first, rides along, and b
     const [a, b, c] = r.all; sled(a); await r.reach("count", 20_000, [0]); const slot = a.game.slot(), told = (p: typeof a, m: string) => p.told.filter(([n]) => n === `Ride${slot}:${m}`).map(([, v]) => v);
     assert.equal(told(a, "gear").at(-1), 24); await r.run(3000); assert.equal(a.game.phase(), "count", "it waits for a friend"); await r.run(1200);
     b.game.behindFriend(0); await r.run(900); c.game.behindFriend(0); await r.run(1500); assert.deepEqual(r.phases().slice(0, 2), ["count", "guest"]); assert.deepEqual(told(b, "guest"), [1]); assert.equal(told(c, "guest").length, 0, "one seat, one friend");
-    await r.run(20_000); assert.equal(a.game.phase(), "count", "it stands until its rider wants to go"); await r.press(0, "jump"); await r.reach("ride", 1000, [0]); await r.run(9000); assert.equal(b.game.phase(), "guest"); assert.ok(a.log.some(l => l.includes("ALL ABOARD")));
+    await r.run(20_000); assert.equal(a.game.phase(), "count", "it stands until its rider wants to go"); await r.press(0, "jump"); await r.run(200); await edge(r, 0); await r.reach("ride", 1000, [0]); await r.run(9000); assert.equal(b.game.phase(), "guest"); assert.ok(a.log.some(l => l.includes("ALL ABOARD")));
     await r.press(1, "exit"); await r.run(300); await r.press(1, "exit"); await r.run(2500); assert.equal(b.game.phase(), "hut"); assert.deepEqual(told(b, "guest"), [1, 0]); assert.equal(a.game.phase(), "ride", "the other one rides on");
 }));
 test("the one who steers gets off: the friend behind is brought back too", { timeout: 60000 }, () => together(2, async r => {
-    const [a, b] = r.all; sled(a); await r.reach("count", 20_000, [0]); await r.run(1200); b.game.behindFriend(0); await r.reach("guest", 4000, [1]); await r.press(0, "jump"); await r.reach("ride", 1000, [0]);
-    a.drop(); await r.run(9000); assert.deepEqual(r.phases(), ["hut", "hut"]); sled(b); await r.reach("count", 20_000, [1]); await r.press(1, "jump"); await r.reach("ride", 3000, [1]);
+    const [a, b] = r.all; sled(a); await r.reach("count", 20_000, [0]); await r.run(1200); b.game.behindFriend(0); await r.reach("guest", 4000, [1]); await r.press(0, "jump"); await r.run(200); await edge(r, 0); await r.reach("ride", 1000, [0]);
+    a.drop(); await r.run(9000); assert.deepEqual(r.phases(), ["hut", "hut"]); sled(b); await r.reach("count", 20_000, [1]); await r.press(1, "jump"); await r.run(200); await edge(r, 1); await r.reach("ride", 3000, [1]);
 }));
+// rides over the edge of the yard, where the run begins
+const edge = async (r: any, i: number, z = 30) => { r.all[i].game.hear(`p:${(HUB.x + 5) * 10}:${HUB.y * 10}:${(HUB.z + z) * 10}`); await r.run(150); };
 const push = async (r: any, i: number, y = 1) => { const g = r.all[i].game; g.intents({ ...still }); await r.run(200); g.intents({ ...still, moveY: y }); await r.run(200); g.intents({ ...still }); };
 test("a board laid in the snow and clicked: up on that one, at that place, still until pushed forward, and no countdown", { timeout: 60000 }, () => together(1, async r => {
     const [a] = r.all, { game } = a, told = (m: string) => a.told.filter(([n]) => n === m).map(([, v]) => v);
@@ -132,17 +134,17 @@ test("a board laid in the snow and clicked: up on that one, at that place, still
     game.laid('"lay:77:1:0:5000:-365:17500"'); game.intents({ ...still, moveY: 1 }); game.mountUp(); await r.reach("count", 20_000); assert.deepEqual(told("Lay:gone"), [77], "the copy makes way for the one ridden");
     const slot = game.slot(); assert.equal(told(`Ride${slot}:gear`).at(-1), 4, "skis, as laid down"); assert.equal(told(`Ride${slot}:hold`).at(-1), 1);
     await r.run(20_000); assert.equal(game.phase(), "count", "a stick still pushed from walking starts nothing"); assert.ok(!a.log.some(l => /^HudCount: .*([0-9]<|Infinity|GO)/.test(l)), "no countdown"); assert.ok(a.log.some(l => l.includes("PUSH FORWARD")));
-    await push(r, 0); await r.reach("ride", 1000); assert.equal(told(`Ride${slot}:hold`).at(-1), 0);
-    a.drop(); await r.run(9000); assert.equal(game.phase(), "hut"); void game.wander(); await r.reach("count", 20_000); await r.run(20_000); assert.equal(game.phase(), "count", "the way over the edge waits for the push, too"); await push(r, 0); await r.reach("ride", 1000);
+    await push(r, 0); await edge(r, 0, 27); await r.run(5000); assert.equal(game.phase(), "count", "round the yard no clock runs"); assert.equal(told(`Ride${slot}:hold`).at(-1), 2); await edge(r, 0); await r.reach("ride", 1000); assert.equal(told(`Ride${slot}:hold`).at(-1), 0);
+    a.drop(); await r.run(9000); assert.equal(game.phase(), "hut"); void game.wander(); await r.reach("count", 20_000); await r.run(20_000); assert.equal(game.phase(), "count", "the way over the edge waits for the push, too"); await push(r, 0); await edge(r, 0); await r.reach("ride", 1000);
 }));
 test("a sled laid in the snow: a friend clicks it, sits behind and rides along; a third finds no place", { timeout: 60000 }, () => together(3, async r => {
     const [a, b, c] = r.all; a.game.laid("lay:9:2:0:6000:-365:17500"); a.game.mountUp(); await r.reach("count", 20_000, [0]); await r.run(2500); const slot = a.game.slot();
     b.game.behindFriend(0); await r.reach("guest", 4000, [1]); assert.deepEqual(b.told.filter(([n]) => n === `Ride${slot}:guest`).map(([, v]) => v), [1]); assert.ok(a.log.some(l => l.includes("ALL ABOARD")));
-    await r.run(1500); c.game.behindFriend(0); await r.run(4000); assert.equal(c.game.phase(), "hut"); assert.equal(a.game.phase(), "count"); await push(r, 0); await r.reach("ride", 1000, [0]); await r.run(3000); assert.equal(b.game.phase(), "guest");
+    await r.run(1500); c.game.behindFriend(0); await r.run(4000); assert.equal(c.game.phase(), "hut"); assert.equal(a.game.phase(), "count"); await push(r, 0); await edge(r, 0); await r.reach("ride", 1000, [0]); await r.run(3000); assert.equal(b.game.phase(), "guest");
 }));
-test("whoever goes elsewhere leaves nothing lying, and what is carried over the edge is ridden", { timeout: 60000 }, () => together(1, async r => {
+test("what lies in the snow stays there, and what is carried over a cliff is ridden", { timeout: 60000 }, () => together(1, async r => {
     const [a] = r.all, { game } = a; game.laid("lay:5:0:0:0:-365:17500"); game.laid("took:6:2:0"); void game.wander(); await r.reach("count", 20_000);
-    assert.deepEqual(a.told.filter(([n]) => n === "Lay:gone").map(([, v]) => v), [5, 6]); assert.equal(a.told.filter(([n]) => n === `Ride${game.slot()}:gear`).at(-1)![1], 24, "the sled");
+    assert.deepEqual(a.told.filter(([n]) => n === "Lay:gone").map(([, v]) => v), [6]); assert.equal(a.told.filter(([n]) => n === `Ride${game.slot()}:gear`).at(-1)![1], 24, "the sled");
 }));
 test("two at one gate in the same instant both get a board", { timeout: 60000 }, () => together(2, async r => { r.all[1].mounts.view = r.all[1].mounts.view; start(r.all[0], 2); start(r.all[1], 2); await r.run(20000); assert.deepEqual(r.phases(), ["ride", "ride"]); }));
 test("a friend who vanishes in the race is shown as gone, and the others get their result", { timeout: 60000 }, () => together(3, async r => {

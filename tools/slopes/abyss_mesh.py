@@ -1,5 +1,5 @@
 """Black Abyss, second step: the surface of abyss_ice.py's field as meshes. Snow ground is left out (the terrain has it), the rest is thinned by how near a rider comes, cut into the sections of 100 m, and every
-corner gets its normal from the field, how open it stands, how much daylight soaks through the ice behind it, and how deep down a crack it lies. python tools/slopes/abyss_mesh.py [triangles in thousands]"""
+corner gets its normal from the field, how open it stands, how much daylight soaks through the ice behind it, and how deep down a crack it lies. python tools/slopes/abyss_mesh.py a|b|c [triangles in thousands]"""
 import sys
 import time
 from pathlib import Path
@@ -9,12 +9,14 @@ import pymeshlab
 from numba import njit, prange
 from scipy.spatial import cKDTree
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "output/abyss"
-WANT = float(next((a for a in sys.argv[1:] if a[0].isdigit()), 118)) * 1000
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abyss_parts as parts
+
+BLOCK, (FRONT, BACK) = parts.BLOCK, parts.GLACIER[parts.BLOCK]
+WANT = float(next((a for a in sys.argv[1:] if a[0].isdigit()), parts.WANT[BLOCK])) * 1000
 T0 = time.time()
 say = lambda *a: print("[mesh %4.0fs]" % (time.time() - T0), *a, flush=True)
-q = np.load(OUT / "field.npz")
+q = np.load(parts.field())
 F, K, zz, uu, hh, cx, by, gnd, G, CR = (q[k] for k in "F K zz uu hh cx by gnd G CR".split())
 F = F.astype(np.float32)
 STEP = zz[1] - zz[0]
@@ -46,7 +48,7 @@ def nets(F, K):
                     continue
                 w = 0
                 x = y = z = 0.0
-                cnt = np.zeros(5, np.int32)
+                cnt = np.zeros(6, np.int32)
                 for e in range(8):
                     p = (i + (e & 1), j + (e >> 1 & 1), k + (e >> 2))
                     f0 = F[p]
@@ -122,7 +124,7 @@ near_crack = np.min([look(np.repeat(c[:, :, None], 2, 2).astype(np.float32), np.
 drop = (kind == 1) & (near_crack > 2.2)
 edge = (P[:, 1] < 2) | (P[:, 1] > len(uu) - 4) | (P[:, 0] < 2) | (P[:, 0] > len(zz) - 4)
 tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
-tri = tri[~(drop[tri].all(1) | edge[tri].any(1))]
+tri = tri[~(drop[tri].all(1) | edge[tri].any(1) | (kind[tri] == 5).all(1))]  # 5: the mammoth is a mesh of its own
 # only what can be reached by the eye: not the hollows nobody can look into
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
@@ -136,14 +138,13 @@ say("pieces that hang in the air", int((floats & (size > 260)).sum()), size[floa
 keep = (size[lab[tri[:, 0]]] > 260) & ~floats[lab[tri[:, 0]]]
 say("loose bits dropped", int((~keep).sum()), "triangles in", int(((size > 0) & (size <= 260)).sum()), "pieces; left in", int((size > 260).sum()))
 tri = tri[keep]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import black_abyss as ab
-ways = np.concatenate([np.stack([ab.S.centre(z_) + ab.way(k)(z_), ab.S.surface(ab.S.centre(z_) + ab.way(k)(z_), z_) + 1.6, z_], 1) for k in ab.WAYS for z_ in [np.arange(30, 1700, 3.0)]])
+ways = np.concatenate([np.stack([ab.S.centre(z_) + ab.way(k)(z_), ab.S.surface(ab.S.centre(z_) + ab.way(k)(z_), z_) + 1.6, z_], 1) for k in ab.WAYS for z_ in [np.arange(max(30, zz[0] - 60), zz[-1] + 60, 3.0)]])
 far = cKDTree(ways).query(V)[0]
 fine = np.clip(1.25 - far / 48, .10, 1)  # how much a corner is worth
 fine[(kind == 2)] *= .35
 h_ = V[:, 1] - np.interp(V[:, 2], zz, by)
-fine[(kind == 2) & (V[:, 2] < 346) & (h_ < 48)] = .55  # the wall in front is seen from the start on
+fine[(kind == 2) & (V[:, 2] < FRONT + 24) & (h_ < 48)] = .55  # the wall in front is seen from the start on
 used = np.unique(tri)
 new = np.full(len(V), -1)
 new[used] = np.arange(len(used))
@@ -243,7 +244,11 @@ up = [np.array([-SUN[2], -SUN[0], -SUN[1]])]
 for el, n in ((90, 1), (62, 5), (38, 6)):
     up += [np.array([np.cos(np.radians(el)) * np.cos(t), np.cos(np.radians(el)) * np.sin(t), np.sin(np.radians(el))]) for t in np.arange(n) * 6.283 / n]
 w = np.array([.9] + [.14] * 12)
-tr = soak(F, G, gnd - hh[0], g, Ng, np.array(up), w / 1.6, STEP)
+tr = np.zeros(len(g), np.float32)
+slab = (V[:, 2] // 40).astype(int)
+for s_ in np.unique(slab):  # the mountain turns under the sun
+    on_, S_ = slab == s_, parts.to_sun(s_ * 40 + 20.0)
+    tr[on_] = soak(F, G, gnd - hh[0], g[on_], Ng[on_], np.array([[S_[2], S_[0], S_[1]]] + up[1:]), w / 1.6, STEP)
 z = V[:, 2]
 gr = look(np.repeat(gnd[:, :, None], 2, 2).astype(np.float32), np.stack([g[:, 0], g[:, 1], g[:, 0] * 0], 1))
 above = V[:, 1] - np.interp(z, zz, by) - gr
@@ -257,17 +262,28 @@ rime = np.where(deep > 1.6, top * np.clip(1.4 - deep / 9, 0, 1), np.maximum(foot
 # rings of thin ice round the tunnels, light comes through them: they pass by, and speed shows. And the arch of every mouth, and the lips of the cracks
 u_ = V[:, 0] - np.interp(z, zz, cx)
 wob = z + 2.2 * np.sin(u_ * .16 + z * .05) + 1.3 * np.sin(V[:, 1] * .31)
-ring = np.exp(-(((wob - 338) % 25.0 - 12.5) / 3.0) ** 2) * (((z > 334) & (z < 590)) | ((z > 1062) & (z < 1282)))
-tr = tr + .85 * ring * np.clip((above - 1.5) / 3, 0, 1) * (kd != 2) * (nc > 4)
+band = lambda q, wide: np.exp(-(q / wide) ** 2)
+road = {r["id"]: r for r in ab.S.roads}
+if BLOCK == "a":
+    ring = band((wob - 338) % 25.0 - 12.5, 3.0) * (((z > 334) & (z < 590)) | ((z > 1062) & (z < 1282)))
+    tr = tr + .85 * ring * np.clip((above - 1.5) / 3, 0, 1) * (kd != 2) * (nc > 4)
+if BLOCK == "c":  # the river's bed remembers how high the water stood; the throat has the rings of a drill, close together
+    level = above + 1.0 * np.sin(z * .021) + .35 * np.sin(z * .11)
+    u0_ = np.interp(z, zz, road["pipe"]["u"](zz))
+    tr = tr + (.75 * band(level - 6.2, .5) + .5 * band(level - 9.0, .35) + .9 * band(level - 12.4, .7)) * ((z > FRONT) & (z < 3094)) * (np.abs(u_ - u0_) < 30) * (kd != 2)
+    tr = tr + .55 * band((wob - 4126) % 11.0 - 5.5, 1.5) * ((z > 4128) & (z < 4372)) * np.clip((above - 1.5) / 3, 0, 1) * (kd != 2)
 arch = np.zeros(len(V))
-for k in ("west", "deep", "east"):
-    arch = np.maximum(arch, np.exp(-((np.hypot(u_ - np.interp(z, zz, next(r for r in ab.S.roads if r["id"] == k)["u"](zz)), np.maximum(above - 5, 0) * .60) - 11.5) / 2.6) ** 2))
-tr = tr + .55 * arch * np.exp(-((z - 322) / 9) ** 2)
-tr = tr + .45 * np.exp(-(((above - 13) % 11 - 5.5) / 2.6) ** 2) * (z > 1470)  # old layers show in the arches
+for k in dict(a=("west", "deep", "east"), b=(), c=("pipe", "gallery"))[BLOCK]:
+    arch = np.maximum(arch, band(np.hypot(u_ - np.interp(z, zz, road[k]["u"](zz)), np.maximum(above - 5, 0) * .60) - (17.5 if k == "pipe" else 11.5), 2.6))
+if BACK > FRONT:
+    tr = tr + .55 * arch * band(z - FRONT, 9)
+tr = tr + .45 * band((above - 13) % 11 - 5.5, 2.6) * (z > 4470)  # old layers show in the arches
+if BLOCK == "b":
+    tr = tr + .30 * band((V[:, 1] + .12 * V[:, 0]) % 7.0 - 3.5, .8) * (kd == 4) * np.clip(above / 4 - .5, 0, 1)  # and in the towers and the bergs, each year a line
 tr = tr + 1.0 * np.exp(-((deep - 3.5) / 4.0) ** 2) * (deep > .3)
 say("soak", np.percentile(tr, (5, 25, 50, 75, 95)).round(2), "open", np.percentile(ao, (5, 50, 95)).round(2))
-sec = np.clip((V[T][:, :, 2].mean(1) + 80) // 100, 0, 17).astype(int)
-say("by section", np.bincount(sec, minlength=18).tolist())
-np.savez(OUT / "ice.npz", V=V.astype(np.float32), T=T.astype(np.int32), N=Nw.astype(np.float32), ao=ao, soak=tr, above=above.astype(np.float32), deep=deep.astype(np.float32), kind=kd, sec=sec, rime=rime.astype(np.float32), Ng=Ng.astype(np.float32), g=g.astype(np.float32))
+sec = np.clip((V[T][:, :, 2].mean(1) + 80) // 100, 0, parts.N - 1).astype(int)
+say("by section", np.bincount(sec, minlength=parts.N).tolist())
+np.savez(parts.of("ice"), V=V.astype(np.float32), T=T.astype(np.int32), N=Nw.astype(np.float32), ao=ao, soak=tr, above=above.astype(np.float32), deep=deep.astype(np.float32), kind=kd, sec=sec, rime=rime.astype(np.float32), Ng=Ng.astype(np.float32), g=g.astype(np.float32))
 say("saved")
 

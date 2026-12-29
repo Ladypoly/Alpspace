@@ -56,10 +56,33 @@ half3 AbyssIce(float3 p, half3 n, float3 toEye, half soak, half ao, half rime, h
     return lerp(c, ABYSS_DARK, smoothstep(3, 27, down) * .992);
 }
 // the air: golden haze outside, blue breath of the ice inside. inside: 1 under the ice
-half AbyssIn(float z) { return smoothstep(312, 346, z) * (1 - smoothstep(1262, 1300, z)); }
-half3 AbyssAir(half3 c, float3 p, float3 eye, half3 haze, half a)
+// Metres past a line across the run, on the mountain as its turns have bent it: x, z of a place on the line, then the way down the run there. Far from it only the way down counts, or a turn further on would come back over the line.
+float AbyssGate(float3 p, float4 g) { float z = p.z - g.y; return abs(z) > 110 ? z : dot(p.xz - g.xy, g.zw); }
+// There are two glaciers (these lines: z 312, 1262, 2698 and 4362 of the straight mountain); in the second one the well, z 3130 to 3370, is open to the sky. output/long_abyss/gates.py writes the numbers, after every change of bend.json
+half AbyssIn(float3 p)
 {
-    half in_ = AbyssIn(p.z), l = length(p - eye);
+    half a = smoothstep(0, 34, AbyssGate(p, float4(46.5, 300.7, 0.5070, 0.8619))) * (1 - smoothstep(0, 38, AbyssGate(p, float4(-105.3, 1106.0, -0.1312, 0.9914))));
+    half b = smoothstep(0, 34, AbyssGate(p, float4(-1.1, 2329.9, -0.5916, 0.8063))) * (1 - smoothstep(0, 38, AbyssGate(p, float4(81.8, 3788.7, -0.3302, 0.9439))));
+    return max(a, b * (1 - .55 * smoothstep(0, 60, AbyssGate(p, float4(44.4, 2692.7, 0.1342, 0.9910))) * (1 - smoothstep(0, 70, AbyssGate(p, float4(-34.2, 2856.1, -0.5964, 0.8027))))));
+}
+// Every hall has a light of its own, so that no two neighbours look alike: rgb its colour (as bright as white), a how much of it. The lines as above: z 590, 1045, 2698, 3105, 3430, 3790 and 4120 of the straight mountain.
+half4 AbyssMood(float3 p, half in_)
+{
+    half4 m = half4(1, 1, 1, 0); // the three mouths: the ice's own blue
+    m = lerp(m, half4(.42, .72, 2.65, .62), smoothstep(-18, 22, AbyssGate(p, float4(69.1, 578.9, -.6356, .7720)))); // the cathedral: deep blue
+    m = lerp(m, half4(.32, 1.62, .80, .50), smoothstep(-18, 22, AbyssGate(p, float4(-241.9, 913.7, .2660, .9640)))); // the twist: sea green
+    m = lerp(m, half4(.52, 1.46, .81, .62), smoothstep(-60, -20, AbyssGate(p, float4(-1.1, 2329.9, -.5916, .8063)))); // the river's pipe: jade
+    m = lerp(m, half4(1.02, .99, .99, .85), smoothstep(-18, 22, AbyssGate(p, float4(38.2, 2663.2, .3281, .9446)))); // the foot of the well: silver daylight
+    m = lerp(m, half4(1.80, .72, .23, .74), smoothstep(-14, 26, AbyssGate(p, float4(-81.8, 2964.5, .0519, .9987)))); // the mammoth: amber
+    m = lerp(m, half4(1.10, .55, 1.84, .74), smoothstep(-18, 22, AbyssGate(p, float4(64.4, 3287.1, -.3840, .9233)))); // the crystal steps: violet
+    m = lerp(m, half4(1.66, .66, .61, .62), smoothstep(-18, 22, AbyssGate(p, float4(-20.4, 3558.2, .5832, .8123)))); // the throat: the rose of the morning outside
+    return half4(m.rgb, m.a * saturate(in_ * 1.6));
+}
+// the bright ice takes the colour, the deep ice stays night
+half3 AbyssTint(half3 c, half4 m) { half l = dot(c, half3(.35, .45, .20)); return lerp(c, l * m.rgb, m.a * (.25 + .75 * smoothstep(.02, .22, l))); }
+half3 AbyssAir(half3 c, half in_, float3 p, float3 eye, half3 haze, half a) // in_: AbyssIn, from the corners
+{
+    half l = length(p - eye);
     half3 blue = half3(.012, .085, .175);
     return lerp(lerp(c, haze, a * (1 - in_)), blue, in_ * (1 - exp(-l * .0030)) * .80);
 }
