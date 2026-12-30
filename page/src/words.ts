@@ -9,7 +9,7 @@ export const hints = (w: Words) => [
     [`Let go of the ${w.stick.toLowerCase()} and you land straight`, `${w.grip} alone grabs the board`],
     [`Tricks fill your boost. ${w.boost} burns it`, `Full boost: ${w.grip} + ${w.boost} in the air = special`],
     [`In the air tap ${w.boost}: the board flies off and comes back`, `${w.stick} and ${w.grip} pick which of eight ways`],
-    [`Ride through the glowing rings: snowballs, shield, rocket`, `Tap ${w.use}: throw at whoever is ahead`],
+    [`Ride through a box with a glowing question mark`, `Tap ${w.use}: use what is in it`],
     ...(w === CONTROLLER ? [["Your arms can steer and jump", "Pick it on the board TRICK SCHOOL, beside the gondola"], ["In the air your arms make tricks", "Eagle, disco, penguin, or flap like a chicken"]] : []),
 ] as const;
 export const tips = (w: Words) => [

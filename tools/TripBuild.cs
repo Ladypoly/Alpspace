@@ -1,17 +1,17 @@
 using System; using System.Collections.Generic; using System.Linq; using BS; using BS.VisualScripting; using Unity.VisualScripting; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UV = Unity.VisualScripting;
 
-// The ride in the cable car, by one graph on AL_Ropeway: the tunnel that runs along the car, how fast everything outside goes by, masts and jerks, and the change from one car to the next.
-// There are three cars, all the same inside: the hut's (0), the travelling one (1) and the one at the mountains (2). While the tunnel covers every window (AlpMistSkin.shader) the player is taken
+// The ride in the cable car, by one graph on AL_Ropeway: the snowstorm that comes down on the car, how fast everything outside goes by, masts and jerks, and the change from one car to the next.
+// There are three cars, all the same inside: the hut's (0), the travelling one (1) and the one at the mountains (2). While the storm covers every window (AlpMistSkin.shader) the player is taken
 // from one to the next with the SDK's doorway (BSTeleporter, walk through): the graph sets it onto their head, so they keep place, height, heading and speed, and nothing has to cover their eyes.
-// From the page (page/src/travel.ts):  Mist:to 1 into the tunnel, 0 out of it;  Mist:set 1 or 0 at once;  Cabin:pace 0 to 1 how fast;  Swap:go 10 x from + to.  To the page: swap:1 it worked, swap:0 it did not.
+// From the page (page/src/travel.ts):  Mist:to 1 into the storm, 0 out of it;  Mist:set 1 or 0 at once;  Cabin:pace 0 to 1 how fast;  Swap:go 10 x from + to.  To the page: swap:1 it worked, swap:0 it did not.
 public static partial class RideBuild {
-    const float TubeFrom = 9f, TubeIn = -7f, TubeOut = -16f, TubeHalf = 2.6f; // metres from the middle of the car: where the mouth comes into sight, where the car is well inside, where the mouth is gone; half a car with its glass
+    const float TubeFrom = 9f, TubeIn = -7f, TubeOut = -16f, TubeHalf = 2.6f; // metres from the middle of the car: where the wall of snow comes into sight, where the car is well inside, where it has gone by; half a car with its glass
     static ScriptGraphAsset SaveTrip(string path, Dictionary<string, UnityEngine.Object> refs) {
         var g = new G(); foreach (var k in refs.Keys) { g.vars[k] = null; g.refs.Add(k); }
         foreach (var (n, v) in new[] { ("Phase", 0f), ("M", 0f), ("Way", 0f), ("Pace", 0f), ("PaceTo", 0f), ("Sway", 0f), ("Mast", 0f), ("Swap", 0f), ("From", 0f), ("To", 0f), ("Tries", 0f), ("Is", 0f), ("Solid", 0f), ("Gust", 0f) }) { g.vars[n] = v; g.g.variables.Set(n, v); }
         Type F = typeof(float), V3 = typeof(Vector3), V4 = typeof(Vector4), T3 = typeof(Transform), Q = typeof(Quaternion), S = typeof(string), Sh = typeof(Shader), Au3 = typeof(AudioSource), Mf = typeof(Mathf); X K(object o) => new X(o);
         X Now(string n) => g.Get(null, typeof(Time), n); void One(string name, X v) => g.Call(null, Sh, "SetGlobalFloat", new[] { S, F }, K(name), v);
-        void Out() { // 1 going in: the tunnel lies ahead of the mouth; 2 inside; 3 coming out: it lies behind the mouth
+        void Out() { // 1 going in: the storm lies ahead of its edge; 2 inside; 3 coming out: it lies behind the edge
             var ph = g.Let(g.V("Phase")); var m = g.Let(g.V("M")); g.Set("Is", g.Pick(ph < .5f, 0f, g.Pick(ph < 1.5f, g.Clamp((new X(TubeHalf) - m) / (TubeHalf * 2), 0f, 1f), g.Pick(ph < 2.5f, 1f, g.Clamp((m + TubeHalf) / (TubeHalf * 2), 0f, 1f)))));
             g.Set("Solid", g.Pick(ph < .5f, 0f, g.Pick(ph < 1.5f, g.Clamp((new X(TubeFrom) - m) / 2.5f, 0f, 1f), g.Pick(ph < 2.5f, 1f, g.Clamp((m - TubeOut) / 6f, 0f, 1f))))); One("_AlpMist", g.V("Is"));
             g.Call(null, Sh, "SetGlobalVector", new[] { S, V4 }, K("_AlpTube"), g.F(V4, ".ctor", new[] { F, F, F, F }, g.Pick((ph > .5f) & (ph < 1.5f), m, -1000f), g.Pick(ph > 2.5f, m, 1000f), g.V("Way"), g.V("Solid")));
@@ -32,7 +32,7 @@ public static partial class RideBuild {
                 g.If((g.V("Phase") > .5f) & !((g.Abs(g.V("Phase") - 2f)) < .5f), () => {
                     g.Set("M", g.V("M") - dt * (10f + g.Clamp(new X(TubeFrom) - g.V("M"), 0f, 12f) * .55f)); g.If((g.V("Phase") < 1.5f) & (g.V("M") < TubeIn), () => g.Set("Phase", 2f)); g.If((g.V("Phase") > 2.5f) & (g.V("M") < TubeOut), () => g.Set("Phase", 0f)); });
                 Out();
-                var loud = g.Let(g.V("Is")); g.Put(g.V("Rumble"), Au3, "volume", loud * .20f); g.Put(g.V("Rumble"), Au3, "pitch", g.V("Pace") * .16f + .46f); g.Put(g.V("Wind"), Au3, "volume", (g.V("Pace") * .16f + .22f) * (1f - loud * .6f)); g.Put(g.V("Wind"), Au3, "pitch", g.V("Pace") * .45f + .75f);
+                var loud = g.Let(g.V("Is")); g.Put(g.V("Rumble"), Au3, "volume", loud * .05f); g.Put(g.V("Rumble"), Au3, "pitch", g.V("Pace") * .16f + .46f); g.Put(g.V("Wind"), Au3, "volume", (g.V("Pace") * .16f + .22f) * (loud * .7f + 1f)); g.Put(g.V("Wind"), Au3, "pitch", g.V("Pace") * .45f + .75f + loud * .18f);
             });
             g.If(g.V("Gust") > 0f, () => { g.Set("Gust", g.V("Gust") - dt * .55f); var left = g.Let(g.Clamp(g.V("Gust"), 0f, 1f)); g.Put(g.V("Blow"), Au3, "volume", left * left * .5f); g.Put(g.V("Blow"), Au3, "pitch", left * .5f + .7f); g.If(left < .001f, () => g.Call(g.V("Blow"), Au3, "Stop", Type.EmptyTypes)); });
             g.If(g.V("Sway") > .002f, () => { g.Set("Sway", g.V("Sway") * (1f - g.Clamp(dt * 1.1f, 0f, .5f))); g.If(g.V("Sway") < .003f, () => g.Set("Sway", 0f)); One("_AlpSway", g.V("Sway")); });

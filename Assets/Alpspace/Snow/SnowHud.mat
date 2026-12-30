@@ -29,7 +29,7 @@ Material:
     - _Lean: 0
     - _Lift: 0.8
     - _Probe: 0
-    - _Spin: 0.12
+    - _Spin: 0
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,6 +1,6 @@
-// The tunnel that hides the change from one cable car to the next: a skin just outside the panes and doors, seen from inside. Nothing lies over the eyes.
-// Every pixel looks along its ray onto the walls of a tunnel round the car (nothing of it is built): rock, a lamp every ten metres, and a mouth that runs along the car (_AlpTube).
-// What lies before the mouth or behind it stays clear, so the real place outside shows there. All hangs on the car's own axes and on _AlpWay, so all three cars show the very same picture.
+// The snowstorm that hides the change from one cable car to the next: a skin just outside the panes and doors, seen from inside. Nothing lies over the eyes.
+// Every pixel looks along its ray through three sheets of driving snow, each on a wider cylinder round the car's axis, so near flakes rush by and far ones creep: real depth, for each eye its own.
+// It comes down on the car as a wall from ahead and blows off to the back (_AlpTube); in between nothing shows through. All hangs on the car's own axes, so all three cars show the very same picture.
 Shader "Alpspace/MistSkin" {
 Properties { [NoScaleOffset] _Clouds ("Noise", 2D) = "gray" {} _Size ("Metres of one mesh unit", Float) = 1 }
 SubShader {
@@ -14,33 +14,34 @@ SubShader {
         #include "AlpMist.hlsl"
         TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds);
         CBUFFER_START(UnityPerMaterial) float _Size; CBUFFER_END
-        #define WIDE 2.6
-        #define TOP 3.9
-        #define LOW -1.8
-        #define LAMP 2.5
         struct V { float4 pos : SV_POSITION; float3 to : TEXCOORD0; float3 eye : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             o.pos = _AlpTube.w > .001 ? TransformObjectToHClip(i.vertex.xyz) : float4(2, 2, 2, 1); // all corners in one place: no pixel is touched
             o.eye = TransformWorldToObject(_WorldSpaceCameraPos) * _Size; o.to = i.vertex.xyz * _Size - o.eye; return o;
         }
+        // where the ray meets the sheet of this radius: metres along the car, once round, how far
+        float3 Sheet(float2 o, float ez, float3 d, float r) {
+            float a = max(dot(d.xy, d.xy), 1e-3), b = dot(o, d.xy), t = (sqrt(max(b * b - a * (dot(o, o) - r * r), 0)) - b) / a; float2 q = o + d.xy * t;
+            return float3(ez + d.z * t + q.y * .45, atan2(q.x, -q.y) * .15915494, t); // it falls while it drives by
+        }
+        // flakes drawn out along their way: one to a cell, most cells empty
+        half Flakes(float3 s, float run, float len, float round_, half size, half few) {
+            float2 c = float2((s.x + run) / len, s.y * round_), id = floor(c); id.x = fmod(id.x, 512); half2 luck = frac(id.x * float2(.618034, .7548777) + id.y * float2(.5698403, .3819660) + id.x * id.y * .137);
+            half2 at = frac(c) - half2(.3 + .4 * luck.x, .25 + .5 * luck.y); half r = length(at * half2(2.4, size)); return smoothstep(1, .25, r) * step(few, frac(luck.x * 7.3 + luck.y * 3.1));
+        }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            float3 e = i.eye, d = normalize(i.to); d = abs(d) > 1e-4 ? d : 1e-4;
-            float2 k = ((d.xy > 0 ? float2(WIDE, TOP) : float2(-WIDE, LOW)) - e.xy) / d.xy; float t = min(k.x, k.y); float3 p = e + d * t; bool side = k.x < k.y;
-            // the wall
-            float along = p.z + _AlpWay; float2 u = float2(along * .1, (side ? p.y : p.x + 5) * .19); half lod = clamp(log2(max(t, 1)) - .6, 0, 5);
-            half rock = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, u, lod).r * .62 + SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, u * float2(4, 3.3), lod).g * .38; rock = saturate((rock - .30) * 1.9);
-            half rib = smoothstep(.34, .24, abs(frac(along * .2 + .25) - .5) * 5); // a frame of concrete every five metres
-            float gone = (frac(along * .1) - .5) * 10; float3 off = float3(WIDE - abs(p.x), p.y - LAMP, gone); half glow = 1 / (1 + dot(off, off) * .85);
-            half3 c = lerp(half3(.085, .075, .075) + half3(.10, .092, .088) * rock, half3(.17, .16, .155), rib * .7) * (half3(.55, .52, .55) + half3(5.4, 3.5, 1.75) * glow);
-            half lamp = side ? smoothstep(.62, .50, abs(gone)) * smoothstep(.13, .07, abs(p.y - LAMP)) : 0; c = lerp(c, half3(1.35, 1.05, .68), lamp);
-            c = lerp(c, half3(.13, .11, .10), 1 - exp(-t * .035)); // dust, further off
-            half a = step(_AlpTube.x, p.z) * step(p.z, _AlpTube.y);
-            // the mouth: its frame seen from outside, and snow blown in and out of it
-            float m = _AlpTube.y < 900 ? _AlpTube.y : _AlpTube.x, reach = (m - e.z) / d.z; bool facing = _AlpTube.y < 900 ? d.z < 0 : d.z > 0; float3 q = e + d * reach; float out_ = max(abs(q.x) - WIDE, max(q.y - TOP, LOW - q.y));
-            half ring = reach > 0 && facing && out_ > 0 ? smoothstep(1.5, .35, out_) : 0; half3 frame = half3(.52, .56, .64) * (.8 + .35 * rock); c = lerp(c, frame, ring * (1 - a)); a = max(a, ring);
-            half blown = exp2(-abs(p.z - m) * 1.1) * step(abs(m), 900); c = lerp(c, half3(.80, .86, .95), blown * .65); a = max(a, blown * .6);
+            float3 d = normalize(i.to); float2 o = i.eye.xy - float2(0, 1); float run = _AlpWay + frac(_Time.y / 600) * 2400;
+            float3 near = Sheet(o, i.eye.z, d, 2.7), mid = Sheet(o, i.eye.z, d, 5), far_ = Sheet(o, i.eye.z, d, 9);
+            // billows: thick and thin in the snow that drives by, two sheets of them
+            half v1 = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2((near.x + run) * .05, near.y * 2), clamp(log2(max(near.z, 1)) - 1, 0, 6)).r, v2 = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2((far_.x + run * .5) * .02, far_.y * 2 + .37), clamp(log2(max(far_.z, 1)) - 2, 0, 6)).r;
+            half thick = saturate(v1 * .55 + v2 * .85 - .20); half3 c = AlpMist(d) * lerp(.62, 1.10, thick);
+            // flakes, far to near; straight ahead they get lost in the white
+            half3 white = half3(1.02, 1.04, 1.08);
+            c = lerp(c, white, Flakes(far_, run * .5, 1.5, 150, 1.9, .55) * .60 * exp2(-far_.z * .035)); c = lerp(c, white, Flakes(mid, run * .8, 1.7, 90, 2.0, .60) * .85 * exp2(-mid.z * .05)); c = lerp(c, white, Flakes(near, run * 1.25, 2.2, 52, 2.3, .68) * .90 * exp2(-near.z * .06));
+            // the wall of snow and its torn edge
+            float edge = near.x + (v1 - .5) * 7; half a = smoothstep(_AlpTube.x - 1.5, _AlpTube.x + 3, edge) * smoothstep(_AlpTube.y + 1.5, _AlpTube.y - 3, edge);
             return half4(c, a * _AlpTube.w);
         }
         ENDHLSL

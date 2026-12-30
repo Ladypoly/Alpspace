@@ -132,7 +132,7 @@ async function boot() {
     const distant = async (on: boolean) => { if (maps.thaw.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
     let cabinNo = 0; // which cabin this player sits in: each group has one of its own
-    // from one gondola into the same place in the next, while the tunnel covers the windows: the graph of tools/TripBuild.cs does it and says whether it worked
+    // from one gondola into the same place in the next, while the snowstorm covers the windows: the graph of tools/TripBuild.cs does it and says whether it worked
     const CARS: Car[] = ["Dock", "Cabin", "Station"]; let swapped = (_ok: boolean) => {}; if (world.has("Ropeway")) world.get("Ropeway").On("browser-message", e => { const m = /^swap:([01])$/.exec(String(e.detail)); if (m) swapped(m[1] === "1"); });
     const swapCar = (from: Car, to: Car) => new Promise<boolean>(done => { if (!world.has("Ropeway")) { done(false); return; } world.stand(); swapped = done; setTimeout(() => done(false), 900); void tell("Swap:go", CARS.indexOf(from) * 10 + CARS.indexOf(to)); });
     const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), cabin: at => { cabinNo = Math.round(at.x / cabinAt(1).x); return world.has("Cabin") ? world.place("Cabin", at, 0) : undefined; }, station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: world.teleport, swap: swapCar, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });

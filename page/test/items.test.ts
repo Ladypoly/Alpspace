@@ -34,10 +34,10 @@ test("a box: the icons roll for a second, then one item is there, and only then 
     pass(ROLL + .2); assert.equal(a.items.holding(), BALL); assert.ok(a.p.shown.has("HudItem0") && a.p.shown.has("HudBall2")); assert.equal(a.p.label, "B"); assert.ok(a.p.said.includes("SNOWBALLS!"));
 });
 test("one box of a row and no more; past it, high over it or carried there is none", () => {
-    const { all: [a], ride } = make(1); ride(0, 9, 100); ride(0, 0, 100, 5); a.items.moved({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 101 }); assert.equal(a.p.told.length, 0); ride(0, -3.6, 100); ride(0, 0, 100); assert.equal(a.p.told.filter(t => t === "Snow:pick=0").length, 1);
+    const { all: [a], ride } = make(1); ride(0, 9, 100); ride(0, 0, 100, 5); a.items.moved({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 101 }); assert.equal(a.p.told.length, 0); ride(0, -3.6, 100); ride(0, 0, 100); assert.equal(a.p.told.filter(t => t.startsWith("Snow:pick=")).length, 1);
 });
 test("the boxes behind a rider are the next ones ahead, down to the last row", () => {
-    const { all: [a], ride } = make(1); ride(0, 9, 130); assert.equal([...a.p.shown].filter(s => s.startsWith("Box")).length, OPEN * 3); for (let z = 150; z < 900; z += 20) ride(0, 9, z); ride(0, 0, 900); assert.equal(a.p.told.filter(t => t === "Snow:pick=0").length, 1); ride(0, 9, 940); assert.equal([...a.p.shown].filter(s => s.startsWith("Box")).length, 0);
+    const { all: [a], ride } = make(1); ride(0, 9, 130); assert.equal([...a.p.shown].filter(s => s.startsWith("Box")).length, OPEN * 3); for (let z = 150; z < 900; z += 20) ride(0, 9, z); ride(0, 0, 900); assert.equal(a.p.told.filter(t => t.startsWith("Snow:pick=")).length, 1); ride(0, 9, 940); assert.equal([...a.p.shown].filter(s => s.startsWith("Box")).length, 0);
 });
 test("with a full slot a box gives boost and the item stays", () => { const { all: [a], ride } = make(1); a.items.give(SHIELD); ride(0, 0, 100); assert.equal(a.items.holding(), SHIELD); assert.equal(a.p.boost, SPARE); });
 test("luck: the leader gets small things to defend with, the last one the strong ones, and never the same twice running", () => {
@@ -83,11 +83,15 @@ test("switched off nothing hangs there and nothing hits", () => { const { all: [
 const file = new URL("../../Assets/Alpspace/Ride/items.json", import.meta.url), plans = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Record<string, Plan> : {};
 for (const [id, dir] of Object.entries({ village: "Village", ember: "Ember", city: "City", rails: "Rails", wave: "Wave", abyss: "Abyss", fair: "Fair", dragon: "Dragon", moon: "Moon" })) test(`${id}: rows of three on the run and snowmen beside it, none in a landing or a crack`, () => {
     const p = plans[id]; assert.ok(p, "no places"); const c = JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${dir}/course.json`, import.meta.url), "utf8"));
-    assert.ok(p.rows.length >= 6, `${p.rows.length} rows`); assert.equal(p.men.length, MEN); for (const r of p.rows) assert.equal(r.length, 3);
+    assert.ok(p.rows.length >= 8, `${p.rows.length} rows`); assert.equal(p.men.length, MEN); for (const r of p.rows) assert.equal(r.length, 3);
     const mid = (z: number) => { const i = Math.max(1, c.line.findIndex((q: number[]) => q[2] >= z)), [a, b] = [c.line[i - 1], c.line[i]]; return a[0] + (b[0] - a[0]) * (z - a[2]) / (b[2] - a[2]); };
     const zs = p.rows.map(r => r[1][2]); zs.slice(1).forEach((z, i) => assert.ok(z - zs[i] > 85, `rows ${zs[i]} and ${z}`));
     for (const [x, , z] of [...p.rows.flat(), ...p.men]) {
         assert.ok(z > c.start + 80 && z < c.finish - 90, `z ${z}`); const half = c.halfWidth[c.line.findIndex((q: number[]) => q[2] >= z)]; assert.ok(Math.abs(x - mid(z)) < half - 1, `x ${x} at ${z}, line ${mid(z)}, half ${half}`);
         for (const l of c.lips) assert.ok(z < l.position[2] - 12 || z > l.position[2] + 50, `lip at ${l.position[2]}, item at ${z}`); for (const k of c.cracks ?? []) assert.ok(z < k[0][0] - 25 || z > k.at(-1)[0] + 40, `crack at ${k[0][0]}, item at ${z}`);
     }
+});
+test("with nobody in reach the first press says so, the second trades the snowballs for boost, and a late one asks again", () => {
+    const { all: [a], use, time } = make(1); use(0, BALL); a.items.hear("aim:-1"); assert.equal(a.items.balls(), HAND); assert.equal(a.p.boost, 0); time.now += 6; a.items.use(); a.items.hear("aim:-1"); assert.equal(a.items.balls(), HAND);
+    time.now += 1; a.items.use(); a.items.hear("aim:-1"); assert.equal(a.items.balls(), 0); assert.equal(a.items.holding(), null); assert.equal(a.p.boost, SPARE);
 });

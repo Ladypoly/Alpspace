@@ -38,7 +38,7 @@ SubShader {
             half clear = smoothstep(.12, .55, l.r), wet = saturate(l.r * 5) * (1 - clear), lip = saturate((h.r - l.r) * 1.7), drop = smoothstep(.20, .40, l.g);
             half open = max(clear, trail); a = lerp(saturate(a), .40, open) + (wet * .14 + lip * .16) * (1 - open); // wiped glass is wet and dark against the milky breath
             lens = drop > bead ? saturate(.5 + (h.g - l.g) * 1.4) : lens; bead = max(bead, drop); // a drop shows the world upside down: dark above, bright below
-            half3 c = i.sky.rgb * (.93 + (.02 + .22 * ice) * f + .12 * lip); c = lerp(c, half3(.88, .87, .86), .5 * (1 - ice) * (1 - _AlpMist * .9)); a *= 1 - _AlpMist * .5; /* the breath catches the lamps of the cabin; in the tunnel it is dark behind it */ c = lerp(c, i.sky.rgb * half3(.36, .42, .52), open); c = lerp(c, i.sky.rgb * lerp(.42, 1.25, lens), bead);
+            half3 c = i.sky.rgb * (.93 + (.02 + .22 * ice) * f + .12 * lip); c = lerp(c, half3(.88, .87, .86), .5 * (1 - ice)); /* the breath catches the lamps of the cabin */ c = lerp(c, i.sky.rgb * half3(.36, .42, .52), open); c = lerp(c, i.sky.rgb * lerp(.42, 1.25, lens), bead);
             // where a finger that comes close would draw: a light dot with a dark rim, so it shows on breath and on wiped glass alike
             float2 off = float2(length(m - _AlpPaneDot0.xy), length(m - _AlpPaneDot1.xy)); half2 on = half2(_AlpPaneDot0.z, _AlpPaneDot1.z), core = on * (1 - smoothstep(.0065, .0085, off)), spot = on * (1 - smoothstep(.0125, .0155, off));
             half dot1 = max(spot.x, spot.y); c = lerp(c, lerp(half3(.10, .13, .20), half3(1, .97, .90), saturate(max(core.x, core.y) / max(dot1, .01))), dot1); a = max(a, dot1 * .9);

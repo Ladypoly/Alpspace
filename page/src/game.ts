@@ -13,7 +13,6 @@ import { makeCalls, type Call } from "./call.ts";
 import { type Beacon, type HeatMode, makeHeats, type News, type Rider, shortlist } from "./heat.ts";
 import { makeHud } from "./hud.ts";
 import { makeItems } from "./items.ts";
-import { makeRings } from "./rings.ts";
 import { EDGE, makeLay, PADS, readLay, startOf, type Thing } from "./lay.ts";
 import { makeSleds, readSled } from "./sled.ts";
 import type { Maps } from "./maps.ts";
@@ -29,10 +28,11 @@ import { hints, KEYS, type Words } from "./words.ts";
 
 export type Mode = 0 | 1 | 2;
 export const MODE_NAMES = ["RACE", "TRICKS", "FREERIDE"] as const;
+// Catch-up in a race: nothing up to 30 m behind the leader, the whole help from 200 m on. The ride graph fills the boost faster by it and pushes harder, never past what a boost always did
+export const helpFor = (behind: number) => Math.max(0, Math.min(1, (behind - 30) / 170));
 type Phase = "hut" | "boarding" | "count" | "ride" | "done" | "guest"; // guest: sitting behind a friend on a sled
 export interface Settings { steady: boolean; body: number /* 0 stick, 1 leaning, 2 arms */; music: boolean; items?: boolean /* things to pick up and snowballs; not said is yes */ }
 export interface Wiring {
-    boxes?: boolean; // tests: instead of BOXES
     world: World;
     slopes: readonly Slope[];
     slots: number;
@@ -64,7 +64,6 @@ export interface Wiring {
 }
 export const LOOK = { tint: { r: .86, g: .92, b: 1 }, glow: { r: 1, g: 1, b: 1 } };
 export const CUT = { closeMs: 60, holdMs: 40, openMs: 140 }, BLINK = { closeMs: 110, holdMs: 40, openMs: 230 }, CARRY = { closeMs: 150, holdMs: 80, openMs: 280 }; // sitting down on the spot; being taken somewhere else
-export const BOXES = false; // THE SWITCH: true puts the mystery boxes (items.ts) in play, false the old rings (rings.ts). A scene without boxes always gets the rings
 const SLIPS = 1.2; // seconds of ice under the board after a slippery patch
 const STILL: ControlIntents = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false }, AT_SCHOOL = { x: 7.3, y: .05, z: 3.2, yaw: 97 }; // a stick at rest; where one stands after leaving the trick ramp (practice.ts)
 const HUT_GONE = 150; // how far down the crest has long hidden the hut
@@ -92,7 +91,7 @@ export function makeGame(w: Wiring) {
     let grabs: string[] = [], grabAt = 0, grabbed = 0, grabHand = -1, asked: { hand: number; at: number } | null = null;
     let rolled = 0, leaned: Stick = "none", stillAt = 0; const grips = new Set<number>();
     let special: { move: Special; until: number; whole: boolean } | null = null;
-    let askedAt = 0, exitSince = 0, homeAt = 0, slide = 0, lent = 0, invited = "", steered = 0, shown = 0; const spot = new Spot(), headway = new Headway(), astray = new Astray(); let hill = 0, beside = 0;
+    let askedAt = 0, exitSince = 0, homeAt = 0, slide = 0, helped = 0, helping = 0, cheeredOn = false, invited = "", steered = 0, shown = 0; const spot = new Spot(), headway = new Headway(), astray = new Astray(); let hill = 0, beside = 0;
 
     const now = () => performance.now();
     const secs = () => now() / 1000;
@@ -122,7 +121,7 @@ export function makeGame(w: Wiring) {
         brake() { steer(held ?? STILL); }, back: () => void backUp(),
     });
     // what is picked up on the way, and the snowballs that riders throw
-    const items: ReturnType<typeof makeItems> = ((w.boxes ?? BOXES) && world.has("Box0") ? makeItems : makeRings)({
+    const items = makeItems({
         tell: w.tell, shout: w.shout, now: () => secs(), place: (name, at) => (world.has(name) ? world.place(name, seen(at), slope.bend.yaw(at)) : undefined), show: (name, on) => { if (world.has(name)) world.show(name, on); },
         rider: i => mounts.view(i).rider, name: uid => w.nameOf?.(uid) ?? "A rider", pop: hud.pop, sound: world.sound, buzz: world.buzz, boost: v => void toRide("boost", v), slow: v => void toRide("blow", v),
         pay: (name, points) => { if (phase === "ride") scorer.act(name, points, secs()); }, double: until => { scorer.double = until; }, button: w.words.use,
@@ -361,7 +360,7 @@ export function makeGame(w: Wiring) {
         ghosts(mode === 0 ? 1 : 0);
         goAt = slope.free ? Infinity : now() + ALONE; eased = yard = false; if (mode !== 2) heats.seated(); if (sled && from) sleds.drive(from, slot);
         items.line(slope.items, slot, slope.index, w.settings().items !== false);
-        hint = (hint + 1) % HINTS.length; lent = 0; exitSince = askedAt = slide = 0; coach.fresh();
+        hint = (hint + 1) % HINTS.length; helped = helping = 0; cheeredOn = false; exitSince = askedAt = slide = 0; coach.fresh();
         if (practice.on()) { practice.ready(); return; }
         if (slope.free) { hud.rest("PUSH FORWARD TO GO", shifted ? "Moved to free snow" : sled ? "Two friends can click the sled to get on" : ""); return; }
         hud.pop(MODE_NAMES[mode], HINTS[hint][0], 2.4, 2);
@@ -700,8 +699,9 @@ export function makeGame(w: Wiring) {
         if (practice.on()) return;
         if (st === 0 && Math.abs(stick.x) > .4 && (steered += .1) > .8) did("steer");
         if (!coach.done() && run.last && !special) { const tip = coach.tip({ t: secs(), grounded: st === 0, at: run.last, speed, boost, crouched: Boolean(held?.jump) }); if (tip) hud.pop(tip.line, tip.sub, tip.seconds, 1); }
-        const behind = mode === 0 ? heats.behind() : 0; // whoever is far behind gets boost, a little every second
-        if (behind > 40 && t - lent > 1000) { if (!lent) hud.pop("CATCH UP!", "Your boost fills faster", 2, 1); lent = t; void toRide("boost", .045 * Math.min(1, (behind - 40) / 160)); }
+        const help = mode === 0 && heats.group().length > 1 ? helpFor(heats.behind()) : 0; // comes and goes softly: no jolt when somebody ahead finishes or gets off
+        helped += Math.max(-.1, Math.min(.06, help - helped)); if (Math.abs(helped - helping) >= .05 || (!help && helping && helped < .01)) { helping = helped < .01 ? 0 : Math.round(helped * 100) / 100; void toRide("assist", helping); }
+        if (helping > .15 && !cheeredOn) { cheeredOn = true; hud.pop("CATCH UP!", "Your boost fills faster and pushes harder", 2, 1); }
         if (st !== 0) scorer.hold(secs());
         const top = scorer.mult >= TOP_COMBO, won = scorer.settle(secs());
         if (won) { hud.pop(`+${big(won)}`, top ? "TOP COMBO" : scorer.longest > 2 ? "Combo landed" : "", 1.8, top ? 4 : 1); if (top) world.sound("medal"); }

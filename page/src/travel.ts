@@ -14,7 +14,7 @@ export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * 
 const GAPS = [...[.7, -.1, -.9, -1.7, 1.5].flatMap(along => [{ side: -.65, along }, { side: .65, along }]), ...[1.1, .3, -.5, -1.3, 1.5].map(along => ({ side: 0, along })), ...Array.from({ length: 24 }, (_, k) => ({ side: k % 2 ? .325 : -.325, along: 1.55 - .29 * (k >> 1) }))];
 const APART_BY = 200, CARS = 30, inside_ = (i: number) => (i < 12 ? { side: [-.65, .65, 0][i % 3], along: 1.1 - .8 * Math.floor(i / 3) - (i % 3 === 2 ? .4 : 0) } : GAPS[(i - 12) % GAPS.length]);
 export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOCK.gondola[0] + s.along, y: DOCK.gondola[1] + .05, z: DOCK.gondola[2] - s.side }; }, BOARD_YAW = 90;
-// A gondola standing in a station. Every ride begins and ends in one: a tunnel comes over the car, and while it covers every window the same car around the player is another one.
+// A gondola standing in a station. Every ride begins and ends in one: a snowstorm comes down on the car, and while it covers every window the same car around the player is another one.
 // Whoever is in it keeps their place, height and heading (the ropeway's graph, tools/TripBuild.cs), so nothing has to cover their eyes. The hut has its own (Dock), the other (Station) stands at the start of the chosen mountain
 export interface Stop { name: "Dock" | "Station"; yaw: number; seat(i: number): P; put?: P }
 export const DOCK_STOP: Stop = { name: "Dock", yaw: BOARD_YAW + 180, seat: i => boardAt(i) };
@@ -26,7 +26,7 @@ const seatIn = (c: Cab): P => { const s = inside_(c.place), at = cabinAt(c.no); 
 // where the board of the so-and-so-manieth rider waits: right where they step down from the platform, five side by side. It rolls to the line from there by itself, each row as far behind the first as it stood
 export const gateAt = (station: readonly number[], first: readonly number[], place: number) => { const k = place % 5, row = Math.floor(place / 5), z = station[2] + 4.9 + row * 1.9, down = Math.min(1, (z - station[2]) / Math.max(1, first[2] - station[2])); return { x: station[0] + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.3 + 0, y: station[1] + (first[1] - station[1]) * down, z, row: 0 - row * 1.9 }; };
 export const GOLDEN = 0, SPRING = 2; // the light: round the cabin, and round the hut
-const INTO = 1050, CLEAR = 1500, OPEN = 700; // until the tunnel covers the car, until its end has gone by, doors
+const INTO = 1050, CLEAR = 1500, OPEN = 700; // until the storm covers the car, until it has blown by, doors
 const SOON = 1200, STAY = 2600, TOGETHER = 4500, LOOK = 200, TIP = 5500, AGAIN = 4000;
 const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW", city: "WHITEOUT CITY", rails: "RUNAWAY EXPRESS", wave: "FROZEN WAVE", abyss: "BLACK ABYSS", fair: "MIDNIGHT FAIR", dragon: "DRAGON'S REST", moon: "MOON DROP" } as const;
 // one mountain in memory at a time, and the hut stands at the top of the big free one
@@ -72,10 +72,10 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         if (ok) await w.wait(700);
         return ok;
     }
-    // into the tunnel, and while it covers every window from one car into the next; ready: what has to be in place by then
+    // into the storm, and while it covers every window from one car into the next; ready: what has to be in place by then
     async function change(from: Car, to: Car, ready: () => Promise<unknown>, at: P, yaw: number) {
         void w.tell("Mist:to", 1); await w.wait(INTO); await ready();
-        if (!await w.swap?.(from, to)) { void w.tell("Mist:set", 1); await w.teleport(at, yaw); } // still behind the tunnel: only the place in the car changes
+        if (!await w.swap?.(from, to)) { void w.tell("Mist:set", 1); await w.teleport(at, yaw); } // still behind the storm: only the place in the car changes
         void w.tell("Mist:to", 0);
     }
     // true once it stands. The player may then still be where they were, or in the cabin: the caller takes them on.

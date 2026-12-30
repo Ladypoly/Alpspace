@@ -10,8 +10,8 @@ export const BALL = 0, SHIELD = 1, ROCKET = 2, DOUBLES = 3, BIG = 4, FLURRY = 5,
 export const OPEN = 4, MEN = 8, HAND = 3, PATCHES = 6; // rows of boxes that stand in the scene at once, snowmen, snowballs in one box, patches of ice on the mountain
 export const MAN_BACK = 14, SAFE = 4, PAUSE = .45, DOUBLE = 12, ROLL = 1, JUMPED = 90, WIDE = 190; // seconds, but: from how many centimetres above the snow a ball flies through below, and how far beside a rider the big one still takes them along
 export const HIT = .4, BIG_HIT = .5, FLURRY_HIT = .12, SLIP = .3; // how much of the speed goes
-export const TOP = 37, ROCKET_FOR = 2.2, TOW_FOR = 3, KITE_FOR = 6, TOW_REACH = 120, PATCH_FOR = 20, WARNED = 1.3, KITE_GAP = 100, SPARE = .12; // m/s (no faster than the boost itself), seconds, metres; how much boost a box is worth when the slot is taken
-const REACH = 1.9, TOUCH = 1.7, TOLD = 2.5, BIG_TOLD = 6, PASSED = 25, EVERY = 1.5;
+export const TOP = 37, ROCKET_FOR = 2.2, TOW_FOR = 3, KITE_FOR = 6, TOW_REACH = 120, PATCH_FOR = 20, WARNED = 1.3, KITE_GAP = 100, SPARE = .12; // m/s (above 0 the ride graph pushes as hard as a boost and a little more when slow), seconds, metres; how much boost a box is worth when the slot is taken
+const REACH = 1.9, TOUCH = 1.7, TRADE = 4, TOLD = 2.5, BIG_TOLD = 6, PASSED = 25, EVERY = 1.5;
 const SAYS: readonly (readonly [string, string])[] = [
     ["SNOWBALLS!", "throw at whoever is ahead"], ["SHIELD!", "the next hit bounces off"], ["ROCKET!", "off you go"], ["DOUBLE POINTS!", `for ${DOUBLE} seconds`], ["BIG SNOWBALL!", "it rolls after whoever is ahead"],
     ["FLURRY!", "snow on the goggles of all ahead"], ["ICE PATCH!", "drop it behind you"], ["TOW ROPE!", "pulls you to the one ahead"], ["STORM KITE!", "it carries you up, nothing hits you"]];
@@ -67,7 +67,7 @@ interface Thing { name: string; at: P; back: number }
 interface Ice { at: P; ends: number; by: number }
 
 export function makeItems(w: ItemWiring) {
-    let on = false, slot = -1, course = -1, item = -1, last = -1, balls = 0, shield = false, safe = -Infinity, thrown = -Infinity, threw = BALL, aiming = -Infinity, first = 0, rolling = 0, shown = -1, pullEnds = 0, kiteEnds = -Infinity, flurryAt = 0, flurryBy = "";
+    let on = false, slot = -1, course = -1, item = -1, last = -1, balls = 0, shield = false, safe = -Infinity, thrown = -Infinity, threw = BALL, aiming = -Infinity, first = 0, rolling = 0, shown = -1, pullEnds = 0, kiteEnds = -Infinity, flurryAt = 0, flurryBy = "", missed = -Infinity;
     let rows: number[][][] = [], broken = new Set<number>(), men: Thing[] = [], here: P | null = null; const taught = new Set<number>(), heardAt = new Map<number, number>(), ice: (Ice | null)[] = Array(PATCHES).fill(null);
     const icon = (k: number) => { if (k === shown) return; if (shown >= 0) w.show(`HudItem${shown}`, false); shown = k; if (k >= 0) w.show(`HudItem${k}`, true); };
     const hand = () => { for (let i = 0; i < HAND; i++) w.show(`HudBall${i}`, item === BALL && !rolling && i < balls); };
@@ -84,7 +84,7 @@ export function makeItems(w: ItemWiring) {
     }
     function open(row: number) { rows[row]?.forEach((at, c) => { void w.place(box(row, c), p(at)); w.show(box(row, c), true); }); }
     function take(row: number, c: number) {
-        broken.add(row); w.show(box(row, c), false); void w.tell("Snow:pick", 0); w.buzz(.4, .1);
+        broken.add(row); w.show(box(row, c), false); void w.tell("Snow:pick", (row % OPEN) * 3 + c + 1); w.buzz(.4, .1);
         if (item >= 0) { w.boost(SPARE); w.pop("BOOST!", "Your slot is full", 1, 1); return; } // what somebody saves up is never lost, and no box is for nothing
         item = draw(w.standing(), last, w.random()); last = item; rolling = w.now() + ROLL;
     }
@@ -112,7 +112,7 @@ export function makeItems(w: ItemWiring) {
     return {
         // everything back in its place for a fresh run
         line(plan: Plan | undefined, mine: number, where: number, wanted: boolean) {
-            stop(); slot = mine; course = where; last = -1; first = 0; here = null; safe = thrown = aiming = -Infinity; broken = new Set(); heardAt.clear(); on = wanted && Boolean(plan); if (!on || !plan) { rows = []; men = []; return; }
+            stop(); slot = mine; course = where; last = -1; first = 0; here = null; safe = thrown = aiming = missed = -Infinity; broken = new Set(); heardAt.clear(); on = wanted && Boolean(plan); if (!on || !plan) { rows = []; men = []; return; }
             rows = plan.rows; for (let r = 0; r < OPEN; r++) open(r);
             men = plan.men.map((at, i) => ({ name: `Man${i}`, at: p(at), back: 0 })); for (const t of men) { void w.place(t.name, t.at); w.show(t.name, true); }
         },
@@ -142,7 +142,11 @@ export function makeItems(w: ItemWiring) {
         hear(text: string) {
             const [what, ...rest] = text.replace(/"/g, "").split(":"), n = rest.map(Number); if (!on || n.some(v => !Number.isFinite(v))) return;
             if (what === "aim") {
-                aiming = -Infinity; if (n[0] < 0) { w.sound("miss"); w.pop("NOBODY IN REACH", "Keep it", .9, 1); return; } if (rolling || (item !== BALL && item !== BIG)) return;
+                aiming = -Infinity; if (rolling || (item !== BALL && item !== BIG)) return;
+                if (n[0] < 0) { // nobody to throw at must not block the slot for the rest of the way: the second press trades it in
+                    if (w.now() - missed < TRADE) { missed = -Infinity; empty(); w.boost(SPARE); w.sound("boost"); w.pop("BOOST!", "Traded in", 1.1, 2); return; }
+                    missed = w.now(); w.sound("miss"); w.pop("NOBODY IN REACH", `${w.button} again: trade it for boost`, 1.6, 2); return;
+                }
                 const big = item === BIG; threw = item; thrown = w.now(); w.buzz(.35, .06); w.shout({ tag: "alp:ball", by: slot, to: n[0], course, ...(big ? { big } : {}) }); void w.tell(big ? "Snow:big" : "Snow:fly", slot * 100 + n[0]);
                 if (big || --balls < 1) empty(); else hand();
             } else if (what === "land" || what === "roll") { // the big one also says how far beside its aim the rider was, in centimetres

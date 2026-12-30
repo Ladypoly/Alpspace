@@ -39,7 +39,7 @@ public static partial class RideBuild {
         var here = G(s, "AL_StationOut", new Vector3(0, 1.2f, OutAt)); Page<BSColliderEvents>(here); { var c = here.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(4.4f, 2.6f, OutDeep); }
         var click = G(s, "AL_StationGo", new Vector3(0, 1.3f, -2.75f), 5); Id(click); { var c = click.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(1.8f, 2.4f, .2f); }
         var sm = s.gameObject.AddComponent<ScriptMachine>(); sm.nest.SwitchToMacro(SaveDock(R + "Graphs/Station.asset", "Station")); var v = s.GetComponent<Variables>().declarations; v.Set("Car", car); v.Set("Left", left); v.Set("Right", right); v.Set("Shut", shut.gameObject);
-        Debug.Log(Trip(root)); // the tunnel, and the way from car to car
+        Debug.Log(Trip(root)); // the storm, and the way from car to car
     }
     static void Fog(Transform car) { var m = AssetDatabase.LoadAssetAtPath<Material>(C + "Mist.mat"); if (m) DockPart(car, "Gondola_Mist", m); else Debug.Log("the gondola lacks its fog"); }
     // where that gondola stands on each mountain: behind the row of boards, on snow, clear of everything

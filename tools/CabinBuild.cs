@@ -131,7 +131,7 @@ public static partial class RideBuild {
         // whoever comes to stand in here is told to the page: it takes them on to the hut once that is there
         var here = G(root, "AL_CabinIn", new Vector3(0, 1.2f, 0)); Page<BSColliderEvents>(here); var box = here.gameObject.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(2.9f, 2.3f, 4.4f);
         foreach (var q in s.GetRootGameObjects().Where(q => q.name == "Spawn")) { q.transform.position = Cabin + new Vector3(0, .05f, -.35f); var so = new SerializedObject(q.GetComponent<BSSpawn>()); so.FindProperty("radius").floatValue = .45f; so.ApplyModifiedPropertiesWithoutUndo(); }
-        Mist(root); foreach (var q in s.GetRootGameObjects()) if (q.transform.Find("AL_Station")) Debug.Log(Trip(q.transform)); // the tunnel and the way from car to car know this car
+        Mist(root); foreach (var q in s.GetRootGameObjects()) if (q.transform.Find("AL_Station")) Debug.Log(Trip(q.transform)); // the storm and the way from car to car know this car
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "cable car placed";
     }
     public static string CabinShoot(string file) {

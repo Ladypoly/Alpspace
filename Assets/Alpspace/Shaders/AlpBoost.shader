@@ -23,8 +23,14 @@ SubShader {
             float4x4 m = GetObjectToWorldMatrix(); float3 X = float3(m._m00, m._m10, m._m20), Y = float3(m._m01, m._m11, m._m21), Z = float3(m._m02, m._m12, m._m22);
             float unit = max(length(Y), 1e-4), kx = max(length(X) / unit, .01), kz = max(length(Z) / unit, .01), a = kx - 1, b = kz - 1, up = step(3.5, b); b -= up * 4;
             float3 ws = float3(m._m03, m._m13, m._m23) + X / kx * i.vertex.x + Y * i.vertex.y + Z / kz * i.vertex.z;
-            if (_Lane > .5) ws += normalize(_WorldSpaceCameraPos - ws) * .30; // over the small bumps between the board and its light
-            o.pos = TransformWorldToHClip(ws); if (_Lane * up > .5) o.pos = float4(2, 2, 2, 1); o.uv = i.uv; half burn = step(1.5, a), fill = step(1.5, b);
+            if (_Lane > .5) ws += normalize(_WorldSpaceCameraPos - ws) * 1.0; // along the line of sight, so it looks the same and yet lies over the bumps between the board and its light
+            o.pos = TransformWorldToHClip(ws);
+            #if !defined(STEREO_INSTANCING_ON) && !defined(STEREO_MULTIVIEW_ON)
+            if (_Lane > .5) { // a flat screen sees little of the snow close by: there the light slides up as far as it takes to stand on the lower edge
+                float4 near = TransformWorldToHClip(float3(m._m03, m._m13, m._m23) + Z / kz * 2.2); float2 at = near.xy / max(near.w, .01); float lift = max(0, -.93 - at.y * _ProjectionParams.x), flat_ = saturate(lift * 4);
+                o.pos.xy -= (o.pos.xy - at * o.pos.w) * float2(.30, .55) * flat_; o.pos.y += lift * _ProjectionParams.x * o.pos.w; } // and lies flatter there, to leave the way ahead free
+            #endif
+            if (_Lane * up > .5) o.pos = float4(2, 2, 2, 1); o.uv = i.uv; half burn = step(1.5, a), fill = step(1.5, b);
             o.state = half4(saturate(a - burn * 2), burn, fill, saturate(b - fill * 2)); o.run = float2(frac(_Time.y * .9), .5 + .5 * sin(_Time.y * 7.5)); return o;
         }
         float box(float2 p, float2 h, float r) { float2 d = abs(p) - h + r; return length(max(d, 0)) + min(max(d.x, d.y), 0) - r; }
