@@ -1,16 +1,18 @@
-"""The trick ramp beside the hut's terrace: a groomed snow run on a timber viaduct, a kicker with a carved front, a start house with a snow roof, and a shoulder of snow
-growing out of the cliff to land on. Reads First Thaw's ground, writes output/practice/shape.bin (per mesh: name, points, normals, light and what it is, uv, faces) and
-shape.json (the places the page and the builder need). Its light stands in the vertices: the mountain's own colours, its own sun, and the shade the ramp throws on itself. No bake.
-Metres of the hut: x, y up, z out of the door. The jump is the one of output/practice/tower3.py (2.3 s in the air), only moved as a whole: output/practice/move4.py."""
+"""The trick ramp beside the hut's terrace, all of it snow, rock and ice: a chute between uneven banks down the hillside, a snowed-in nose of rock growing out of the cliff to jump from,
+an ice cave in the wall behind the start where the tunnel comes out, and a shoulder of snow to land on. Reads First Thaw's ground, writes output/practice/shape.bin (per mesh: name,
+points, normals, light and what it is, uv, faces) and shape.json (the places the page and the builder need). Fourth of the light: 0 snow, 1 bare rock; uv.y above 100 is ice.
+Its light stands in the vertices: the mountain's own colours, its own sun, and the shade the ramp throws on itself. No bake. Metres of the hut: x, y up, z out of the door.
+The flight: output/practice/big/plan.md."""
 import sys, struct, json, math; sys.path[:0] = ['tools/slopes', 'tools']
 import numpy as np, first_thaw as ft
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, map_coordinates
 from PIL import Image
 H = ft.load()['h']; ground = lambda x, z: ft.sample(H, np.asarray(x, float), np.asarray(z, float))
 MID, APART, LANES, HALF = -28.4, 2.0, 5, 5.4          # five lanes of 2 m: a tumbling rider reaches .92 m to the side (tools/practice_reach.py). The first one flies 2.8 m outside the terrace's rail (x -21.6)
-START, PAD_Y, LIP, LIP_Y, DROP, UP, R = -47.5, 21.5, -5.5, 2., math.radians(38), math.radians(32), 16.
+PAD_Y, LIP, LIP_Y, DROP, UP, R = 32., -26., 8., math.radians(40), math.radians(36), 18.5
 FOOT = LIP - R * (math.sin(UP) + math.sin(DROP)); FOOT_Y = LIP_Y - R * (math.cos(DROP) - math.cos(UP))
-TOP, TOP_Y, FALL = 17.5, -11.25, math.radians(31)      # the landing: where it begins, how high, how steep
+START = round(FOOT - (PAD_Y - FOOT_Y) / math.tan(DROP), 1); BACK_Z = START - 7.      # where the pad tips over, and the wall with the cave
+TOP, TOP_Y, FALL = 18., -6., math.radians(33)      # the landing: where it begins, how high, how steep
 BEND, TURN = 13.5, math.radians(-22)      # past the terrace the flight and the fall of the snow turn away from the cliff's nose
 def along(x, z):
     """how far down the landing's own fall line, and how far to the right of its middle"""
@@ -29,14 +31,17 @@ def hill(x, z):
 light = np.asarray(Image.open('Assets/Alpspace/Thaw/ThawLight.png').convert('RGB'), float) / 255; light = np.where(light <= .04045, light / 12.92, ((light + .055) / 1.055) ** 2.4)
 def snow_light(x, z):      # the mountain's own light at a place, as ThawGround reads it (the picture lies upside down)
     h, w = light.shape[:2]; u = np.clip((x + 1536) / 3072 * w, 0, w - 1).astype(int); v = np.clip(h - 1 - (z + 768) / 6144 * h, 0, h - 1).astype(int); return light[v, u] * 1.25
-RIDGE, RIDGE_Y, EAVE_Y = -49., 27.55, 25.35      # the start house
-roof_y = lambda z: RIDGE_Y - np.abs(np.asarray(z, float) - RIDGE) * (RIDGE_Y - EAVE_Y) / 3.4
+_P = np.fromfile('output/practice/big/probe.bin', '<f4').reshape(4, 221, 81)[0]; _P = np.where(_P < -900, -999., _P)      # the great mountain's mesh, measured from above every metre: x -70.., z -130..
+def top(x, z):
+    """what one sees of the hillside before anything is built: the ground or the great mountain over it"""
+    x, z = np.asarray(x, float), np.asarray(z, float); i, j = np.clip(z + 130, 0, 219.99), np.clip(x + 70, 0, 79.99); a, b = i.astype(int), j.astype(int); u, v = i - a, j - b; q = np.stack([_P[a, b], _P[a + 1, b], _P[a, b + 1], _P[a + 1, b + 1]]); w = np.stack([(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v])
+    return np.maximum(ground(x, z), np.where((q > -900).all(0), (q * w).sum(0), -999.))
 def shade(p):
-    """0 in the ramp's own shadow, 1 in the sun: a walk towards the sun, through the slab of the run and over the landing hill"""
+    """0 in the ramp's own shadow, 1 in the sun: a walk towards the sun, through the nose, the hillside beside the cut and the landing hill"""
     s = np.ones(len(p))
-    for t in np.arange(.5, 34, .5):
-        q = p + SUN * t; y = run_y(q[:, 2]); inside = (np.abs(q[:, 0] - MID) < HALF) & (q[:, 2] > START - 4) & (q[:, 2] < LIP) & (q[:, 1] < y - .02) & (q[:, 1] > y - .62); inside |= (np.abs(q[:, 0] - MID) < 6.4) & (np.abs(q[:, 1] - roof_y(q[:, 2]) - .2) < .3) & (np.abs(q[:, 2] - RIDGE) < 3.4)
-        inside |= (q[:, 2] > TOP - 9) & (q[:, 0] > MID - 16) & (q[:, 1] < hill(q[:, 0], q[:, 2]) - .1) & (q[:, 1] > ground(q[:, 0], q[:, 2])); s = np.minimum(s, np.where(inside, 0., 1.))
+    for t in np.r_[.5:12:.5, 12:46:1.]:
+        q = p + SUN * t; x, y, z = q.T; g = ground(x, z); near = np.abs(x - MID); inside = (near < 5.) & (z > BACK_Z) & (z < LIP) & (y < run_y(z) - .15) & (y > g)
+        inside |= (y < top(x, z) - .6) & ((near > 8.) | (z < BACK_Z - 1)) & (z < LIP + 2); inside |= (z > TOP - 9) & (x > MID - 40) & (y < hill(x, z) - .1) & (y > g); s = np.minimum(s, np.where(inside, 0., 1.))
     return s
 def lit(p, n, under=1.):      # sun and sky, linear
     return np.clip(n @ SUN, 0, 1)[:, None] ** 1.35 * 1.04 * SUNL * shade(p + n * .06)[:, None] + SKYL * ((.62 + .38 * n[:, 1]) * under)[:, None] + BACK * (np.clip(.55 - .45 * n[:, 1], 0, 1) * (under < 1) * under)[:, None]
@@ -53,84 +58,21 @@ def grid(name, X, Y, Z, on, uv, soft=None):
     at = -np.ones(X.shape, int); at[use] = np.arange(use.sum()); i, j = np.nonzero(cell); q = at[i, j], at[i + 1, j], at[i, j + 1], at[i + 1, j + 1]; f = np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[2], q[1], q[3]], 1)])
     add(name, p[use], n[use], c[use] / 1.25, uv[use], f)
 
-def snow(far):
-    # the run: flat across, a rounded shoulder, then down to the timber's edge
-    zs = np.r_[-52.0, -51.4, np.arange(START - 1.2, START + 2, .8), np.arange(START + 3, FOOT - 1, 4.5 if far else 2.6), np.linspace(FOOT, LIP, 7 if far else 14)]; lanes = np.r_[-4.8:4.81:1.6] if not far else np.r_[-4.8, 0, 4.8]
-    side = np.r_[5.12, HALF - .06, HALF + .02]; xs = np.r_[-side[::-1], lanes, side]; down = np.r_[.56, .22, .05, 0 * lanes, .05, .22, .56]; X, Z = np.meshgrid(MID + xs, zs); Y = run_y(Z) - np.broadcast_to(down, X.shape)
-    lump = gaussian_filter(rng.normal(size=X.shape), 1.1); lump /= lump.std(); edge = np.clip((np.abs(X - MID) - 4.7) / .6, 0, 1); X = X + lump * .05 * edge * np.sign(X - MID); Y = Y + lump * .05 * edge
-    grid('Run' + far * '_Far', X, Y, Z, np.ones(X.shape, bool), np.stack([X - MID, Z - LIP], -1))
-    # its thick lip bulges over the carved front and hangs down unevenly
-    x = MID + np.r_[-HALF, lanes if far else np.arange(-4.8, 4.81, .6), HALF]; k = len(x); hang = gaussian_filter(rng.normal(size=k), .8) * .22; hang = np.where(np.abs(x - MID) < 2.9, np.minimum(hang, 0), hang);   # nowhere over the name on the front
-    prof = np.array([(0, 0), (-.07, .15), (-.27, .27), (-.47, .25), (-.62, .10)])[::2 if far else 1]; m = len(prof); end = np.where(np.arange(k) % (k - 1) == 0, 1., 0.)
-    P = np.stack([np.stack([x, LIP_Y + dy * (1 + hang * (i / (m - 1)) * 2) - end * .22 * (1 - i / (m - 1)), np.full(k, LIP + dz) - end * dz * .6], 1) for i, (dy, dz) in enumerate(prof)]); a, b = np.gradient(P, axis=0), np.gradient(P, axis=1); n = np.cross(b, a); n /= np.linalg.norm(n, axis=-1, keepdims=True); n *= np.sign(n[..., 2:3] + n[..., 1:2] * .5 + 1e-9)
-    at = np.arange(m * k).reshape(m, k); q = at[:-1, :-1].ravel(), at[1:, :-1].ravel(), at[:-1, 1:].ravel(), at[1:, 1:].ravel(); P, n = P.reshape(-1, 3), n.reshape(-1, 3); add('Edge' + far * '_Far', P, n, lit(P, n) / 1.25, np.stack([P[:, 0] - MID, np.full(len(P), 40.)], 1), np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[2], q[1], q[3]], 1)]))
-    # the shoulder to land on: only what stands above the mountain is drawn, and it runs out into it over metres
-    s = 3.4 if far else 2.1; X, Z = np.meshgrid(np.arange(-58, -11.9, s), np.arange(-6, 62, s)); G = ground(X, Z); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - 5.2, TOP - 1 - a) / 3, 0, 1)
-    lump = gaussian_filter(rng.normal(size=X.shape), 1.3 if far else 2.); lump /= lump.std(); wave = gaussian_filter(rng.normal(size=X.shape), 2. if far else 3.6); Y = Y + (lump * .22 + wave / wave.std() * .55) * rough; own = Y; E = Y - G; w = 1.6 + 1.8 * rough; Y = G + np.where(E > w, E, np.where(E > -w, (E + w) ** 2 / (4 * w), 0)); E = Y - G; on = (E > .014) & (Z < 60)
-    grown = on.copy()
-    for i in (-1, 0, 1):
-        for j in (-1, 0, 1): grown |= np.roll(np.roll(on, i, 0), j, 1)
-    dz_, dx_ = np.gradient(G, s); wall = np.clip((np.hypot(dx_, dz_) - .8) / .5, 0, 1); wall = np.maximum.reduce([np.roll(np.roll(wall, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)])      # against the cliff the snow runs on into the rock at its own height: laid on the rock its last row stood up like torn paper
-    Y = np.where(on, Y - np.maximum(Y - own - .5, 0) * wall, G - .12 - np.maximum(G - .12 - own - .3, 0) * wall); grid('Hill' + far * '_Far', X, Y, Z, grown, np.stack([X - MID, np.full(Z.shape, 60.)], -1), np.clip(E / 1.6, 0, 1))
-
-# the lesson board hangs from the start house's eaves, a little to the side of whoever stands below: every player sees their own over their own lane (the page moves it), so it can be small
-BOARDS = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART + (-1 if i == 0 else 1) * 2.6, 2), y=23.7, z=-45.72, yaw=(-1 if i == 0 else 1) * 45.) for i in range(LANES)]; BOARD_W, BOARD_H, KEYS_Y = 2.43, 1.88, -1.14
 NAVY, PINK, WHITE = np.array([.014, .019, .062]), np.array([.80, .10, .38]), np.array([.80, .84, .92]); LANE = np.array([[.05, .26, .72], [.95, .45, .03], [.80, .05, .30], [.03, .45, .20], [.35, .10, .62]])      # PracticeSnow.shader has the same five
-def board():
-    """in its own metres round its middle, x to the right, z into the wood; lit as it hangs: from the front, in the roof's shade"""
-    global shade; was = shade; shade = lambda p: np.full(len(p), .9); w = Wood(); tall = BOARD_H / 6; X, Y = BOARD_W / 2, BOARD_H / 2
-    for i in range(6): y = -Y + (i + .5) * tall; w.rail([(-X, y, .05), (X, y, .05)], .06, tall, ('beam_a', 'beam_c', 'beam_b')[i % 3], tint=.80, only=(1, 3), under=.95)
-    w.rail([(-X - .14, Y + .08, .04), (X + .14, Y + .08, .04)], .13, .17, 'beam_a', caps=True, under=1.); w.rail([(-X - .06, -Y - .05, .04), (X + .06, -Y - .05, .04)], .10, .10, 'beam_a', caps=True, under=1.)
-    for x in (-X - .03, X + .03): w.rail([(x, -Y, .04), (x, Y, .04)], .09, .10, 'beam_b', up=(0, 0, 1), under=1.)
-    for x in (-.62, .62):      # the keys EASY AIR and BACK TO THE HUT hang below it on straps
-        w.rail([(x - .54, KEYS_Y, .03), (x + .54, KEYS_Y, .03)], .05, .20, 'beam_c', caps=True, tint=1.05, under=1.)
-        for u in (-.38, .38): w.rail([(x + u, KEYS_Y + .10, .035), (x + u, -Y - .09, .035)], .02, .05, 'iron', tint=.5, up=(0, 0, 1))
-    hook = 25.16 - 23.7
-    for x in (-X + .1, X - .1): w.rail([(x, Y + .15, .04), (0, hook, .04)], .035, .035, 'iron', sides=3, up=(0, 0, 1), tint=.6)
-    w.rail([(0, hook - .04, .04), (0, hook + .10, .04)], .08, .08, 'iron', sides=6, up=(0, 0, 1), tint=.5); w.done('Board'); shade = was
-
-def house(far):
-    """the start house: four posts, a rail like the terrace's at the sides, boards behind, and a roof under thick snow"""
-    w = Wood(); X, F, B = 5.72, -46.4, -51.7; deck = PAD_Y - .5
-    for e in (-1, 1):
-        for z in (F, B): top = float(roof_y(z)) - .16; w.rail([(MID + e * X, deck - .4, z), (MID + e * X, top, z)], .34, .34, 'log_a', sides=4 if far else 6, up=(0, 0, 1))
-        w.rail([(MID + e * X, float(roof_y(F)) - .28, F + .5), (MID + e * X, float(roof_y(F)) - .28, B - .5)], .26, .30, 'beam_a', caps=not far)
-        for z0, z1 in ((-52.3, RIDGE), (RIDGE, -45.7)):      # the gable's upright boards, cut along the roof
-            c = np.linspace(max(z0, -51.9), min(z1, -46.2), 2 if far else 5)
-            for a, b in zip(c, c[1:]):
-                lo = float(roof_y(F)) - .13; q = [(MID + e * (X + .10), lo, a), (MID + e * (X + .10), lo, b), (MID + e * (X + .10), max(float(roof_y(b)) - .10, lo), b), (MID + e * (X + .10), max(float(roof_y(a)) - .10, lo), a)]; w.quad(q, (e, 0, 0), 'beam_c' if int(a * 9) % 2 else 'beam_a', paint=NAVY * 1.5)
-                if not far: w.quad([(x - e * .10, y, z) for x, y, z in q], (-e, 0, 0), 'beam_a', tint=.7)
-        w.peak(np.array([MID + e * (X + .13), float(roof_y(F)) + .10, RIDGE]), np.array([0, 0, -e * 1.]), np.array([e * 1., 0, 0]), 1.45, PINK, far)
-        if far: continue
-        for y, h in ((deck + .72, .12), (deck + 1.62, .20)): w.rail([(MID + e * X, y, F), (MID + e * X, y, B)], .13 if h < .2 else .20, h, 'beam_b' if h < .2 else 'log_b', sides=4 if h < .2 else 7)
-        for a, b in ((F, (F + B) / 2), ((F + B) / 2, B)):
-            for i, (y0, y1) in enumerate(((deck + .78, deck + 1.54), (deck + 1.54, deck + .78))): w.rail([(MID + e * (X + .05 - .10 * i), y0, a), (MID + e * (X + .05 - .10 * i), y1, b)], .07, .12, 'beam_c')
-        w.rail([(MID + e * X, deck + .4, (F + B) / 2), (MID + e * X, deck + 1.66, (F + B) / 2)], .16, .16, 'beam_a', up=(0, 0, 1))
-        w.rail([(MID + e * X, float(roof_y(F)) - 1.25, F), (MID + e * (X - 1.0), float(roof_y(F)) - .34, F)], .14, .18, 'beam_b', up=(0, 0, 1))      # a brace in the corner, clear of the way out
-    n = 3 if far else 9
-    for i in range(n): h = (float(roof_y(B)) - .2 - deck - .2) / n; w.rail([(MID - X, deck + .2 + (i + .5) * h, B), (MID + X, deck + .2 + (i + .5) * h, B)], .10, h, ('beam_a', 'beam_b', 'beam_c')[i % 3], only=(1, 3), tint=.8)
-    for z in (F, B): w.rail([(MID - 6.25, float(roof_y(z)) - .25, z), (MID + 6.25, float(roof_y(z)) - .25, z)], .24, .30, 'beam_a', caps=not far)
-    w.rail([(MID - 6.35, RIDGE_Y - .22, RIDGE), (MID + 6.35, RIDGE_Y - .22, RIDGE)], .22, .28, 'beam_b', caps=not far); w.rail([(MID - 6.25, 25.26, -45.72), (MID + 6.25, 25.26, -45.72)], .16, .20, 'beam_a', caps=not far)      # what the lesson boards hang from
-    for e in (-1, 1):
-        nrm = np.array([0, 3.4, e * (RIDGE_Y - EAVE_Y)]); nrm /= np.linalg.norm(nrm); k = 1 if far else 3
-        for i in range(k): z = RIDGE + e * 3.4 * (i + .5) / k; w.rail([(MID - 6.35, float(roof_y(z)), z), (MID + 6.35, float(roof_y(z)), z)], math.hypot(3.4, RIDGE_Y - EAVE_Y) / k, .08, ('beam_a', 'beam_c', 'beam_b')[i], up=nrm, caps=not far, under=.9, only=(1, 2, 3))
-        if not far:
-            for x in np.linspace(-6.2, 6.2, 6): w.rail([(MID + x, RIDGE_Y - .12, RIDGE), (MID + x, EAVE_Y - .12, RIDGE + e * 3.4)], .12, .17, 'beam_b', only=(1, 2, 3))
-    if not far:
-        for i, c in enumerate(LANE): w.rail([(MID + (LANES / 2 - .5 - i) * APART - .62, 25.12, -46.24), (MID + (LANES / 2 - .5 - i) * APART + .62, 25.12, -46.24)], .05, .20, 'beam_a', caps=True, paint=c)      # whose lane is whose
-        for e in (-1, 1): w.lantern(MID + e * 5.36, 24.62, -46.12, 1.15)
-    w.done('House' + far * '_Far')
-    # the snow on it, pulled thin at the rims
-    xs = np.r_[-6.52, -6.42, -6.0, np.linspace(-4.5, 4.5, 2 if far else 7), 6.0, 6.42, 6.52]; zs = RIDGE + np.r_[-3.62, -3.52, -3.1, -1.7, -.5, 0, .5, 1.7, 3.1, 3.52, 3.62]; Xg, Z = np.meshgrid(MID + xs, zs); rim = np.minimum(np.clip((6.56 - np.abs(Xg - MID)) / .56, 0, 1), np.clip((3.66 - np.abs(Z - RIDGE)) / .56, 0, 1)); deep = np.sqrt(1 - (1 - rim) ** 2)
-    lump = gaussian_filter(rng.normal(size=Xg.shape), 1.2); lump /= lump.std(); y = RIDGE_Y - np.sqrt((Z - RIDGE) ** 2 + .16) * (RIDGE_Y - EAVE_Y) / 3.4; grid('Roof' + far * '_Far', Xg, y + .02 + deep * (.46 + lump * .05) - .10 * (1 - deep), Z, np.ones(Xg.shape, bool), np.stack([Xg - MID, np.full(Xg.shape, 60.)], -1))
-FEET = []      # where posts go into the ground: x, y, z
-SCHOOL = dict(x=9.18, y=.80, z=3.05, yaw=97.); RAIL = dict(x=-19.36, y=1.62, z=-.36, yaw=225.)      # the plank PRACTISE under the board TRICK SCHOOL, and the one at the terrace's rail that says who did what
+RAIL = dict(x=-19.36, y=1.62, z=-.36, yaw=225.)      # the plank at the terrace's rail that says who did what
 def signs():
-    for name, at, wide, high in (('School', SCHOOL, .92, .28), ('Rail', RAIL, 2.3, .74)):
+    for name, at, wide, high in (('Rail', RAIL, 2.3, .74),):
         w = Wood(); a = math.radians(at['yaw']); r, f = np.array([math.cos(a), 0, -math.sin(a)]), np.array([math.sin(a), 0, math.cos(a)]); c = np.array([at['x'], at['y'], at['z']]); w.rail([c - r * wide / 2 + f * .03, c + r * wide / 2 + f * .03], .045, high, 'beam_a', caps=True)
         for s in (-1, 1):
-            foot, top = ((.0, high / 2 + .30) if name == 'School' else (-1.55, high / 2 - .06)); w.rail([c + r * s * wide * .36 + f * .085 + [0, foot, 0], c + r * s * wide * .36 + f * .085 + [0, top, 0]], .06, .07, 'beam_b', up=f, caps=True)
+            foot, top = (-1.55, high / 2 - .06); w.rail([c + r * s * wide * .36 + f * .085 + [0, foot, 0], c + r * s * wide * .36 + f * .085 + [0, top, 0]], .06, .07, 'beam_b', up=f, caps=True)
         w.done(name)
+    # the jumping plank: out through the gap in the terrace's front rail (hub_terrace.DIVE), over the run-out. Two beams from under the deck carry it, its end is worn round and it hangs a little
+    w = Wood(); x0, wide, n = -14.435, 1.44, 5; sag = lambda z: -.012 - .05 * max(0., (z - 11.) / 1.9) ** 2
+    for i in range(n):
+        x = x0 + (i - (n - 1) / 2) * wide / n; end = 12.90 - .10 * abs(i - (n - 1) / 2) + rng.uniform(-.03, .03); zs = [10.98, 11.5, 12.0, 12.5, end]; w.rail([(x, sag(z) - .025, z) for z in zs], wide / n - .012, .05, ('beam_a', 'beam_b', 'beam_c')[i % 3], tint=1.05, caps=True)
+    for x in (x0 - .48, x0 + .48): w.rail([(x, sag(z) - .125, z) for z in (10.9, 11.6, 12.3, 12.55)], .11, .15, 'beam_b', caps=True)
+    w.rail([(x0 - wide / 2 + .02, sag(12.4) - .068, 12.4), (x0 + wide / 2 - .02, sag(12.4) - .068, 12.4)], .10, .036, 'beam_c', caps=True)
+    w.done('Dive')
 # --- timber: hewn beams and logs from the hut's own sheet ---
 STRIP = dict(iron=(1764, 60), beam_a=(0, 296), beam_b=(304, 296), beam_c=(608, 296), log_a=(912, 416), log_b=(1336, 416))
 class Wood:
@@ -177,78 +119,147 @@ class Wood:
     def done(s, name):
         p, f = np.concatenate(s.p), np.concatenate(s.f); s.f = [f[np.linalg.norm(np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), axis=1) > 1e-6]]; add(name, *(np.concatenate(z) for z in (s.p, s.n, s.c, s.u, s.f)))
 
-def timber(far):
-    """a viaduct: bents at an even step, each with four posts, its girts at the same heights all along, one clean cross to a storey, iron straps where they meet"""
-    w = Wood(); deck = lambda z: run_y(z) - .60; zz = np.r_[np.linspace(-51.9, START + .6, 2 if far else 3), np.linspace(START + 2, FOOT, 3 if far else 5), np.linspace(FOOT, LIP - .05, 5 if far else 8)[1:]]
-    for x in (-4.7, -1.6, 1.6, 4.7): w.rail([(MID + x, deck(z) - .33, z) for z in zz], .26, .38, 'beam_b', under=.6, only=(1, 2, 3))
-    cut = np.linspace(-HALF, HALF, 3 if far else 5)
-    for i, (a, b) in enumerate(zip(cut, cut[1:])): w.rail([(MID + (a + b) / 2, deck(z) - .06, z) for z in zz], b - a, .12, ('beam_c', 'beam_a', 'beam_b')[i % 3], under=.55, tint=.9, only=(2,))
-    for e in (-1, 1):      # a shaped board covers the deck's edge, with a painted line along it, and curls over at the lip
-        zs = np.r_[zz, LIP + .16]; w.rail([(MID + e * (HALF + .04), run_y(min(z, LIP)) - .50 + (.05 if z > LIP else 0), z) for z in zs], .15, .60, 'beam_a', caps=not far); w.rail([(MID + e * (HALF + .13), run_y(min(z, LIP)) - .52 + (.05 if z > LIP else 0), z) for z in zs], .05, .17, 'beam_a', caps=not far, paint=PINK)
-        if not far: w.rail([(MID + e * (HALF + .04), LIP_Y - .45 + .30 * math.sin(t) - .12, LIP + .16 + .42 * (1 - math.cos(t))) for t in np.linspace(0, 2.6, 6)], .15, .26, 'beam_a', caps=True)
-    rows = []
-    for z in (-51.7, -46.4, -41.7, -37.0, -32.3, -27.9, -20.4, -15.7, -11.0, -6.4):
-        top = float(deck(z)) - .52; low = z > -24; P = []; w.rail([(MID - 5.7, top - .16, z), (MID + 5.7, top - .16, z)], .30, .34, 'beam_a', caps=not far, under=.7); cap = top - .33
-        for x, lean in ((-4.75, -.085), (-1.6, -.02), (1.6, .02), (4.75, .085)):
-            at = lambda y, x=x, lean=lean: x + lean * (cap - y); g = cap - 6
-            for _ in range(8): g = float(ground(MID + at(g), z))
-            w.rail([(MID + at(g - .5), g - .5, z), (MID + at(cap), cap, z)], .34, .34, 'log_b' if x < 0 else 'log_a', sides=4 if far else (5 if low else 6), up=(0, 0, 1), under=.75); P.append((at, g)); far or FEET.append((MID + at(g), g, z))
-        ys = [y for y in ((-12.6, -5.6) if low else (cap - 5.4, cap - 10.8)) if y > max(P[0][1], P[3][1]) + 1.3 and cap - y > 1.6]; rows.append((z, P, cap, ys, low))
-        foot = max(P[0][1], P[3][1]) + .45; lv = [foot] + sorted(ys) + [cap]; bow = lambda i, y: MID + P[i][0](y)
-        for y0, y1 in zip(lv, lv[1:]):
-            if y1 - y0 > 1.5: w.rail([(bow(0, y0 + .22), y0 + .22, z + .22), (bow(3, y1 - .22), y1 - .22, z + .22)], .10, .24, 'beam_c', under=.75); w.rail([(bow(0, y1 - .22), y1 - .22, z - .22), (bow(3, y0 + .22), y0 + .22, z - .22)], .10, .24, 'beam_b', under=.75)
-        for y in ys:
-            w.rail([(bow(0, y) - .45, y, z + .23), (bow(3, y) + .45, y, z + .23)], .12, .28, 'beam_a', caps=not far, under=.75)
-            if not far:
-                for i in (0, 3): w.rail([(bow(i, y), y + .26, z), (bow(i, y), y + .40, z)], .39, .39, 'iron', sides=6, up=(0, 0, 1), tint=.55)
-                w.rail([(bow(0, y) + (bow(3, y) - bow(0, y)) / 2 - .28, y, z + .305), (bow(0, y) + (bow(3, y) - bow(0, y)) / 2 + .28, y, z + .305)], .03, .22, 'iron', caps=True, tint=.55)
-        for i in () if far else (0, 3): w.rail([(bow(i, cap - .34), cap - .34, z), (bow(i, cap - .18), cap - .18, z)], .40, .40, 'iron', sides=6, up=(0, 0, 1), tint=.55)
-    # down the run: girts from bent to bent on the outer posts, iron rods crossed between them
-    for A, B in zip(rows, rows[1:]):
-        for i in (0, 3):
-            e = -1 if i == 0 else 1; x = lambda Q, y: MID + Q[1][i][0](y) + e * .20; same = A[4] == B[4]
-            if same:
-                a, b = sorted(A[3], reverse=True), sorted(B[3], reverse=True); n = min(len(a), len(b)); La, Lb = [A[2] - .3] + a[:n], [B[2] - .3] + b[:n]
-                for ya, yb in zip(La[1:], Lb[1:]): w.rail([(x(A, ya), ya + .02, A[0]), (x(B, yb), yb + .02, B[0])], .10, .24, 'beam_b', under=.8)
-                if not far:
-                    for (a0, b0), (a1, b1) in zip(zip(La, Lb), zip(La[1:], Lb[1:])): w.rail([(x(A, a0), a0, A[0]), (x(B, b1), b1 + .2, B[0])], .05, .05, 'iron', sides=3, tint=.5); w.rail([(x(A, a1), a1 + .2, A[0]), (x(B, b0), b0, B[0])], .05, .05, 'iron', sides=3, tint=.5)
-            else:      # over the cliff's edge: two struts carry the wide field
-                m = (A[0] + B[0]) / 2; ym = float(deck(m)) - .55; w.rail([(x(B, -5.6) - e * .20, -5.6, B[0]), (MID + e * 4.72, ym, m - .15)], .24, .28, 'beam_a', under=.8); w.rail([(x(A, A[1][i][1] + .5) - e * .20, A[1][i][1] + .5, A[0]), (MID + e * 4.72, ym, m + .15)], .24, .28, 'beam_a', under=.8)
-    # the kicker's front: a dark board with an arched foot, the lanes' five mountains and the ramp's name (tools/PracticeSigns.cs) on it
-    zf = LIP - .02; X = np.linspace(-HALF, HALF, 9 if far else 27); top = LIP_Y - .56; ends = np.array([-HALF, -4.75, -1.6, 1.6, 4.75, HALF]); j = np.clip(np.searchsorted(ends, X, 'right') - 1, 0, 4); u = (X - ends[j]) / (ends[j + 1] - ends[j]); arch = np.where((j == 0) | (j == 4), .55 * np.where(j == 0, 1 - u, u) ** 2, .42 * np.sin(np.pi * u) ** .8); foot = LIP_Y - 2.75 + arch
-    n = np.array([0, 0, 1.]); q = np.concatenate([np.stack([MID + X, np.full(len(X), top), np.full(len(X), zf)], 1), np.stack([MID + X, foot, np.full(len(X), zf)], 1)]); k = len(X); i = np.arange(k - 1); w.raw(q, np.tile(n, (2 * k, 1)), np.concatenate([np.stack([i, i + k, i + 1], 1), np.stack([i + 1, i + k, i + k + 1], 1)]), uv=np.stack([q[:, 0] / 2.2, .86 + .07 * (q[:, 1] - LIP_Y + 2.8) / 2.3 * 1.9], 1), paint=NAVY * 1.6)
+_N = np.random.default_rng(11).normal(size=(3, 32, 32, 32)); _N = np.stack([gaussian_filter(q, .7, mode='wrap') for q in _N]); _N /= _N.std()
+def noise(p, size, k=0):
+    """soft lumps of about this size, the same everywhere for the same place"""
+    return map_coordinates(_N[k], (np.asarray(p, float) / size).reshape(-1, 3).T % 32, order=1, mode='grid-wrap').reshape(np.shape(p)[:-1])
+IN = 4.9                                               # so far the run is flat; the banks begin
+ARCH_W, ARCH_H = 4.3, 5.2                              # the cave's mouth: half its width, its height
+def rows(far): return np.r_[BACK_Z, BACK_Z + 2.4, BACK_Z + 4.8, np.arange(START - 1.2, START + 2.1, 1.1 if not far else 3.2), np.arange(START + 3.4, FOOT - 1.4, 5.2 if far else 2.6), np.linspace(FOOT, LIP, 7 if far else 15)]
+def cols(far): return np.r_[-IN, -3.2, -1.6, 0, 1.6, 3.2, IN] if not far else np.r_[-IN, 0, IN]
+def normals(P, f):
+    g = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); n = np.zeros_like(P)
+    for i in range(3): np.add.at(n, f[:, i], g)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+def field(R_, C_, flip=False):
+    a = np.arange(R_ * C_).reshape(R_, C_); q = a[:-1, :-1].ravel(), a[1:, :-1].ravel(), a[:-1, 1:].ravel(), a[1:, 1:].ravel(); f = np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[2], q[1], q[3]], 1)]); return f[:, ::-1] if flip else f
+def run(far):
+    X, Z = np.meshgrid(MID + cols(far), rows(far)); grid('Run' + far * '_Far', X, run_y(Z), Z, np.ones(X.shape, bool), np.stack([X - MID, Z - LIP], -1))
+def edge(far):
+    """once round the run, corner points several times with the direction turning: place, way out, how much of a front it is"""
+    z, x = rows(far), MID + cols(far); k = 2 if far else 4; turn = lambda a, b: np.radians(np.linspace(a, b, k + 1)[1:-1]); P, N = [], []
+    def put(px, pz, a): P.append((px, pz)); N.append((math.sin(a), math.cos(a)))      # a: 0 down the hill, 90 to the right
+    for q in z: put(MID - IN, q, -math.pi / 2)
+    for a in turn(-90, 0): put(MID - IN, LIP, a)
+    for q in x: put(q, LIP, 0.)
+    for a in turn(0, 90): put(MID + IN, LIP, a)
+    for q in z[::-1]: put(MID + IN, q, math.pi / 2)
+    for a in turn(90, 180): put(MID + IN, BACK_Z, a)
+    for q in x[::-1]: put(q, BACK_Z, math.pi)
+    for a in turn(180, 270): put(MID - IN, BACK_Z, a)
+    P.append(P[0]); N.append(N[0]); return np.array(P), np.array(N)
+def profile(x, z, nx, nz, m):
+    """from the run's edge outwards: over the bank, then up to the hillside where the run lies in it, or down the rock where it stands above it, and out onto the mountain. m points on the face. Returns d, y"""
+    y0 = float(run_y(z)); front, back = max(nz, 0.) ** 2, max(-nz, 0.) ** 2 * (z < START); T = lambda d: float(top(x + nx * d, z + nz * d)); s = np.clip((LIP - z) / 9, 0, 1); b = (.25 + .85 * s * s * (3 - 2 * s)) * (1 + .30 * float(noise(np.array([x * 3, 0, z]), 7.))) * (1 - front) * (1 - back)
+    lip = front * .35; D = [0., .55 + .1 * front, 1.15 - .45 * front, 1.75 - .75 * front, 2.05 - 1.05 * front]; Y = [y0, y0 + .30 * b - .04 * front, y0 + .86 * b - .16 * front, y0 + b - .50 * front, y0 + .82 * b - 1.0 * front]
+    d0, y1 = D[-1], Y[-1]; h = T(d0 + 1.2) - y1; way = [(d0, y1)]
+    if h > -.4:      # the hillside is higher: up to it, steeper the higher it is
+        while way[-1][1] < T(way[-1][0]) and len(way) < 400:
+            d, y = way[-1]; steep = 1.0 + .30 * np.clip(h, 0, 6) + .55 * (d - d0) + 11 * np.clip(back * 1.6 - .3, 0, 1); way.append((d + .15 / math.hypot(1, steep), y + .15 * steep / math.hypot(1, steep)))
+        e = way[-1][0]; tail = [(e + 1.6, T(e + 1.6) + .10), (e + 3.6, T(e + 3.6) + .08), (e + 6.0, T(e + 6.) + .05), (e + 6.6, T(e + 6.6) - .7)]
+    else:
+        deep = np.clip((-h - 2.2) / 4, 0, 1); lean = 1.45 * (1 - deep) + .27 * deep; foot = 2.6 * deep
+        d, y = d0 - .55 * deep * (.4 + .6 * front), y1 - 1.2 * deep; way.append((d, y))
+        while y > T(d) + foot and len(way) < 400: y -= .15; d += .15 * lean; way.append((d, y))
+        e = d; tail = [(e + 1.2 + .5 * deep, T(e + 1.2 + .5 * deep) + .10 + .55 * foot), (e + 2.6 + deep, T(e + 2.6 + deep) + .08 + .22 * foot), (e + 4.6 + deep, T(e + 4.6 + deep) + .04), (e + 5.2 + deep, T(e + 5.2 + deep) - .7)]
+    w = np.array(way); l = np.r_[0, np.cumsum(np.hypot(*np.diff(w, axis=0).T))]; t = np.linspace(0, l[-1], m + 1)[1:]; return np.r_[D, np.interp(t, l, w[:, 0]), [q[0] for q in tail]], np.r_[Y, np.interp(t, l, w[:, 1]), [q[1] for q in tail]]
+def nose(far):
+    """banks, cut and rock in one skin round the run"""
+    P, N = edge(far); m = 7 if far else 18; A = [profile(x, z, nx, nz, m) for (x, z), (nx, nz) in zip(P, N)]; D, Y = np.array([a[0] for a in A]), np.array([a[1] for a in A]); k = D.shape[1]
+    for q in (D, Y): q[:, 5:] = np.where(np.ones_like(q[:, 5:], bool), gaussian_filter(q[:, 5:], (.7, 0), mode='wrap'), 0)      # no jerk from one column to the next
+    for q in (D, Y): soft = gaussian_filter(q[:, 5:], (2.2, 0), mode='wrap'); w_ = np.clip((START + 3 - P[:, 1:]) / 3, 0, 1) * (np.abs(N[:, :1]) > .02); q[:, 5:] = q[:, 5:] * (1 - w_) + soft * w_      # and no crease where the cave's wall meets the banks
+    V = np.stack([P[:, :1] + N[:, :1] * D, Y, P[:, 1:] + N[:, 1:] * D], -1); G = top(V[..., 0], V[..., 2])
+    # the rock: blocks, ledges and cracks; nothing at the bank and nothing where it meets the ground
+    r = np.arange(k); body = np.interp(r, [4, 7, 4 + m - 1, 4 + m + 2], [0, 1, 1, 0])[None]; wall = np.clip(np.abs(np.gradient(V[..., 1], axis=1)) / np.maximum(np.hypot(np.gradient(D, axis=1), np.gradient(V[..., 1], axis=1)), 1e-6) * 2.4 - 1.5, 0, 1); big, mid = noise(V, 5.2), noise(V * [1, 1.9, 1], 2.3, 1); tall = np.clip((np.abs(Y[:, 4 + m] - Y[:, 4]) - 2) / 5, 0, 1)[:, None]; step = 3.4 + .5 * noise(np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1), 9.)[:, None]; q_ = V[..., 1] / step + noise(V * [1, .3, 1], 6., 2) * .45; fall = q_ - np.floor(q_); shelf = np.clip((1 - fall) * 1.9, 0, 1.) * 1.25      # each block stands out below its ledge
+    rib = noise(np.stack([V[..., 0], V[..., 1] * .22, V[..., 2]], -1), 3.1, 1); push = body * wall * (big * .7 + (np.abs(rib) - .6) * 1.15 + (np.abs(mid) - .6) * .45 + shelf * .95) * (.25 + .75 * tall)
+    cave = np.maximum(-N[:, 1], 0)[:, None] ** 8 * (V[..., 2] < START); mouth_ = cave * np.clip((8.5 - np.abs(V[..., 0] - MID)) / 2, 0, 1) * np.clip((PAD_Y + 7.5 - V[..., 1]) / 2, 0, 1); push *= 1 - mouth_
+    V[..., 0] += N[:, :1] * push; V[..., 2] += N[:, 1:] * push; V[:, 5:-4, 1] += (noise(V, 1.7, 2) * .16 * body * (1 - mouth_))[:, 5:-4]; V[-1] = V[0]
+    p = V.reshape(-1, 3); f = field(*V.shape[:2]); n = normals(p, f); n = -n if n[1:k:1, 1].mean() < 0 else n; f = f if (np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]) * n[f[:, 0]]).sum() > 0 else f[:, ::-1]; nn = n.reshape(V.shape); nn[0] = nn[-1] = (nn[0] + nn[-1]) / np.linalg.norm(nn[0] + nn[-1], axis=-1, keepdims=True); nn[:, 0] = nn[:, 0] * .3 + [0, .7, 0]; nn /= np.linalg.norm(nn, axis=-1, keepdims=True); n = nn.reshape(-1, 3)
+    # snow lies wherever it can: on ledges, and always on the bank, the foot and what runs out onto the mountain
+    ledge = np.clip((.66 - nn[..., 1]) / .22, 0, 1); col = r[None] * np.ones((len(P), 1)); rock = np.where(col < 5, 0, ledge) * np.clip(tall * 1.6 + (col > 4 + m), 0, 1)
+    c = lit(p, n).reshape(V.shape); melt = np.interp(r, [4 + m, 4 + m + 1, k - 2], [0, .45, 1])[None, :, None]; c = c * (1 - melt) + snow_light(V[..., 0], V[..., 2]) * melt; deep_ = np.clip((G - V[..., 1]) / 3, 0, 1); c += (np.array([.17, .19, .23]) * (cave * np.clip(1.15 - (V[..., 1] - PAD_Y) / 34, .3, 1))[..., None] + np.array([.10, .10, .11]) * (body * tall)[..., None]); c *= 1 - .35 * (deep_ * wall)[..., None]
+    F = lambda q: ((np.abs(q[..., 0] - MID) / ARCH_W) ** 2.4 + (np.maximum(q[..., 1] - PAD_Y, 0) / ARCH_H) ** 2.4) ** (1 / 2.4); w = F(p); wallp = (mouth_ * np.ones(V.shape[:2])).reshape(-1) > .5; near_ = wallp & (w > .62) & (w < 1.38); p[near_, 0] = MID + (p[near_, 0] - MID) / w[near_]; hi = near_ & (p[:, 1] > PAD_Y); p[hi, 1] = PAD_Y + (p[hi, 1] - PAD_Y) / w[hi]
+    f = f[~((F(p)[f] < 1.02).all(1) & (p[f][..., 2] < BACK_Z - .02).any(1) & (np.abs(p[f][..., 0] - MID) < ARCH_W * 1.02).all(1))]
+    add('Nose' + far * '_Far', p, n, np.c_[c.reshape(-1, 3) / 1.25, rock.reshape(-1)], np.stack([np.full(len(p), 9.), np.full(len(p), 60.)], 1), f)
     if not far:
-        w.raw(q - [0, 0, .07], np.tile(-n, (2 * k, 1)), np.concatenate([np.stack([i, i + k, i + 1], 1), np.stack([i + 1, i + k, i + k + 1], 1)]), uv=np.stack([q[:, 0] / 2.2, .86 + .07 * (q[:, 1] - LIP_Y + 2.8) / 2.3 * 1.9], 1), tint=.7, under=.6); w.rail([(MID + a, b, zf + .02) for a, b in zip(X, foot)], .16, .15, 'beam_a')
-        for e in (-1, 1): w.rail([(MID + e * (HALF - .06), foot[0] + .02, zf + .03), (MID + e * (HALF - .06), top + .1, zf + .03)], .15, .15, 'beam_a', up=(0, 0, 1))
-    w.rail([(MID - HALF - .05, top + .02, zf + .04), (MID + HALF + .05, top + .02, zf + .04)], .18, .20, 'beam_a', caps=not far)
-    for i, c in enumerate(LANE): w.peak(np.array([MID + (LANES / 2 - .5 - i) * APART, LIP_Y - 2.16, zf + .035]), np.array([1., 0, 0]), n, 1.12, c, far)
-    w.done('Timber' + far * '_Far')
-def chain():
-    """poles along both sides, between them a string of small lamps and pennants in the lanes' colours; two lanterns mark the lip. Nobody can touch it: no collider"""
-    w = Wood(); zs = [-41.7, -37.0, -32.3, -27.6, -22.9, -18.2, -13.5, -9.2]; up = {z: float(run_y(z)) + 1.35 for z in zs}
-    for e in (-1, 1):
-        x = MID + e * (HALF + .30); knots = [(x, 24.2, -46.24)] + [(x, up[z], z) for z in zs] + [(x, LIP_Y + 1.95, -5.75)]
-        for z in zs: w.rail([(x, float(run_y(z)) - .85, z), (x, up[z] + .06, z)], .075, .075, 'log_b', sides=5, up=(0, 0, 1), caps=False)
-        for a, b in zip(knots, knots[1:]):
-            a, b = np.array(a), np.array(b); c = lambda t: a + (b - a) * t - [0, .42 * 4 * t * (1 - t), 0]; w.rail([c(t) for t in np.linspace(0, 1, 4)], .02, .02, 'iron', sides=3, tint=.35)
-            for i, t in enumerate((.14, .32, .50, .68, .86)):
-                if i % 2: q = c(t); w.ball(q - [0, .075, 0], .055, (1.25, .86, .42)); continue
-                q, d = c(t), (b - a) / np.linalg.norm(b - a); o = rng.uniform(-.05, .05); T = np.array([q - d * .13, q + d * .13, q + [o, -.40, 0]]); m = np.array([1., 0, 0]); col = LANE[(i // 2 + int(-a[2])) % 5] if (i // 2 + int(-a[2])) % 6 < 5 else WHITE
-                for sg in (1, -1): w.raw(T + m * sg * .003, np.tile(m * sg, (3, 1)), [[0, 1, 2]], paint=col, under=1.)
-        w.rail([(x, LIP_Y - .95, -5.75), (x, LIP_Y + 2.35, -5.75)], .15, .15, 'log_a', sides=7, up=(0, 0, 1), caps=True); w.rail([(x, LIP_Y + 2.10, -5.75), (x, LIP_Y + 2.10, -5.30)], .07, .08, 'beam_b', caps=True); w.rail([(x, LIP_Y + 1.80, -5.75), (x, LIP_Y + 2.08, -5.42)], .05, .06, 'beam_b'); w.rail([(x, LIP_Y + 1.98, -5.36), (x, LIP_Y + 2.08, -5.36)], .02, .02, 'iron', sides=3, up=(0, 0, 1), tint=.4); w.lantern(x, LIP_Y + 1.58, -5.36, 1.0)
-    w.done('Chain')
-def feet():
-    """snow heaped round every post: it goes into the mountain, not onto it"""
-    P, N, U, F = [], [], [], []
-    for x, g, z in FEET:
-        if max(abs(float(ground(x + q, z + e)) - g) for q, e in ((.8, 0), (-.8, 0), (0, .8), (0, -.8))) > 1.1: continue      # no snow lies on the bare wall
-        t = np.linspace(0, 2 * math.pi, 4, False) + rng.random(); far, near = .90 + .25 * rng.random(4), .20; dx, dz = np.cos(t), np.sin(t); lo = np.stack([x + dx * far, ground(x + dx * far, z + dz * far) - .06, z + dz * far], 1); up = np.stack([x + dx * near, np.full(4, g + .30 + .12 * rng.random()), z + dz * near], 1)
-        k = len(P) * 8; P.append(np.concatenate([lo, up])); n = np.stack([dx * .3, np.ones(4), dz * .3], 1); N.append(np.tile(n / np.linalg.norm(n, axis=1, keepdims=True), (2, 1))); U.append(P[-1][:, [0, 2]] - [MID, -100]); i, j = np.arange(4), (np.arange(4) + 1) % 4; F.append(np.concatenate([np.stack([i, i + 4, j], 1), np.stack([j, i + 4, j + 4], 1)]) + k)
-    P, N = np.concatenate(P), np.concatenate(N); c = np.where((np.arange(len(P)) % 8 < 4)[:, None], snow_light(P[:, 0], P[:, 2]), lit(P, N)); add('Feet', P, N, c / 1.25, np.concatenate(U), np.concatenate(F))
+        global SKIN; SKIN = V; q = [i for i in range(len(P)) if N[i, 1] > .3]; I, J, K = [], [], []
+        for i in q[:-1]:
+            for u in rng.random(3):
+                a = V[i, 4] * (1 - u) + V[i + 1, 4] * u; h, w_ = .35 + 1.5 * rng.random() ** 2, .05 + .06 * rng.random(); g = np.radians([90, 210, 330]); b = len(I); I += [(a[0] + math.cos(t) * w_, a[1] + .12, a[2] - .12 + math.sin(t) * w_) for t in g] + [(a[0], a[1] - h, a[2] - .12)]; J += [(math.cos(t), .1, math.sin(t)) for t in g] + [(0, -1., 0)]; K += [(b + (j + 1) % 3, b + j, b + 3) for j in range(3)]
+        I, J, K = np.array(I), np.array(J), np.array(K); K = np.where(((np.cross(I[K[:, 1]] - I[K[:, 0]], I[K[:, 2]] - I[K[:, 0]]) * J[K].sum(1)).sum(1) < 0)[:, None], K[:, ::-1], K); add('Icicles', I, J, np.c_[lit(I, J) / 1.25, np.zeros(len(I))], np.stack([I[:, 0] - MID, np.full(len(I), 140.)], 1), K)
+def ring(far, k, m, thick, wide, high, seed):
+    """a thick uneven curtain of ice round an opening, in its own metres: x across, y up from the snow, z out of the hole. Returns points, normals, faces, the arch's line and which way is out"""
+    a = np.linspace(-.06, math.pi + .06, k); sg = lambda v: np.sign(v) * np.abs(v) ** (2 / 2.4); cx, cy = -sg(np.cos(a)) * wide, sg(np.maximum(np.sin(a), 0)) * high - np.where(np.sin(a) < 0, .5, 0); o = np.stack([cx / wide ** 2, cy / high ** 2], 1); o /= np.linalg.norm(o, axis=1, keepdims=True); t = np.linspace(0, 2 * math.pi, m + 1); V = np.zeros((k, m + 1, 3))
+    for i in range(k):
+        u = i / (k - 1); r = .92 + .5 * abs(2 * u - 1) ** 3 + .55 * float(noise(np.array([u * 23, seed, 1.]), 1.6)); r = max(r, .6) * thick; q = np.stack([np.full(m + 1, u * 31), np.cos(t) * 2 + seed, np.sin(t) * 2], 1); r = r * (1 + .30 * noise(q, 1.3, 1)); V[i] = np.stack([cx[i] + o[i, 0] * (np.cos(t) * r + .55 * thick), cy[i] + o[i, 1] * (np.cos(t) * r + .55 * thick), np.sin(t) * r * 1.5], 1)
+    V = gaussian_filter(V, (k / 24, 0, 0), mode='nearest')      # one flowing curtain, no corners
+    V[:, -1] = V[:, 0]; p = V.reshape(-1, 3); f = field(k, m + 1); mid = np.repeat(V[:, :-1].mean(1), m + 1, 0); n = p - mid; n /= np.linalg.norm(n, axis=1, keepdims=True)
+    if not far:
+        r_ = np.random.default_rng(int(seed)); I, J, K = [], [], []
+        for i in range(3, k - 3):
+            for u in r_.uniform(-.5, .5, 2):
+                h = (.5 + 1.3 * r_.random()) * math.sin(a[i]) ** 2 * high / 5.2; w = .09 + .08 * r_.random(); x, y, z = cx[i] + u * .5, cy[i] - .20, r_.uniform(-.9, 1.1); g = np.radians([90, 210, 330]); b = len(p) + len(I); I += [(x + math.cos(q) * w, y, z + math.sin(q) * w) for q in g] + [(x, y - h, z)]; J += [(math.cos(q), .1, math.sin(q)) for q in g] + [(0, -1., 0)]; K += [(b + (j + 1) % 3, b + j, b + 3) for j in range(3)]
+        p, n, f = np.r_[p, I], np.r_[n, J], np.r_[f, K]
+    return p, n, f, np.stack([cx, cy], 1), o
+def facing(p, n, f): return np.where(((np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]) * n[f].sum(1)).sum(1) < 0)[:, None], f[:, ::-1], f)
+def throat(line, far, deep, floor):
+    """the first metres inside, seen from the mouth: walls, ground and an end that glows; how deep a point lies stands in uv.x, 0 at the mouth and 1 at the end"""
+    L = line[:: 3 if far else 1]; zs = np.linspace(0, -deep, 3 if far else 6); k = len(L); R_ = np.stack([np.stack([L[:, 0] * (1 + .12 * math.sin(j * 1.9)) * (1 - .10 * j / len(zs)), np.maximum(L[:, 1], 0) * (1 + .10 * math.sin(j * 2.7 + 1)) * (1 - .06 * j / len(zs)) - .3 * (L[:, 1] < .05), np.full(k, z)], 1) for j, z in enumerate(zs)]); p = R_.reshape(-1, 3); n = np.c_[-p[:, 0], 2.2 - p[:, 1], 0 * p[:, 0]]; f = field(len(zs), k); d = np.repeat(np.linspace(0, 1, len(zs)), k); b = len(p)
+    e = np.r_[[(0, 2.2, -deep)], R_[-1]]; g = np.array([(-6., floor, .8 if floor > 0 else 2.7), (6., floor, .8 if floor > 0 else 2.7), (-6., floor, -deep - .1), (6., floor, -deep - .1)]); p = np.r_[p, e, g]; n = np.r_[n, np.tile([0, 0, 1.], (len(e), 1)), np.tile([0, 1., 0], (4, 1))]; f = np.r_[f, [(b, b + 1 + i, b + 1 + (i + 1) % k) for i in range(k)], [(b + len(e), b + len(e) + 2, b + len(e) + 1), (b + len(e) + 1, b + len(e) + 2, b + len(e) + 3)]]; d = np.r_[d * .72, 1., np.full(len(e) - 1, .72), [0, 0, .72, .72]]; return p, n / np.linalg.norm(n, axis=1, keepdims=True), f, d
+GATE, GATE_T, GATE_W, GATE_H = 63., -2., 5.0, 6.0                   # the lower mouth: how far along the lane, half its width, its height
+def down(s_, t): return MID + (s_ - BEND) * math.sin(TURN) + t * math.cos(TURN), BEND + (s_ - BEND) * math.cos(TURN) - t * math.sin(TURN)      # a place along the turned lane, and to the right of it
+def mouth(far):
+    tag = far * '_Far'
+    def put(name, at, turn, k, m, thick, wide, high, seed, deep, floor):
+        c, s_ = math.cos(turn), math.sin(turn); W = lambda q: np.stack([at[0] + q[:, 0] * c + q[:, 2] * s_, at[1] + q[:, 1], at[2] - q[:, 0] * s_ + q[:, 2] * c], 1); D = lambda q: np.stack([q[:, 0] * c + q[:, 2] * s_, q[:, 1], -q[:, 0] * s_ + q[:, 2] * c], 1)
+        p, n, f, line, o = ring(far, k, m, thick, wide, high, seed); P, N = W(p), D(n); add(name + tag, P, N, np.c_[lit(P, N) / 1.25, np.zeros(len(P))], np.stack([p[:, 0], np.full(len(p), 140.)], 1), facing(P, N, f))
+        p, n, f, d = throat(line, far, deep, floor); P, N = W(p), D(n); add(name + 'In' + tag, P, N, np.c_[np.tile(SKYL * .5, (len(P), 1)), np.zeros(len(P))], np.stack([d, np.full(len(p), 220.)], 1), facing(P, N, f)); return line, o, W, D
+    put('Mouth', (MID, PAD_Y, BACK_Z - 2.2), 0., 11 if far else 31, 5 if far else 10, 1., ARCH_W, ARCH_H, 3., 2.9, -.02)
+    # below, the mouth opens towards who comes down the hill: a hump of snow over blue ice where the landing runs out
+    x, z = down(GATE, GATE_T); gy = float(ground(x, z)); line, o, W, D = put('Gate', (x, gy, z), TURN + math.pi, 11 if far else 29, 5 if far else 10, 1.05, GATE_W, GATE_H, 11., 7., .05)
+    k = 9 if far else 21; m = 5 if far else 12; a = np.linspace(0, math.pi, k); V = np.zeros((m, k, 3))
+    for j in range(m):
+        u = j / (m - 1); w, h = (GATE_W + 1.5) * (1 + .35 * math.sin(u * 2.2)), (GATE_H + 1.35) * (1 - u ** 2.2) + .2; x_ = -np.cos(a); wide = np.sign(x_) * (np.abs(x_) + .55 * (1 - np.sin(a)) ** 3 * (.35 + u)); q = np.stack([wide * w, np.sin(a) ** .8 * h, np.full(k, .3 - u * 23)], 1); q[:, 1] += .55 * noise(q + 40, 3.1) * np.sin(a) * min(u * 5, 1); V[j] = W(q)
+    G = ground(V[..., 0], V[..., 2]); V[..., 1] = np.where(np.sin(a)[None] < .02, G - .5, np.maximum(V[..., 1] - gy + G * np.linspace(0, 1, m)[:, None] + gy * (1 - np.linspace(0, 1, m)[:, None]), G - .4)); V[-1, :, 1] = G[-1] - .5
+    p = V.reshape(-1, 3); f = field(m, k); n = normals(p, f); n = n if n[:, 1].mean() > 0 else -n; f = facing(p, n, f); melt = np.clip((V[..., 1] - G) / 1.6, 0, 1).reshape(-1, 1); add('Hump' + tag, p, n, np.c_[(lit(p, n) * melt + snow_light(p[:, 0], p[:, 2]) * (1 - melt)) / 1.25, np.zeros(len(p))], np.stack([p[:, 0] - MID, np.full(len(p), 60.)], 1), f)
+def landing(far):
+    # the shoulder to land on: only what stands above the mountain is drawn, and it runs out into it over metres
+    s = 3.4 if far else 2.1; X, Z = np.meshgrid(np.arange(-74, -9.9, s), np.arange(-8, 74, s)); G = ground(X, Z); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - 5.2, TOP - 1 - a) / 3, 0, 1)
+    lump = gaussian_filter(rng.normal(size=X.shape), 1.3 if far else 2.); lump /= lump.std(); wave = gaussian_filter(rng.normal(size=X.shape), 2. if far else 3.6); Y = Y + (lump * .22 + wave / wave.std() * .55) * rough; own = Y; E = Y - G; w = 1.6 + 1.8 * rough; Y = G + np.where(E > w, E, np.where(E > -w, (E + w) ** 2 / (4 * w), 0)); E = Y - G; on = (E > .014) & (Z < 72)
+    grown = on.copy()
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1): grown |= np.roll(np.roll(on, i, 0), j, 1)
+    dz_, dx_ = np.gradient(G, s); wall = np.clip((np.hypot(dx_, dz_) - .8) / .5, 0, 1); wall = np.maximum.reduce([np.roll(np.roll(wall, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    Y = np.where(on, Y - np.maximum(Y - own - .5, 0) * wall, G - .12 - np.maximum(G - .12 - own - .3, 0) * wall); grid('Hill' + far * '_Far', X, Y, Z, grown, np.stack([X - MID, np.full(Z.shape, 60.)], -1), np.clip(E / 1.6, 0, 1))
+# the lesson board: a slab of ice standing in the snow, a little to the side of whoever waits in the lane. Every player sees their own over their own lane (the page moves it), so it can be small
+BOARDS = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART + (-1 if i == 0 else 1) * 2.6, 2), y=PAD_Y + 1.95, z=round(START + 1.78, 2), yaw=(-1 if i == 0 else 1) * 45.) for i in range(LANES)]; BOARD_W, BOARD_H, KEYS_Y = 2.43, 1.88, -1.14
+def board():
+    """in its own metres round its middle, x to the right, z into the ice: flat in front, broken at the rim, a cap of snow and a heap at the foot"""
+    X, T0, B0 = BOARD_W / 2 + .16, BOARD_H / 2 + .14, -4.2; e = np.array([(-X, B0), (-X - .05, -1.5), (-X + .03, -.7), (-X - .07, .1), (-X + .02, .7), (-X + .16, T0 - .02), (-.7, T0 + .10), (-.2, T0 + .02), (.35, T0 + .12), (X - .3, T0 + .04), (X - .02, .82), (X + .06, .2), (X - .04, -.6), (X + .06, -1.4), (X, B0)]); k = len(e)
+    p, n, c, u, f = [], [], [], [], []; v = np.array([0, 0, -1.]); sun = np.array([.80, .84, .90])
+    def put(q, m, l, y, t): b = sum(len(w) for w in p); q = np.array(q, float); m = np.broadcast_to(np.array(m, float), q.shape); t = np.array(t); g = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); t = np.where(((g * m[t].sum(1)).sum(1) < 0)[:, None], t[:, ::-1], t); p.append(q); n.append(m / np.linalg.norm(m, axis=1, keepdims=True)); c.append(np.c_[np.tile(np.array(l) / 1.25, (len(q), 1)), np.zeros(len(q))]); u.append(np.c_[q[:, 0], np.full(len(q), y)]); f.append(t + b)
+    mid = (0, -.6); s = np.array([(x * .955, y - (.05 if y > 0 else 0)) for x, y in e]); put(np.r_[[(*mid, 0)], [(x, y, 0) for x, y in s]], v, sun * .55, 180., [(0, i + 1, (i + 1) % k + 1) for i in range(k)])      # 180: the face to read on, dark and calm
+    for a, b, z0, z1 in ((s, e, 0, .07), (e, e, .07, .26)): put(np.r_[[(x, y, z0) for x, y in a], [(x, y, z1) for x, y in b]], np.tile(np.array([(x, y * 1.2, -.9 if z0 == 0 else 0) for x, y in e]), (2, 1)), sun, 140., [q for i in range(k - 1) for q in ((i, i + 1, i + k), (i + 1, i + k + 1, i + k))])
+    xs = np.linspace(-X - .06, X + .06, 9); h = np.array([0, .10, .17, .20, .16, .19, .15, .08, 0]); base = np.interp(xs, e[5:10, 0], e[5:10, 1]) - .03; Q = np.stack([np.stack([xs, base + h * w - .05 * (w == 0), np.full(9, z)], 1) for z, w in ((-.07, 0), (-.05, .7), (.12, 1), (.30, .6), (.33, 0))]); put(Q.reshape(-1, 3), np.stack([np.stack([0 * xs, np.full(9, w), np.full(9, z)], 1) for z, w in ((-1, .1), (-.7, .7), (0, 1), (.7, .7), (1, .1))]).reshape(-1, 3), sun, 60., field(5, 9))
+    # the heap at its foot lies on the snow as it falls away there, whichever way the board is turned
+    low = lambda x, z: min(float(run_y(BOARDS[0]['z'] - x * q + z * .707)) for q in (.707, -.707)) - BOARDS[0]['y']; rings = [(0, .50), (.45, .42), (.8, .16), (1.12, -.30)]; m = 14; w = np.linspace(0, 2 * math.pi, m, False); H = [(0, low(0, .1) + .50, .12)]
+    for a, h in rings[1:]: H += [(math.cos(q) * (X + .7) * a * (1 + .10 * math.sin(q * 3 + a * 4)), 0, .12 + math.sin(q) * 1.05 * a) for q in w]; H[-m:] = [(x, (low(x, z) if a > .5 else (low(x, z) + low(0, .1)) / 2) + h, z) for x, _, z in H[-m:]]
+    H = np.array(H); t = [(0, i + 1, (i + 1) % m + 1) for i in range(m)] + [t for r in range(2) for i in range(m) for a, b in ((1 + r * m + i, 1 + r * m + (i + 1) % m),) for t in ((a, a + m, b), (b, a + m, b + m))]
+    up = np.zeros_like(H); g = np.cross(H[[q[1] for q in t]] - H[[q[0] for q in t]], H[[q[2] for q in t]] - H[[q[0] for q in t]]); g *= np.sign(g[:, 1:2]); [np.add.at(up, [q[i] for q in t], g) for i in range(3)]; put(H, up, sun, 60., t)
+    add('Board', *(np.concatenate(q) for q in (p, n, c, u, f)))
+def cut():
+    """how high First Thaw's own ground and the great mountain may stand where the ramp lies in the hillside (output/practice/cut.bin, one number a metre: x -60.., z -100..; 999 anywhere else). The ground's points lie 4 m apart, so whatever is nearer than that goes down, too; the skin's own rim covers 6 m"""
+    k = 4 + 18; q = [SKIN[:, :k + 1:1].reshape(-1, 3)]; z, x = np.meshgrid(np.arange(BACK_Z, LIP - 4, 1.), np.linspace(MID - IN, MID + IN, 11)); q.append(np.stack([x.ravel(), run_y(z.ravel()), z.ravel()], 1)); q = np.concatenate(q); q = q[q[:, 1] < top(q[:, 0], q[:, 2]) + 1.2]; q = q[q[:, 2] < LIP - 4]
+    y_, x_ = np.meshgrid(np.arange(BACK_Z, -87.7, -1.), np.arange(MID - 5, MID + 5.1, 1.)); q = np.concatenate([q, np.stack([x_.ravel(), np.full(x_.size, PAD_Y + .1), y_.ravel()], 1)])      # room for the cave behind the wall
+    X, Z = np.meshgrid(np.arange(-60, 1.), np.arange(-100, -9.)); C = np.full(X.shape, 999.)
+    for a, y, b in q: near = (np.abs(X - a) < 4.3) & (np.abs(Z - b) < 4.3); C[near] = np.minimum(C[near], y - .45)
+    M = C.copy()      # two layers: the ground's, and the great mountain's, whose triangles are larger, so more of it goes round the cave
+    for a, y, b in q[-x_.size:]: near = (np.abs(X - a) < 9) & (np.abs(Z - b) < 9); M[near] = np.minimum(M[near], y - .45)
+    np.stack([C, M]).astype('<f4').tofile('output/practice/cut.bin'); low = top(X, Z) - C; print('cut: %d m2 go down, at most %.1f m' % ((low > 0).sum(), low.max()))
 
 if __name__ == '__main__':
-    for far in (False, True): snow(far); timber(far); house(far)
-    chain(); board(); signs(); feet()
+    for far in (False, True): run(far); nose(far); landing(far); mouth(far)
+    cut(); board(); signs()
     with open('output/practice/shape.bin', 'wb') as o:
         o.write(struct.pack('<i', len(out)))
         for name, *arr, f in out:
@@ -256,7 +267,7 @@ if __name__ == '__main__':
             for q in arr: o.write(struct.pack('<ii', *q.shape)); o.write(q.astype('<f4').tobytes())
             o.write(struct.pack('<ii', *f.shape)); o.write(f.astype('<i4').tobytes())
     places = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART, 2), y=round(float(run_y(START - .9)), 2), z=START - .9) for i in range(LANES)]      # first the lane next to the terrace
-    json.dump(dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, feet=[[round(float(v), 2) for v in q] for q in FEET], school=SCHOOL, rail=RAIL), open('output/practice/shape.json', 'w'), indent=1)
+    json.dump(dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[GATE, GATE_T, round(float(ground(*down(GATE, GATE_T))), 2)], up=math.degrees(UP), drop=math.degrees(DROP), round=R, rail=RAIL), open('output/practice/shape.json', 'w'), indent=1)
     size = sum(len(a) * 4 * (3 + 1 + 1 + 1) + len(f) * 6 for _, a, *_, f in out)
     for name, p, n, c, u, f in out:
         g = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); bad = ((g * n[f[:, 0]]).sum(1) < 0); bad.any() and print('   wrong way round:', p[f[bad, 0]][:6].round(2).tolist(), 'area', (np.linalg.norm(g[bad], axis=1)[:6] / 2).round(4).tolist()); print(f'{name:12} points {len(p):5} triangles {len(f):5}  faces against their normals {int(((g * n[f[:, 0]]).sum(1) < 0).sum())}  empty {int((np.linalg.norm(g, axis=1) < 1e-6).sum())}  light {c.mean(0).round(2)}  y {p[:, 1].min():.1f}..{p[:, 1].max():.1f}')

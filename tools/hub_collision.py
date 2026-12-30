@@ -52,6 +52,7 @@ w = B.bx(19.8, 1.75, .3).mv(0, 11.775, -.3); w.v = [Vector((p.x, p.y, (0 if p.y 
 fl.add(snow_solid(), 'c')
 import hub_terrace as T; deck, _ = T.floor()
 for poly in (T.BODY, T.PROW): fl.add(prism([p for p in poly], -.4, 0), 'c')      # the terrace over the cliff
+w = B.bx(1.44, 1.90, .05).mv(sum(T.DIVE) / 2, 11.93, -.05); w.v = [Vector((p.x, p.y, p.z - (.05 if p.y > 12 else 0))) for p in w.v]; fl.add(w, 'c')      # the jumping plank out through the gap in its rail (practice_shape.py signs)
 d, y = L.DOCK, L.DOCK_Y; fl.add(prism([(d[0] - 4.15, d[1] - 1.1), (d[0] + 2.35, d[1] - 1.1), (d[0] + 2.35, d[1] + 1.1), (d[0] - 4.15, d[1] + 1.1)], -.5, y), 'c'); fl.add(prism([(d[0] - 2.3, d[1] - 1.55), (d[0] + 2.35, d[1] - 1.55), (d[0] + 2.35, d[1] + 1.55), (d[0] - 2.3, d[1] + 1.55)], -.5, y), 'c')   # platform and the gondola's floor
 import hub_lesson as LS; w = B.bx(LS.X1 - LS.X0, 2.3, .6).mv((LS.X0 + LS.X1) / 2, d[1], -.6); w.v = [Vector((p.x, p.y, (y if p.x > d[0] - 4.4 else L.snow_y(p.x, p.y) - .01) if p.z > -.1 else p.z)) for p in w.v]; fl.add(w, 'c')   # up to it from the snow, under the trodden ramp of hub_lesson.py
 for b in L.solids(): so.add(solid(b), 'c')

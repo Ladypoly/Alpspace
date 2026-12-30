@@ -14,6 +14,7 @@ def look(n, d): return (MID[0] - _r * n + _r * d, MID[1] + _r * n + _r * d)
 PROW = [look(0, -1.6), look(1.55, -.85), look(1.55, .85), look(0, 1.6)]
 EDGE = BODY[:4] + PROW + BODY[4:]
 OPEN = (.80, 9.10)      # clear way between the old deck and this one
+DIVE = (-15.28, -13.59)      # the gap in the front rail, from post to post: here one jumps down into the run-out of the trick ramp (hub_dive.py)
 IN = .12                # the rail's middle line lies this far inside the edge
 def offset(pts, d):
     """Open line moved to its right-hand side (inwards here)."""
@@ -37,7 +38,7 @@ def floor():
     return [(round(x, 3), round(z, 3)) for x, z in EDGE], 0.0
 def solids():
     b = L.box; s = []; p = railing()
-    for (x0, z0), (x1, z1) in zip(p, p[1:]): s.append(b((x0 + x1) / 2, (z0 + z1) / 2, math.hypot(x1 - x0, z1 - z0) + .10, .16, 0, 1.05, -math.degrees(math.atan2(z1 - z0, x1 - x0)), 'terrace_rail'))
+    for (x0, z0), (x1, z1) in [q for a, b in zip(p, p[1:]) for q in ([(a, (DIVE[0], a[1])), ((DIVE[1], a[1]), b)] if a[1] == b[1] and a[1] > 5 else [(a, b)])]: s.append(b((x0 + x1) / 2, (z0 + z1) / 2, math.hypot(x1 - x0, z1 - z0) + .10, .16, 0, 1.05, -math.degrees(math.atan2(z1 - z0, x1 - x0)), 'terrace_rail'))
     s += [b(-9.9, (-1.1 + OPEN[0]) / 2, .16, OPEN[0] + 1.1, 0, 1.05, 0, 'rail'), b(-9.9, (OPEN[1] + 11) / 2, .16, 11 - OPEN[1], 0, 1.05, 0, 'rail'), b(-9.75, 5.2, .2, .2, 0, 3.0, 0, 'string_post')]
     s += [b(x, z, .2, .2, 0, 3.0, 0, 'string_post') for x, z in strings_at()]
     for (x, z), a in LOUNGE: c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); s += [b(x - .28 * c, z - .28 * q, 1.42, .68, 0, .40, -a, 'lounger'), b(x + .70 * c, z + .70 * q, .60, .68, 0, .86, -a, 'lounger')]

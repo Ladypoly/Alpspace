@@ -183,7 +183,8 @@ async function boot() {
     }
     // the trick ramp: practice.ts, tools/PracticeSigns.cs
     if (world.has("Practice")) {
-        world.say("PracticeShow", SHOW); for (const n of ["Practise", "PractiseRail"]) world.get(n).On("click", () => void game.practise()); world.get("PracticeEasyKey").On("click", game.practice.easy); world.get("PracticeOut").On("click", () => { if (game.practice.on()) mounts.dismount(); });
+        world.say("PracticeShow", SHOW); let fell = false; const jumpIn = () => { if (fell && game.phase() === "hut") void game.practise(); if (game.phase() !== "hut") fell = false; };
+        world.get("PracticeIn").On("trigger-enter", e => { if (isMe(e) && game.phase() === "hut") { fell = true; jumpIn(); } }); world.get("PracticeIn").On("trigger-exit", e => { if (isMe(e)) fell = false; }); setInterval(jumpIn, 1000); // again while something else is just going on: nobody is left standing down there
         for (let i = 0; i < COLUMNS * ROWS; i++) world.get(`PracticeRow${i}`).On("click", () => game.practice.choose(i));
     }
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
