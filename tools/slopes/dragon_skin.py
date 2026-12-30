@@ -13,7 +13,7 @@ from slopelib import noise
 import dragon_rest as vc
 S = vc.S
 W = ROOT / "output/dragon"
-TILE, ZB, CH, N = 7.0, -80.0, 100.0, 19
+TILE, ZB, CH, N = 7.0, -80.0, 100.0, 53
 low = np.load(W / "low.npz")
 names = sorted({k.split("/")[0] for k in low.files if not k.startswith("loose_")})
 smooth = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
@@ -107,7 +107,7 @@ for n in names:
             hard.append((c, v, f))
 
 
-def cap(z0, z1, dz, nu, rows):
+def cap(z0, z1, dz, nu, rows, d=d):
     """The snow that lies between the dragon's spines, one body with its lips and the ice that hangs under it. Colour b 1 looking up is snow, looking down is ice."""
     zz = np.linspace(z0, z1, max(2, int(round((z1 - z0) / dz)) + 1))
     q = np.linspace(-1, 1, nu)
@@ -147,10 +147,10 @@ def cap(z0, z1, dz, nu, rows):
 
 
 for i in range(N):
-    a_, b_ = max(646.0, ZB + i * CH), min(959.0, ZB + (i + 1) * CH)
-    if b_ - a_ > 2:
-        near_cap = cap(a_, b_, 2.6, 11, 5)
-        parts[""][i].append(near_cap), parts["f"][i].append(cap(a_, b_, 10, 5, 1))
+    for d_, z0_, z1_ in ((d, 646.0, 959.0), (next(q for q in S.DECKS if q["id"] == "rim"), 1586.0, 1878.0)):
+        a_, b_ = max(z0_, ZB + i * CH), min(z1_, ZB + (i + 1) * CH)
+        if b_ - a_ > 2:
+            parts[""][i].append(cap(a_, b_, 2.6, 11, 5, d_)), parts["f"][i].append(cap(a_, b_, 10, 5, 1, d_))
 for kind, tag in (("", "near"), ("f", "far")):
     for i in range(N):
         P = parts[kind][i]

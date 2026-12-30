@@ -33,7 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Mist: -108
+    - _Mist: 690.95337
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

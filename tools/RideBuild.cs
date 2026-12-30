@@ -70,7 +70,7 @@ public static partial class RideBuild {
     const string Crumbs = "Assets/Alpspace/Village/Crumbs.png", TiltMap = "Assets/Alpspace/Village/Tilt.png";
     // the end of its names in the scene and in Alpspace/Track
     static string Letter(Slope s) => new Dictionary<string, string> { ["village"] = "", ["ember"] = "E", ["first_thaw"] = "T", ["whiteout_city"] = "C", ["runaway_express"] = "R", ["frozen_wave"] = "W", ["black_abyss"] = "A", ["midnight_fair"] = "F", ["dragon_rest"] = "D", ["moon_drop"] = "M" }[s.Id];
-    static Dictionary<string, float[]> Medals => new() { ["village"] = MedalSeconds, ["ember"] = EmberSeconds, ["whiteout_city"] = new[] { 190f, 225f, 270f }, ["runaway_express"] = new[] { 200f, 235f, 285f }, ["frozen_wave"] = new[] { 220f, 260f, 315f }, ["black_abyss"] = new[] { 165f, 200f, 250f }, ["midnight_fair"] = new[] { 225f, 265f, 320f }, ["dragon_rest"] = new[] { 205f, 235f, 290f }, ["moon_drop"] = new[] { 265f, 310f, 375f } }; // as in page/src/tricks.ts, best first
+    static Dictionary<string, float[]> Medals => new() { ["village"] = MedalSeconds, ["ember"] = EmberSeconds, ["whiteout_city"] = new[] { 175f, 210f, 255f }, ["runaway_express"] = new[] { 180f, 215f, 260f }, ["frozen_wave"] = new[] { 195f, 235f, 285f }, ["black_abyss"] = new[] { 165f, 200f, 250f }, ["midnight_fair"] = new[] { 185f, 220f, 270f }, ["dragon_rest"] = new[] { 180f, 215f, 260f }, ["moon_drop"] = new[] { 215f, 255f, 310f } }; // as in page/src/tricks.ts, best first
     static IEnumerable<Slope> Races => AlpSlope.All.Where(s => !s.Free);
     static Material Grooves(string n, float two, Dictionary<Slope, Vector4> areas) { var m = Mat(n, "Track", new[] { ("_Noise", "Assets/Alpspace/Village/Clouds.png"), ("_Crumbs", Crumbs) }.Concat(areas.Keys.Select(s => ("_Tilt" + Letter(s), s.Dir + "Tilt.png"))).ToArray()); foreach (var (s, a) in areas) m.SetVector("_Area" + Letter(s), a); m.SetFloat("_Twin", two); return m; }
     // the track shader reads red and green at full size only: two channels, no smaller copies, a fifth of the download
@@ -222,13 +222,15 @@ public static partial class RideBuild {
 
     // riding changes only: rewrites the eight graphs and leaves the scene as it is
     public static readonly float[] MedalSeconds = { 235f, 275f, 335f }, EmberSeconds = { 185f, 220f, 270f }; // RACE_MEDALS in page/src/tricks.ts, best first
+    // as many bells as the mountain with the most has: they wait under the first one, and the page carries them to wherever one rides
+    static int Spare(Transform root) { int most = Races.Max(q => JObject.Parse(File.ReadAllText(q.Dir + "course.json"))["bells"].Count()), n = 0; var first = root.Find("AL_Bell0"); while (root.Find("AL_Bell" + n)) n++; int had = n; for (; n < most; n++) { var t = Show(root, "AL_Bell" + n, "Bell", bell, first.localPosition); t.localScale = first.localScale; Id(t); AlpBuild.Detail(t.gameObject, Vector3.zero, 280, t.GetComponentsInChildren<MeshRenderer>(true), null); } return n - had; }
     // One mountain has a new shape: only its own gates, finish, bells, pace riders and grooves change, everything else in the scene stays. RideBuild.One ["village"]
     public static string One(string id) {
         AlpSlope.Use(id); var q = AlpSlope.Now; var s = AlpStage.Both(); var root = s.GetRootGameObjects().First(o => o.name == "Game").transform; Physics.SyncTransforms(); var co = JObject.Parse(File.ReadAllText(q.Dir + "course.json")); var bend = Bend.Of(q.Dir); T Get<T>(string n) where T : UnityEngine.Object => AssetDatabase.LoadAssetAtPath<T>(R + n) ?? throw new FileNotFoundException(n);
         mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); gear = Get<Material>("Materials/Gear.mat"); bell = Get<Material>("Materials/Bell.mat"); ghost = Get<Material>("Materials/Next gate.mat");
-        // whose flag is it: they carry no name of their mountain, but each mountain has its own place
-        Slope Whose(Vector3 p) => AlpSlope.All.Where(a => Mathf.Abs(p.x - a.At.x) < 1500 && p.z > a.At.z - 60).OrderByDescending(a => a.At.z).FirstOrDefault();
-        var gates = root.Find("Gates"); int gone = 0; foreach (var t in gates.Cast<Transform>().Where(t => Whose(t.localPosition) == q).ToArray()) { UnityEngine.Object.DestroyImmediate(t.gameObject); gone++; }
+        // whose flag is it: the letter in its name says so (a place can't: a long mountain bends into its neighbour's strip)
+        var mine = new System.Text.RegularExpressions.Regex("^(Flag|Finish)" + Letter(q) + "[-0-9]");
+        var gates = root.Find("Gates"); int gone = 0; foreach (var t in gates.Cast<Transform>().Where(t => mine.IsMatch(t.name)).ToArray()) { UnityEngine.Object.DestroyImmediate(t.gameObject); gone++; }
         void Flag(string n, string m, Vector3 a, float yaw) { a.y = SnowNear(a); var t = Show(gates, n, m, gear, a, yaw); AlpBuild.Detail(t.gameObject, Vector3.zero, 280, new Renderer[] { t.GetComponent<MeshRenderer>() }, null); }
         int gi = 0; foreach (var g in co["gates"]) { var o = P(g["position"]); var p = On(bend, o) + q.At; float half = (float)g["half"], yaw = (float)g["yaw"] + Way(bend, o); var right = Quaternion.Euler(0, yaw, 0) * Vector3.right; foreach (var k in new[] { -1, 1 }) Flag("Flag" + Letter(q) + gi + (k < 0 ? "L" : "R"), gi % 2 == 0 ? "Flag_Red" : "Flag_Blue", p + right * half * k, yaw + (k < 0 ? 0 : 180)); gi++; }
         { var o = co["line"].Select(P).First(p => p.z >= (float)co["finish"]); foreach (var k in new[] { -9, -6, 6, 9 }) Flag("Finish" + Letter(q) + k, "Flag_Check", On(bend, o + Vector3.right * k) + q.At, k < 0 ? 0 : 180); }
@@ -241,7 +243,7 @@ public static partial class RideBuild {
         { var a = Tilt(q); foreach (var n in new[] { "Track", "Track skis" }) { var m = Get<Material>("Materials/" + n + ".mat"); m.SetVector("_Area" + Letter(q), a); EditorUtility.SetDirty(m); } }
         // do the boards and the gondola still stand where the page puts them
         var homes = JObject.Parse(File.ReadAllText(R + "homes.json"))[id == "village" ? id : q.Key]; float off = homes.Max(h => Mathf.Abs(Snow((float)h[0] + q.At.x, (float)h[2] + q.At.z, 2900 + q.At.y) - q.At.y + RideGraph.Hip + .04f - (float)h[1]));
-        First(root); AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); return $"{id}: {gone} old flags out, {gi} gates, {bells} bells, boards off by {off:0.00} m at most, all flags {gates.childCount}, saved {EditorSceneManager.SaveScene(s, ScenePath)}";
+        int spare = Spare(root); First(root); AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); return $"{id}: {gone} old flags out, {gi} gates, {bells} bells, {spare} spare bells, boards off by {off:0.00} m at most, all flags {gates.childCount}, saved {EditorSceneManager.SaveScene(s, ScenePath)}";
     }
     // new medal times only: rewrites the three riders' clips, with the workshop open
     public static string Paces() { AlpStage.Shop(); Physics.SyncTransforms(); Pace("PaceGold", MedalSeconds[0], 0f); Pace("PaceSilver", MedalSeconds[1], -2.6f); Pace("PaceBronze", MedalSeconds[2], 2.6f); AssetDatabase.SaveAssets(); return File.ReadAllText(R + "pace.json").Substring(0, 60); }
@@ -334,6 +336,7 @@ public static partial class RideBuild {
         var wind = Bend.Of("Assets/Alpspace/Village/"); { var g = course["gates"][0]; var t = Show(root, "AL_Next", "Arch", ghost, On(wind, P(g["position"])) + AlpSlope.All[0].At, (float)g["yaw"] + Way(wind, P(g["position"]))); Id(t); }
         int bi = 0; foreach (var q in course["bells"]) { var t = Show(root, "AL_Bell" + bi++, "Bell", bell, On(wind, P(q)) + AlpSlope.All[0].At); t.localScale = Vector3.one * 2.2f; Id(t); }
 
+        Spare(root);
         // pace riders
         foreach (var at in Races.Where(_ => !keep)) { var pn = "Pace" + Letter(at); var secs = Medals[at.Id];
         var pace = G(root, pn, Vector3.zero); var pv = pace.gameObject.AddComponent<Variables>().declarations; var look = new[] { ("Gold", secs[0], 0f, new Color(1.5f, .95f, .15f)), ("Silver", secs[1], -2.6f, new Color(.75f, 1.0f, 1.3f)), ("Bronze", secs[2], 2.6f, new Color(1.4f, .5f, .2f)) };

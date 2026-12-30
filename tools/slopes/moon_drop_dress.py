@@ -351,20 +351,20 @@ for s in (-1, 1):  # its cheeks, striped
 lamp(6, 0, 9, 26, 40, 2)
 
 # ---- 2 craters: what was thrown out lies round them -----------------------------------
-for z, u, R, deep, high in vc.CRATERS[:24]:
+for z, u, R, deep, high in [q for q in vc.CRATERS if q[2] >= 20 and not (vc.CUT < q[0] < vc.CUT + vc.K and abs(q[1]) < 40)]:
     big = R > 27
     for k in range(9 if big else 5):
         a = k * 2.4 + z
         boulders(z + math.cos(a) * R * 1.06, u + math.sin(a) * R * 1.06, 3 if big else 2, 2.6 if big else 1.2, 4.0, k)
-for z, u, n, s in ((150, 44, 5, 2.4), (150, -46, 5, 2.4), (420, -52, 7, 3.2), (640, 46, 6, 2.6), (905, 44, 7, 3.0), (1105, 40, 6, 2.8), (1130, -48, 7, 3.4), (1430, 46, 6, 3.0), (1450, -44, 6, 2.6), (1700, 58, 5, 2.6), (1700, -58, 6, 3.0)):
+for z, u, n, s in ((150, 44, 5, 2.4), (150, -46, 5, 2.4), (420, -52, 7, 3.2), (640, 46, 6, 2.6), (905, 44, 7, 3.0), (1105, 40, 6, 2.8), (1130, -48, 7, 3.4), (4430, 46, 6, 3.0), (4450, -44, 6, 2.6), (4700, 58, 5, 2.6), (4700, -58, 6, 3.0)):
     boulders(z, u, n, s, 8.0, 5)
-for z, u, k, yw in ((286, 66, 1.25, -80), (372, -78, 1.1, 84), (655, -62, .95, 90), (930, 72, 1.3, -94), (1015, -70, 1.05, 88), (1160, 74, 1.4, -86), (1400, -72, 1.2, 92), (1640, -90, 1.4, 86), (240, -60, .85, 96), (800, 74, 1.0, -88)):  # bare rock where the slope is too steep for snow
+for z, u, k, yw in ((286, 66, 1.25, -80), (372, -78, 1.1, 84), (655, -62, .95, 90), (930, 72, 1.3, -94), (1015, -70, 1.05, 88), (1160, 74, 1.4, -86), (1400, -72, 1.2, 92), (4640, -90, 1.4, 86), (240, -60, .85, 96), (800, 74, 1.0, -88)):  # bare rock where the slope is too steep for snow
     x = float(vc.centre(z)) + u
     put_rock(("cliff_a", "cliff_b", "cliff_c")[int(z) % 3], x, rimy(x, z) - 1.2, z, yw, (k * 1.2, k * .8, k), hard=False)
 
 
 for z, u, k, kind, yw in ((262, 104, 1.7, "tower", 20), (290, -118, 2.1, "cliff_b", 80), (420, 112, 2.0, "cliff_a", -96), (520, -110, 1.8, "tower", 200), (545, 118, 2.2, "cliff_c", -84), (700, -98, 1.7, "cliff_a", 92), (770, 116, 1.9, "tower", 140), (880, 108, 2.2, "cliff_b", -90), (985, -112, 2.3, "cliff_c", 84),
-                          (1075, 112, 1.9, "cliff_a", -88), (1180, -108, 2.0, "tower", 60), (1300, 118, 2.4, "cliff_b", -92), (1340, -112, 2.2, "cliff_a", 94), (1470, -116, 1.8, "cliff_c", 88), (1530, 128, 2.0, "tower", 10), (1690, 104, 1.6, "cliff_a", -90), (1745, -112, 1.9, "cliff_b", 86), (170, -112, 1.5, "cliff_c", 90), (100, 108, 1.6, "cliff_b", -90)):  # teeth on the ridges, against the stars
+                          (1075, 112, 1.9, "cliff_a", -88), (1180, -108, 2.0, "tower", 60), (1300, 118, 2.4, "cliff_b", -92), (1340, -112, 2.2, "cliff_a", 94), (4470, -116, 1.8, "cliff_c", 88), (4530, 128, 2.0, "tower", 10), (4690, 104, 1.6, "cliff_a", -90), (4745, -112, 1.9, "cliff_b", 86), (170, -112, 1.5, "cliff_c", 90), (100, 108, 1.6, "cliff_b", -90)):  # teeth on the ridges, against the stars
     x = float(vc.centre(z)) + u
     if kind != "tower":  # a cliff has no back: out here, seen from all sides, only what is whole
         s_ = 1 if u > 0 else -1
@@ -416,7 +416,7 @@ def rover(z, u, yaw, s=1.0):
 
 
 rover(168, 38, 200)
-rover(1560, -42, 160)
+rover(4560, -42, 160)
 
 
 def solar(z, u, yaw, n=3, tilt=.55):
@@ -469,8 +469,10 @@ for k, c in enumerate(SR.CRACKS):
             LAMPS.append([*(m - [0, 7, 0]).round(2).tolist(), 40, 30, 0])
             halo(m - [0, 8, 0], w * .9, (.10, .55, .75), 0)
 
-for part in ("ship", "driver", "hill", "base"):
+for part in ("ship", "driver", "hill", "base", "long"):
     f_ = ROOT / f"tools/slopes/moon_drop_{part}.py"
+    if part == "long" and __import__("os").environ.get("MOON_TRY"):
+        f_ = ROOT / "output/long_moon/try_long.py"
     if f_.exists():
         exec(compile(f_.read_text(encoding="utf-8"), f_.name, "exec"))
 
@@ -486,7 +488,8 @@ def ground_colour(x, z, u, col, ic):
     k = np.clip(np.maximum(bare, dust), 0, 1)[..., None]
     grey = np.array([.41, .385, .37]) * (1 + .22 * n2 + .14 * n3)[..., None]
     snow = col * (np.array([.985, .99, 1.0]) + .025 * n1[..., None])
-    return snow * (1 - k) + grey * k
+    out = snow * (1 - k) + grey * k
+    return long_colour(x, z, u, out, n1, n2, n3) if "long_colour" in globals() else out
 
 
 # ---- the meshes only this mountain has ---------------------------------------------------

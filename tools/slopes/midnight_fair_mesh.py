@@ -23,7 +23,7 @@ def to_mesh(name, g, keep=None, scene=None):
     m.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.astype(np.float32).ravel()); L = m.uv_layers.new(name="Light"); lm = getattr(g, "lm", None); lm and L.data.foreach_set("uv", np.concatenate([lm[int(k)][::-1] for k in sel]).astype(np.float32).ravel()); m.uv_layers.new(name="Cell").data.foreach_set("uv", np.stack([np.repeat(kind, n), np.repeat(glow, n)], 1).astype(np.float32).ravel())
     if getattr(g, "hang", None): m.uv_layers.new(name="Hang").data.foreach_set("uv", np.repeat(np.array([g.hang.get(int(k), (0, 0)) for k in sel], float), n, 0).astype(np.float32).ravel())
     t = np.clip(np.concatenate([np.asarray(g.tint[k], float)[::-1] if np.ndim(g.tint[k]) == 2 else np.tile(np.asarray(g.tint[k], float), (len(g.f[k]), 1)) for k in sel]), 0, 2) / 2; sw = np.concatenate([g.sway[k][::-1] for k in sel]); m.color_attributes.new("Col", "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.column_stack([np.sqrt(t), sw]).astype(np.float32).ravel())
-    m.polygons.foreach_set("use_smooth", [int(k) in g.light for k in sel]); m.set_sharp_from_angle(angle=math.radians(42))
+    m.polygons.foreach_set("use_smooth", [int(k) in g.light for k in sel]); m.set_sharp_from_angle(angle=math.radians(66 if name.startswith(("Mid_", "Far_", "Vast_")) or name.endswith(("Mid", "Far")) else 61))  # with fewer sides round things must still be shaded round
     if any(int(k) in g.norm for k in sel):  # sculpted forms keep the normals of the fine sculpture
         q = np.empty(len(m.loops) * 3, np.float32); m.corner_normals.foreach_get("vector", q); q = q.reshape(-1, 3); at = np.concatenate([[0], np.cumsum(n)])
         for j, k in enumerate(sel):

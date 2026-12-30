@@ -39,10 +39,11 @@ for z in np.unique(hz):
     c = v[(low_ < 9) & (low_ > -2)]
     cell = np.unique(np.round(c[:, [0, 2]] / 5).astype(int), axis=0) * 5
     busy.extend((float(a), float(b_), 5.5) for a, b_ in cell)
-zz = np.arange(deck["z0"], deck["z1"] + .1, 2.0)
-qs = np.linspace(-1, 1, 11)
-top = np.stack([np.stack([vc.centre(z) + float(deck["u"](z)) + qs * deck["w"], float(deck["y"](z)) + SR.deck_bank(deck, qs, z), np.full(11, z)], -1) for z in zz])
-for a in range(len(zz) - 1):
+for deck in (d_ for d_ in SR.DECKS if d_["id"] in ("back", "rim")):
+  zz = np.arange(deck["z0"], deck["z1"] + .1, 2.0)
+  qs = np.linspace(-1, 1, 11)
+  top = np.stack([np.stack([vc.centre(z) + float(deck["u"](z)) + qs * deck["w"], float(deck["y"](z)) + SR.deck_bank(deck, qs, z), np.full(11, z)], -1) for z in zz])
+  for a in range(len(zz) - 1):
     for j in range(10):
         f = [top[a, j], top[a + 1, j], top[a + 1, j + 1], top[a, j + 1]]
         turn_to(walls[chunk(zz[a])], f, (0, 1, 0), "stone")
@@ -321,6 +322,7 @@ def pole(z, u, high=7.0, banner=True, lamp_=True, side=None, yaw=None):
     mound(g, p[0], p[2], 1.25, .34, int(z))
     busy.append((p[0], z, 3))
     walls[chunk(z)].tube([p, p + [0, 3.5, 0]], .22, 5, "stone", cap=False)
+    return t
 
 
 n_p = 0
@@ -347,6 +349,7 @@ def icicles(line, count, long, seed=0, r=.07):
 
 
 exec(compile((ROOT / "tools/slopes/dragon_village.py").read_text(encoding="utf-8"), "dragon_village.py", "exec"))
+exec(compile((ROOT / "tools/slopes/dragon_long.py").read_text(encoding="utf-8"), "dragon_long.py", "exec"))
 
 
 def ground_colour(x, z, u, col, ic):
@@ -354,11 +357,13 @@ def ground_colour(x, z, u, col, ic):
     along, over = x * .30 + z * .95, x * .95 - z * .30
     ridges = noise(along * .16, over + 1.4 * noise(x, z, 17, 211), 1.9, 212) * .6 + noise(along * .13, over, 5.5, 213) * .55
     gap = noise(along * .20 + 40, over + 3 * noise(x, z, 26, 214), 8.5, 215)
-    calm = np.maximum(smooth(640, 700, z) * smooth(985, 930, z) * smooth(30, 20, np.abs(u)), smooth(1250, 1280, z) * smooth(1420, 1395, z) * smooth(24, 16, np.abs(u)))
-    swept = smooth(.62, .80, gap + .30 * noise(along * .25, over, 1.7, 216) - .20 * ridges) * smooth(16, 60, z) * smooth(1640, 1560, z) * (1 - calm)
+    calm = np.maximum(smooth(640, 700, z) * smooth(985, 930, z) * smooth(30, 20, np.abs(u)), smooth(1250, 1280, z) * smooth(1420, 1395, z) * smooth(24, 16, np.abs(u)), smooth(3690, 3720, z) * smooth(4040, 4010, z))
+    swept = smooth(.62, .80, gap + .30 * noise(along * .25, over, 1.7, 216) - .20 * ridges) * smooth(16, 60, z) * smooth(1640 + vc.K, 1560 + vc.K, z) * (1 - calm)
     old = np.clip(np.abs(col - 1).sum(-1) * 3, 0, 1) * (ic < .02)  # painted edges stay
     ic[...] = np.maximum(ic, swept * .62 * (1 - old))
     snow = np.array([.985, .975, .99]) * (1 + .06 * np.clip(ridges, -1, 1))[..., None] * (1 - smooth(.25, .6, gap)[..., None] * np.array([.10, .055, .03]))
+    snow = snow * (1 - prints(u, z)[..., None] * np.array([.62, .52, .38]))
+    ic[...] = ic * (1 - np.minimum(1, prints(u, z) * 2))
     out = snow * (1 - ic[..., None]) + ICE_TINT * ic[..., None]
     return out * (1 - old[..., None]) + col * old[..., None]
 
@@ -387,12 +392,15 @@ def soup(name, parts, light=None, sharp=False):
 
 
 def extra():
-    out = dict(Bones=[], BonesFar=[], Cloth=[], Heart=[])
+    out = dict(Bones=[], BonesFar=[], Cloth=[], Heart=[], HeartFar=[])
     for i in range(N):
         for tag, kind, name in (("near", "Bones", "Bones_"), ("far", "BonesFar", "FarBones_")):
             k = f"{tag}/{i:02d}/"
             if k + "v" in BONES:
                 out[kind].append((i, soup(f"{name}{i:02d}", [(BONES[k + "v"], BONES[k + "f"], BONES[k + "uv"], BONES[k + "c"], BONES[k + "n"])], BONES[k + "l"])))
+        if GLASS[i]:
+            out["Heart"].append((i, soup(f"Heart_{i:02d}", GLASS[i])))
+            out["HeartFar"].append((i, soup(f"FarHeart_{i:02d}", GLASS_FAR[i])))
         if CLOTH[i]:
             out["Cloth"].append((i, soup(f"Cloth_{i:02d}", CLOTH[i])))
     out["Heart"].append((0, soup("Heart", FLESH)))

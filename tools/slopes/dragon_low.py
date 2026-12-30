@@ -15,17 +15,25 @@ def thin(v, f, n):
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
     a = np.empty(len(e.vertices) * 3, np.float32); e.vertices.foreach_get("co", a); t = np.empty(len(e.loop_triangles) * 3, np.int32); e.loop_triangles.foreach_get("vertices", t)
     bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
-    return a.reshape(-1, 3), t.reshape(-1, 3)
+    a, t = a.reshape(-1, 3), t.reshape(-1, 3)
+    lab = np.arange(len(a))  # crumbs of a few faces that thinning leaves beside the bone
+    while len(t):
+        new = lab.copy(); np.minimum.at(new, t.ravel(), np.repeat(lab[t].min(1), 3)); new = new[new]
+        if (new == lab).all(): break
+        lab = new
+    if len(t): own = np.bincount(lab[t[:, 0]], minlength=len(a)); t = t[own[lab[t[:, 0]]] >= 12] if own.max() >= 12 else t
+    k = np.unique(t); new = np.zeros(len(a), int); new[k] = np.arange(len(k))
+    return a[k], new[t].astype(np.int32)
 
 
 tot = [0, 0]
 for p in sorted((R / "hi").glob("*.npz")):
     if only and not any(q in p.stem for q in only): continue
-    z = np.load(p); c = z["v"].mean(0); n = int(z["tris"])
+    z = np.load(p); c = z["v"].mean(0); n = int(z["tris"]) * (2 if p.stem.startswith("rail_") else 1)  # riders pass these at arm's length
     hv = z["v"]
     if p.stem.startswith(("neck_", "back_", "root_", "tail_")): hv, m_ = lift(hv) if p.stem in ("back_00", "back_02", "back_03") else press(hv, 12 if p.stem in ("tail_32", "tail_33", "back_01") else 4.2); m_ and print("[low] pressed", p.stem, m_)
     if p.stem.startswith("neck_"): hv, m_ = press(hv, 5.5, L); m_ and print("[low] under the line", p.stem, m_); hv, m_ = press(hv, 5.5, SIDE)
-    a, t = thin(hv - c, z["f"], n); b, s = thin(a, t, max(24, int(n * float(z["far"]))))
+    a, t = thin(hv - c, z["f"], n); b, s = thin(a, t, max(24, int(z["tris"] * float(z["far"]))))
     if p.stem.startswith("neck_"): a, b = press(press(a + c, 5.5, L)[0], 5.5, SIDE)[0] - c, press(press(b + c, 5.5, L)[0], 5.5, SIDE)[0] - c  # thinning lifts a corner here and there
     for k, q in (("v", a + c), ("f", t), ("fv", b + c), ("ff", s)): out[f"{p.stem}/{k}"] = q
     tot[0] += len(t); tot[1] += len(s)

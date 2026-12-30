@@ -28,5 +28,5 @@ swap("ICE_TINT, PAINT = np.array([.24, .47, .62]), np.array([1.0, .16, .46])", "
 swap("ic, pa = vc.ice(x, z), vc.paint(x, z)", "ic, pa = vc.ice(x, z), vc.paint(x, z) * .75")
 swap("        deep = vc.pit(x, z)\n", "        deep = vc.pit(x, z) * 0\n")
 if os.environ.get("MOON_OUT"):
-    swap('OUT, WORK = ROOT / "Assets/Alpspace" / PRE,', 'OUT, WORK = Path(__import__("os").environ["MOON_OUT"]),')
+    sys.argv.append("--out=" + os.environ["MOON_OUT"])  # the shared builder's own switch
 exec(compile(T, str(TOOLS / "slope_build.py"), "exec"), dict(__name__="__main__", __file__=str(TOOLS / "slope_build.py")))

@@ -1,5 +1,5 @@
-"""Runaway Express: the mountains round it, and its evening sky. python tools/slopes/rails_far.py [land] [sky]
-land: a height field of 8 km worn by water, its light and shadow painted into one picture (RailsLand.png), and a mesh with its triangles where a rider's eye needs them (output/rails/land.bin).
+"""Runaway Express: the mountains round it, and its evening sky. python tools/slopes/rails_far.py [land] [sky] [--out=folder] [--bend=bend.json]
+land: a height field of 10 km worn by water, its light and shadow painted into one picture (RailsLand.png), and a mesh with its triangles where a rider's eye needs them (output/rails/land.bin).
 sky: the clouds as a picture round the horizon (RailsSky.png: colour, cover in alpha)."""
 import math
 import struct
@@ -15,11 +15,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runaway_express as rx
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT, TMP = ROOT / "Assets/Alpspace/Rails", ROOT / "output/rails"
+ARG = dict(a[2:].split("=") for a in sys.argv[1:] if a.startswith("--"))
+OUT, TMP = ROOT / ARG.get("out", "Assets/Alpspace/Rails"), ROOT / ARG.get("out", "output/rails")
+BEND = ROOT / ARG.get("bend", "Assets/Alpspace/Rails/bend.json")
 SUN = np.array([-.43, .30, .85])
 SUN = SUN / np.linalg.norm(SUN)
-N, C = 1025, 8.0
-X0, Z0 = -C * (N - 1) / 2, 950 - C * (N - 1) / 2
+END = rx.Z1
+MID, HALF = END / 2, END / 2
+N, C = 1025, 10.0
+REACH, COARSE = 700, float(ARG.get("coarse", 2.0))
+X0, Z0 = -C * (N - 1) / 2, MID - C * (N - 1) / 2
 WARM, COOL = np.array([1.30, .74, .36]), np.array([.150, .215, .430])
 
 
@@ -141,17 +146,17 @@ def smooth(a, b, x):
 def land():
     x, z = X0 + C * np.arange(N), Z0 + C * np.arange(N)
     X, Z = np.meshgrid(x, z)
-    zc = np.clip(Z, 20, 1910)
+    zc = np.clip(Z, 20, END)
     cx = rx.centre(zc)
     u = X - cx
     a = np.abs(u)
     # the valley: it follows the way down, starts under a great wall behind the summit and opens into the evening beyond the station
-    fall = rx.base(zc) - np.maximum(Z - 1910, 0) * .16 + np.maximum(20 - Z, 0) * .10
+    fall = rx.base(zc) - np.maximum(Z - END, 0) * .16 + np.maximum(20 - Z, 0) * .10
     wob = fbm(X, Z, 900, 3, 5) * 150
     side = np.clip((a - 150 + wob * .3) / 1, 0, None)
     crest = 560 + 170 * fbm(X * 0 + np.sign(u) * 700, Z, 620, 3, 9)
     t = side / crest
-    open_ = smooth(1750, 2900, Z)
+    open_ = smooth(END - 160, END + 900, Z)
     wall = (330 + 130 * fbm(X, Z, 1400, 2, 3)) * (1 - .45 * open_)
     flank = wall * np.where(t < 1, 1.25 * t - .25 * t ** 3, np.maximum(.35, 1 - .42 * (t - 1)))
     r1 = fbm(X + 160 * fbm(X, Z, 700, 2, 6), Z + 160 * fbm(X, Z, 700, 2, 7), 1650, 7, 40, ridge=True, gain=.46)
@@ -161,22 +166,22 @@ def land():
     head = smooth(-60, -900, Z)  # the summit wall behind the start
     h += head * (330 + 260 * (r1 - .4))
     # a wide valley past the finish, and two ranges that close the view
-    out = np.hypot(X * .9, Z - 950)
-    far = smooth(2300, 3400, out)
-    h += far * (260 * r1 + 180 * fbm(X, Z, 1900, 3, 77)) * (1 - .35 * smooth(.5, 1, np.cos(np.arctan2(X, Z - 950) - math.atan2(SUN[0], SUN[2])))) + open_ * -60 * np.exp(-(u / 700) ** 2)
-    keep = smooth(230, 420, a) + (Z < -260) * 1.0 + (Z > 2060) * 1.0
-    keep = np.clip(gaussian_filter(np.clip(keep, 0, 1), 4), 0, 1) * smooth(0, 1, np.maximum(np.maximum(a - 215, -Z - 120), Z - 1950) / 60)
+    out = np.hypot(X * .9, np.maximum(np.abs(Z - MID) - HALF, 0) * 1.25)
+    far = smooth(1500, 2600, out)
+    h += far * (260 * r1 + 180 * fbm(X, Z, 1900, 3, 77)) * (1 - .35 * smooth(.5, 1, np.cos(np.arctan2(X, Z - END) - math.atan2(SUN[0], SUN[2])))) + open_ * -60 * np.exp(-(u / 700) ** 2)
+    keep = smooth(230, 420, a) + (Z < -260) * 1.0 + (Z > END + 150) * 1.0
+    keep = np.clip(gaussian_filter(np.clip(keep, 0, 1), 4), 0, 1) * smooth(0, 1, np.maximum(np.maximum(a - 215, -Z - 120), Z - END - 40) / 60)
     # steep faces: ribs and gullies that run down them, and shelves of harder rock right across
     st = smooth(.55, 1.1, np.hypot(*np.gradient(gaussian_filter(h, 2), C))) * keep
     h += st * (fbm(X, Z, 210, 4, 130, ridge=True, gain=.5) - .45) * 150
     lay = (h + .16 * X - .11 * Z) / 92 + 1.7 * fbm(X, Z, 520, 4, 140)  # the layers dip, bend and break off
     h += st * (smooth(.25, .95, lay - np.floor(lay)) - (lay - np.floor(lay))) * 92 * .55 * smooth(-.25, .35, fbm(X, Z, 380, 3, 151))
-    h = erode(h.copy(), 200000, 4, keep)
+    h = erode(h.copy(), 260000, 4, keep)
     h = gaussian_filter(h, .7)
     # it meets the built mountain where that ends
-    inside = (Z > -90) & (Z < 1915)
-    rim = rx.rim(X, np.clip(Z, -60, 1909))
-    k = np.where(inside, 1 - smooth(196, 330, a), (1 - smooth(196, 330, np.hypot(np.maximum(a - 40, 0), np.maximum(np.maximum(-80 - Z, Z - 1910), 0) + 160))))
+    inside = (Z > -90) & (Z < END + 5)
+    rim = rx.rim(X, np.clip(Z, -60, END - 1))
+    k = np.where(inside, 1 - smooth(196, 330, a), (1 - smooth(196, 330, np.hypot(np.maximum(a - 40, 0), np.maximum(np.maximum(-80 - Z, Z - END), 0) + 160))))
     low = np.where(inside & (a < 196), 14.0, 0) + np.where(~inside & (a < 170), 5.0, 0)  # under the built snow it lies out of sight
     h = h * (1 - k) + (rim - low) * k
     np.save(TMP / "land.npy", h.astype(np.float32))
@@ -206,7 +211,7 @@ def land():
     strata = .5 + .5 * np.sin(la * 6.28 + d1 * 5)
     stone = np.array([.132, .130, .142])[None, None] * (.72 + .55 * strata[..., None] + .8 * d1[..., None])
     snow = np.array([.88, .90, .94])
-    line = rx.base(np.clip(gz, 20, 1910)) + 210 + 60 * fbm(gx, gz, 420, 3, 22)
+    line = rx.base(np.clip(gz, 20, END)) + 210 + 60 * fbm(gx, gz, 420, 3, 22)
     wood = smooth(-.05, .30, fbm(gx, gz, 260, 4, 31) + .25 * fbm(gx, gz, 40, 2, 33)) * smooth(30, -40, H - line) * (1 - smooth(.85, 1.25, steep))
     speck = np.clip(.5 + 1.4 * fbm(gx, gz, 13, 2, 35), 0, 1)
     alb = snow * (1 - rock[..., None]) + stone * rock[..., None]
@@ -222,55 +227,142 @@ def land():
     net()
 
 
+def bent(h, step=2):
+    """The land as it lies once the mountain is bent, on a grid of its own: only there it shows what hides what. Gives the grid, where its corner is, its cell, and where every place of the straight grid went."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from bend import load
+    b = load(str(BEND.parent))
+    x, z = X0 + C * np.arange(N), Z0 + C * np.arange(N)
+    X, Z = np.meshgrid(x, z)
+    px, pz = b.ground(X, Z)
+    y = h + b.lift(X, Z)
+    c = C * step
+    x0, z0 = np.floor(px.min() / c) * c, np.floor(pz.min() / c) * c
+    W, H = int((px.max() - x0) / c) + 2, int((pz.max() - z0) / c) + 2
+    g = np.full((H, W), -9e9)
+    j, i = (px - x0) / c, (pz - z0) / c
+    fill(g, j, i, y)
+    return b, np.where(g < -8e9, y.min() - 500, g), x0, z0, c, j, i
+
+
+@njit(cache=True)
+def fill(g, u, v, y):
+    """Every cell of a bent sheet, drawn as two triangles; where two lie over each other the upper one stays."""
+    n, m = u.shape
+    for a in range(n - 1):
+        for b in range(m - 1):
+            for t in range(2):
+                p = ((a, b), (a, b + 1), (a + 1, b)) if t == 0 else ((a + 1, b + 1), (a + 1, b), (a, b + 1))
+                x0, z0, h0 = u[p[0]], v[p[0]], y[p[0]]
+                x1, z1, h1 = u[p[1]], v[p[1]], y[p[1]]
+                x2, z2, h2 = u[p[2]], v[p[2]], y[p[2]]
+                d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0)
+                if abs(d) < 1e-9:
+                    continue
+                for i in range(int(math.ceil(min(z0, z1, z2))), int(math.floor(max(z0, z1, z2))) + 1):
+                    for j in range(int(math.ceil(min(x0, x1, x2))), int(math.floor(max(x0, x1, x2))) + 1):
+                        s = ((j - x0) * (z2 - z0) - (x2 - x0) * (i - z0)) / d
+                        q = ((x1 - x0) * (i - z0) - (j - x0) * (z1 - z0)) / d
+                        if s >= -1e-6 and q >= -1e-6 and s + q <= 1 + 1e-6:
+                            g[i, j] = max(g[i, j], h0 + (h1 - h0) * s + (h2 - h0) * q)
+
+
 def net():
-    """The mesh: triangles only where an outline or a fold is seen; light and shade lie in the picture."""
+    """The mesh: triangles only where an outline or a fold is seen; light and shade lie in the picture. In pieces of about 850 m of the way, each also in a plain version for who is far from it."""
     h = np.load(TMP / "land.npy").astype(np.float64)
     X, Z = np.meshgrid(X0 + C * np.arange(N), Z0 + C * np.arange(N))
-    a = np.abs(X - rx.centre(np.clip(Z, 20, 1910)))
-    inside = (Z > -90) & (Z < 1915)
+    a = np.abs(X - rx.centre(np.clip(Z, 20, END)))
+    inside = (Z > -90) & (Z < END + 5)
+    b, g, x0, z0, c, J, I = bent(h)
     eyes = []
-    for ez in np.arange(20, 1900, 150.0):
+    for ez in np.arange(20, END - 10, 120.0):
         for ex in (-45, 0, 45):
-            eyes.append(((float(rx.centre(ez)) + ex - X0) / C, float(rx.rim(float(rx.centre(ez)) + ex, ez)) + 14, (ez - Z0) / C))
-    low_ = h.copy()
-    hid = seen(low_, np.array(eyes), C)
+            ax = float(rx.centre(ez)) + ex
+            px, py, pz = b(ax, float(rx.rim(ax, ez)) + 14, ez)
+            eyes.append(((float(px) - x0) / c, float(py), (float(pz) - z0) / c))
+    hid = map_coordinates(seen(g, np.array(eyes)), [I, J], order=1, mode="nearest")
     hid = -maximum_filter(-hid, 5)
     edge = (hid <= 1) & (maximum_filter(hid, 5) > 10)
     edge = maximum_filter(edge.astype(np.uint8), 3) > 0
-    d = np.hypot(np.maximum(a - 60, 0), np.maximum(np.maximum(20 - Z, Z - 1900), 0))
-    tol = np.maximum(d, 160) * .0195 * np.where(edge, 1.5, 6.0 + np.clip(hid / 4, 0, 90))
-    tol = np.where((Z > 1900) & (np.abs(X - rx.centre(1910.)) < 1300) & (hid < 30), tol * .75, tol)  # what stands at the end of the valley is looked at all the way down
+    d = np.hypot(np.maximum(a - 60, 0), np.maximum(np.maximum(20 - Z, Z - END + 10), 0))
+    tol = np.maximum(d, 160) * .0215 * np.where(edge, 1.5, 6.0 + np.clip(hid / 4, 0, 90))
+    tol = np.where((Z > END - 10) & (np.abs(X - rx.centre(float(END))) < 1300) & (hid < 30), tol * .75, tol)  # what stands at the end of the valley is looked at all the way down
     buried = inside & (a < 178)
     tol = np.where(buried, 400, tol)
-    cap = np.where(d < 250, 16, np.where(d < 700, 32, 256)).astype(np.int64)
-    cap = np.where(buried, 4, cap)
-    err = errors(h, tol, cap)
-    t = mesh(err)
-    j, i = t[:, [0, 2, 4]], t[:, [1, 3, 5]]
-    px, pz = X0 + C * j, Z0 + C * i
-    ua = np.abs(px - rx.centre(np.clip(pz, 20, 1910)))
-    hide = ((ua < 186) & (pz > -78) & (pz < 1905)).all(1)
-    t = t[~hide]
-    low = np.min([hid[t[:, 1], t[:, 0]], hid[t[:, 3], t[:, 2]], hid[t[:, 5], t[:, 4]], hid[t[:, [1, 3, 5]].mean(1).astype(int), t[:, [0, 2, 4]].mean(1).astype(int)]], 0)
-    t = t[low < 30]
-    mx, mz = X0 + C * t[:, [0, 2, 4]].mean(1), Z0 + C * t[:, [1, 3, 5]].mean(1)
-    key = np.where(mz < -80, 0, np.where(mz > 1900, 1, 2 + (mx > 0) + 2 * (mz > 900))).astype(int)
-    b = [struct.pack("<i", len(np.unique(key)))]
-    for k in np.unique(key):
-        q = t[key == k].reshape(-1, 2)
-        w, f = np.unique(q, axis=0, return_inverse=True)
-        f = f.reshape(-1, 3)
-        v = np.stack([X0 + C * w[:, 0], h[w[:, 1], w[:, 0]], Z0 + C * w[:, 1]], 1)
-        n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-        f[n[:, 1] < 0] = f[n[:, 1] < 0][:, ::-1]
-        uv = np.stack([w[:, 0] / (N - 1), w[:, 1] / (N - 1)], 1)
-        b += [struct.pack("<ii", len(v), len(f)), np.float32(v).tobytes(), np.float32(uv).tobytes(), np.int32(f).tobytes()]
-    (TMP / "land.bin").write_bytes(b"".join(b))
-    print("land triangles", len(t), "tiles", len(np.unique(key)), [int((key == k).sum()) for k in np.unique(key)])
+    lines = -80 + (END + 70) * np.arange(7) / 6
+    b_, count = [], []
+    for far in (False, True):
+        cap = np.where(d < 250, 16, np.where(d < 700, 32, 256)).astype(np.int64) if not far else np.where(d < 700, 32, 256).astype(np.int64)
+        cap = np.where(buried, 4, cap)
+        # the plain piece is seen from 1,150 m of its middle on, its nearer end from about 700: there it keeps the same angle of error as the fine one at its own distance
+        t = mesh(errors(h, tol * np.maximum(d, REACH) / np.maximum(d, 160) * COARSE if far else tol, cap))
+        j, i = t[:, [0, 2, 4]], t[:, [1, 3, 5]]
+        px, pz = X0 + C * j, Z0 + C * i
+        ua = np.abs(px - rx.centre(np.clip(pz, 20, END)))
+        t = t[~((ua < 186) & (pz > -78) & (pz < END - 5)).all(1)]
+        low = np.full(len(t), 1e9)  # a big one can be seen in its middle alone: it is asked all over
+        for w0, w1, w2 in ((p_ / 14, q_ / 14, (14 - p_ - q_) / 14) for p_ in range(15) for q_ in range(15 - p_)):
+            low = np.minimum(low, hid[np.rint(t[:, 1] * w0 + t[:, 3] * w1 + t[:, 5] * w2).astype(int), np.rint(t[:, 0] * w0 + t[:, 2] * w1 + t[:, 4] * w2).astype(int)])
+        t = t[low < (float(ARG.get("keep", 1e9)) if far else float(ARG.get("near", 30)))]  # what a fine fold hides, a plain one may not: the plain piece keeps all its ground
+        # parted along straight lines across the way, the same for fine and plain: any two that meet leave no gap
+        corner = np.stack([X0 + C * t[:, [0, 2, 4]], h[t[:, [1, 3, 5]], t[:, [0, 2, 4]]], Z0 + C * t[:, [1, 3, 5]]], 2)
+        part = parted(corner, lines)
+        for k in range(8):
+            q = part[k]
+            if not len(q):
+                b_.append(struct.pack("<ii", 0, 0))
+                continue
+            _, first, f = np.unique(np.round(q.reshape(-1, 3)[:, [0, 2]], 2), axis=0, return_index=True, return_inverse=True)
+            v, f = q.reshape(-1, 3)[first], f.reshape(-1, 3)
+            f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+            n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+            f[n[:, 1] < 0] = f[n[:, 1] < 0][:, ::-1]
+            uv = np.stack([(v[:, 0] - X0) / C / (N - 1), (v[:, 2] - Z0) / C / (N - 1)], 1)
+            # an apron along the cuts, and round all of a plain piece: no slit of sky where one meets the other
+            e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+            _, first, many = np.unique(np.sort(e, 1), axis=0, return_index=True, return_counts=True)
+            e = e[first[many == 1]]
+            if not far:
+                e = e[np.any([(np.abs(v[e, 2] - z) < .02).all(1) for z in lines], 0)]
+            m = len(v)
+            v = np.concatenate([v, v - [0, 45, 0]])
+            uv = np.concatenate([uv, uv])
+            f = np.concatenate([f, np.stack([e[:, 1], e[:, 0], e[:, 0] + m], 1), np.stack([e[:, 1], e[:, 0] + m, e[:, 1] + m], 1)])
+            use, f = np.unique(f, return_inverse=True)
+            v, uv, f = v[use], uv[use], f.reshape(-1, 3)
+            part[k] = f
+            b_ += [struct.pack("<ii", len(v), len(f)), np.float32(v).tobytes(), np.float32(uv).tobytes(), np.int32(f).tobytes()]
+        count.append([len(q) for q in part])
+    (TMP / "land.bin").write_bytes(struct.pack("<i", 8) + b"".join(b_))
+    print("land triangles near", sum(count[0]), count[0], "far", sum(count[1]), count[1], flush=True)
+
+
+def parted(t, lines):
+    """Triangles cut along lines across the way: one list for each strip between two lines."""
+    out, rest = [], t
+    for z in lines:
+        s = rest[:, :, 2] - z
+        below, above = (s <= 1e-6).all(1), (s >= -1e-6).all(1) & ~(s <= 1e-6).all(1)
+        lo, hi = [rest[below]], [rest[above]]
+        for p, d in zip(rest[~below & ~above], s[~below & ~above]):
+            for side, keep in ((-1, lo), (1, hi)):
+                poly = []
+                for i in range(3):
+                    j = (i + 1) % 3
+                    if d[i] * side >= 0:
+                        poly.append(p[i])
+                    if d[i] * d[j] < 0:
+                        a, b = (i, j) if tuple(p[i]) < tuple(p[j]) else (j, i)  # the same sum from both sides
+                        poly.append(p[a] + (p[b] - p[a]) * (d[a] / (d[a] - d[b])))
+                        poly[-1][2] = z
+                keep += [np.array([[poly[0], poly[k], poly[k + 1]]]) for k in range(1, len(poly) - 1)]
+        out.append(np.concatenate(lo))
+        rest = np.concatenate(hi)
+    return out + [rest]
 
 
 @njit(cache=True, parallel=True)
-def seen(h, eyes, c):
+def seen(h, eyes):
     H, W = h.shape
     out = np.full((H, W), 1e9)
     for i in prange(H):
@@ -282,7 +374,7 @@ def seen(h, eyes, c):
                 y, worst = h[i, j], 0.0
                 for k in range(1, n):
                     t = k / n
-                    q = h[int(ez + dz * t + .5), int(ex + dx * t + .5)] - (ey + (y - ey) * t)
+                    q = h[max(0, min(H - 1, int(ez + dz * t + .5))), max(0, min(W - 1, int(ex + dx * t + .5)))] - (ey + (y - ey) * t)
                     worst = max(worst, q / t)
                     if worst > out[i, j]:
                         break
@@ -414,7 +506,7 @@ def view():
     h = np.load(TMP / "land.npy").astype(np.float64)
     img = (np.asarray(Image.open(OUT / "RailsLand.png").convert("RGB")) / 255.0) ** 2.2
     ims = []
-    for z, yaw, pitch, lift in ((110, 0, -4, 2), (870, 0, -4, 2), (30, 0, -12, 14), (300, 0, -14, 14), (300, -70, 4, 14), (900, 10, -6, 20), (900, 90, 4, 20), (1300, -35, 0, 16), (1750, 0, -2, 14), (1750, 180, 12, 14)):
+    for z, yaw, pitch, lift in ((110, 0, -4, 2), (870, 0, -4, 2), (300, -70, 4, 14), (1500, 10, -10, 20), (2300, 90, 4, 20), (2700, 0, -12, 20), (3300, -90, 4, 16), (4200, 0, -14, 16), (END - 160, 0, -2, 14), (END - 160, 180, 12, 14)):
         x = float(rx.centre(z))
         eye = np.array([x, float(rx.rim(x, z)) + lift, z])
         ya, pi = math.radians(yaw), math.radians(pitch)
@@ -426,7 +518,7 @@ def view():
 
 
 if __name__ == "__main__":
-    w = sys.argv[1:] or ["land", "sky"]
+    w = [a for a in sys.argv[1:] if not a.startswith("--")] or ["land", "sky"]
     if "land" in w:
         land()
     if "net" in w:

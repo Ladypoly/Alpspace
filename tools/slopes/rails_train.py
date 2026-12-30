@@ -271,7 +271,18 @@ def snowy(g, x0, x1, half, y, seed, deep=.16, edge=.10, drop=.18, crown=.0):
 
 
 # ---- the engine ----------------------------------------------------------------
-def engine(g, plough=False, body=BLACK, trim=RED, at=0.0):
+def headlamp(g, at):
+    """The one great lamp on her smokebox. The Snowgoose loses it on the way: it lies in the furrow."""
+    lamp = np.array(at, float)
+    g.drum([(-.42, 0), (-.42, .20), (-.36, .27), (0, .27), (.03, .31), (.06, .31), (.06, .26)], "x", lamp, 14, "metal", BRASS)
+    q = [lamp + [.03, .26 * math.sin(a), .26 * math.cos(a)] for a in np.arange(8) * math.pi / 4]
+    x0, y0, x1, y1 = CELLS["lamp"]
+    uv = [((x0 + x1) / 2 / N + math.cos(a) * 26 / N, 1 - (y0 + y1) / 2 / N + math.sin(a) * 26 / N) for a in np.arange(8) * math.pi / 4]
+    n = np.cross(q[1] - q[0], q[2] - q[0])
+    g.face(q if n[0] > 0 else q[::-1], uv if n[0] > 0 else uv[::-1], GLOW)
+
+
+def engine(g, plough=False, body=BLACK, trim=RED, at=0.0, lamp=True):
     """A six-coupled express engine. at: where its buffers are; it reaches 13 m back. Returns places the steam needs."""
     X = lambda q: at + q
     full = g.full
@@ -302,15 +313,11 @@ def engine(g, plough=False, body=BLACK, trim=RED, at=0.0):
         g.tube([(X(-1.3), axis + y, -.87) for y in (-.5, .5)], .035, 5, "metal", STEEL)
     # the number, the lamp and its bracket
     g.block(X(-1.62), X(-1.0), axis + .98, axis + 1.05, -.24, .24, "paint", DARK)
-    lamp = np.array([X(-1.05), axis + 1.33, 0])
-    g.drum([(-.42, 0), (-.42, .20), (-.36, .27), (0, .27), (.03, .31), (.06, .31), (.06, .26)], "x", lamp, 14, "metal", BRASS)
-    q = [lamp + [.03, .26 * math.sin(a), .26 * math.cos(a)] for a in np.arange(8) * math.pi / 4]
-    x0, y0, x1, y1 = CELLS["lamp"]
-    uv = [((x0 + x1) / 2 / N + math.cos(a) * 26 / N, 1 - (y0 + y1) / 2 / N + math.sin(a) * 26 / N) for a in np.arange(8) * math.pi / 4]
-    n = np.cross(q[1] - q[0], q[2] - q[0])
-    g.face(q if n[0] > 0 else q[::-1], uv if n[0] > 0 else uv[::-1], GLOW)
+    if lamp:
+        headlamp(g, [X(-1.05), axis + 1.33, 0])
     if full:
-        g.drum([(-.30, .05), (-.24, .11), (-.12, .11), (-.06, .05)], "x", lamp + [0, .30, 0], 8, "metal", BRASS)
+        if lamp:
+            g.drum([(-.30, .05), (-.24, .11), (-.12, .11), (-.06, .05)], "x", np.array([X(-1.05), axis + 1.63, 0]), 8, "metal", BRASS)
         g.cell([(X(-1.10), axis - .62, .34), (X(-1.10), axis - .62, -.34), (X(-1.10), axis - .30, -.34), (X(-1.10), axis - .30, .34)], (1, 0, 0), "number")
     # chimney, domes, valves, whistle, bell
     up = np.eye(3)
@@ -777,16 +784,16 @@ def cars(g, k):
     g.full = True if k is True else False
 
 
-def express(g=None):
-    """The red express: engine, tender, three saloons. About 66 m."""
+def express(g=None, saloons=3, lamp=True):
+    """The red express: engine, tender, three saloons. About 66 m. At the end of the way she has lost her last one, and her lamp."""
     g = g or Stock()
     deep = g.full
-    g.places = engine(g, body=(.105, .11, .125), trim=(.52, .035, .03), at=-.7)
+    g.places = engine(g, body=(.105, .11, .125), trim=(.52, .035, .03), at=-.7, lamp=lamp)
     tender(g, -14.4, (.52, .035, .03))
     cars(g, deep)
-    for k in range(3):
+    for k in range(saloons):
         carriage(g, -21.4 - k * 15.4, 14.8, k, last=k == 2)
-    g.long = 21.4 + 3 * 15.4
+    g.long = 21.4 + saloons * 15.4
     return g
 
 

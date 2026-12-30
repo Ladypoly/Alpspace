@@ -1,4 +1,4 @@
-"""Test rides down The Frozen Wave for Unity to replay: output/wave/rides/<line>_<level>_<side>.csv (t, x, y, z, speed, state) and rides.json with what happened on each."""
+"""Test rides down The Frozen Wave for Unity to replay: output/long_wave/rides/<line>_<level>_<side>.csv (t, x, y, z, speed, state) and rides.json with what happened on each."""
 import json
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ import numpy as np
 import slopelib as L
 import frozen_wave as c
 
-out = ROOT / "output/wave/rides"
+out = ROOT / "output/long_wave/rides"
 out.mkdir(parents=True, exist_ok=True)
 R, rows = L.Rider(c.S), []
 for w in c.S.WAYS:

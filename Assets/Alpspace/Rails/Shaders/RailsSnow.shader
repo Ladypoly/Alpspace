@@ -2,11 +2,13 @@
 Shader "Alpspace/Rails/Snow" {
 Properties {
     [NoScaleOffset] _MainTex ("Colour, ice in alpha", 2D) = "white" {}
+    [Enum(Off,0,Front,1,Back,2)] _Cull ("Faces left out", Float) = 2 // the far copies draw both sides: a valley wall seen from outside is a hill, not a thin rim in the sky
     [NoScaleOffset] _Detail ("Snow R, ice G, rock B, glint A", 2D) = "gray" {}
 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
     Pass {
+        Cull [_Cull]
         HLSLPROGRAM
         #pragma vertex vert
         #pragma fragment frag

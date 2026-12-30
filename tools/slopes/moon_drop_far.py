@@ -1,7 +1,8 @@
-"""The land round Moon Drop, out to 9 km, in the bent world: the run goes down the inner wall of a crater 6 km wide. Its floor with central peaks lies ahead, its jagged far rim behind them, hundreds of craters everywhere.
+"""The land round Moon Drop, out to 9 km, in the bent world: the run goes down the inner wall of a crater 9.5 km wide and nearly 2 km deep. Its floor with central peaks lies ahead, its jagged far rim behind them, hundreds of craters everywhere.
 Heights on a grid, sun and cast shadows and planet-shine painted into one picture (FarLand.png), the ground itself in few triangles, dense near the run and along the big rims (FarLand.bytes, read by tools/MoonBuild.cs).
 python tools/slopes/moon_drop_far.py        (through output/heavy.sh; needs bend.json first)"""
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -16,11 +17,12 @@ import bend  # noqa: E402
 import moon_drop as c  # noqa: E402
 
 BACK = c.BUILD["back"]
-S, BEND = c.S, bend.load(str(ROOT / "Assets/Alpspace/Moon"))
-OUT = ROOT / "Assets/Alpspace/Moon"
-SIZE, CX, CZ, HALF = 4096, 0.0, 850.0, 9000.0  # the grid: its middle and half its width in metres
+DRAFT = os.environ.get("MOON_OUT")  # a trial that leaves Assets alone
+S, BEND = c.S, bend.load(str(ROOT / ("output/long_moon" if DRAFT else "Assets/Alpspace/Moon")))
+OUT = Path(DRAFT) if DRAFT else ROOT / "Assets/Alpspace/Moon"
+SIZE, CX, CZ, HALF = 4096, 900.0, 3000.0, 9000.0  # the grid: its middle and half its width in metres
 SUN, SHINE = np.array([-.5505, .4204, .7206]), np.array([.6556, .3746, .6556])
-MID, FLOOR_, RIM = np.array([-60.0, 3350.0]), -742.0, 3300.0  # the crater
+MID, FLOOR_, RIM, FOOT, LOW = np.array([1588.0, 4556.0]), -1950.0, 4725.0, 1050.0, 900.0  # the crater: middle, depth, how far out its wall ends and begins; its far side is this much lower, or its shadow would lie over the whole floor
 MOON = 52000.0  # its ground bends away: metres
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 
@@ -55,16 +57,17 @@ r = r0 * (1 + .16 * (wob - .5)) * (1 - .0 * r0)
 away = r0 - RIM
 f1, f2, rg = fbm(SIZE, 18, 2, 8, .52), fbm(SIZE, 60, 3, 7, .55), fbm(SIZE, 14, 4, 8, .50, True)
 # wall: from the rim (0) down in terraces to the floor
-t = np.clip((r - 1560) / (3250 - 1560), 0, 1)
-terr = t + .030 * np.sin(t * 2 * np.pi * 4 + wob * 9) * np.minimum(1, 8 * t * (1 - t))
-H = FLOOR_ + (-FLOOR_ + 0.0) * np.clip(terr, 0, 1.05) ** 1.05
-H = np.where(r > 3250, 0 - (r - 3250) * .10 * smooth(3250, 4200, r) - 300 * smooth(3600, 6500, r), H)
-crest = np.exp(-((r - 3330) / 420) ** 2)
-ang = np.arctan2(dx, -(-dz))
 opposite = smooth(-.2, .9, (dz / np.maximum(r0, 1)))  # high and jagged on the far side, low behind the start
+edge = -LOW * smooth(-.35, .75, dz / np.maximum(r0, 1))
+t = np.clip((r - FOOT) / (RIM - FOOT), 0, 1)
+terr = t + .030 * np.sin(t * 2 * np.pi * 4 + wob * 9) * np.minimum(1, 8 * t * (1 - t))
+H = FLOOR_ + (edge - FLOOR_) * np.clip(terr, 0, 1.05) ** 1.05
+H = np.where(r > RIM, edge - (r - RIM) * .10 * smooth(RIM, RIM + 950, r) - 300 * smooth(RIM + 350, RIM + 3250, r), H)
+crest = np.exp(-((r - RIM - 80) / 420) ** 2)
+ang = np.arctan2(dx, -(-dz))
 H += crest * (60 + (460 * opposite + 170) * rg * (.4 + 1.2 * wob))
-H += (f1 - .5) * (60 + 260 * smooth(1500, 2600, r)) + (f2 - .5) * (14 + 70 * smooth(1500, 3000, r)) + (rg - .35) * 210 * smooth(1700, 2700, r) * (1 - crest)
-for px, pz, h, w in ((120, 3300, 620, 330), (-300, 3520, 430, 250), (430, 3620, 360, 240), (-80, 3820, 280, 260)):  # central peaks
+H += (f1 - .5) * (60 + 260 * smooth(FOOT, FOOT + 1800, r)) + (f2 - .5) * (14 + 70 * smooth(FOOT, FOOT + 2200, r)) + (rg - .35) * 210 * smooth(FOOT + 300, FOOT + 2000, r) * (1 - crest)
+for px, pz, h, w in ((1790, 4600, 820, 400), (1300, 4860, 560, 300), (2210, 4930, 470, 290), (1600, 5230, 390, 310)):  # central peaks
     q = np.hypot(X - px, Z - pz) / w
     H += h * np.exp(-q ** 1.45) * (.62 + .75 * rg)
 
@@ -94,12 +97,12 @@ for k in range(5200):
     if R > 60:
         big.append((x, z, R))
     dent(x, z, R, R * g.uniform(.17, .27), R * g.uniform(.05, .08), k)
-for x, z, R in ((-980, 1900, 330), (840, 2250, 260), (-1500, 900, 420), (1300, 1200, 360), (620, 2720, 170), (-560, 2480, 200)):
+for x, z, R in ((-980, 1900, 330), (-1500, 900, 420), (1700, 900, 360), (2650, 2600, 380), (300, 3350, 300), (2350, 3900, 230), (640, 4300, 260)):
     big.append((x, z, R))
     dent(x, z, R, R * .24, R * .07, 7)
 
 # the run itself: its edge gives the height, and the land takes 260 m to find its own way again
-zz = np.linspace(BACK + 3.0, c.Z1 - 3.0, 330)  # the hole for the run is a little smaller than the run
+zz = np.linspace(BACK + 3.0, c.Z1 - 3.0, 620)  # the hole for the run is a little smaller than the run
 E = []
 for u in (-196.0, 196.0):
     E += [(float(S.centre(z)) + u, z) for z in zz]
@@ -111,7 +114,7 @@ ex, ey, ez = BEND(E[:, 0], yE, E[:, 1])
 P = np.stack([ex, ez], 1)
 tree = cKDTree(P)
 at = lambda f, x, z: nd.map_coordinates(f, [(np.asarray(z) - CZ + HALF) / step - .5, (np.asarray(x) - CX + HALF) / step - .5], order=1, mode="nearest")
-near = (np.abs(X - P[:, 0].mean()) < 1700) & (Z > P[:, 1].min() - 1200) & (Z < P[:, 1].max() + 1200)
+near = (X > P[:, 0].min() - 1200) & (X < P[:, 0].max() + 1200) & (Z > P[:, 1].min() - 1200) & (Z < P[:, 1].max() + 1200)
 dl = ey - at(H, ex, ez)
 q = np.stack([X[near], Z[near]], 1)
 d0 = tree.query(q, workers=4)[0]
@@ -134,7 +137,8 @@ soft = np.exp(-(d0 / 60) ** 2)
 hn = hn * (1 - soft) + (base + (hn - base) * .45) * soft
 H[near] = hn
 # which places lie under the run
-_row = np.arange(-184.0, 185, 8)  # round the hole: up its left side, across the end, down the right side, across the start
+zz = np.linspace(BACK + 3.0, c.Z1 - 3.0, 370)
+_row = np.arange(-184.0, 185, 16)  # round the hole: up its left side, across the end, down the right side, across the start
 loop_u = np.concatenate([np.full(len(zz), -192.0), _row, np.full(len(zz), 192.0), _row[::-1]])
 loop_z = np.concatenate([zz, np.full(len(_row), zz[-1]), zz[::-1], np.full(len(_row), zz[0])])
 loop_x = np.array([float(S.centre(a)) for a in loop_z]) + loop_u
@@ -144,8 +148,14 @@ run = Poly(np.stack([bx, bz], 1))
 lost = np.zeros((SIZE, SIZE), bool)
 lost[near] = run.contains_points(q)
 inside_h = nd.distance_transform_edt(lost, return_distances=False, return_indices=True)
-Hs = H[inside_h[0], inside_h[1]]  # for the picture the run's own ground is only filled in
-drop = ((X - CX) ** 2 + (Z - CZ) ** 2) / (2 * MOON) * smooth(300, 1600, np.hypot(X - CX, Z - CZ))
+Hs = H[inside_h[0], inside_h[1]]
+_i, _j = np.nonzero(lost)  # in the picture the run's own ground lies too, seen from afar it is this floor
+_x, _, _z = BEND.back(X[_i, _j], np.zeros(len(_i)), Z[_i, _j])
+_z = np.clip(_z, BACK + 3.0, c.Z1 - 3.0)
+Hs[_i, _j] = np.concatenate([BEND(a, np.asarray(S.rim(a, b), float), b)[1] for a, b in zip(np.array_split(_x, 40), np.array_split(_z, 40))])
+few = np.stack([X[::16, ::16], Z[::16, ::16]], -1)  # from the run, not from the middle of the sheet: right beside it nothing may sink
+d_run = nd.zoom(tree.query(few.reshape(-1, 2), workers=4)[0].reshape(few.shape[:2]).astype(np.float32), 16, order=1, mode="nearest", grid_mode=True)
+drop = d_run ** 2 / (2 * MOON) * smooth(300, 1600, d_run)
 
 # ---- light: painted once and for all --------------------------------------------------------------------------------
 gz, gx = np.gradient(Hs, step)
@@ -156,7 +166,7 @@ rise = SUN[1] / math.hypot(SUN[0], SUN[2])
 over = np.full((SIZE, SIZE), -1e9, np.float32)
 small = Hs.astype(np.float32)
 s = 1.0
-while s * step < 2600:  # how high the land towards the sun stands over the ray
+while s * step < 4600:  # how high the land towards the sun stands over the ray
     sh = nd.shift(small, (-az[1] * s, -az[0] * s), order=1, mode="nearest")
     over = np.maximum(over, sh - small - s * step * rise)
     s = s * 1.035 + .8
@@ -185,12 +195,12 @@ o = np.stack([at(col[..., i], px, pz) for i in range(3)], -1)
 srgb = np.where(o < .0031308, o * 12.92, 1.055 * np.maximum(o, 1e-6) ** (1 / 2.4) - .055)
 im = Image.fromarray((np.clip(srgb, 0, 1)[::-1] * 255 + .5).astype(np.uint8))  # row 0 of a picture is its top, v runs up
 im.save(OUT / "FarLand.png")
-im.resize((1400, 1400), Image.LANCZOS).save(ROOT / "output/moon/farland.jpg", quality=90)
+im.resize((1400, 1400), Image.LANCZOS).save(ROOT / ("output/long_moon/farland.jpg" if DRAFT else "output/moon/farland.jpg"), quality=90)
 
 # ---- few triangles ------------------------------------------------------------------------------------------------------
 pts = [np.stack([bx, bz], 1)]
 dist = lambda p: tree.query(p, workers=4)[0]
-for cell, lo, hi in ((21, 9, 130), (40, 120, 380), (78, 360, 1000), (140, 960, 2600), (250, 2450, 5600), (520, 5300, 12500)):
+for cell, lo, hi in ((34, 13, 130), (56, 120, 380), (100, 360, 1000), (165, 960, 2600), (250, 2450, 5600), (520, 5300, 12500)):
     n = int(2 * HALF / cell)
     a = (np.stack(np.meshgrid(np.arange(n), np.arange(n)), -1).reshape(-1, 2) + .5 + g.uniform(-.36, .36, (n * n, 2))) * cell - HALF + [CX, CZ]
     dd = dist(a)
@@ -200,11 +210,17 @@ for x, z, R in big:  # rims stay sharp
     dd = float(dist(np.array([[x, z]]))[0])
     if R < max(60, dd * .035) or dd > 4200:
         continue
-    m = int(np.clip(2 * np.pi * R / max(26, dd * .05), 9, 30))
+    m = int(np.clip(2 * np.pi * R / max(38, dd * .06), 8, 24))
     a = np.arange(m) / m * 2 * np.pi
     for q in (.55, .97, 1.25):
         p = np.stack([x + np.cos(a) * R * q, z + np.sin(a) * R * q], 1)
         pts.append(p[(dist(p) > 14) & ~run.contains_points(p)])
+fz, fu = [q.ravel() for q in np.meshgrid(np.arange(zz[0] + 24, zz[-1] - 20, 38.0), np.arange(-153.0, 154, 34), indexing="ij")]
+fu = fu + g.uniform(-5, 5, len(fu))
+fx = np.array([float(S.centre(a)) for a in fz]) + fu
+bfx, _, bfz = BEND(fx, np.zeros(len(fz)), fz)
+nf = len(fx)
+pts.insert(1, np.stack([bfx, bfz], 1))
 pts = np.concatenate(pts)
 pts = pts[(np.abs(pts[:, 0] - CX) < HALF - 9) & (np.abs(pts[:, 1] - CZ) < HALF - 9)]
 hp = nd.gaussian_filter(Hs, .8)
@@ -214,8 +230,25 @@ xb, zb = loop_x, loop_z
 yb = np.array([float(S.rim(np.array([a]), np.array([b]))[0]) for a, b in zip(xb, zb)])
 y[:nb] = BEND(xb, yb, zb)[1] - 2.0  # a little below the run's own edge
 f = Delaunay(pts).simplices
-mid = pts[f].mean(1)
-f = f[~run.contains_points(mid)]
+y[nb:nb + nf] = BEND(fx, np.asarray(S.rim(fx, fz), float), fz)[1] - 2.5
+under = f[run.contains_points(pts[f].mean(1))]
+w_ = np.array([(a, b, 1 - a - b) for a in np.linspace(0, 1, 9) for b in np.linspace(0, 1, 9) if a + b <= 1.0001])
+sx, sz = (np.einsum("kv,fv->fk", w_, pts[under][..., q]) for q in (0, 1))
+gx_, _, gz_ = BEND.back(sx.ravel(), np.zeros(sx.size), sz.ravel())
+gz_ = np.clip(gz_, BACK + 3.0, c.Z1 - 3.0)
+true = BEND(gx_, np.asarray(S.rim(gx_, gz_), float), gz_)[1].reshape(sx.shape)
+for _ in range(12):  # nowhere may it come through the snow
+    over_ = (np.einsum("kv,fv->fk", w_, y[under]) - true + 1.5).max(1)
+    sink = np.zeros(len(y))
+    np.maximum.at(sink, under.ravel(), np.repeat(np.maximum(over_, 0), 3))
+    sink[:nb] = np.minimum(sink[:nb], 0)  # its edge is held by the land beside it
+    y -= sink * .7
+    if over_.max() < 1.0:
+        break
+for q in getattr(c, "CRACKS", []):  # who looks into a hole near by sees nothing of it
+    z_ = float(next((e["z"] for e in c.STEPS if e["z"] == q["lip"]), q["lip"]))
+    y[nb:nb + nf][(fz > z_ - 45) & (fz < z_ + q["w"] + 60)] -= 45
+print("floor under the run:", len(under), "triangles, still over the snow by", round(float(over_.max() - 1.5), 2), "deepest", round(float((true.mean(1) - y[under].mean(1)).max()), 1), "in the middle", round(float(np.median(true.mean(1) - y[under].mean(1))), 1))
 v = np.stack([pts[:, 0], y, pts[:, 1]], 1)
 n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 f = np.where((n[:, 1] < 0)[:, None], f[:, ::-1], f)  # Unity: seen from above clockwise is the front, that is a normal up in its left hand
@@ -225,7 +258,8 @@ uv = .5 + .5 * d_ * (q ** (WARP - 1))[:, None]
 m_ = v[f].mean(1)
 way = np.hypot(m_[:, 0] - CX, m_[:, 2] - CZ)
 sector = ((np.degrees(np.arctan2(m_[:, 0] - CX, m_[:, 2] - CZ)) + 22.5) % 360 // 45).astype(int)
-sector = np.where(way < 1500, 8 + (m_[:, 2] > CZ) * 2 + (m_[:, 0] > CX), sector)  # what lies near in four, the far ring in eight: a view then leaves half of it out
+near_ = tree.query(m_[:, [0, 2]], workers=4)[0] < 900
+sector = np.where(near_, 8 + np.clip((m_[:, 2] + 300) // 1100, 0, 3).astype(int), sector)  # what lies near the run in four, one below the other, the far ring in eight: a view then leaves half of it out
 with open(OUT / "FarLand.bytes", "wb") as h:
     for k in range(12):
         part = f[sector == k]

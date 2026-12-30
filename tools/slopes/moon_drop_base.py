@@ -1,24 +1,24 @@
 """Edelweiss, the moon base: a chalet and a garden under glass, a gondola that lands on legs, cowbells over the finish, a fallen mast to ride, and a rocket on its pad. Run by moon_drop_dress.py."""
 rb = np.random.default_rng(12)
-c = X3(1812, -80, 0) + [0, .8, 0]
+c = X3(4812, -80, 0) + [0, .8, 0]
 dome(c, 27.0, 2, .0, gate=(90, 6, 7), body=.10)
 Rg = rimy(c[0], c[2])
-chalet("chalet", 1812, -84, 14, 12, 7.6, .42, yaw=78, seed=21)
-for k, (z, u, h) in enumerate(((1798, -92, 8.5), (1826, -91, 7.0), (1829, -80, 5.0), (1794, -80, 6.0))):
+chalet("chalet", 4812, -84, 14, 12, 7.6, .42, yaw=78, seed=21)
+for k, (z, u, h) in enumerate(((4798, -92, 8.5), (4826, -91, 7.0), (4829, -80, 5.0), (4794, -80, 6.0))):
     spruce(X3(z, u, -.1), h, 40 + k, 10 if k in (0, 2) else 0)
-for k, (z, u, yw) in enumerate(((1806, -72, 80), (1812, -71.4, 78), (1818, -72, 76), (1800, -70, 60), (1825, -70, 100))):
+for k, (z, u, yw) in enumerate(((4806, -72, 80), (4812, -71.4, 78), (4818, -72, 76), (4800, -70, 60), (4825, -70, 100))):
     flower_box(X3(z, u, .0), yw, 3.0, seed=20 + k)
-lamp(1812, -72, 7, 30, 40, 2)
-c2 = X3(1842, 74, 0) + [0, .7, 0]
+lamp(4812, -72, 7, 30, 40, 2)
+c2 = X3(4842, 74, 0) + [0, .7, 0]
 dome(c2, 18.0, 1, .0, body=.10, bar=.14)
 for k in range(9):
     a = k * .7
-    flower_box(X3(1842 + math.cos(a) * 11, 74 + math.sin(a) * 11, 0), math.degrees(a) + 90, 3.2, 60 + k)
-spruce(X3(1842, 74, -.1), 11.0, 77, 16)
-lamp(1842, 74, 9, 22, 30, 2)
+    flower_box(X3(4842 + math.cos(a) * 11, 74 + math.sin(a) * 11, 0), math.degrees(a) + 90, 3.2, 60 + k)
+spruce(X3(4842, 74, -.1), 11.0, 77, 16)
+lamp(4842, 74, 9, 22, 30, 2)
 
 # a finish of bells: a girder over the run, seven cowbells below it
-FZ = 1790.0
+FZ = 4790.0
 hw = 24.0
 yc = max(rimy(float(vc.centre(FZ)) + u, FZ) for u in (-hw, 0, hw)) + 11.0
 xc = float(vc.centre(FZ))
@@ -92,7 +92,7 @@ def gondola(p, yaw, s=1.0):
     busy.append((p[0], p[2], 7))
 
 
-pad = X3(1856, 30, 0)
+pad = X3(4856, 30, 0)
 for k in range(16):  # its landing place: a low ring of concrete, lights round it
     a, b = k * np.pi / 8, (k + 1) * np.pi / 8
     e = lambda t, r, y: np.array([pad[0] + math.cos(t) * r, pad[1] + y, pad[2] + math.sin(t) * r])
@@ -109,10 +109,10 @@ for a, b in zip(ms[:-1:2], ms[2::2]):
     truss(props[chunk(a[2])], a - [0, .95, 0], b - [0, .95, 0], 1.3, tint=(.90, .24, .13) if int(a[2] / 6) % 2 else PALE, r=.08)
 # its dish came to rest further down
 Rd = frame(norm([-.35, .9, .35]))
-props[chunk(1716)].lathe([(0, .0), (1.6, .3), (3.0, 1.1), (3.9, 2.1), (4.0, 2.05), (3.0, .9), (1.6, .1), (0, -.2)], X3(1722, 38, .6), 18, "hull", PALE, np.stack([Rd[:, 0], Rd[:, 2], -Rd[:, 1]], 1))
+props[chunk(4716)].lathe([(0, .0), (1.6, .3), (3.0, 1.1), (3.9, 2.1), (4.0, 2.05), (3.0, .9), (1.6, .1), (0, -.2)], X3(4722, 38, .6), 18, "hull", PALE, np.stack([Rd[:, 0], Rd[:, 2], -Rd[:, 1]], 1))
 
 # ---- the rocket and its pad ---------------------------------------------------------------------------
-RK = X3(1600, 88, 0)
+RK = X3(4600, 88, 0)
 RKY = max(rimy(RK[0] + a, RK[2] + b) for a in (-7, 0, 7) for b in (-7, 0, 7)) + 1.6
 RK[1] = RKY
 
@@ -165,7 +165,7 @@ def second_stage(g, p, R=np.eye(3)):
 
 
 gk = props[chunk(RK[2])]  # the rocket itself is the act's (tools/act_moon.py): it has to be able to leave
-(ROOT / "output/moon/rocket.json").write_text(json.dumps(dict(pad=RK.round(3).tolist(), land=(X3(1752, -52, 0)).round(3).tolist(), ring=(X3(1444, 7, 0)).round(3).tolist(), desk=(X3(1447, 14.2, 0)).round(3).tolist())))
+(OUT / "rocket.json" if __import__("os").environ.get("MOON_OUT") else ROOT / "output/moon/rocket.json").write_text(json.dumps(dict(pad=RK.round(3).tolist(), land=(X3(4752, -52, 0)).round(3).tolist(), ring=(X3(4444, 7, 0)).round(3).tolist(), desk=(X3(4447, 14.2, 0)).round(3).tolist())))
 for k in range(20):  # the pad: a ring with a pit for the fire, a duct towards the valley
     a, b = k * np.pi / 10, (k + 1) * np.pi / 10
     e = lambda t, r, y: np.array([RK[0] + math.cos(t) * r, RKY + y, RK[2] + math.sin(t) * r])

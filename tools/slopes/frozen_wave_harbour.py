@@ -92,10 +92,8 @@ SIGNAL = [(.90, .12, .08), (.94, .94, .90), (.96, .74, .10), (.06, .22, .62)]
 
 
 def flutter(g, q, tint):
-    n_ = np.cross(np.asarray(q[1]) - q[0], np.asarray(q[2]) - q[0])
-    n_ = n_ / np.linalg.norm(n_) * .025
-    for w4 in ([p + n_ for p in q], [p - n_ for p in q][::-1]):
-        g.poly(w4, "snow", tint, (0, 1, 0))
+    n_ = np.cross(np.asarray(q[1]) - q[0], np.asarray(q[2]) - q[0])  # one sheet: WaveProp draws both sides of it. It faces who comes down
+    g.poly(q if n_[2] < 0 else q[::-1], "snow", tint, (0, 1, 0))
 
 
 for k in range(24):  # every flag of two colours, tied on by its top
@@ -110,7 +108,7 @@ for k in range(12):  # the finish: a chequered cloth, hung from the lower wire
     t0, t1 = .20 + k * .05, .20 + (k + 1) * .05
     a, b = wire(t0) - [0, .05, 0], wire(t1) - [0, .05, 0]
     q = [a - [0, 1.5, 0], b - [0, 1.5, 0], b, a]
-    show(g, q, (0, 0, -1), 2), show(g, [p + [0, 0, .06] for p in q], (0, 0, 1), 2)
+    show(g, q, (0, 0, -1), 2)  # one sheet, seen from both sides
     g.tube([a, a + [0, .1, 0]], .03, 3, "steel", DRK)
 
 # ---- quays -------------------------------------------------------------------------------------------
@@ -126,7 +124,7 @@ for sd in (-1, 1):
     quay[sd] = line
     for a, b in zip(line[:-1], line[1:]):  # paving behind it, under snow
         g, w = props[chunk(a[2])], walls[chunk(a[2])]
-        q = [a + [sd * .7, 1.92, 0], b + [sd * .7, 1.92, 0], b + [sd * 17, 2.1, 0], a + [sd * 17, 2.1, 0]]
+        q = [a + [sd * .7, 1.92, 0], b + [sd * .7, 1.92, 0], b + [sd * 17, 1.86, 0], a + [sd * 17, 1.86, 0]]  # the houses' own snow lies 8 cm and more above it
         turn_to(g, q, (0, 1, 0), "snow", (.98, .99, 1), q[1] - q[0]), turn_to(w, q, (0, 1, 0), "stone")
     for k, z in enumerate(np.arange(F_ + 12, F_ + 98, 14)):
         q = np.array([np.interp(z, zz, [p[j] for p in line]) for j in range(3)]) + [sd * .4, 1.95, 0]
@@ -257,7 +255,7 @@ def smack(z, u, yaw, pitch, roll, tint, L=11.0, mast_=True, lit=True, sail_=None
 
 
 for z, u, yaw, pt_, rl, tint, L, s_ in ((F_ + 26, -35.5, 6, -3, 5, NAVY, 11, None), (F_ + 41, -34.5, -8, 2, -7, OCHRE, 10, 1), (F_ + 62, -34, 14, -2, 9, RUST, 11.5, None), (F_ + 30, 35, -10, 4, -6, RUST, 11, 1), (F_ + 50, 35.5, 5, -3, 8, MOSS, 10, None),
-                                        (F_ + 82, -35, 24, 5, 13, NAVY, 11, 1), (1466, -38, 38, -10, 20, MOSS, 10, None), (1534, 37, -30, 9, -19, OCHRE, 10, None)):
+                                        (F_ + 82, -35, 24, 5, 13, NAVY, 11, 1), (1466 + K_, -38, 38, -10, 20, MOSS, 10, None), (1534 + K_, 37, -30, 9, -19, OCHRE, 10, None)):
     smack(z, u, yaw, pt_, rl, tint, L, True, z > F_, s_)
 rowboat(F_ + 20, -29, 30, 0, 4, OCHRE), rowboat(F_ + 60, 28.5, -40, 0, -5, NAVY)
 # a crane on the right quay
@@ -295,7 +293,7 @@ def beacon(z, u, high, tint, light, strength=18):
     busy.append((p[0], z, 5))
 
 
-for z, u, h, k in ((166, -40, 11, 0), (166, 40, 11, 1), (754, 40, 13, 1), (1008, -40, 14, 0), (1008, 40, 14, 1), (1176, -34, 15, 0), (1362, -42, 14, 0), (1362, 42, 14, 1)):
+for z, u, h, k in ((166, -40, 11, 0), (166, 40, 11, 1), (754, 40, 13, 1), (1008, -40, 14, 0), (1008, 40, 14, 1), (1176, -34, 15, 0), (1362, -42, 14, 0), (1362, 42, 14, 1), (1362 + K_, -42, 14, 0), (1362 + K_, 42, 14, 1)):
     if min(abs(u - float(f(z))) for f in WAYS) > 7:
         beacon(z, u, h, ((.82, .16, .11), (.12, .50, .28))[k], ((1.0, .34, .22), (.40, 1.0, .60))[k])
 

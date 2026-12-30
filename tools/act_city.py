@@ -77,8 +77,34 @@ def snowman():
     P += [shift(obj('nose', lathe([(.30, 0), (.18, .8), (0, 1.7)], 7, False), CARROT), (0, -1.35, 8.1), Rx(90)), obj('scarf', tube([(1.35 * math.cos(a), 1.35 * math.sin(a), 6.95 + .10 * math.sin(3 * a)) for a in np.linspace(0, 2 * math.pi, 15)], .34, 6, False), RED), obj('tail', tube([(.5, -1.45, 6.9), (.8, -1.9, 6.0), (.7, -2.1, 4.8)], [.34, .36, .30], 5), RED), shift(obj('hat', lathe([(1.75, -.1), (1.75, .10), (1.02, .16), (.98, 1.75), (0, 1.8)], 14, False), DARK), (0, .1, 9.2), Rx(-7)), shift(obj('band', lathe([(1.05, .2), (1.03, .55)], 14, False), PINK), (0, .1, 9.2), Rx(-7))]
     P += [shift(obj('coal', lathe([(0, -.2), (.2, 0), (0, .2)], 6, False), HOLE), c) for c in ((-.5, -1.32, 8.55), (.5, -1.32, 8.55), (0, -2.0, 5.9), (0, -2.05, 5.1), (0, -1.85, 4.4))]
     P += [obj('arm', tube([(s_ * 1.7, 0, 5.9), (s_ * 3.1, -.2, 6.9), (s_ * 3.9, -.3, 8.1)], [.14, .11, .05], 4), IRON) for s_ in (1, -1)]; return join('snowman', P)
-P = dict(crane=crane(), wreck=wreck(), cable=cable(), snowman=snowman(), **{f'lump{k}': flat(obj(f'lump{k}', chunk((2.6, 2.3, 2.1), 30 + k, .2, 18), SNOWY), 30) for k in range(2)}, neonpin=pin(26, True), base=base(), lever=lever(), pin=pin(12, False), ball=ball(), frame=frame(), **{'L' + c: letter(c) for c in LETTERS}); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(crane=.22, wreck=.8, cable=.2, snowman=.5, lump0=.6, lump1=.6, neonpin=1., base=.8, lever=1.2, pin=.55, ball=.7, frame=.22, **{'L' + c: .30 for c in LETTERS}), ao=.7, reach=1.4)
+# --- for the long run's new country: the last train, freight from the quay crane, foam hands in the stadium ---
+TRAIN = paint('train', lambda n: snowy(n, n.mix(n.ramp(n.noise(1.6, 7.), (.3, (.40, .055, .025)), (.7, (.62, .10, .045))), (.80, .78, .72), n.math('MULTIPLY', n.edge(.05), .5)), .86)); PANE = paint('pane', lambda n: ((1., .80, .46), .9)); CREAM = paint('cream', lambda n: snowy(n, n.ramp(n.noise(2.2), (.3, (.60, .56, .47)), (.7, (.80, .76, .66))), .84))
+def tin(name, a, b): return paint(name, lambda n: snowy(n, n.mix(n.ramp(n.noise(1.9, 8., .65), (.3, a), (.7, b)), (.30, .12, .06), n.ramp(n.noise(4.5, 9., .75), (.64, 0.), (.72, .8))), .82))
+TINS = [tin('tinred', (.40, .05, .02), (.60, .10, .04)), tin('tinblue', (.04, .13, .26), (.07, .22, .40)), tin('tinamber', (.62, .28, .02), (.88, .44, .05))]
+def foam(name, a, b): return paint(name, lambda n: n.mix(n.ramp(n.noise(26., 4., .7), (.3, a), (.7, b)), (.90, .93, .98), n.ramp(n.math('ADD', n.up(), n.math('MULTIPLY', n.noise(3.), .5)), (.95, 0.), (1.05, .85))))
+FOAMS = [foam('foamred', (.62, .035, .03), (.80, .07, .05)), foam('foamblue', (.03, .12, .46), (.05, .20, .66))]; WHITE = paint('white', lambda n: n.ramp(n.noise(20.), (.3, (.80, .80, .80)), (.7, (.93, .93, .93))))
+def traincar(): # like those of the elevated line: 17 m, a cream belt, lit windows, two bogies. Its rail height is z = 0, it drives along y
+    P = [obj('hull', box((2.9, 17., 2.75), (0, 0, 2.05), .40, 3), TRAIN), obj('belt', box((2.96, 16.1, .30), (0, 0, 1.52), .03, 1), CREAM), obj('roof', box((2.3, 16.4, .5), (0, 0, 3.50), .20, 2), SNOWY), obj('frame', box((2.5, 16.2, .45), (0, 0, .62), .05, 1), DARK)]
+    for k in range(7): P.append(obj('pane', box((2.98, 1.45, .82), (0, -6.3 + 2.1 * k, 2.42), .06, 1), PANE))
+    for s in (1, -1):
+        P += [obj('front', box((2.0, .10, .95), (0, s * 8.49, 2.50), .05, 1), PANE), obj('eye', box((.34, .12, .24), (.85, s * 8.5, 1.25), .04, 1), GOLD), obj('eye', box((.34, .12, .24), (-.85, s * 8.5, 1.25), .04, 1), GOLD), obj('bogie', box((2.2, 3.1, .5), (0, s * 5.6, .42), .06, 1), DARK)]
+        for w in (-1.1, 1.1): P.append(shift(obj('axle', lathe([(0, -1.05), (.42, -1.03), (.42, -.86), (.12, -.84), (.12, .84), (.42, .86), (.42, 1.03), (0, 1.05)], 12, False), IRON), (0, s * 5.6 + w, .42), Ry(90)))
+    return join('traincar', P)
+def freight(k): # 12 m of ribbed tin with its doors; the origin is its middle
+    L, W, H = 12., 2.44, 2.6; P = [flat(obj('tin', box((W - .12, L - .1, H - .12), (0, 0, 0), .02, 1), TINS[k]), 40)]
+    for y in np.linspace(-L / 2 + .5, L / 2 - .5, 15): P.append(flat(obj('rib', box((W, .30, H - .3), (0, y, 0), .03, 1), TINS[k]), 40))
+    for x in (-1, 1):
+        for z in (-1, 1): P.append(flat(obj('rail', box((.16, L, .16), (x * (W / 2 - .06), 0, z * (H / 2 - .06)), .02, 1), DARK), 40))
+        for y in (-1, 1): P.append(flat(obj('post', box((.18, .18, H), (x * (W / 2 - .06), y * (L / 2 - .07), 0), .02, 1), DARK), 40))
+        P += [obj('bar', tube([(x * .35, -L / 2 - .03, -1.1), (x * .35, -L / 2 - .03, 1.1)], .04, 5), CHROME), obj('bar', tube([(x * .85, -L / 2 - .03, -1.1), (x * .85, -L / 2 - .03, 1.1)], .04, 5), CHROME)]
+    return join(f'freight{k}', P)
+def hand(k): # a fan's foam hand, one finger up; it stands on z = 0 and is 9 m tall
+    F = FOAMS[k]; q = lambda size, at, turn=None: shift(obj('foam', box(size, (0, 0, 0), .34, 3), F), at, turn)
+    P = [q((3.7, 1.35, 3.5), (0, 0, 3.6)), q((2.7, 1.25, 2.6), (0, 0, 1.0)), q((1.12, 1.25, 4.0), (-1.18, 0, 6.95), Ry(-3)), q((1.05, 1.5, 1.7), (-.02, -.12, 5.25)), q((1.0, 1.5, 1.6), (.96, -.12, 5.10)), q((.86, 1.4, 1.35), (1.72, -.10, 4.75), Ry(8)), q((1.0, 1.25, 2.5), (2.25, 0, 3.7), Ry(38))]
+    for s in (-1, 1): P += [flat(obj('one', box((.52, .06, 2.0), (.0, s * .70, 3.45), .02, 1), WHITE), 30), flat(shift(obj('one', box((.40, .06, .95), (0, 0, 0), .02, 1), WHITE), (-.34, s * .70, 4.10), Ry(48)), 30), flat(obj('one', box((1.35, .06, .36), (.0, s * .70, 2.55), .02, 1), WHITE), 30)]
+    return join(f'hand{k}', P)
+P = dict(traincar=traincar(), **{f'freight{k}': freight(k) for k in range(3)}, **{f'hand{k}': hand(k) for k in range(2)}, crane=crane(), wreck=wreck(), cable=cable(), snowman=snowman(), **{f'lump{k}': flat(obj(f'lump{k}', chunk((2.6, 2.3, 2.1), 30 + k, .2, 18), SNOWY), 30) for k in range(2)}, neonpin=pin(26, True), base=base(), lever=lever(), pin=pin(12, False), ball=ball(), frame=frame(), **{'L' + c: letter(c) for c in LETTERS}); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(traincar=.32, freight0=.26, freight1=.26, freight2=.26, hand0=.42, hand1=.42, crane=.22, wreck=.8, cable=.2, snowman=.5, lump0=.6, lump1=.6, neonpin=1., base=.8, lever=1.2, pin=.55, ball=.7, frame=.22, **{'L' + c: .30 for c in LETTERS}), ao=.7, reach=1.4)
 
 # --- the machine: bumped, the pin reels like a tumbler and the lever is pulled ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); reel = 19 * np.exp(-t * .5) * np.sin(t * 3.4) * smooth(0, .15, t); reel2 = 11 * np.exp(-t * .5) * np.sin(t * 3.4 + 1.3) * smooth(0, .15, t); T.put(P['base'], T.bones(one((0, 0, 0)))); T.put(P['neonpin'], T.bones(one((0, 1.12, 0)), 1, qmul(quat((0, 0, 1), -reel), qmul(quat((1, 0, 0), reel2), quat((0, 1, 0), 360 * smooth(0, 5, t)))))); T.put(P['lever'], T.bones(one((-1.86, 1.55, 0)), 1, quat((1, 0, 0), -108 * smooth(0, .35, t) + 108 * smooth(.9, 1.8, t)))); trigger = T
@@ -125,7 +151,7 @@ if 'look' in ARG:
     light((1., .80, .62), (.40, .50, .80), 3.0, strength=.8); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid); R.pics((-1.6, .8, 1.4, 2.2, 3.0, 3.6, 4.0, 4.5, 5.1), 'city_ride.jpg')
 
 # --- late on the run: the crane. Its ball hangs drawn back; bumped, it lets go ---
-TRIG2 = np.array([-22., 1246.]); STAND2 = np.array([-51., float(snow(-51., 1322.)), 1322.]); YAW2 = 0.; O2 = np.array([-12., float(snow(-12., 1330.)), 1330.]); B_ = Stage(NAME, O2, TRIG2, snow, 12.6, 20, mark=(1., .05, .25), lit=(1., .05, .30)); C = B_.S; t = C.t; r = B_.r
+TRIG2 = np.array([-22., 4746.]); STAND2 = np.array([-51., float(snow(-51., 4822.)), 4822.]); YAW2 = 0.; O2 = np.array([-12., float(snow(-12., 4830.)), 4830.]); B_ = Stage(NAME, O2, TRIG2, snow, 12.6, 20, mark=(1., .05, .25), lit=(1., .05, .30)); C = B_.S; t = C.t; r = B_.r
 GO, TURN, FAR_ = .25, 4.4, 58.; SNAP = GO + TURN * 1.75; LAST = 11.4; swing = lambda t: -FAR_ * np.cos(2 * np.pi * np.maximum(t - GO, 0) / TURN)
 pivot = np.array([STAND2[0] + REACH, STAND2[1] + HIGH, STAND2[2]]) - O2; low = float(B_.ground(pivot[0], pivot[2])); DROP = pivot[1] - low - WR - .7; s_ = DROP / LONG # so long that the ball just clears the snow
 T2 = Show(25, 10); tt = T2.t; T2.put(P['crane'], T2.bones(np.tile([0., 0, 0], (T2.n, 1)))); hang = quat((0, 0, 1), -FAR_ + 0 * tt); idle = np.where(tt < .02, 1., 0.) + pop(tt, 21.5, 1.); piv2 = np.tile([REACH, HIGH, 0.], (T2.n, 1)); back = np.array([-math.sin(math.radians(FAR_)), -math.cos(math.radians(FAR_)), 0.])
@@ -148,3 +174,56 @@ if 'look' in ARG:
     light((1., .80, .62), (.40, .50, .80), 3.0, strength=.8); studio(NAME + 'B', T2, C, B_.soft, IM, [('t', (REACH * .5, 9, -46), (REACH * .42, 17, 0), 0, 60), ('s', pivot + [-14, -DROP + 6, -26], pivot + [2, -DROP + 5, 0], 1.0, 70)])
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='STRIKE!', sub='You pulled the lever')
 save(NAME, O2, T2, C, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='WRECKING BALL!', sub='You let the crane go', radius=9)
+
+# === the long run's new country ===
+import json as _j
+def beacon(colour, tall=3.4): # what stands in the ring of an act without a machine of its own: a railwayman's lever in a drift
+    T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); throw = 62 * smooth(.02, .30, t) * (1 - smooth(20.5, 22.5, t)) - 31
+    T.put(P['base'], T.bones(one((0, 0, 0))), scale=.62); T.put(P['lever'], T.bones(one((0, .75, 0)), 1, quat((1, 0, 0), throw), one((0, 0, 0))), scale=1.2); return T
+STREET = Snow(NAME); STREET.line = np.array(_j.load(open(f'{ROOT}/Assets/Alpspace/{NAME}/course.json'))['ways']['street'], float) # the course's own line runs over the roofs; these three acts are for who rides in the street
+def third(ring, origin_z, seconds): # -> stage and trigger of one more act; its show's origin lies on the line at origin_z
+    x = float(STREET.mid(origin_z)); O = np.array([x, float(STREET(x, origin_z)), float(origin_z)]); return Stage(NAME, O, np.array(ring, float), STREET, seconds, 20, mark=(1., .05, .25), lit=(1., .05, .30))
+def done_(A, T, b, word, sub, radius=7):
+    A.struck(tint=(1., .2, .5))
+    if 'look' + b in ARG: light((1., .80, .62), (.40, .50, .80), 3.0, strength=.8); R = Ride(NAME, A.o, T, (A.ring[0], float(STREET(*A.ring)), A.ring[1]), 0., A.S, A.soft, IM, STREET.mid, speed=27., span=(-140, 420)); R.pics(LOOKS[b], f'city{b}_ride.jpg')
+    A.danger.report(); save(NAME, A.o, T, A.S, A.soft, A.danger, b, ring=[A.ring[0], float(STREET(*A.ring)), A.ring[1]], at=[float(A.ring[0]), float(STREET(*A.ring)), float(A.ring[1])], yaw=0., word=word, sub=sub, radius=radius)
+
+LOOKS = dict(C=(-1.5, .4, 2.2, 4., 5.4, 6.4, 7.4, 8.6, 10.), D=(-1.5, .4, 2.2, 3.4, 4.8, 6.2, 7.6, 9., 10.6), E=(-1.5, .4, 2.6, 3.6, 4.8, 6., 7.4, 9., 11.))
+
+# --- the elevated line: the last train shakes off its snow, rolls, jumps the rails at the broken end and ploughs into the park ---
+TRACK = _j.load(open(f'{ROOT}/Assets/Alpspace/{NAME}/track.json')) # x, y, z of the outer rails, written by tools/slopes/whiteout_city_more.py
+tr = np.array(TRACK, float); tr = tr[tr[:, 2] < 1614]; A = third((tr[0][0] + 21., 1322.), 1640., 16.5); t = A.t; G0 = 19.; V0 = 27.; e_ = tr[-1]; d_ = (tr[-1] - tr[-6]) / np.linalg.norm(tr[-1] - tr[-6]) + np.array([-.34, 0, 0]); fly_ = [e_ + d_ * V0 * q - np.array([0, .5 * G0 * q * q, 0]) for q in np.arange(.05, 4, .05)]
+air = [] # it jumps the rails to the outside: the car that hangs over the end stays where it is
+for q in fly_:
+    if q[1] < float(STREET(q[0], q[2])) + .3: break
+    air.append(q)
+land_ = air[-1]; zs = np.arange(land_[2] + 2, 1806, 2.); xs = land_[0] + (np.array([A.line(z) for z in zs]) - 11 - land_[0]) * smooth(land_[2], land_[2] + 95, zs); ground_ = np.stack([xs, np.asarray(STREET(xs, zs), float) + .15, zs], -1); road_ = np.concatenate([tr, np.array(air), ground_]) - A.o
+arc_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(road_, axis=0), axis=1))]); hit_s = arc_[len(tr) + len(air) - 1]; gone_s = arc_[-1]; T_IN = 1.4; S0 = arc_[len(tr) - 1] - 9.; free_ = S0 + np.where(t < T_IN, 0, np.where(t < T_IN + V0 / 6.5, 3.25 * (t - T_IN) ** 2, V0 ** 2 / 13 + V0 * (t - T_IN - V0 / 6.5))); T_HIT = float(np.interp(hit_s, free_, t)); run = np.where(t < T_HIT, free_, hit_s + (gone_s - hit_s) * (1 - np.exp(-np.maximum(t - T_HIT, 0) / 1.35)))
+on_road = lambda s: np.stack([np.interp(s, arc_, road_[:, k]) for k in range(3)], -1); STOP = min(T_HIT + 4.4, 15.2); firsts = []
+for k in range(3):
+    s = run - 18.2 * k; p = on_road(s); d = on_road(s + 5) - on_road(s - 5); d = np.where(np.linalg.norm(d, axis=1, keepdims=True) > 1e-3, d, [0, 0, 1.]); late = np.maximum(t - T_HIT - .6 * k, 0); sway = 1.6 * np.sin(t * 9 + k) * smooth(.2, T_IN, t) * (t < T_HIT) + 9 * np.sin(late * 2.6 + k * 2) * np.exp(-late * .5) * (late > 0) + (16 if k % 2 else -13) * smooth(.3, 2., late); sink = np.stack([0 * t, -4.6 * smooth(STOP - .5, STOP + .7, t), 0 * t], -1)
+    turn = qmul(qmul(look(d), quat((0, 1, 0), (14 if k % 2 else -11) * smooth(.4, 2.4, late))), quat((0, 0, 1), sway)); A.S.put(P['traincar'], A.S.bones(p + sink, smooth(0, .25, t) * (t < STOP + .7), turn, light=1.3))
+    A.danger.add(t, p, 3.4, T_HIT + .1 + .6 * k, STOP, 'MIND THE GAP!', T_HIT - 2.2, high=4.2, push=8.5, drain=.15); firsts.append(p)
+    for q in (-6, 0, 6): burst(A.soft, p[0] + [0, 2.2, q], .02, 2, 4.6, 5, 6, 5, 1.4) # it wakes under its snow
+m = (t >= T_HIT - .05) & (t <= STOP); A.soft.path(firsts[0][m, 0], firsts[0][m, 2], t[m], A.ground, 6.4, 2.2, tint=(1., .05, .30), alpha=.88)
+for q in np.arange(T_IN + .4, T_HIT - .3, .55): i = int(q * 20); A.soft.add(firsts[0][i] + [3, .6, -6], (5, 4, 18), q, 1.2, 1.4, 5.5, 1.5, 3., 0, 0, (.90, .94, 1.), .7) # snow it sweeps off the deck
+for q in np.arange(T_HIT, STOP - .4, .42): i = int(q * 20); burst(A.soft, firsts[0][i] + [0, .6, 6], q, 2, 3.4, 10, 9, 7, 1.6)
+A.boomed(firsts[0][int(T_HIT * 20)], T_HIT, 1.9, n=6); A.boomed(firsts[1][int((T_HIT + .6) * 20)], T_HIT + .6, 1.4, n=4)
+for k, (z, u, h_) in enumerate(((1392, 12, 3.4), (1448, -2, 5.0), (1508, 13, 6.6), (1590, 2, 8.2))): j = int(np.argmin(abs(tr[:, 2] - z + 24))); A.lob(P[f'lump{k % 2}'], tr[j] - A.o + [2, 2.5, 0], A.line(z, u), z, h_, 1.25, 4.0, 1.3, say='SNOWBALLED!', deep=.6, lie=1.8, trail=(.8, .9, 1.), light=1., boom=1.1, rest=2.4, fire=(.5, .8, 1.))
+done_(A, beacon((1., .2, .3)), 'C', 'LAST STOP!', 'The train lets go of its bridge', 9) # wide enough for the street and for the roofs' line
+
+# --- the harbour: the quay crane lets go of what it holds ---
+mx = lambda z: float(STREET.mid(z)); LATE = 1.3; A = third((mx(3386) + 7., 3386.), 3560., 14.5 + LATE); boom_ = lambda u: np.array([mx(3488) + u, float(STREET(mx(3488) + 20, 3488)) + 40., 3488.]) - A.o
+for k, (z, u, h_) in enumerate(((3478, 22, 2.5), (3512, 34, 3.6), (3548, 24, 5.0), (3592, 15, 6.4), (3636, 27, 7.8), (3694, 14, 9.3), (3742, 25, 10.8))):
+    h_ += LATE # the ring stands where all three lines come together, 39 m above the first blow's old place
+    yaw = [18, -34, 62, -12, 40, -58, 8][k]; fall_ = -13 - 8 * (k % 2); q = np.clip(t := A.t - (h_ - 1.5), 0, 1.5) / 1.5; turn = qmul(quat((0, 1, 0), yaw), quat((1, 0, .25), 150 * (1 - q) * (1 if k % 2 else -1) - fall_)); A.lob(P[f'freight{k % 3}'], boom_(26) if k < 3 else boom_(48) + [0, -6, 60. * (k - 2)], mx(z) + u, z, h_, 1.5, 6.4, 1.25, g=16., say='SPECIAL DELIVERY!', lie=2.8, push=8.5, drain=.15, sink=.55, boom=1.8, turn=turn, rest=5.2, lead=2.0, light=1.1, sparks=(1., .74, .35))
+done_(A, beacon((.2, .6, 1.)), 'D', 'SPECIAL DELIVERY!', 'You let the crane go of its load', 9)
+
+# --- the stadium: the wave goes round, and the snow joins in ---
+A = third((mx(3906) + 5., 3906.), 4080., 15.) # the last hand is gone before the picture ends
+for k, (z, hit) in enumerate(A.follow(12, 92., 282., 23., .5)):
+    lane = [-16, 15, -2, -20, 9, 21, -9, 3, -17, 13, -4, 19][k]; A.poke(P[f'hand{k % 2}'], mx(z) + 6 + lane, z, max(hit, 2.4), 1.5, 3.3, 1.05, 9., say='LA OLA!', push=8., drain=.12, yaw=180 + 14 * math.sin(k * 2.3), tilt=5. * math.sin(k), wobble=9., boom=1.1, fire=((1., .25, .2), (.3, .55, 1.))[k % 2], light=1.1)
+for k in range(16): # both stands throw up their snow, row after row
+    z = 3992 + 15.5 * k; q = 1.2 + .52 * k
+    for s_ in (-1, 1): x = mx(z) + 8 + s_ * 66; burst(A.soft, [x - A.o[0], float(np.nan_to_num(STREET(x, z), nan=float(STREET(mx(z), z)))) + 6 - A.o[1], z - A.o[2]], q, 1, 3.2, 9, 12, 3, 1.5)
+done_(A, beacon((1., .8, .2)), 'E', 'LA OLA!', 'The whole stadium is up')

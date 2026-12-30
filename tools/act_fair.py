@@ -1,6 +1,9 @@
 """Midnight Fair. Early: throw the big switch, and the dodgems break out of their rink and race down the run. Late: ride through the ring by the high striker. The mallet comes down, the puck shoots up, the bell rings, and the whole fair answers: a wave of light runs down both sides of the run and fireworks climb over it, always ahead of the rider; some rockets come down on the snow.
 blender -b --factory-startup --threads 4 --python tools/act_fair.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import act_lib
+for q in sys.argv: # --root=<folder>: a mountain that is not in Assets yet
+    if q.startswith('--root='): act_lib.ROOT = os.path.abspath(q[7:]); act_lib.OUT = act_lib.ROOT + '/output/acts/'
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Fair'; begin(); snow = Snow(NAME)
 Z = 1230.; O = np.array([snow.mid(Z), float(snow(snow.mid(Z), Z)), Z]); ground = lambda x, z: snow(np.asarray(x) + O[0], np.asarray(z) + O[2]) - O[1]
@@ -49,8 +52,38 @@ def rings(points):
     for a, b in zip(R, R[1:]):
         for k in range(len(a)): bm.faces.new((a[k], a[(k + 1) % len(a)], b[(k + 1) % len(a)], b[k]))
     bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
-P = dict(**{f'car{k}': dodgem(LACQ[k], f'car{k}') for k in range(3)}, switchboard=switchboard(), knife=knife(), rocket=rocket(), mallet=mallet(), puck=puck(), bell=bell(), star=star(), streak=streak()); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(car0=1., car1=1., car2=1., switchboard=.6, knife=.8, rocket=.8, mallet=1., bell=.8, puck=.8, star=.4, streak=.7), ao=.6, reach=1.2)
+INKY = paint('inky', lambda n: n.mix((.030, .022, .060), (.16, .13, .26), n.edge(.04))); HEART = paint('heartred', lambda n: n.mix((.62, .012, .035), (1., .20, .16), n.edge(.05)))
+MOON = paint('moon', lambda n: (n.mix(n.ramp(n.math('ADD', n.math('MULTIPLY', n.up(), .30), n.math('MULTIPLY', n.noise(2.2, 5.), .55)), (.10, (.62, .30, .06)), (.42, (.96, .60, .16)), (.75, (1., .82, .42))), (1., .92, .66), n.edge(.05)), .35))
+CARD = paint('cardface', lambda n: n.mix(n.ramp(n.noise(2.5), (.3, (.86, .80, .68)), (.7, (.97, .93, .84))), (.70, .42, .12), n.edge(.05)))
+def moonball(): # the fair's moon as it rolls: a gilded ball with a sleeping face to either side, a seam of rivets round it
+    P = [obj('ball', lathe([(math.cos(a), math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, 15)], 26), MOON), shift(obj('seam', tube([(1.01 * math.cos(a), 1.01 * math.sin(a), 0) for a in np.linspace(0, 2 * math.pi, 33)], .045, 6, False), GOLD), (0, 0, 0), Ry(90))]
+    on = lambda x, z, s, k=1.012: (x * k, s * k * math.sqrt(max(0., 1 - x * x - z * z)), z * k)
+    for s in (-1, 1):
+        for e in (-1, 1): P += [obj('lid', tube([on(e * (.36 + q), .18 - .09 * (1 - (q / .17) ** 2), s) for q in np.linspace(-.17, .17, 8)], [.012, .026, .034, .036, .036, .034, .026, .012], 6), INKY)]
+        P += [obj('mouth', tube([on(q, -.36 - .10 * (1 - (q / .26) ** 2), s) for q in np.linspace(-.26, .26, 9)], [.010, .022, .030, .034, .036, .034, .030, .022, .010], 6), INKY), shift(obj('nose', lathe([(0, -.09), (.08, -.05), (.10, 0), (.07, .07), (0, .10)], 10), MOON), on(0, -.06, s, .99))]
+    return join('moonball', P)
+def pip_(kind, r, n=26): # outlines of the four signs, in x and z
+    if kind == 'heart': return [(r * .062 * 16 * math.sin(a) ** 3, r * .062 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))) for a in np.linspace(0, 2 * math.pi, n)[:-1]]
+    q = [(x, -z + .1 * r) for x, z in pip_('heart', r * .92, n)][::-1]; return q
+def card_(name, kind, m, back): # a playing card as big as a barn door, its middle at the origin
+    w, h, c = 3.0, 4.4, .42; o = [(sx * (w - c) + c * math.cos(a), sz * (h - c) + c * math.sin(a)) for sx, sz, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for a in np.radians(np.linspace(a0, a0 + 90, 5))]
+    P = [flat(obj('leaf', plate(o, .16, .03), CARD), 35), flat(obj('back', plate([(x * .88, z * .92) for x, z in o], .03, 0), back), 35), flat(obj('sign', plate(pip_(kind, 1.75), .03, 0), m), 35)]; shift(P[1], (0, .092, 0)); shift(P[2], (0, -.092, 0))
+    for s in (-1, 1): P.append(flat(obj('corner', plate([(x * s, z * s) for x, z in pip_(kind, .52, 13)], .03, 0), m), 35)); shift(P[-1], (-s * 2.25, -.092, s * 3.35))
+    for k in range(3): P.append(obj('ring', tube([((1.9 - .55 * k) * math.cos(a), .115, (3.0 - .8 * k) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 17)], .05, 3, False), GOLD))
+    if kind != 'heart': P.append(flat(obj('stalk', plate([(-.10, .1), (.10, .1), (.42, -1.75), (-.42, -1.75)], .03, 0), m), 35)); shift(P[-1], (0, -.094, 0))
+    return join(name, P)
+def plunger(): # the pinball table's: a spring as thick as an arm, a red knob to pull
+    L = 3.2; P = [obj('spring', tube([(.62 * math.cos(a), .62 * math.sin(a), .5 + L * a / (18 * math.pi)) for a in np.linspace(0, 18 * math.pi, 150)], .10, 6, False), CHROME), obj('rod', tube([(0, 0, 0), (0, 0, L + 1.3)], .20, 10), CHROME), shift(obj('knob', lathe([(0, -.75), (.45, -.68), (.85, -.3), (.95, .05), (.80, .45), (.4, .70), (0, .75)], 20), REDW), (0, 0, L + 1.8))]; return join('plunger', P)
+def socket(): return join('socket', [obj('cup', lathe([(1.5, -.8), (1.35, .1), (1.0, .32), (.98, .62), (.74, .66), (.72, .3)], 20, False), GOLD), flat(obj('plate', box((3.2, 3.2, .5), (0, 0, -.1), .10, 2), REDW), 35)] + [obj('bulb', lathe([(0, -.14), (.13, -.05), (.12, .09), (0, .16)], 7, False), AMBER) for _ in range(12)])
+def linstock(): # a gunner's match: a long staff with an iron fork, the burning rope wound round it
+    P = [obj('staff', tube([(0, 0, -.8), (0, 0, 2.2), (.05, 0, 4.6)], [.13, .11, .09], 8), WOOD), obj('collar', lathe([(.15, 4.3), (.22, 4.4), (.22, 4.7), (.13, 4.85)], 10), GOLD), obj('rope', tube([(.17 * math.cos(a), .17 * math.sin(a), 2.4 + .16 * a / 2) for a in np.linspace(0, 8 * math.pi, 60)], .065, 6), CREAM)]
+    P += [obj('horn', tube([(.05, 0, 4.7), (s * .42, 0, 5.05), (s * .52, 0, 5.6), (s * .30, 0, 6.0)], [.10, .09, .07, .02], 7), CHROME) for s in (-1, 1)]; P.append(obj('ember', lathe([(0, 4.9), (.16, 5.05), (.22, 5.35), (.12, 5.75), (0, 5.95)], 9), LIGHT)); return join('linstock', P)
+def sweet(): # what the cannon is loaded with: a wrapped toffee as big as a car
+    P = [obj('toffee', lathe([(0, -.95), (.55, -.90), (.78, -.6), (.84, 0), (.78, .6), (.55, .90), (0, .95)], 14), LACQ[0]), obj('band', lathe([(.85, -.22), (.87, 0), (.85, .22)], 14, False), CREAM)]
+    for s in (-1, 1): P.append(obj('frill', lathe([(.16, s * .86), (.22, s * 1.05), (.78, s * 1.62), (.70, s * 1.66), (.12, s * 1.18)][::s], 12, False), CREAM))
+    return join('sweet', P)
+P = dict(moonball=moonball(), hearts=card_('hearts', 'heart', HEART, LACQ[1]), spades=card_('spades', 'spade', INKY, HEART), plunger=plunger(), socket=socket(), linstock=linstock(), sweet=sweet(), **{f'car{k}': dodgem(LACQ[k], f'car{k}') for k in range(3)}, switchboard=switchboard(), knife=knife(), rocket=rocket(), mallet=mallet(), puck=puck(), bell=bell(), star=star(), streak=streak()); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(car0=1., car1=1., car2=1., switchboard=.6, knife=.8, rocket=.8, mallet=1., bell=.8, puck=.8, star=.4, streak=.7, moonball=1.1, hearts=1., spades=1., plunger=.7, socket=.6, linstock=.7, sweet=.6), ao=.6, reach=1.2)
 
 # --- the striker: a mallet in the snow, the puck in its slot, the bell on top (the tower itself stands in the mountain's model) ---
 T = Show(25, 20); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); H = 15.0; low, high = 1.35, H * .80 + .35; DING = .62
@@ -97,6 +130,70 @@ for k, (lane, t0, pace, x0) in enumerate(zip((-14, 11, -4, 18, -20, 4, 13, -10, 
     burst(B_.soft, out - np.array([0, 1.5, 0]), t0, 3, 3.5, 11, 8, 7, 1.5); flash(B_.soft, out, t0, 14, HUES[k % 5], .4)
     for q in np.arange(t0 + .5, end - .2, .55): i = int(q * C.fps); B_.soft.add(pos[i] + [0, 5.0, 0], (r2.uniform(-4, 4), 5, r2.uniform(-2, 8)), q, .45, 2.2, .6, 1., 12., .07, 1., (.55, .85, 1.), 1., 3) # sparks at the pole
 e = B_.on(STAND2[0], STAND2[2], 5.); flash(B_.soft, e, .04, 22, (.45, .80, 1.), .45); B_.struck(tint=(.30, .75, 1.)); B_.danger.report()
+# --- the three acts of the long fair ---------------------------------------------------------------------------------------------------
+bent = View(NAME, (0., 0., 0.)).bend; PLACES = json.load(open(f'{ROOT}/Assets/Alpspace/{NAME}/places.json')); at_ = lambda z, a: np.array([float(snow.mid(z)) + a, float(snow(float(snow.mid(z)) + a, z)), z])
+turn_at = lambda p: float(np.ravel(bent.yaw(np.array([p[0]]), np.array([p[2]])))[0])
+def near_(p, stand): h = np.array(bent(*stand)).ravel(); return qrot(quat((0, 1, 0), -turn_at(stand)), np.array(bent(*p)).ravel() - h) # a place of the straight mountain as the thing at the side sees it: that one is turned, not bent
+AMB, AQ, RS = (1., .62, .16), (.20, .78, 1.), (1., .16, .34)
+def tilt_act(): # pull the plunger: the runaway moon is the ball, and goes from bumper to bumper down the table
+    TR = at_(1846., 0.)[[0, 2]]; ST = at_(1850., 7.6); O = at_(2010., 0.); G_ = Stage(NAME, O, TR, snow, 12.4, 20, seed=81, mark=AMB, lit=AMB); S, soft, t, r = G_.S, G_.soft, G_.t, G_.r; R = 2.3
+    T = Show(25, 20); q = T.t; pull = smooth(0, .22, q) * (1 - smooth(.22, .27, q)); kick = np.exp(-np.maximum(q - .27, 0) * 5) * np.sin(np.maximum(q - .27, 0) * 40) * (q > .27); T.put(P['socket'], T.bones(np.zeros((T.n, 3)), 1.)); T.put(P['plunger'], T.bones(np.stack([0 * q, .5 - .5 * pull + .22 * kick, 0 * q], 1), 1., light=.7 + 1.2 * np.exp(-q) * (q > 0)))
+    caps = sorted(PLACES['bumpers']); pts = [(.55, float(snow.mid(1916.)) + 60., 1916.)]; hitat = []; tb = .55
+    way_ = [c for c in caps]; way_ = [c for i, c in enumerate(way_) if i == 0 or c[0] - way_[i - 1][0] > 9 or abs(c[1] - way_[i - 1][1]) > 14]
+    for i, (z, u, rad) in enumerate(way_):
+        x = float(snow.mid(z)) + u; s_ = -1. if u > 0 else 1.; g = np.array([x + s_ * (rad + R) * .92, z - (rad + R) * .38]); d = math.hypot(g[0] - pts[-1][1], g[1] - pts[-1][2]); tb = tb + max(.80, d / 36.); pts.append((tb, g[0], g[1])); hitat.append((tb, x, z, rad))
+    for z, a in ((2150., 7.), (2196., -2.), (2262., 5.)): x = float(snow.mid(z)) + a; d = math.hypot(x - pts[-1][1], z - pts[-1][2]); tb += d / 34.; pts.append((tb, x, z))
+    p = np.array(pts); end = min(p[-1, 0], 11.9); x, z = np.interp(t, p[:, 0], p[:, 1]), np.interp(t, p[:, 0], p[:, 2]); g_ = np.asarray(snow(x, z), float); g_ = np.where(np.isfinite(g_), g_, np.interp(z, snow.line[:, 2], snow.line[:, 1])); k_ = np.ones(5) / 5; g_ = np.convolve(np.pad(g_, 2, 'edge'), k_, 'valid')
+    y = g_ + R * .93 + hops(t, list(p[:, 0]), [1.0 + .5 * (i % 2) for i in range(len(p) - 1)]); pos = np.stack([x, y, z], -1) - O; pos[:, 1] += -30 * (t < .5); S.put(P['moonball'], S.bones(pos, smooth(.5, .62, t) * (t < end), rolling(pos, R, S.fps), light=1.35), scale=R)
+    G_.danger.add(t, pos, R + .5, 1.25, end, 'TILT!', 0., high=2 * R, push=9., drain=.12); m = (t >= .6) & (t <= end); soft.path(x[m] - O[0], z[m] - O[2], t[m], G_.ground, 2 * R, tint=AMB, alpha=.85)
+    for i, (tb, bx, bz, rad) in enumerate(hitat):
+        if tb > end: break
+        c = G_.on(bx, bz, 2.6); hue = (AQ, AMB, RS)[i % 3]; flash(soft, c + [0, 2, 0], tb, 15, hue, .5); burst(soft, c - [0, 2, 0], tb, 2, 2.4, 8, 8, 6, 1.3); soft.lay('shock', (c[0], c[2]), 11, tb, tb + .5, G_.ground, tint=hue)
+        for j in range(3): a = j * 2.1 + i; S.put(P['star'], fall(S, [c + [0, 1, 0]], [(8 * math.cos(a), r.uniform(9, 14), 8 * math.sin(a) + 5)], tb, spin=r.uniform(200, 420, 1), gone=tb + 1.5, g=16., scale=.7), (AQ, AMB, RS)[(i + j) % 3])
+    json.dump([round(float(h[0]), 3) for h in hitat if h[0] <= end] + [round(float(end), 3)], open(f'{ROOT}/output/acts/fair_tilt.json', 'w'))  # for tools/act_sound_fair.py
+    e = pos[min(int(end * S.fps) - 1, S.n - 1)]; burst(soft, e, end, 3, 5, 13, 11, 7, 1.7); flash(soft, e, end, 16, AMB, .4); burst(soft, G_.on(p[0, 1], 1916., 2), .5, 3, 3, 9, 8, 6, 1.4)
+    G_.struck(tint=AMB); G_.danger.report(); return O, T, G_, TR, ST
+def cards_act(): # the tower beside the run comes down, and its cards sweep over the snow
+    X, Y, Z_, YAW_ = PLACES['cards']; TR = at_(3612., 19.)[[0, 2]]; ST = at_(3616., 14.3); O = at_(3770., 0.); G_ = Stage(NAME, O, TR, snow, 12.2, 20, seed=91, mark=RS, lit=(1., .20, .42)); S, soft, t, r = G_.S, G_.soft, G_.t, G_.r; TOWER = np.array([X, Y, Z_]); GO = 1.35
+    lean = 19.; h = 8.8; H = h * math.cos(math.radians(lean)); step = 2 * h * math.sin(math.radians(lean)) + .8; leaf = []
+    for f in range(3):
+        for k in range(3 - f):
+            for s_ in (-1, 1): leaf.append((np.array([((k - (2 - f) / 2) * step) + s_ * step / 4, f * (H + .25) + H / 2, 0.]), qmul(quat((0, 1, 0), 90.), quat((1, 0, 0), s_ * lean)), f))
+        for k in range(2 - f): leaf.append((np.array([(k - (1 - f) / 2) * step, (f + 1) * (H + .25) - .13, 0.]), qmul(quat((0, 0, 1), 90.), quat((0, 1, 0), 90.)), f + .5))
+    T = Show(25, 20); q = T.t; base = quat((0, 1, 0), YAW_); dyaw = turn_at(TOWER) - turn_at(ST); back = smooth(22.4, 24.4, q); toss = np.random.default_rng(4)
+    for i, (c, tn, f) in enumerate(leaf):
+        t0 = GO + .16 * (3 - f) + toss.uniform(0, .10); a = np.clip(q - t0, 0, 3.); out = qrot(base, c); v = qrot(base, np.array([toss.uniform(-3, 3), 1.5 + 1.2 * f, 0])) + np.array([7. + 2 * f, 0, 6.]) # away from the bank, down to the run
+        w = TOWER + out + v * a[:, None] + np.stack([.18 * np.sin(q * 11 + f) * smooth(0, .5, q) * (q < t0) * (1 + f), -.5 * 9. * a * a, 0 * q], -1); w = np.where((q > 12)[:, None], TOWER + out + np.array([0, -34., 0]) * (1 - back)[:, None], w); loc = np.array([near_(e, ST) for e in w])
+        spin = qmul(quat(toss.normal(size=3), 160 * np.where(q > 12, 0, a)), qmul(base, tn)); T.put(P[('hearts', 'spades')[i % 2]], T.bones(loc, 1. * ((q < t0 + 1.5) | (q > 12)), qmul(quat((0, 1, 0), dyaw), spin), light=.75 + .35 * smooth(0, .4, q) * (q < 12)))
+    key = P['hearts']; T.put(key, T.bones(np.stack([0 * q, 1.9 + 0 * q, 0 * q], 1), 1., quat((0, 1, 0), 8 + 720 * smooth(0, 1.6, q)), light=1 + 1.2 * np.exp(-q * 1.5) * (q > 0)), scale=.62) # the ace at the side of the ring: it turns on its corner
+    src = TOWER - O
+    for k in range(8): soft.add(src + [r.uniform(-4, 9), 1 + 3 * (k % 4), r.uniform(-4, 5)], (5, 2, 4), GO + .3 + .07 * k, 1.7, 2.2, 8, 1.5, 2., 0, .05, (.95, .92, .96), .7)
+    for k, (t0, lane, pace, z0) in enumerate(((GO + .5, -9., 30., 3740.), (GO + 1.0, 4., 28., 3752.), (GO + 1.8, -2., 27., 3746.), (GO + 2.7, 11., 27., 3756.), (GO + 3.7, -13., 26., 3750.))): # these come down flat and sledge down the run, one corner up
+        pos, end = G_.roller([], .55, lane, t0, src + [6., 9 - k, 4.], z0, pace, 3872., 10.8, 'SHUFFLED!', fly=.95, roll=False, hop=.35, weave=4., wide=6.4, r=3.0, high=2.2, lift=.55, arc=8., rush=7., drain=.10, puffs_=True, boom=False, light=1.2); i = len(S.pos) - 1; Q = S.turn[i]; Q = Q / np.linalg.norm(Q, axis=1, keepdims=True); S.turn[i] = qmul(Q, quat((1, 0, 0), 82.)) * 1.2; S.put(P[('hearts', 'spades')[k % 2]], i, scale=.85); burst(soft, pos[int(end * S.fps) - 1], end, 2, 3, 9, 8, 6, 1.4)
+    for k, (z, hit) in enumerate(G_.follow(8, 116., 232., 25., .9)): # and these come down on their edge and stay in the snow like doors
+        a = (6., -11., 14., -3., 10., -14., 3., -8.)[k]; x = G_.line(z, a); G_.lob(P[('spades', 'hearts')[k % 2]], G_.on(x, z) + [r.uniform(-4, 4), 34., -10.], x, z, hit, 1.8, 3.9, .95, 10., 'DEALT!', 1.6, trail=None, light=1.2, sink=2.4, boom=.8, fire=(RS, AMB)[k % 2], turn=qmul(quat((0, 1, 0), 30 * (k % 3 - 1) + 540 * (1 - smooth(hit - 1.8, hit, t))), quat((1, 0, 0), 8.)), rest=1.9)
+    G_.struck(tint=RS); G_.danger.report(); return O, T, G_, TR, ST
+def fire_act(): # light the fuse, race the spark through the barrel, and be there when it goes off
+    TR = at_(5194., 0.)[[0, 2]]; ST = at_(5198., 6.6); O = at_(5440., 0.); G_ = Stage(NAME, O, TR, snow, 12.2, 20, seed=101, mark=AMB, lit=AMB); S, soft, t, r = G_.S, G_.soft, G_.t, G_.r; BOOM = 6.6
+    T = Show(25, 20); q = T.t; dip = smooth(0, .18, q) * (1 - smooth(.7, 1.5, q)); T.put(P['linstock'], T.bones(np.zeros((T.n, 3)), 1., qmul(quat((0, 0, 1), 10 + 34 * dip), quat((1, 0, 0), 4 * np.sin(q * 3) * dip)), light=.9 + 1.4 * np.exp(-q * .9) * (q > 0)))
+    f = np.array([(5204., .9), (5220., 1.2), (5270., 1.9), (5318., 1.5), (5332., 2.6)]); zq = np.interp(t, [.15, 1.0, 4.6], [5204., 5226., 5332.]); up = np.interp(zq, f[:, 0], f[:, 1]); c = np.array([G_.on(G_.line(a), a, b) for a, b in zip(zq, up)]); on = (t > .15) & (t < 4.6)
+    S.put(P['star'], S.bones(c, on * (.55 + .12 * np.sin(t * 9)), quat((0, 0, 1), t * 260), light=3.), (1., .86, .6))
+    for u in np.arange(.2, 4.55, .16): i = int(u * S.fps); soft.add(c[i], (r.uniform(-3, 3), r.uniform(3, 7), r.uniform(-5, 0)), u, .7, .42, .12, .8, 10., .08, 1., (1., .74, .34), 1., 3)
+    for u in np.arange(.4, 4.5, .45): i = int(u * S.fps); soft.add(c[i], (0, 1.6, 0), u, 1.7, .8, 3.2, 1., -.4, 0, .06, (.72, .72, .80), .55)
+    M = G_.on(G_.line(5394.), 5396., 7.5); flash(soft, M + [0, 0, 5], BOOM, 40, (1., .78, .42), .55); soft.lay('shock', (M[0], M[2] + 8), 34, BOOM, BOOM + .7, G_.ground, tint=AMB)
+    for k in range(9): a = 2 * math.pi * k / 9; soft.add(M + [4 * math.cos(a), 3.5 * math.sin(a), 2], (9 * math.cos(a), 8 * abs(math.sin(a)) + 2, 13), BOOM + .02 * k, 2.4, 4, 13, 1.1, -.4, 0, .10, (.93, .90, .96), .75)
+    for k in range(4): soft.add(M + [0, 0, -46 + 10 * k], (0, 3, 9), BOOM + .1 * k, 1.8, 2.5, 7, 1., -.3, 0, .06, (.80, .80, .88), .5) # smoke along the barrel
+    n = 44; v = np.stack([r.normal(0, 9, n), r.uniform(9, 23, n), r.uniform(10, 40, n)], -1); b = fall(S, np.tile(M, (n, 1)) + r.normal(0, 2, (n, 3)), v, BOOM + r.uniform(0, .12, n), g=13., spin=r.uniform(200, 500, n), gone=BOOM + r.uniform(2.6, 3.8, n), clear=lambda x, y, z: (np.abs(x + O[0] - snow.mid(z + O[2])) < 10) & (y - np.nan_to_num(np.asarray(G_.ground(x, z), float)) < 5))
+    for k in range(n): S.put(P['star'], b + k, tuple(.3 + .7 * w for w in HUES[k % 5]), scale=r.uniform(.45, 1.0) * np.array((1, 1, .8)))
+    for k, (z, a, wait) in enumerate(((5440., -9., .9), (5454., 9., 1.3), (5478., -4., 1.7), (5500., 10., 2.1), (5522., -10., 2.5), (5544., 3., 2.9))): # what it was loaded with
+        x = G_.line(z, a); fly = min(1.7, .9 + wait * .3); hit = BOOM + wait + .5; G_.lob(P['sweet'], M + [0, 1, 0], x, z, hit, hit - BOOM, 3.8, 1.5, 9., 'SUGAR SHOT!', 1.4, trail=HUES[k % 5], light=1.2, sink=.4, boom=.9, fire=HUES[k % 5], rest=1.5)
+    e = ST - O + [0, 5.2, 0]; flash(soft, e, .03, 14, AMB, .45); G_.struck(tint=AMB); G_.danger.report(); return O, T, G_, TR, ST
+MORE = {'C': (tilt_act, 'TILT!', 'The runaway moon is in play'), 'D': (cards_act, 'HOUSE OF CARDS!', 'It was never going to stand'), 'E': (fire_act, 'FIRE!', 'The fuse is lit')}
+DONE = {k: v[0]() for k, v in MORE.items()}
+if 'more' in ARG:
+    light((.62, .74, 1.), (.30, .38, .60), 2.2, strength=1.)
+    def away(): [bpy.data.objects.remove(q) for q in list(bpy.data.objects) if q.type == 'MESH' and q.data.materials and q.data.materials[0] and q.data.materials[0].name.startswith(('wTerrain', 'wTrees', 'wBuilt'))]
+    for k, name, span, times in (('C', 'tilt', (-260, 320), (-1., .6, 1.8, 3.2, 5.0, 7.4)), ('D', 'cards', (-260, 320), (-1., 1.2, 2.0, 2.8, 4.0, 6.0)), ('E', 'fire', (-300, 260), (.6, 2.2, 3.8, 6.8, 7.5, 9.0))): away(); o, tr, g, ring, st = DONE[k]; R = Ride(NAME, o, tr, st, 0., g.S, g.soft, IM, snow.mid, kinds=('Terrain', 'Trees', 'Built'), span=span, z0=ring[1]); R.pics(times, f'{name}_ride.jpg')
 if 'near' in ARG:
     light((.62, .72, 1.), (.26, .32, .55), 2.2, strength=.7); studio(NAME + 'B', T2, C, B_.soft, IM, [('t', (3.5, 5, -11), (0, 3.6, 0), 0, 50), ('t', (-3.5, 5, -11), (0, 3.6, 0), .5, 50), ('sc', B_.on(-14, 292, 4), B_.on(-16, 312, 1), 1.6, 70), ('sc', B_.on(-14, 330, 4), B_.on(-14, 350, 1), 3.4, 70)])
 if 'near' in ARG:
@@ -105,3 +202,4 @@ if 'look' in ARG:
     light((.42, .60, 1.), (.16, .24, .50), 1.6, strength=.5); R = Ride(NAME, O, trigger, STAND, YAW, S, soft, IM, snow.mid, kinds=('Terrain', 'Trees', 'Built')); R.pics((-1.2, .5, 1.8, 2.7, 3.8, 5.0), 'fair_ride.jpg', lift=16.); R = Ride(NAME, O2, T2, STAND2, YAW2, C, B_.soft, IM, snow.mid, kinds=('Terrain', 'Trees', 'Built'), z0=TRIG2[1]); R.pics((-1.2, .6, 1.4, 2.4, 3.4, 4.8), 'dodgem_ride.jpg')
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='MIDNIGHT!', sub='You rang the bell')
 save(NAME, O2, T2, C, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='DODGEMS LOOSE!', sub='You threw the big switch', radius=9)
+for k, (o, tr, g, ring, st) in DONE.items(): save(NAME, o, tr, g.S, g.soft, g.danger, k, ring=[float(ring[0]), float(snow(*ring)), float(ring[1])], at=list(map(float, st)), yaw=0., word=MORE[k][1], sub=MORE[k][2], radius=8)

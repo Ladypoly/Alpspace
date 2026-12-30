@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Rope_up
+  m_Shader: {fileID: 4800000, guid: 667a7daae2686cf48a38dfe0d58586d2, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 7b4032abe59e2b2439bacd5bc404c12f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Dim: 1.5
+    - _Hang: 0.8
+    - _Hi: 443.24
+    - _Lo: 0
+    - _Period: 8.530806
+    - _Phase: 0.5
+    - _SunY: -9
+    - _Travel: 55.405
+    m_Colors:
+    - _CurveY: {r: 3.2224145, g: -49.852253, b: 106.91084, a: -59.95625}
+    - _CurveZ: {r: 6.771347, g: -82.59151, b: 154.95886, a: -81.96865}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

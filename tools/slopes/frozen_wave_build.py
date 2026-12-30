@@ -27,6 +27,5 @@ swap("RED, YEL, BLU, PNK, DRK, WHT =", "FLAGS = []\nRED, YEL, BLU, PNK, DRK, WHT
 swap("        deep = vc.pit(x, z)\n", "        deep = vc.pit(x, z) * 0  # the holes are cut out clean: what is left at their edge is snow, not the dark of the hole\n")
 swap("def srgb(c):", "THUMB = None\n\n\ndef srgb(c):")
 if os.environ.get("WAVE_OUT"):  # a trial that leaves Assets alone
-    swap('OUT, WORK = ROOT / "Assets/Alpspace" / PRE,', 'OUT, WORK = Path(__import__("os").environ["WAVE_OUT"]),')
-sys.argv = [a for a in sys.argv]
+    sys.argv.append("--out=" + os.environ["WAVE_OUT"])
 exec(compile(T, str(TOOLS / "slope_build.py"), "exec"), dict(__name__="__main__", __file__=str(TOOLS / "slope_build.py")))

@@ -1,6 +1,6 @@
 """Midnight Fair as it stands: gate, coaster, stalls, yeti and ghost train, giant wheel, helter-skelter, carousel, dodgems, high striker, flume, chair swing, big top.
 Run by slope_build.py inside its own names. The pieces are midnight_fair_rides.py's; everything goes into kits of 50 m, which midnight_fair_mesh.py turns into meshes of three grades with one lightmap."""
-from midnight_fair_rides import *  # noqa
+from midnight_fair_giants import *  # noqa
 import midnight_fair_mesh as MM
 import midnight_fair_kit as KT
 SR = vc.S
@@ -23,6 +23,8 @@ def wall(z): return walls[chunk(z)]
 
 
 LAND = 37.0  # so far to the side nothing stands where a jump comes down
+D = vc.D  # so far down has the big top moved
+DOWN = [(q["z"] + 1, q["z"] + 30, 19.0) for q in SR.STEPS if q["d"] < 1 and 1500 < q["z"] < 5400]  # behind the small jumps
 
 
 def on_way(z, u, r, room=6.5):
@@ -30,7 +32,7 @@ def on_way(z, u, r, room=6.5):
     zz = np.arange(z - r - 4, z + r + 5, 3.0)
     if min(np.abs(u - f(zz)).min() for f in WAYS) < r + room: return True
     if any(d["z0"] - r - 2 < z < d["z1"] + r + 4 and abs(u - float(d["u"](np.clip(z, d["z0"], d["z1"])))) < d["w"] + r + 1.5 for d in SR.DECKS): return True
-    return any(a < z < b and abs(u) < w for a, b, w in ((184, 304, LAND), (640, 792, LAND), (996, 1052, LAND), (1128, 1296, LAND), (1480, 1690, LAND)))
+    return any(a < z < b and abs(u) < w for a, b, w in ((184, 304, LAND), (640, 792, LAND), (996, 1052, LAND), (1128, 1296, LAND), (2888, 3060, LAND), (4280, 4444, LAND), (1480 + D, 1690 + D, LAND), *DOWN))
 
 
 def around(q):  # the outline round points on a plane, one after the other
@@ -405,7 +407,9 @@ for id_ in ("fence", "swing_rail"):
 
 # ---- high striker: the trigger stands here -----------------------------------------------------------
 STAND = (1086.5, 15.5)
-with stand(*STAND, 14, 3.4, 3.0, 14, kind="l", lean=(0, 0)) as g: striker(g)
+with stand(*STAND, 14, 3.4, 3.0, 14, kind="l", lean=(0, 0)) as g:
+    striker(g); g.pipe([(0, 14.5, .6), (0, 19.2, .3)], .22, 7, "gold")
+    with g.at((0, 23.2, .3)): hook(g, 3.1)  # where the golden moon hung
 for s, u in ((-1, -17), (1, 24)):
     with stand(1080, u, 40 * s, 5.4, 3.6, 3.4) as g: stall(g, (8, 10)[s > 0], 5.0, 3.2, ("bears", "ducks")[s > 0], ("roof", "stripeb")[s > 0], (REDP, BLUEP)[s > 0], 31 + s)
 a, b = pole(1072, -13.5, 8), pole(1076, 22, 8); garland(K(1074), a, b, 1.7)
@@ -449,15 +453,26 @@ with stand(1344, 31, 30, 4.4, .8, 4, plinth=False) as g:
     for s in (-1, 1): post(g, s * 1.8, .1, -.6, 2.6, CREAM, .11)
     fascia(g, 11, 4.2, 1.9, 0, BLUEP, AQUA, .6)
 
+LONG = (ROOT / "tools/slopes/midnight_fair_long.py").read_text(encoding="utf-8")
+if __import__("os").environ.get("FAIR_TRY"):  # a trial: every section by itself, all that is wrong in one go
+    k_ = 0; bad_ = 0
+    for part in __import__("re").split(r"(?m)^(?=# ---- )", LONG):
+        try: exec(compile("\n" * k_ + part, "midnight_fair_long.py", "exec"), globals())
+        except Exception as e_: bad_ += 1; import traceback; q_ = [f for f in traceback.extract_tb(e_.__traceback__) if "midnight_fair" in f.filename][-3:]; print("SECTION", part[:60].splitlines()[0], "->", type(e_).__name__, e_, [(f.filename[-26:], f.lineno) for f in q_], flush=True)
+        k_ += part.count("\n")
+    if bad_: raise SystemExit(f"{bad_} sections broken")
+else: exec(compile(LONG, "midnight_fair_long.py", "exec"), globals())
+assert (CH, N, ZB) == (100.0, vc.BUILD["pieces"], vc.BUILD["back"]), "a name of slope_build.py was written over"
+
 # ---- the big top ---------------------------------------------------------------------------------------------
-CANDLE = (1.0, .84, .62); TZ0, TZ1 = 1637.0, 1808.6; KP = [(1716, -18), (1716, 18), (1768, -18), (1768, 18)]; floor_ = gy(cx(1745), 1745)
+CANDLE = (1.0, .84, .62); TZ0, TZ1 = 5637.0, 5808.6; KP = [(5716, -18), (5716, 18), (5768, -18), (5768, 18)]; floor_ = gy(cx(5745), 5745)
 def tent_y(u, z):
     """Height of the canvas: it hangs between four king poles and a low eave."""
-    wide = 43.0 if z < 1770 else 43.0 * math.sqrt(max(.02, 1 - ((z - 1770) / 40) ** 2)); a = abs(u) / 43.0; lift = max(0, 1700 - z) * .26  # the front climbs with the hill
+    wide = 43.0 if z < 5770 else 43.0 * math.sqrt(max(.02, 1 - ((z - 5770) / 40) ** 2)); a = abs(u) / 43.0; lift = max(0, 5700 - z) * .26  # the front climbs with the hill
     edge = 14.5 + lift; ridge = 36 + lift * .75; y = edge + (ridge - edge) * max(0, 1 - a) ** .86
-    if z > 1770: y = min(y, edge + (ridge - edge) * max(0, 1 - ((z - 1770) / 38) ** 1.5))
+    if z > 5770: y = min(y, edge + (ridge - edge) * max(0, 1 - ((z - 5770) / 38) ** 1.5))
     return floor_ + y + sum(9.5 * math.exp(-math.hypot((u - q) * 1.0, z - p) / 9.0) for p, q in KP)
-tz = np.concatenate([lin(TZ0, 1700, 11), lin(1706, 1770, 13)[0:], lin(1775, TZ1, 7)]); tu = np.concatenate([lin(-43, -18, 9), lin(-14, 14, 7), lin(18, 43, 9)]); ROUND = lambda z: 1.0 if z <= 1770 else math.sqrt(1 - ((z - 1770) / 39) ** 2) * 1.015; T = np.array([[[cx(z) + u * ROUND(z), tent_y(u, z), z] for u in tu] for z in tz])  # its back is round like the wall under it
+tz = np.concatenate([lin(TZ0, 5700, 11), lin(5706, 5770, 13)[0:], lin(5775, TZ1, 7)]); tu = np.concatenate([lin(-43, -18, 9), lin(-14, 14, 7), lin(18, 43, 9)]); ROUND = lambda z: 1.0 if z <= 5770 else math.sqrt(1 - ((z - 5770) / 39) ** 2) * 1.015; T = np.array([[[cx(z) + u * ROUND(z), tent_y(u, z), z] for u in tu] for z in tz])  # its back is round like the wall under it
 for i0, i1 in ((0, 10), (10, 23), (23, len(tz) - 1)):
     g = K(tz[(i0 + i1) // 2], "l"); q = T[i0:i1 + 1]; 
     with g.lit(.10): g.skin(q, "roof", u=lin(0, 2.5, len(tu)), v=(.02, .98), flip=True)
@@ -469,15 +484,15 @@ for s in (-1, 1):  # the walls of the tent, in panels
     for i0, i1 in ((0, 10), (10, 23)):
         z = tz[i0:i1 + 1]; top = np.array([[cx(a) + s * 43, tent_y(43, a), a] for a in z]); low = np.array([[cx(a) + s * 44.5, min(gy(cx(a) + s * 44.5, a) - 1.0, tent_y(43, a) - .05), a] for a in z]); g = K(z.mean(), "l"); (g_ := g._g, setattr(g, "_g", .16), g.skin([low, top], "stripeb", flip=s < 0, both=True, u=np.round((z[-1] - z[0]) / 16) * (z - z[0]) / (z[-1] - z[0])), setattr(g, "_g", g_)); valance(g, top[0], top[-1], 1.6, 36, "roof"); g.row(top + [-s * .5, -.4, 0], 1.3, None, .13, 1, colours=[AMBER, WARM, AMBER], far=1)
         for a, b in zip(low[:-1], low[1:]): f = [a, b, b + [0, 16, 0], a + [0, 16, 0]]; n = np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0])); wall(a[2]).poly(f if n[0] * s < 0 else f[::-1], "stone")
-aa = np.radians(lin(0, 180, 17)); back = [(cx(1770) + 43 * math.cos(t), 1770 + 38 * math.sin(t)) for t in aa]; top = np.array([[x, tent_y(43, z) + .12, z] for x, z in back]); low = np.array([[x, gy(x, min(z, vc.Z1 - 1)) - 1, z] for x, z in back]); g = K(1790, "l"); (setattr(g, "_g", .16), g.skin([low, top], "stripeb", both=True, u=lin(0, 7, 17)), setattr(g, "_g", 0.0)); g.row(top - [0, .5, 0], 1.3, None, .13, 1, colours=[AMBER, WARM, AMBER], far=1)
-for a, b in zip(low[:-1], low[1:]): f = [a, b, b + [0, 16, 0], a + [0, 16, 0]]; n = np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0])); wall(a[2]).poly(f if n @ (np.array([cx(1770), 0, 1770]) - np.array(a)) * 1.0 > 0 else f[::-1], "stone")
+aa = np.radians(lin(0, 180, 17)); back = [(cx(5770) + 43 * math.cos(t), 5770 + 38 * math.sin(t)) for t in aa]; top = np.array([[x, tent_y(43, z) + .12, z] for x, z in back]); low = np.array([[x, gy(x, min(z, vc.Z1 - 1)) - 1, z] for x, z in back]); g = K(5790, "l"); (setattr(g, "_g", .16), g.skin([low, top], "stripeb", both=True, u=lin(0, 7, 17)), setattr(g, "_g", 0.0)); g.row(top - [0, .5, 0], 1.3, None, .13, 1, colours=[AMBER, WARM, AMBER], far=1)
+for a, b in zip(low[:-1], low[1:]): f = [a, b, b + [0, 16, 0], a + [0, 16, 0]]; n = np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0])); wall(a[2]).poly(f if n @ (np.array([cx(5770), 0, 5770]) - np.array(a)) * 1.0 > 0 else f[::-1], "stone")
 for k, (z, u) in enumerate(KP):
     g = K(z, "l"); c = P0(z, u); h = tent_y(u, z) - c[1] + 2.2
     with g.at(c): g.turn([(1.6, -1), (1.6, .5), (1.2, .7), (.7, 1.0)] + [(.52, y) for y in lin(1.2, h, 22)], 10, "canvas", (1.0, .90, .76), flute=BARLEY(2, .14)); finial(g, h, 3.0); g.row([(.62 * math.cos(t * 9), 1.6 + t * (h - 4), .62 * math.sin(t * 9)) for t in lin(0, 1, 60)], .7, (AMBER, ROSE)[k % 2], .11, 1, far=1)
     solid_drum(z, u, 1.3, 9); g.pool(c + [0, 17, 0], CANDLE, 1.5, 46)
 for (z0, u0), (z1, u1) in ((KP[0], KP[1]), (KP[2], KP[3]), (KP[0], KP[2]), (KP[1], KP[3]), (KP[0], KP[3]), (KP[1], KP[2])): garland(K((z0 + z1) / 2, "l"), P0(z0, u0, 0) * [1, 0, 1] + [0, floor_ + 27, 0], P0(z1, u1, 0) * [1, 0, 1] + [0, floor_ + 27, 0], 4.0, 2.2, size=.9)
 for z, u in KP:
-    for tzz, tuu in ((TZ0 + 14, 42), (1700, 42), (1742, 42)):
+    for tzz, tuu in ((TZ0 + 14, 42), (5700, 42), (5742, 42)):
         q = np.array([cx(tzz) + math.copysign(tuu, u), tent_y(tuu, tzz) - 1.2, tzz])
         if abs(tzz - z) < 60: garland(K(z, "l"), P0(z, u) * [1, 0, 1] + [0, floor_ + 29, 0], q, 4.5, 2.4, size=.9)
 # its mouth: a great painted arch
@@ -492,7 +507,7 @@ for s in (-1, 1):
     with g.at((cx(z) + s * 45.5, gy(cx(z) + s * 45.5, z) - 1.5, z), 0, (0, -s * 1.2)): tower(g, 4.0, 26, ("roof", "stripeb")[s > 0], cell=(101, 102)[s > 0], door=False)
     solid_drum(z, s * 45.5, 4.6, 12, turn=s)  # its nose at the outer side: everybody slides into the tent
 # the ring, benches and who sits on them
-RZ, RU = 1746, 0; c = P0(RZ, RU); g = K(RZ, "l")
+RZ, RU = 5746, 0; c = P0(RZ, RU); g = K(RZ, "l")
 g.turn([(14.6, -.6), (14.6, .42), (14.3, .52), (13.7, .52), (13.4, .42), (13.4, -.4)], 40, "bead", tiles=22, c=(c[0], c[1] - .0, c[2]), arc=(-250, 70)); g.turn([(14.5, .50), (14.0, .74), (13.5, .50)], 40, "snow", c=(c[0], c[1], c[2]), arc=(-250, 70)); g.row([(c[0] + 14.7 * math.cos(t), c[1] + .35, c[2] - 14.7 * math.sin(t)) for t in np.radians(lin(-250, 70, 60))], .9, None, .10, 1, colours=[AMBER, ROSE])
 rs = np.random.default_rng(12)
 with g.at(c + [0, 21.5, 0]):  # a crown of lamps hangs over the ring
@@ -500,6 +515,7 @@ with g.at(c + [0, 21.5, 0]):  # a crown of lamps hangs over the ring
         g.turn([(r_, y_), (r_ + .16, y_ + h_ * .5), (r_, y_ + h_), (r_ - .12, y_ + h_ * .5), (r_, y_)], 28, "carve", tiles=round(r_ * 1.4)); skirt(g, r_ + .1, y_, .6, 28, "roof"); ring_ = [(r_ * math.cos(t) * 1.03, y_ + h_ * .5, r_ * math.sin(t) * 1.03) for t in np.radians(lin(0, 360, 45))]; g.row(ring_, .62, (AMBER, WARM, ROSE)[int(y_ > 0) + int(y_ > 3)], .15, 1, closed=True)
         for t in np.radians(lin(0, 360, 9)[:-1]): g.pipe([(r_ * math.cos(t), y_ + h_, r_ * math.sin(t)), (r_ * .28 * math.cos(t), y_ + 3.0, r_ * .28 * math.sin(t))], .035, 4, "gold", (.9, .7, .4), False)
     g.pipe([(0, -1.0, 0), (0, 13, 0)], .12, 6, "gold"); g.ball((0, -1.4, 0), .9, "gold", W1, 12, 8)
+with g.at(c + [0, 13.2, 1.5], 0, (-6, 0)): full_moon(g, 4.6, True)  # home again, and awake
 for t in np.radians((45, 135, 225, 315)): g.pool(c + [6 * math.cos(t), 19, 6 * math.sin(t)], CANDLE, 1.2, 40)
 
 
@@ -565,9 +581,9 @@ for z in (110.0, 172.0, 440.0, 600.0, 812.0, 1068.0, 1118.0, 1320.0, 1430.0):
     if z and all(not on_way(z, s * 14.3, 1.3, 3.0) for s in (-1, 1)): light_arch(z, 0, cols=((AMBER, ROSE, AQUA), (AQUA, WARM, AQUA), (ROSE, AMBER, ROSE))[made % 3]); made += 1; spots += [(z, -14.3, 2.0), (z, 14.3, 2.0)]
 say("arches of light", made)
 KINDS = [("tent", 4.2), ("lights", 3.5), ("stall", 3.4), ("canes", 2.3), ("teddy", 2.4), ("lights", 3.5), ("horse", 1.5), ("cart", 1.7), ("cars", 2.6), ("booth", 1.7), ("stall", 3.4), ("lights", 3.5)]; k = tries = 0; count_ = {}
-ZONES = ((250, 312, 0), (312, 470, -1), (780, 862, 0), (1440, 1482, 0), (1050, 1126, 0))  # where the run is widest and barest
+ZONES = ((250, 312, 0), (312, 470, -1), (780, 862, 0), (1412, 1446, 0), (1050, 1126, 0))  # where the run is widest and barest
 while k < 72 and tries < 16000:
-    tries += 1; zone = ZONES[tries % 5] if k % 5 < 3 and tries < 9000 else (92, 1474, 0); z = ri.uniform(*zone[:2]); wide = float(vc.floor_w(z)); u = (zone[2] or ri.choice((-1, 1))) * (8.5 + (wide - 11) * ri.uniform(0, 1) ** 1.7); what, r = KINDS[k % len(KINDS)]; x = cx(z) + u
+    tries += 1; zone = ZONES[tries % 5] if k % 5 < 3 and tries < 9000 else (92, 1446, 0); z = ri.uniform(*zone[:2]); wide = float(vc.floor_w(z)); u = (zone[2] or ri.choice((-1, 1))) * (8.5 + (wide - 11) * ri.uniform(0, 1) ** 1.7); what, r = KINDS[k % len(KINDS)]; x = cx(z) + u
     if on_way(z, u, r, 4.5) or any((x - bx) ** 2 + (z - bz) ** 2 < (r + br + 5.5) ** 2 for bx, bz, br in busy) or any(math.hypot(z - a, u - b) < r + c_ + 13 for a, b, c_ in spots) or ((railxz[:, 0] - x) ** 2 + (railxz[:, 1] - z) ** 2).min() < (r + 5) ** 2: continue
     if math.hypot(z - 1086.5, u - 9) < 20 or 318 < z < 372 and 8 < u < 46 or 868 < z < 1000 and u < -6 and abs(u) < 46: continue
     yaw = math.degrees(math.atan2(u, 26)) * 1.0; tint = (REDP, TEALP, PLUMP, BLUEP)[k % 4]; stripe = ("roof", "stripeb")[k % 2]
@@ -615,7 +631,8 @@ def mast(z, u, h, tint):
 
 
 GLOW_ = ((AMBER, 2.0), (WARM, 1.7), (ROSE, 1.7), (AMBER, 2.0), (WARM, 1.7), (AQUA, .85)); last = {}; LANE_LOG = []; chains = firs_ = 0; LANE_FIRS = []; rf_ = np.random.default_rng(77)
-for i_, z in enumerate(np.arange(98.0, 1628.0, 19.0)):
+for i_, z in enumerate([*np.arange(98.0, 1450.0, 19.0), *np.arange(1484.0 + D, 1628.0 + D, 19.0)]):
+    if abs(z - 1484.0 - D) < 1: last = {}
     wide = float(vc.floor_w(z)); ends = {}; col, power = GLOW_[i_ % 6]
     for s in (-1, 1):
         if s < 0 and 246 < z < 616 and i_ % 2: continue
@@ -638,7 +655,8 @@ say("rings turned otherwise", sorted(set(KT.TURNED), key=str)); say("lane", LANE
 rk = np.random.default_rng(21); Kit.coarse = True
 for s in (-1, 1):
     z = 92.0; k = 0; was = None
-    while z < 1600:
+    while z < 1600 + D:
+        if 1432 < z < 1484 + D: z = 1484.0 + D; was = None
         wide = float(vc.floor_w(z)); u = s * (wide + rk.uniform(7, 15)); near_coaster = s < 0 and 246 < z < 616; hall_side = False
         if not near_coaster and not on_way(z, u, 4, 6):
             w = rk.random()
@@ -665,7 +683,8 @@ Kit.coarse = False
 
 
 # ---- meshes ---------------------------------------------------------------------------------------------------
-def covered(x, z): return z > 1626 and abs(x - cx(z)) < 54  # no firs in the big top
+def covered(x, z):  # no firs in the big top, in the prize machine, among the scenery or where candyfloss grows
+    u = abs(x - cx(z)); return z > 1626 + D and u < 54 or 3912 < z < 4290 and u < 64 or 4290 < z < 4706 and u < float(vc.floor_w(z)) + 20 or 2640 < z < 2900 and u < float(vc.floor_w(z)) + 16 or 1884 < z < 2170 and u < 74 or 2300 < z < 2600 and u < float(vc.floor_w(z)) + 20
 
 
 def extra():
@@ -682,7 +701,7 @@ def extra():
         pools += g.pools
         if g.lamps: lampset[f"{h:02d}{kind}"] = g.lamps
         if not g.f: continue
-        MM.pack(g, 1024 if kind != "s" else 512); row = [f"{h:02d}{kind}"]; dens[row[0]] = round(g.density, 1)
+        MM.pack(g, 256 if kind == "s" else 1024 if kind == "y" or kind == "b" and sum(1 for q in g.grade if q & NEAR) > 5200 else 512); row = [f"{h:02d}{kind}"]; dens[row[0]] = round(g.density, 1)
         for grade, name in ((NEAR, "Near"), (MID, "Mid"), (FAR, "Far"), (KT.VAST, "Vast"))[:2 if kind == "g" else 4][::3 if kind == "s" else 1]:
             keep = [i for i, q in enumerate(g.grade) if q & grade]
             if not keep: row.append(0); continue

@@ -463,6 +463,8 @@ def bones():
         B.append(b)
     B += skull()
     B += things()
+    import dragon_more  # the country between the teeth and the village
+    B += dragon_more.more()
     return B
 
 
@@ -620,7 +622,7 @@ def things():
             b.rod(c[i] - t * .16, c[i] + t * .16, r, r, r, r, (0, 0, 1), .08, cap=.2)
         head(b, c[-1] + unit(c[-1] - c[-3]) * .4, (-q * .42, -.22, -.88), 1.45)
         B.append(b)
-    for r in vc.course()["rails"]:  # what riders slide on: long sinews turned to bone, carried by short struts
+    for r in (r for r in vc.course()["rails"] if r["kind"] == "bone"):  # what riders slide on: long sinews turned to bone, carried by short struts
         p = np.array(r["points"], float)
         s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
         n = max(1, int(round(s[-1] / 17)))

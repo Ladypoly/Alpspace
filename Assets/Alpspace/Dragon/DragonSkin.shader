@@ -17,7 +17,7 @@ SubShader {
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); float3 ws = TransformObjectToWorld(i.vertex.xyz); half3 n = TransformObjectToWorldNormal(i.normal);
             ws += n * (sin(_Time.y * 1.7 + ws.x * .21 + ws.z * .13) * .5 + sin(_Time.y * 3.1 + ws.z * .4) * .15) * (i.color.g * i.color.g * .55); // only the torn ends still stir
-            o.ws = ws; o.pos = TransformWorldToHClip(ws); o.uv = i.uv; o.n = n; o.col = i.color; o.fog = DragonFog(ws); return o;
+            o.ws = ws; o.pos = TransformWorldToHClip(DragonReach(ws)); o.uv = i.uv; o.n = n; o.col = i.color; o.fog = DragonFog(ws); return o;
         }
         half4 frag(V i, half side : VFACE) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);

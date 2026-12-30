@@ -44,7 +44,7 @@ def run(name, kind, a, b, speed, gap, sun, phase=0.0, period=None, over=1.5):
     long = {"express": 67.6, "freight": 64.4}[kind]
     travel = L + 2 * over + long + gap
     period = period or round(3600 / round(3600 * speed / travel), 6)  # every rhythm fits into one hour: the page may hand in the room's time as a second of that hour
-    TRAINS.append(dict(name=name, kind=kind, at=[round(float(q), 3) for q in a], yaw=round(yaw, 3), pitch=round(pitch, 3), lo=-over, hi=round(L + over, 2), travel=round(travel, 2), period=period, phase=phase, sun=round(sun, 2)))
+    TRAINS.append(dict(name=name, kind=kind, at=[round(float(q), 3) for q in a], yaw=round(yaw, 3), pitch=round(pitch, 3), lo=-over, hi=round(L + over, 2), travel=round(travel, 2), period=period, phase=phase, sun=round(sun, 2), pts=[np.round(np.asarray(q, float), 3).tolist() for q in (a, b)]))
     return period, (L + 2 * over + long) / travel
 
 
@@ -58,6 +58,8 @@ def keep(p):
         if "path" not in k and k["z"] - 9 < c[2] < k["z"] + k["w"] + 11 and abs(u) > 38:
             return False
     if 322 < c[2] < 347 or c[2] > vc.FINISH + 8 or 835 < c[2] < 1066 and abs(u) < 30:
+        return False
+    if any(z0 < c[2] < z1 for z0, z1 in ((1950, 1970), (2120, 2140), (2319, 2341))) or 1468 < c[2] < 1764 and 0 < u < 60 or 3560 < c[2] < 3850 and abs(u) < 60 or 3070 < c[2] < 3130 and 20 < u < 62 or 4076 < c[2] < 4500 and abs(u) < 14:
         return False
     return True
 
@@ -175,7 +177,7 @@ def gantry(z, half, beats=(), clear=10.5, cell="name"):
     for e in (-1, 1):  # a rail for the lamp man
         bar(g, P(0, 1.60, e), P(n, 1.60, e), .05, .05, "steel", IRON)
         for k in range(0, n + 1, 2):
-            bar(g, P(k, 1, e), P(k, 1.60, e), .05, .05, "steel", IRON, (0, 0, 1))
+            bar(g, P(k, 1, e), P(k, 1.60, e), .038, .038, "steel", IRON, (0, 0, 1))
         heap([P(k, 1.10, e * .75) for k in np.linspace(0, n, 14)], (0, 0, 1), .34, .22, int(z) + e, step=2.4)
     icicles([P(k, 0, -1.1) for k in np.linspace(0, n, 30)], int(z) + 3, 34, long=1.0)
     for k, q in enumerate((-.30, .30)):
@@ -300,7 +302,7 @@ def arches(z0, z1, w, side_x, crown_drop, r, thick, foot, top_up=.0):
 
 def girders(m, L, yd, half):
     """Riveted lattice girders stand along both edges of the riders' bridge: the gorge and the express show through them. Every fourth panel a portal spans the way."""
-    n = 2 * round(L / 9.0)
+    n = 2 * round(L / 14.5)
     st, dark = L / n, tuple(np.array(OXIDE) * .72)
     up = 8.2
     for s in (-1, 1):
@@ -350,11 +352,11 @@ def viaduct_down():
     for s in (-1, 1):
         for k, (c, q) in enumerate(zip(cs, sp)):  # each arch with half the pier on both its sides
             a0, a1 = 0 if k == 0 else c - r - thick / 2, L if k == n - 1 else c + r + thick / 2
-            m.wall(a0, a1, lambda a, c=c, k=k: sp[k] - (3.0 if a < c else 0) - .0, top, s * half, s, [ar[k]], wide=4.0)
-            m.ring(c, r, q, s * half, s, .85, .20)
-        m.course(0, L, lambda a: top(a) - .75, s * half, s, .40, .30, 0, long=1.6)
-        m.course(0, L, lambda a: top(a) + .25, s * half, s, .55, .20, .62, long=1.6, both=True)
-        m.wall(0, L, lambda a: top(a) - .75, lambda a: top(a) + .30, s * half, s, wide=6)
+            m.wall(a0, a1, lambda a, c=c, k=k: sp[k] if a < c or k == n - 1 else sp[k + 1], top, s * half, s, [ar[k]], wide=5.5)
+            m.ring(c, r, q, s * half, s, .85, .20, n=int(math.pi * r / 1.6))
+        m.course(0, L, lambda a: top(a) - .75, s * half, s, .40, .30, 0, long=2.2)
+        m.course(0, L, lambda a: top(a) + .25, s * half, s, .55, .20, .62, long=2.2, both=True)
+        m.wall(0, L, top, lambda a: top(a) + .30, s * half, s, wide=6)
         for k in range(1, n):
             a = pitch * k - thick / 2
             m.pier(a, .95, sp[k] - .6, top(a) - .8, s * half, s, .5, cap=False)
@@ -398,7 +400,7 @@ spans = 5
 side = unit(np.cross(UPV, P1 - P0))
 for k in range(spans):
     a, b = P0 + (P1 - P0) * k / spans, P0 + (P1 - P0) * (k + 1) / spans
-    truss(a - UPV * .35, b - UPV * .35, seed=k * 7)
+    truss(a - UPV * .35, b - UPV * .35, panels=6, seed=k * 7)
     if k:
         d = 52 * max(.35, 1 - (2 * abs(k / spans - .5)) ** 4)
         tall_pier(a, side, 6.4, 3.0, a[1] - 5.6 - d, a[1] - 5.6, grow=.035, step=8.5, dim=62)
@@ -449,7 +451,7 @@ def loading_bank(d):
         g = props[chunk(p[2])]
         for w in (-.74, .74):
             bar(g, p + m.S * w, p + m.S * w + UPV * 1.15, .16, .16, "steel", IRON, A, ends=True)
-        bar(g, p + UPV * 1.0 - m.S * 1.3, p + UPV * 1.0 + m.S * 1.3, .16, .34, "steel", (.72, .10, .06), ends=True)
+        bar(g, p + UPV * 1.0 - m.S * 1.3, p + UPV * 1.0 + m.S * 1.3, .20, .34, "steel", (.72, .10, .06), ends=True)
         heap([p + UPV * 1.18 - m.S * 1.25, p + UPV * 1.18 + m.S * 1.25], A, .14, .14, k)
 
 
@@ -492,9 +494,12 @@ for k, n in enumerate(("wagon_a", "wagon_b", "wagon_c", "wagon_d", "wagon_e")):
     wagons(deck[n], 31 + k)
 
 
+L_ = lambda z: z + vc.MORE  # what stands near the finale moved down with it
+
+
 def tipped(z, u, yaw, roll, kind, tint=(.5, .2, .1), up=.5):
     """A wagon that has come off the rails and lies half buried."""
-    make = {"van": lambda w: rt.boxcar(w, 4.7, 9.4, tint, int(z), roof_snow=False), "tank": lambda w: rt.tank(w, 4.7, 9.4, seed=int(z)), "logs": lambda w: rt.logs(w, 4.7, 9.4, seed=int(z))}[kind]
+    make = {"van": lambda w: rt.boxcar(w, 4.7, 9.4, tint, int(z), roof_snow=False), "tank": lambda w: rt.tank(w, 4.7, 9.4, seed=int(z)), "logs": lambda w: rt.logs(w, 4.7, 9.4, seed=int(z)), "last": lambda w: rt.carriage(w, 7.4, 14.8, 2, last=True)}[kind]
     c, s = math.cos(math.radians(roll)), math.sin(math.radians(roll))
     p = X3(z, u, up)
     R = rot_y(yaw) @ np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -509,7 +514,7 @@ def tipped(z, u, yaw, roll, kind, tint=(.5, .2, .1), up=.5):
     busy.append((p[0], p[2], 8))
 
 
-for z, u, yaw, roll, kind, k in ((416, -38, 60, 32, "van", 0), (300, 40, -50, 18, "tank", 0), (524, 35, -58, -48, "van", 2), (570, 26, 14, 14, "logs", 0), (700, -44, 70, -28, "van", 4), (1128, -40, 84, 24, "tank", 0), (1312, -37, 48, -40, "van", 1), (1345, 32, -70, 30, "logs", 0), (1604, -40, 28, 24, "van", 3), (1560, 40, -30, -20, "tank", 0)):
+for z, u, yaw, roll, kind, k in ((416, -38, 60, 32, "van", 0), (300, 40, -50, 18, "tank", 0), (524, 35, -58, -48, "van", 2), (570, 26, 14, 14, "logs", 0), (700, -44, 70, -28, "van", 4), (1128, -40, 84, 24, "tank", 0), (1312, -37, 48, -40, "van", 1), (1345, 32, -70, 30, "logs", 0), (L_(1604), -40, 28, 24, "van", 3), (L_(1560), 40, -30, -20, "tank", 0)):
     tipped(z, u, yaw, roll, kind, PAINTS[k])
 
 # ---- the lined tunnel -----------------------------------------------------------------------
@@ -583,7 +588,7 @@ def viaduct_over(z, up, big, half=2.6):
         foot = min(rim(x0 + a + d, z + e) for d in (-2, 2) for e in (-3, 3)) - 1.5
         if yb > ys + .1:  # beside the great arch the pier carries on up to the small one
             for s in (-1, 1):
-                m.wall(a - th / 2 if a > 0 else a, a if a > 0 else a + th / 2, ys, yb, s * half, s)
+                m.wall(a if a > 0 else a - th / 2, a + th / 2 if a > 0 else a, ys, yb, s * half, s)
             Cut(None, m.P(a, 0, 0), [0, 0, 1], [1, 0, 0]).wall(-half, half, ys, yb, math.copysign(th / 2, a), math.copysign(1, a))
         if ys > foot:
             tall_pier(m.P(a, 0, 0), [1, 0, 0], th, half * 2, foot, ys, grow=.03, step=9, dim=400, touch=True)
@@ -606,8 +611,8 @@ run("Sky", "express", b, a, 19.0, 60, -9)
 # ---- along the line ----------------------------------------------------------------------------
 def poles():
     last_ = None
-    for z in np.arange(240, 1760, 36.0):  # telegraph poles on the left shoulder
-        if any(k["z"] - 8 < z < k["z"] + k["w"] + 8 for k in vc.CRACKS if "path" not in k) or 826 < z < 1062 or 326 < z < 342:
+    for z in np.arange(240, L_(1760), 36.0):  # telegraph poles on the left shoulder
+        if any(k["z"] - 8 < z < k["z"] + k["w"] + 8 for k in vc.CRACKS if "path" not in k) or 826 < z < 1062 or 326 < z < 342 or any(a < z < b for a, b in ((1944, 1976), (2114, 2146), (2314, 2346), (2440, 2500), (3120, 3500), (3640, 3850), (4070, 4110), (4462, 4500))):
             last_ = None
             continue
         u = -float(vc.floor_w(z)) - 5
@@ -674,10 +679,10 @@ def water_tower(z, u):
     busy.append((p[0], p[2], 6))
 
 
-water_tower(506, 40), water_tower(1106, -38), water_tower(1552, -40), water_tower(270, -44)
-for z, u, a in ((346, 34, -1), (760, 44, -1), (1072, -30, 1), (1118, 38, -1), (1384, 32, -1), (1532, 38, -1), (1676, -34, 1)):
+water_tower(506, 40), water_tower(1106, -38), water_tower(L_(1552), -40), water_tower(270, -44)
+for z, u, a in ((346, 34, -1), (760, 44, -1), (1072, -30, 1), (1118, 38, -1), (L_(1384), 32, -1), (L_(1532), 38, -1), (L_(1676), -34, 1)):
     semaphore(z, u, None, a)
-for z, u in ((720, -40), (742, 38), (764, -42), (1096, 30), (1380, -34), (1640, 32), (1700, -32), (1740, 30), (1770, -30)):
+for z, u in ((720, -40), (742, 38), (764, -42), (1096, 30), (L_(1380), -34), (L_(1640), 32), (L_(1700), -32), (L_(1740), 30), (L_(1770), -30)):
     lamp_post(z, u)
 
 
@@ -700,7 +705,7 @@ signpost("road", 318, 30, 5.2, 3.2, -14)
 signpost("road", 640, -36, 5.2, 3.2, 14)
 signpost("name", 748, 0, 7.0, 4.6) if False else None
 signpost("road", 1084, 24, 4.6, 3.0, -16)
-signpost("road", 1396, -34, 5.2, 3.2, 14)
+signpost("road", L_(1396), -34, 5.2, 3.2, 14)
 
 
 def rest(z, u, yaw):
@@ -787,8 +792,12 @@ def fence(z0, z1, u0, u1, seed=0):
         busy.append((p[0], p[2], 2.4))
 
 
-for z0, z1, u0, u1, s in ((254, 290, 40, 44, 1), (372, 404, -36, -39, 2), (690, 722, 44, 41, 3), (1100, 1126, 40, 42, 4), (1326, 1356, -30, -33, 5), (1500, 1536, 40, 44, 6), (1570, 1600, -34, -40, 7), (1640, 1676, -42, -38, 8), (1650, 1690, 42, 40, 9)):
+for z0, z1, u0, u1, s in ((254, 290, 40, 44, 1), (372, 404, -36, -39, 2), (690, 722, 44, 41, 3), (1100, 1126, 40, 42, 4), (1326, 1356, -30, -33, 5), (L_(1500), L_(1536), 40, 44, 6), (L_(1570), L_(1600), -34, -40, 7), (L_(1640), L_(1676), -42, -38, 8), (L_(1650), L_(1690), 42, 40, 9)):
     fence(z0, z1, u0, u1, s)
+
+exec(compile((ROOT / "tools/slopes/rails_high.py").read_text(encoding="utf-8"), "rails_works.py", "exec"))
+gallery(), corkscrew(), great_trestle(), furrow(), lost_coaches(), roundhouse(), incline()
+water_tower(3738, 47), chalet("stadel", 3688, 51, 11, 8, 4.4, .55, -100, 0, seed=93), fence(3770, 3815, 45, 43, 27)  # what an engine shed needs: water, coal
 
 # ---- the station: riders finish under its great roof ----------------------------------------------
 F = vc.FINISH
@@ -874,17 +883,18 @@ def front(z, s, clock):
 front(zs - .1, -1, True), front(ze + .1, 1, False)
 board("name", [x0, yb + 7.0, zs - .55], (0, 0, -1), 13.0)
 for s in (-1, 1):  # platforms with a dressed edge; benches, lamps, trunks
-    y = base((zs + ze) / 2) + 1.05
     xa, xb = x0 + s * 18.6, x0 + s * 28.6
+    Y = lambda a, lo=rim(xa, zs + 1) + 1.05, hi=rim(xa, ze) + 1.05: lo + (hi - lo) * (a - zs - 1) / (ze - zs - 1)  # it falls with the ground
     m = Cut(None, [xa, 0, 0], [0, 0, 1], [1, 0, 0])
-    m.wall(zs + 1, ze, base(zs) - 3.5, y, 0, -s), m.course(zs + 1, ze, y - .02, 0, -s, .16, .10, .9, long=1.4)
+    m.wall(zs + 1, ze, base(zs) - 3.5, Y, 0, -s), m.course(zs + 1, ze, lambda a: Y(a) - .02, 0, -s, .16, .10, .9, long=1.4)
     e = Cut(None, [0, 0, zs + 1], [1, 0, 0], [0, 0, 1])
-    e.wall(min(xa, xb), max(xa, xb), base(zs) - 3.5, y, 0, -1)
+    e.wall(min(xa, xb), max(xa, xb), base(zs) - 3.5, Y(zs + 1), 0, -1)
     for a in np.arange(zs + 1, ze, 10.0):
         b = min(a + 10, ze)
-        turn_to(props[chunk(a)], [[xa + s * .9, y + .12, a], [xa + s * .9, y + .12, b], [xb, y + .12, b], [xb, y + .12, a]], UPV, "stone", (.66, .64, .62), (0, 0, 1.0))
-        walls[chunk(a)].box([(xa + xb) / 2, y - 1.4, (a + b) / 2], (10, 3.0, b - a), "stone", (1, 1, 1), None, 0)
-        p = np.array([x0 + s * 24.6, y + .12, a + 5])
+        turn_to(props[chunk(a)], [[xa + s * .9, Y(a) + .12, a], [xa + s * .9, Y(b) + .12, b], [xb, Y(b) + .12, b], [xb, Y(a) + .12, a]], UPV, "stone", (.66, .64, .62), (0, 0, 1.0))
+        turn_to(walls[chunk(a)], [[xa, Y(a) + .1, a], [xa, Y(b) + .1, b], [xb, Y(b) + .1, b], [xb, Y(a) + .1, a]], UPV, "stone")
+        walls[chunk(a)].box([(xa + xb) / 2, Y(b) - 1.4, (a + b) / 2], (10, 2.9, b - a), "stone", (1, 1, 1), None, 0)
+        p = np.array([x0 + s * 24.6, Y(a + 5) + .12, a + 5])
         g = props[chunk(p[2])]
         for k in (-1, 1):  # a bench with cast-iron ends
             g.tube([p + [s * .30, 0, k * 1.0], p + [s * .22, .42, k * 1.0], p + [s * .36, 1.0, k * 1.0]], .035, 5, "steel", FE)
@@ -892,7 +902,7 @@ for s in (-1, 1):  # platforms with a dressed edge; benches, lamps, trunks
         for d, h in ((-.20, .44), (-.02, .45), (.16, .44), (.27, .66), (.32, .84), (.36, 1.0)):
             q = p + [s * d, h, 0]
             bar(g, q - [0, 0, 1.15], q + [0, 0, 1.15], .15 if h < .5 else .04, .04 if h < .5 else .13, "planks", (.55, .28, .17), ends=True)
-        q = np.array([x0 + s * 20.4, y + .12, a + .6])
+        q = np.array([x0 + s * 20.4, Y(a + .6) + .12, a + .6])
         if a > zs + 5:
             g.lathe([(.18, 0), (.18, .7), (.12, .85), (.06, 1.2), (.05, 3.7), (.02, 3.95)], q, 8, "steel", FE)
             for k in (-1, 1):
@@ -903,12 +913,13 @@ for s in (-1, 1):  # platforms with a dressed edge; benches, lamps, trunks
                 g.box(c, (.78, .56, .50), "planks", ((.42, .20, .12), (.20, .24, .16), (.50, .34, .16))[k], rot_y(k * 23 + a), .03)
                 for w in (-.24, .24):
                     g.box(c + rot_y(k * 23 + a) @ np.array([w, 0, 0]), (.07, .59, .53), "steel", (.55, .40, .20), rot_y(k * 23 + a), 0)
-    heap([[xa - s * .10, y + .14, a] for a in np.linspace(zs + 1.4, zs + 9, 6)], (1, 0, 0), .8, .35, 3 + s)
+    heap([[xa - s * .10, Y(a) + .14, a] for a in np.linspace(zs + 1.4, zs + 9, 6)], (1, 0, 0), .8, .35, 3 + s)
 # the last express waits at the left platform, its nose towards the riders
 R = axes((0, 0, -1.0))
 wx = x0 - 16.4
 p = np.array([wx, rim(wx, zs + 4) + .42, zs + 4.0])
-stand(lambda w: rt.express(w), p, axes([0, rim(wx, zs + 4) - rim(wx, ze), zs + 4 - ze]), only_above=False)
+stand(home_at_last, p, axes([0, rim(wx, zs + 4) - rim(wx, ze), zs + 4 - ze]), only_above=False)
+tale(p)
 STANDS.append(dict(kind="express", at=[round(float(q), 3) for q in p], yaw=90.0, pitch=0.0, sun=99))
 track([p[0], rim(wx, zs - 3) + .40, zs - 3], [p[0], rim(wx, ze) + .40, ze], seed=8)
 o = np.array([x0 + 23.5, yb + 7.4, zs + 9])
@@ -921,7 +932,7 @@ for q in (-2.6, 2.6):
     g.tube([o + [q, 3.4, 0], o + [q, 9.0, 0]], .05, 4, "steel", IRON, cap=False)
 chalet("farmhouse", F + 34, 47, 17, 10, 5.6, .5, -90, 0, seed=77)  # the station master's house and the goods shed, deep in snow
 chalet("hut", F + 60, -46, 12, 8, 4.8, .5, 90, 0, seed=79)
-chalet("hut", 1420, 43, 8, 6, 4.0, .6, -100, 0, seed=81)
+chalet("hut", L_(1420), 43, 8, 6, 4.0, .6, -100, 0, seed=81)
 chalet("hut", 648, 46, 8, 6, 4.0, .6, -80, 0, seed=83)
 chalet("stadel", 318, -47, 11, 8, 4.4, .55, 96, 0, seed=85)
 for z in np.arange(zs, ze + 1, 8):
@@ -932,8 +943,9 @@ for z in np.arange(zs, ze + 1, 8):
 def ground_colour(x, z, u, col, ice):
     """Soot lies along the lines; along both edges of the way stones come through the snow (green tells the shader where)."""
     k = np.zeros_like(np.asarray(z, float))
-    for a in (215, 606, 1464):
+    for a in (215, 606, L_(1464)):
         k = np.maximum(k, np.exp(-((z - a) / 13) ** 2))
+    k = np.maximum(k, 1.5 * np.exp(-((z - 3790) / 62) ** 2) * np.exp(-((np.asarray(u, float) + 4) / 26) ** 2))  # ash of the engines round their house
     k = np.clip(k * (.25 + noise(x, z, 7, 80) * .6), 0, 1)
     col = col * (1 - .16 * k[..., None]) + np.array([.42, .40, .40]) * .16 * k[..., None]
     off = np.abs(np.asarray(u, float)) - vc.floor_w(np.asarray(z, float))
@@ -973,6 +985,16 @@ for n, make in (("express", rt.express), ("freight", rt.freight)):  # the trains
         bpy.ops.export_scene.fbx(filepath=str(OUT / f"RailsTrain_{o.name}.fbx"), use_selection=True, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True,
                                  use_mesh_modifiers=False, mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, colors_type="LINEAR", path_mode="STRIP")
         bpy.data.objects.remove(o)
+for full in (True, False):  # the cars on the incline's rope
+    o = rt.mesh(bpy, f"cars_{'full' if full else 'far'}", cable_cars(full))
+    for q in bpy.context.selected_objects:
+        q.select_set(False)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.export_scene.fbx(filepath=str(OUT / f"RailsTrain_{o.name}.fbx"), use_selection=True, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True,
+                             use_mesh_modifiers=False, mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, colors_type="LINEAR", path_mode="STRIP")
+    bpy.data.objects.remove(o)
+(OUT / "bows.json").write_text(json.dumps(BOWS), encoding="utf-8")
 TAIL = {}
 
 

@@ -17,7 +17,7 @@ SubShader {
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; float3 ws : TEXCOORD1; half4 n : TEXCOORD2; half4 fog : TEXCOORD3; half4 own : TEXCOORD4; half3 lit : TEXCOORD5; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            o.ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(o.ws); o.uv = float4(i.uv, AlpLightUV(i.light.xy)); o.n.xyz = TransformObjectToWorldNormal(i.normal); o.fog = DragonFog(o.ws);
+            o.ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(DragonReach(o.ws)); o.uv = float4(i.uv, AlpLightUV(i.light.xy)); o.n.xyz = TransformObjectToWorldNormal(i.normal); o.fog = DragonFog(o.ws);
             o.own = _Far > .5 ? i.light : i.color; o.lit = i.color.rgb * ALP_FARLIGHT; half near = saturate(1.12 - o.own.a * 3.4); o.n.w = near * near * (.35 + 1.5 * DragonBeat(_Time.y - o.own.a * 3.2)); return o;
         }
         half4 frag(V i) : SV_Target {

@@ -4,7 +4,7 @@ Ld = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(dr, axis=0), axis=1))
 on = lambda s: np.array([np.interp(s, Ld, dr[:, k]) for k in range(3)])
 def way_of(s):
     return frame(on(min(s + 1.5, Ld[-1])) - on(max(s - 1.5, 0)))
-COILS = list(np.arange(6.0, Ld[-1] - 1, 5.0))
+COILS = list(np.arange(6.0, Ld[-1] - 1, 17.0))  # 5 m apart they went by five times a second: a strobe over the whole view
 for a, b in zip(np.arange(0, Ld[-1] - 1, 4.0), np.append(np.arange(4.0, Ld[-1] - 1, 4.0), Ld[-1])):  # the girder under the rail
     p, q = on(a), on(b)
     R = way_of((a + b) / 2)
@@ -34,12 +34,11 @@ for k, s in enumerate(COILS):
         if a[1] - foot[1] > .8:
             g.beam(foot, a, .38, .5, "steel", GREY, bevel=0)
             g.box(foot + [0, .55, 0], (1.3, .5, 1.5), "conc", PALE, None, .05)
-    if k % 3 == 1:
+    if k % 2 == 0:
         LAMPS.append([*(c).round(2).tolist(), 16, 18, 0])
-for z, u, rr in ((1076, -9, 6.2), (1091, -6, 7.0)):  # loose rings: she flies on through them
-    x = float(vc.centre(z)) + u
+for z, x, rr in ((1076, -3.2, 8.0), (1091, -.9, 8.0)):  # loose rings: whoever comes off the rail flies through (5 to 8 m up), whoever stays on the snow passes below
     g0 = rimy(x, z)
-    c = np.array([x, g0 + (13.5 if z < 1080 else 13.0), z])
+    c = np.array([x, g0 + 11.0, z])
     R = frame(norm([.05, -.12, 1]))
     g = props[chunk(z)]
     ring_beam(g, c, R, rr, .8, 1.0, 20, strip="machine", tint=(.95, .95, 1), scale=.8)

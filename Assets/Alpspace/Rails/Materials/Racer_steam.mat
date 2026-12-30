@@ -36,6 +36,8 @@ Material:
     - _Stand: 0
     - _SunY: -9
     - _Travel: 265.78
-    m_Colors: []
+    m_Colors:
+    - _CurveY: {r: 0.07532498, g: -0.3392479, b: 0.48016587, a: -0.22166984}
+    - _CurveZ: {r: 4.3167524, g: -21.390993, b: 33.37379, a: -15.896583}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

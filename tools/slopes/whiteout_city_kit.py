@@ -9,6 +9,7 @@ BAY = {0: (2.8, 3.3), 1: (2.4, 3.5), 2: (3.6, 3.2), 3: (1.5, 3.6), 4: (4.2, 4.2)
 UPV = np.array([0, 1.0, 0])
 unit = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-12)
 LOW, GONE = {}, {}  # faces that stand only in the lighter grades (1: middle, 2: bare houses), and faces the middle grade does without
+FAR_HEAP, FAR_KEEP = {}, {}  # faces of snow heaps: they throw no shadow in the bake, or the ground under them stays black where the far grades leave them out (CityBuild.Setup). FAR_KEEP: small faces that stay in the far blocks too (CityBuild.Join)
 MASS = {}  # faces that also stand in the far version: id(geo) -> set of face numbers
 
 
@@ -36,6 +37,16 @@ def put(g, pts, out, uv, tint=(1, 1, 1), kind=-1, roll=0.0, alpha=0.0, sheet=Non
         g.light[k] = (sheet, [tuple(map(float, q)) for q in flat])
     if mass:
         MASS.setdefault(id(g), set()).add(k)
+
+
+def afar(g, n0, least=6.0, keep=False):
+    """The faces made since n0 stand in the far version too; those under so many square metres only with keep."""
+    for f in range(n0, len(g.f)):
+        q = np.array([g.v[i] for i in g.f[f]])
+        if keep or np.linalg.norm(np.cross(q, q[np.r_[1:len(q), 0]]).sum(0)) / 2 >= least:
+            MASS.setdefault(id(g), set()).add(f)
+            if keep:
+                FAR_KEEP.setdefault(id(g), set()).add(f)
 
 
 def plain(g, pts, out, strip="roof", tint=CON, along=None, mass=False):
@@ -114,7 +125,7 @@ class House:
 
     def hidden(s, n):
         """Does a wall that looks along n (the house's own axes) turn its back on the valley? Nobody sees what hangs there."""
-        u = s.x - float(vc.centre(np.clip(s.z, 0, 1800)))
+        u = s.x - float(vc.centre(np.clip(s.z, 0, vc.Z1)))
         return s.w is not None and abs(u) > 18 and s.D(n[0], 0, n[1])[0] * np.sign(u) > .5
 
     # ---- shapes ----
@@ -188,6 +199,7 @@ class House:
             fa, fb = (y0, y0) if y0 is not None else (s.foot(*a) - 1.6, s.foot(*b) - 1.6)
             if max(fa, fb) > y1 - .2 and min(fa, fb) > y1 - .2:
                 continue
+            fa, fb = min(fa, y1 - .02), min(fb, y1 - .02)  # where the hill is higher than the wall it must not stand up past its roof
             if s.solid:
                 turn_to(s.w, [s.P(a[0], min(fa, y1 - .1), a[1]), s.P(b[0], min(fb, y1 - .1), b[1]), s.P(b[0], y1, b[1]), s.P(a[0], y1, a[1])], N3, "stone")
             if w < bay * .8 or i in blank:
@@ -253,7 +265,7 @@ class House:
                 h = wide / 2
                 plain(s.g, [V_(-h, lo, out), V_(h, lo, out), V_(h, y1, out), V_(-h, y1, out)], N3, "roof", tint, s.U)
                 for z in (-1, 1):
-                    plain(s.g, [V_(h * z, lo, -.05), V_(h * z, lo, out), V_(h * z, y1, out), V_(h * z, y1, -.05)], T3 * z, "roof", tint, s.U)
+                    plain(s.g, [V_(h * z, lo, 0), V_(h * z, lo, out), V_(h * z, y1, out), V_(h * z, y1, 0)], T3 * z, "roof", tint, s.U)
                 if head:
                     f = [V_(-h - .05, y1 - .1, out + .05), V_(h + .05, y1 - .1, out + .05), V_(h + .05, y1 + .35, -.05), V_(-h - .05, y1 + .35, -.05)]
                     put(s.g, f, N3 + s.U, np.asarray(f)[:, [0, 2]] * .25, SNOW1, -2)
@@ -449,8 +461,9 @@ class House:
         a, d, L, n = s.edges(plan)[side]
         x0, h = L * at - w / 2, w / 6
         V_ = lambda t, yy, o: s.P(a[0] + d[0] * t + n[0] * o, y + yy, a[1] + d[1] * t + n[1] * o)
-        s.slabbox(a, d, n, x0 - .15, x0 + w + .15, y - .15, y + h + .15, 0, .42, "steel", DARK, snow=.3)
-        board(s.g, [V_(x0, 0, .45), V_(x0 + w, 0, .45), V_(x0 + w, h, .45), V_(x0, h, .45)], s.D(n[0], 0, n[1]), name, .8)
+        s.slabbox(a, d, n, x0 - .15, x0 + w + .15, y - .15, y + h + .15, 0, .48,  # clear of the piers, which stand .42 out
+                    "steel", DARK, snow=.3)
+        board(s.g, [V_(x0, 0, .51), V_(x0 + w, 0, .51), V_(x0 + w, h, .51), V_(x0, h, .51)], s.D(n[0], 0, n[1]), name, .8)
 
     def drift(s, plan, high=2.6, reach=2.4, step=5.2, solid_=None):
         """Snow swept against the foot of a house: piled up where the avalanche came from, scoured in its lee."""
@@ -634,7 +647,9 @@ def deco(z, u, W, L, top, yaw=0.0, lean=(0, 0), tint=(.80, .72, .60), seed=0, ne
                         shine(s.g, [s.P(p[0] - d[0] * .3, y + .7, p[1] - d[1] * .3), s.P(p[0] + d[0] * .3, y + .7, p[1] + d[1] * .3), s.P(p[0] + d[0] * .3, y + 2.4, p[1] + d[1] * .3), s.P(p[0] - d[0] * .3, y + 2.4, p[1] - d[1] * .3)], N3)
             s.ring(q, [(.28, y + 3.45), (.1, y + 3.8), (-.7, y + 3.9)], "snow")
             y += 3.5
+        n0 = len(s.g.f)
         s.g.lathe([(w * .2, y), (w * .15, y + 2.0), (w * .05, y + 6), (.05, y + 10)], s.P(0, 0, 0), 8, "steel", (.70, .62, .42), s.R)
+        afar(s.g, n0, keep=True)
     else:
         s.lid(rect(W * .58 - .9, L * .58 - .9), y1 + .5, .9, seed=2)
         roof_things(s, W * .5, L * .5, y1 + .6)
@@ -839,7 +854,7 @@ def car(z, u, yaw=0.0, tint=(.75, .12, .10), sunk=.6, tilt=(0, 0), taxi=False, v
                 continue
             w = half(l)
             W3, a_ = R @ np.array([sx, 0, 0]), np.linspace(-.12, math.pi + .12, 8)
-            put(g, [V_(sx * (w + .012), .34 + .41 * math.sin(a), l + .41 * math.cos(a)) for a in a_], W3, FLAT_UV(8), black)
+            put(g, [V_(sx * (half(l + .41 * math.cos(a)) + .014), .34 + .41 * math.sin(a), l + .41 * math.cos(a)) for a in a_], W3, FLAT_UV(8), black)
             M = R @ np.array([[0, sx, 0], [1, 0, 0], [0, 0, 1.0]])
             g.lathe([(.33, -.06), (.33, .07), (.22, .085)], V_(sx * (w - .02), .33, l), 9, "steel", (.045, .045, .05), M)
             put(g, [V_(sx * (w + .068), .33 + .215 * math.sin(a), l + .215 * math.cos(a)) for a in np.arange(9) * 2 * math.pi / 9], W3, FLAT_UV(9), (.50, .51, .54))
@@ -909,7 +924,7 @@ def roof_slide(s):
     if not getattr(s, "roof_", None) or not s.solid:
         return False
     plan, y = s.roof_[:2]
-    inward = -np.sign(s.x - float(vc.centre(np.clip(s.z, 0, 1800))))
+    inward = -np.sign(s.x - float(vc.centre(np.clip(s.z, 0, vc.Z1))))
     best = max(s.edges(plan), key=lambda q: q[2] * (s.D(q[3][0], 0, q[3][1])[0] * inward > .7))
     a, d_, w, n = best
     if s.D(n[0], 0, n[1])[0] * inward < .7 or w < 6:
@@ -934,7 +949,7 @@ def roof_slide(s):
 def smooth_ramp(z, u, w, L, h, side=1.6, seed=0):
     """Snow the avalanche packed up the hill side of a thing to its top: rides like a kicker. It ends at z, h high."""
     X = float(vc.centre(z)) + u
-    cols = [(-w - side, 0), (-w - side * .62, .30), (-w - side * .25, .80), (-w, 1), (0, 1), (w, 1), (w + side * .25, .80), (w + side * .62, .30), (w + side, 0)]
+    cols = [(-w - side * 1.35, 0), (-w - side * .95, .07), (-w - side * .62, .30), (-w - side * .25, .80), (-w, 1), (0, 1), (w, 1), (w + side * .25, .80), (w + side * .62, .30), (w + side * .95, .07), (w + side * 1.35, 0)]
     rows = np.linspace(0, 1, 7)
     G = {}
     for i, a in enumerate(rows):
@@ -942,16 +957,16 @@ def smooth_ramp(z, u, w, L, h, side=1.6, seed=0):
             zz = z - L * (1 - a)
             o = o * (1 + .10 * math.sin(i * 1.9 + j + seed) * (abs(o) > w))
             hh = h * a * a * (3 - 2 * a) * k
-            G[i, j] = np.array([X + o, gy(X + o, zz) + (hh if hh > .01 else -.12), zz])
+            G[i, j] = np.array([X + o, gy(X + o, zz) + (hh if hh > .01 else -.04), zz])
     for i in range(6):
-        g = props[chunk(G[i, 4][2])]
-        sh = sheets_.setdefault(("ramp", z, u, chunk(G[i, 4][2])), g.chart())
-        for j in range(8):
+        g = props[chunk(G[i, 5][2])]
+        sh = sheets_.setdefault(("ramp", z, u, chunk(G[i, 5][2])), g.chart())
+        for j in range(10):
             q = [G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]
             snowy(g, q, (0, 1, 0), sh, [(p[0] - X, p[2] - z) for p in q])
             turn_to(walls[chunk(q[0][2])], q, (0, 1, 0), "stone")
     g, sh = props[chunk(z)], props[chunk(z)].chart()  # its steep end
-    e = [G[6, j] for j in range(9)]
+    e = [G[6, j] for j in range(11)]
     for a, b in zip(e[:-1], e[1:]):
         f = [a, b, np.array([b[0], gy(b[0], z + .7) - .1, z + .7]), np.array([a[0], gy(a[0], z + .7) - .1, z + .7])]
         snowy(g, f, (0, .3, 1), sh, [(a[0] - X, 0), (b[0] - X, 0), (b[0] - X, 2), (a[0] - X, 2)])
@@ -1065,8 +1080,17 @@ def ride_bus(z, u, tint, name="plaza"):
 
 
 def chunk_(g, c, r, rnd, tint=(.95, .97, 1.0)):
+    n0 = len(g.f)
+    lump_(g, c, r, rnd, tint)
+    if r > .8:  # the ground under it is dark in the light bake, so a big one may not go where the ground can still be seen
+        STAYS.setdefault(id(g), set()).update(range(n0, len(g.f)))
+    if r > 1.6:
+        afar(g, n0, 0)
+
+
+def lump_(g, c, r, rnd, tint):
     """A lump of packed snow with broken faces; only what looks out."""
-    n, polar = (7, (.62, 1.18, 1.85)) if r > .75 else (6, (.85, 1.8))
+    n, polar = (9, (.42, .86, 1.32, 1.9)) if r > 1.0 else (7, (.62, 1.18, 1.85)) if r > .75 else (6, (.85, 1.8))  # the big ones are seen from close by
     a0, sq = rnd.uniform(0, 6), rnd.uniform(.78, 1.2, 3) * [1, .86, 1]
     v = [np.array([0, rnd.uniform(.9, 1.05), 0])]
     for i_, t in enumerate(polar):
@@ -1093,13 +1117,11 @@ def chunk_(g, c, r, rnd, tint=(.95, .97, 1.0)):
 def wreck(z, u, w, L, h, seed=0):
     """What an avalanche leaves in a street: a heap of blocks with beams, sheets of roof, pipes and window frames sticking out of it."""
     rnd, x0 = np.random.default_rng(seed + 500), float(vc.centre(z)) + u
-    mound(z, u, w, L, h, seed=seed, solid_=True, n=(6, 6))
+    heap = mound(z, u, w, L, h, seed=seed, solid_=True, n=(6, 6))
     g = props[chunk(z)]
 
     def spot(k=1.0):
-        a, b = rnd.uniform(-1, 1) * k, rnd.uniform(-1, 1) * k
-        x, zz = x0 + a * w, z + b * L
-        return np.array([x, gy(x, zz) + max(0, 1 - a * a) * max(0, 1 - b * b) * h * (1 + .5 * b), zz])
+        return heap(math.sqrt(rnd.uniform(0, 1)) * k, rnd.uniform(0, 2 * math.pi)) - [0, .04, 0]
     for _ in range(int(7 + w * L * .28)):
         r = rnd.uniform(.22, .5) * (2.0 if rnd.random() < .22 else 1)
         chunk_(g, spot(1.08) + [0, r * .25, 0], r, rnd)
@@ -1129,22 +1151,38 @@ def wreck(z, u, w, L, h, seed=0):
 
 
 def mound(z, u, w, L, h, seed=0, solid_=False, n=(6, 7)):
-    """A swell of blown snow on the snow: steep to the lee."""
+    """A swell of blown snow on the snow: round, steep to the lee, its foot runs out flat so that no edge shows where it begins. n: how fine, as (rings, spokes / 2)."""
     x0, g = float(vc.centre(z)) + u, props[chunk(z)]
-    sh = g.chart()
-    G = {}
-    for i in range(n[0] + 1):
-        for j in range(n[1] + 1):
-            a, b = i / n[0] * 2 - 1, j / n[1] * 2 - 1
-            x, zz = x0 + a * w, z + b * L
-            k = max(0, 1 - a * a) * max(0, 1 - b * b) * (1 + .5 * b)
-            G[i, j] = np.array([x, gy(x, zz) + (h * k * (1 + .5 * float(vc.noise(x, zz, 4, seed))) - (.14 if k <= 1e-9 else 0)), zz])
-    for i in range(n[0]):
-        for j in range(n[1]):
-            q = [G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1]]
-            snowy(g, q, (0, 1, 0), sh, [(p[0] - x0, p[2] - z) for p in q])
-            if solid_:
-                turn_to(walls[chunk(z)], q, (0, 1, 0), "stone")
+    sh, spokes = g.chart(), 2 * n[1]
+    rings = (.30, .56, .80, 1.0) if n[0] > 5 else (.42, .74, 1.0)
+    lean = lambda r: .22 * L * max(0.0, 1 - r) ** 1.5  # the top lies further down the run than the middle
+
+    def on(r, t):
+        wob = 1 + .13 * math.sin(2 * t + seed) + .08 * math.sin(3 * t + 1.7 * seed)
+        x, zz = x0 + math.cos(t) * w * r * wob, z + math.sin(t) * L * r * wob + lean(r)
+        f = max(0.0, 1 - r * r) ** 2.1
+        return np.array([x, gy(x, zz) + h * f * (1.12 + .5 * float(vc.noise(x, zz, 4, seed))) - (.05 if r > .99 else 0), zz])
+
+    at = lambda r, k: on(r, 2 * math.pi * (k + .5 * (r < .7)) / spokes)
+    zt = z + lean(0)
+    top = np.array([x0, gy(x0, zt) + h * (1.12 + .5 * float(vc.noise(x0, zt, 4, seed))), zt])
+    R = [[at(r, k) for k in range(spokes)] for r in rings]
+    faces = [[top, R[0][k], R[0][(k + 1) % spokes]] for k in range(spokes)]
+    for i in range(len(rings) - 1):
+        turned = rings[i] < .7 <= rings[i + 1]  # here the outer ring starts half a spoke earlier
+        for k in range(spokes):
+            j = (k + 1) % spokes
+            if turned:
+                faces += [[R[i][k], R[i + 1][k], R[i + 1][j]], [R[i][k], R[i + 1][j], R[i][j]]]
+            else:
+                faces.append([R[i][k], R[i + 1][k], R[i + 1][j], R[i][j]])
+    n0 = len(g.f)
+    for q in faces:
+        snowy(g, q, (0, 1, 0), sh, [(p[0] - x0, p[2] - z) for p in q])
+        if solid_:
+            turn_to(walls[chunk(z)], q, (0, 1, 0), "stone")
+    FAR_HEAP.setdefault(id(g), set()).update(range(n0, len(g.f)))
+    return on
 
 
 def tram(z, u, yaw=0.0, tint=(.80, .16, .10), sunk=1.4, tilt=(0, 0), y=None, long=13.0, lit_=True, cream=(.93, .88, .76), solid_=True, pole=True, snow=True, half=1.28, glass=(1.0, .95, .88)):
@@ -1317,14 +1355,17 @@ def crane(z, u, h=46.0, jib=40.0, back=13.0, yaw=0.0, load=16.0, tint=(1.0, .42,
 def kinds():
     """Runs after the first export: hands every face's kind to the shader in a third UV set, and cuts the light far version out of the same faces, with the same place on the lightmap."""
     out, mid, more = [], [], []
+    fine_mat = bpy.data.materials.new("PropsFine")
     for i, o in P_OBJ:
         me, g = o.data, props[i]
+        me.materials.append(fine_mat)
         n = len(me.loops)
         cell, col = np.full((n, 2), (-1.0, 0.0), np.float32), np.empty(n * 4, np.float32)
         ca = me.color_attributes["Col"]
         ca.data.foreach_get("color", col)
         col = col.reshape(-1, 4)
         kind, keep, k = getattr(g, "kind", {}), MASS.get(id(g), set()), 0
+        heaps, stays_ = FAR_HEAP.get(id(g), set()), FAR_KEEP.get(id(g), set())
         lo, hi = (STRIP["snow"] + .0) / 8, (STRIP["snow"] + 1.0) / 8
         tag = np.zeros(len(me.polygons), bool)
         for f, uv in enumerate(g.uv):
@@ -1335,6 +1376,10 @@ def kinds():
                 col[k:k + m, 3] = al[::-1]
             elif lo < uv[0][1] < hi and np.abs(np.array(g.tint[f]) - ICICLE).max() > .004:
                 cell[k:k + m] = (-2, 0)
+            if f in heaps:
+                cell[k:k + m, 1] = 1
+            elif f in stays_ and cell[k, 0] == -1:
+                cell[k:k + m, 1] = 2
             tag[f] = f in keep
             k += m
         assert k == n, (o.name, k, n)
@@ -1355,10 +1400,12 @@ def kinds():
         full = ~(lo1 | lo2)
         for f in np.nonzero((tag & full) | lo2)[0]:
             SEEN_MASS[who.get(int(f), "-")] = SEEN_MASS.get(who.get(int(f), "-"), 0) + len(g.f[f]) - 2
+        # one mesh for two grades: first what the middle distance needs too, then the fine things. The middle grade draws only the first part (CityBuild.Place)
+        me.polygons.foreach_set("material_index", np.where(half & ~gone & full, 0, 1).astype(np.int32))
         cz_ = np.empty(len(me.polygons) * 3, np.float32)
         me.polygons.foreach_get("center", cz_)
         late = -cz_.reshape(-1, 3)[:, 1] > ZB + i * 100 + 50
-        for store, name, on in [(st_, nm + b_, on_ & h_) for st_, nm, on_ in ((out, "Mass", (tag & full) | lo2), (mid, "Mid", (half & ~gone & ~lo2) | lo1), (more, "Props", full & late)) for b_, h_ in (("", ~late), ("B", late)) if nm != "Props" or b_]:
+        for store, name, on in [(st_, nm + b_, on_ & h_) for st_, nm, on_ in ((out, "Mass", (tag & full) | lo2), (mid, "Mid", lo1), (more, "Props", full & late)) for b_, h_ in (("", ~late), ("B", late)) if nm != "Props" or b_]:
             if on.any():
                 c = o.copy()
                 c.data = me.copy()
@@ -1368,6 +1415,7 @@ def kinds():
                 b.from_mesh(c.data)
                 b.faces.ensure_lookup_table()
                 bmesh.ops.delete(b, geom=[b.faces[f] for f in range(len(on)) if not on[f]], context="FACES")
+                bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
                 b.to_mesh(c.data)
                 b.free()
                 store.append((i, c))
@@ -1379,9 +1427,20 @@ def kinds():
             b.from_mesh(me)
             b.faces.ensure_lookup_table()
             bmesh.ops.delete(b, geom=[b.faces[f] for f in np.nonzero(~full)[0]], context="FACES")
+            bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
             b.to_mesh(me)
             b.free()
+    exec(compile((ROOT / "tools/slopes/whiteout_city_seen.py").read_text(encoding="utf-8"), "whiteout_city_seen.py", "exec"), globals())
+    dark = part([o for _, o in P_OBJ + more], [o for _, o in tiles])
+    export(f"{PRE}Shade", dark, "OFF")
+    for _, o in P_OBJ + more:  # Unity numbers the parts as they come: what the middle distance needs has to come first
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        b.faces.sort(key=lambda f: f.material_index)
+        b.to_mesh(o.data)
+        b.free()
     export(f"{PRE}Props", [o for _, o in P_OBJ] + [o for _, o in more], "FACE")
+    (OUT / "grades.json").write_text(json.dumps({o.name: int(sum(q.loop_total - 2 for q in o.data.polygons if q.material_index == 0)) for _, o in P_OBJ + more}), encoding="utf-8")
     say("bare grade", sorted(((t, n) for n, t in SEEN_MASS.items()), reverse=True)[:14])
     say("middle grade", sorted(((t, n) for n, t in SEEN_MID.items()), reverse=True)[:22])
     return out, mid

@@ -23,6 +23,8 @@ def one_stone(g, q, out, seed=0, tint=(1, 1, 1)):
 class Cut:
     """Ashlar in one upright frame: a along the wall, y up (metres of the world), s through it. Courses lie level, two metres to a picture, whatever the outline."""
 
+    rows = 2.0  # so many metres of the wall to one picture of stones
+
     def __init__(self, g, origin, A, S, tint=ASH):
         self.g, self.o, self.A, self.S, self.tint = g, np.asarray(origin, float) * [1, 0, 1], unit(np.asarray(A, float) * [1, 0, 1]), unit(np.asarray(S, float) * [1, 0, 1]), tint
 
@@ -37,9 +39,10 @@ class Cut:
         pts = [tuple(map(float, p)) for p in pts]
         lo, hi = min(p[1] for p in pts), max(p[1] for p in pts)
         t = np.array(self.tint if tint is None else tint)
-        for k in range(math.floor(lo / 2 + 1e-6), math.ceil(hi / 2 - 1e-6)):
+        R = self.rows
+        for k in range(math.floor(lo / R + 1e-6), math.ceil(hi / R - 1e-6)):
             q = pts
-            for lim, sg in ((2.0 * k, 1), (2.0 * k + 2, -1)):
+            for lim, sg in ((R * k, 1), (R * k + R, -1)):
                 r = []
                 for i, p in enumerate(q):
                     b = q[(i + 1) % len(q)]
@@ -54,7 +57,7 @@ class Cut:
             if len(q) < 3:
                 continue
             P = np.array([self.P(a, y, s) for a, y in q])
-            uv = [(a / 4 + (k * .377) % 1, (2.004 + .992 * (y - 2 * k) / 2) / 8) for a, y in q]
+            uv = [(a / (2 * R) + (k * .377) % 1, (2.004 + .992 * (y - R * k) / R) / 8) for a, y in q]
             n = sum(np.cross(P[i] - P[0], P[i + 1] - P[0]) for i in range(1, len(P) - 1))
             if np.linalg.norm(n) < 1e-6:
                 continue
@@ -380,7 +383,7 @@ def mouth(c, out, tracks=(0.0,), span=(-6.0, 6.0), top=None, r=2.75, high=6.0, d
         m.course(a - .8, a + .8, sp - .1, .45, 1, .34, .52, 0, long=1.7)
     for t in tracks:
         m.soffit(t, r, sp, -deep, .45, y + foot, dark=.62)
-        m.ring(t, r, sp, .45, 1, .78, .16, n=13)
+        m.ring(t, r, sp, .45, 1, .78, .19, n=13)
         e = [m.P(t + a, y + b, -deep + .2) for a, b in ((-r - .1, foot), (r + .1, foot), (r + .1, high + .1), (-r - .1, high + .1))]
         turn_to(m.geo(e[0]), e, out, "steel", (.004, .004, .005))
     heap([m.P(a, flat + .52, .22) for a in np.linspace(lo - .3, hi + .3, 9)], out, .66, .60, seed + 3)
@@ -393,10 +396,15 @@ def mouth(c, out, tracks=(0.0,), span=(-6.0, 6.0), top=None, r=2.75, high=6.0, d
 
 
 # ---- riveted steel -------------------------------------------------------------
+JOINTS = set()  # where two spans meet, one of them brings the frame
+
+
 def truss(p, q, half=2.1, deep=4.6, panels=7, tint=OXIDE, seed=0):
     """One span of a deck bridge between two piers: two riveted lattice girders under the track, cross beams, wind bracing, a footway with a rail."""
     p, q = np.asarray(p, float), np.asarray(q, float)
     t, side = (q - p) / panels, unit(np.cross(UPV, q - p))
+    first = 1 if tuple(np.round(p, 1)) in JOINTS else 0
+    JOINTS.add(tuple(np.round(q, 1)))
     dn, u, dark = -UPV * deep, unit(q - p), tuple(np.array(tint) * .72)
     for s in (-1, 1):
         o = side * s * half
@@ -405,7 +413,7 @@ def truss(p, q, half=2.1, deep=4.6, panels=7, tint=OXIDE, seed=0):
             g = props[chunk((a[2] + b[2]) / 2)]
             bar(g, a, b, .42, .50, "siding", tint), bar(g, a + dn, b + dn, .42, .46, "siding", tint)
             strap(g, a, b + dn, .30, side, tint), strap(g, a + dn, b, .30, side, dark)
-        for k in range(panels + 1):
+        for k in range(first, panels + 1):
             a = p + t * k + o
             g = props[chunk(a[2])]
             bar(g, a, a + dn, .30, .34, "siding", tint, u)
@@ -415,8 +423,9 @@ def truss(p, q, half=2.1, deep=4.6, panels=7, tint=OXIDE, seed=0):
     for k in range(panels + 1):
         a = p + t * k
         g = props[chunk(a[2])]
-        bar(g, a - side * (half + 1.25) - UPV * .30, a + side * (half + .3) - UPV * .30, .24, .40, "siding", dark, ends=True)
-        bar(g, a - side * half + dn, a + side * half + dn, .20, .30, "steel", dark)
+        if k >= first:
+            bar(g, a - side * (half + 1.25) - UPV * .30, a + side * (half + .3) - UPV * .30, .24, .40, "siding", dark, ends=True)
+            bar(g, a - side * half + dn, a + side * half + dn, .20, .30, "steel", dark)
         if k < panels:
             for s in (-1, 1):
                 strap(g, a - side * s * half + dn, a + t + side * s * half + dn, .16, UPV, dark)
@@ -446,11 +455,13 @@ def tall_pier(c, A, wide, thick, y0, y1, grow=.045, step=9.0, dim=70.0, touch=Fa
         dark = float(np.clip(1.05 - (y1 - y) / dim, .25, 1))
         m, n = Cut(None, c, A, S, tuple(np.array(ASH) * dark)), Cut(None, c, S, A, tuple(np.array(ASH) * dark * .97))
         pale = tuple(np.array(PALE) * dark)
+        if k > (dim > 100):  # far below, in the gloom, twice the stone
+            m.rows = n.rows = 4.0
         for s in (-1, 1):
             m.wall(-w, w, b, y, s * h, s, wide=9, touch=touch), n.wall(-h, h, b, y, s * w, s, wide=9, touch=touch)
-            if k < 3 and k + touch > 0 or k == 0:
-                m.course(-w - .22, w + .22, y - .02, s * h, s, .40, .24, h if s > 0 else 0, tint=pale, long=1.6)
-                n.course(-h - .22, h + .22, y - .02, s * w, s, .40, .24, 0, tint=pale, long=1.6)
+            if k < 2 and k + touch > 0 or k == 0:
+                m.course(-w, w, y - .02, s * h, s, .40, .24, h if s > 0 else 0, tint=pale, long=1.6)
+                n.course(-h - .24, h + .24, y - .02, s * w, s, .40, .24, 0, tint=pale, long=1.6)
         y, k = b, k + 1
 
 

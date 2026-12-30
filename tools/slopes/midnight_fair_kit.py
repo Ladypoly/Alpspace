@@ -33,8 +33,8 @@ def count(m, n, kit=None):
     f = __import__("sys")._getframe(2); name = ""
     while f:
         c = f.f_code
-        if "midnight_fair_rides" in c.co_filename or "midnight_fair_forms" in c.co_filename: name = c.co_name
-        elif "dress" in c.co_filename or c.co_filename.startswith("<"): name = f"{name}@{f.f_lineno}"; break
+        if "midnight_fair_rides" in c.co_filename or "midnight_fair_forms" in c.co_filename or "midnight_fair_giants" in c.co_filename: name = c.co_name
+        elif "dress" in c.co_filename or "fair_long" in c.co_filename or c.co_filename.startswith("<"): name = f"{name}@{f.f_lineno}"; break
         f = f.f_back
     q = COUNT.setdefault(name, [0, 0, 0])
     for i, g in enumerate((1, 2, 4)): q[i] += n if m & g else 0
@@ -285,12 +285,13 @@ def fence(g, a, b, gy=None, tint=REDP, h=1.0):  # a queue rail with turned posts
 
 def teddy(g, s=1.0, tint=(.50, .27, .12), belly=(.86, .66, .42), ribbon=REDP, look=0.0, sides=8):
     """A sitting prize bear."""
+    ro, li, lr = (8, 10, 6) if sides > 9 else (5, li, lr)
     with g.at(scale=s):
-        g.ball((0, .30, 0), .27, "canvas", tint, sides, 5, (1, 1.1, .92)); g.ball((0, .29, -.10), .19, "canvas", belly, 6, 4, (1, 1.1, .9))
+        g.ball((0, .30, 0), .27, "canvas", tint, sides, ro, (1, 1.1, .92)); g.ball((0, .29, -.10), .19, "canvas", belly, li, lr, (1, 1.1, .9))
         with g.at((0, .72, -.02), look):
-            g.ball((0, 0, 0), .22, "canvas", tint, sides, 5, (1.05, .96, .95)); g.ball((0, -.05, -.17), .10, "canvas", belly, 6, 4, (1.1, .85, 1)); g.ball((0, -.005, -.265), .032, "steel", (.04, .03, .04), 5, 3)
-            for e in (-1, 1): g.ball((e * .17, .17, .01), .085, "canvas", tint, 6, 4, (1, 1, .6)); g.ball((e * .085, .045, -.195), .026, "steel", (.03, .02, .03), 4, 3)
-        for e in (-1, 1): g.ball((e * .27, .40, -.08), .085, "canvas", tint, 6, 4, (1, 2.0, 1), rz(e * 34)); g.ball((e * .19, .10, -.24), .10, "canvas", tint, 6, 4, (1, 1, 2.0), rot_y(-e * 14)); g.ball((e * .235, .10, -.44), .072, "canvas", belly, 5, 3, (1, 1.1, .4))
+            g.ball((0, 0, 0), .22, "canvas", tint, sides, ro, (1.05, .96, .95)); g.ball((0, -.05, -.17), .10, "canvas", belly, li, lr, (1.1, .85, 1)); g.ball((0, -.005, -.265), .032, "steel", (.04, .03, .04), li, lr)
+            for e in (-1, 1): g.ball((e * .17, .17, .01), .085, "canvas", tint, li, lr, (1, 1, .6)); g.ball((e * .085, .045, -.195), .026, "steel", (.03, .02, .03), li, lr)
+        for e in (-1, 1): g.ball((e * .27, .40, -.08), .085, "canvas", tint, li, lr, (1, 2.0, 1), rz(e * 34)); g.ball((e * .19, .10, -.24), .10, "canvas", tint, li, lr, (1, 1, 2.0), rot_y(-e * 14)); g.ball((e * .235, .10, -.44), .072, "canvas", belly, 5, 3, (1, 1.1, .4))
         for e in (-1, 1): g.poly([(0, .53, -.20), (e * .15, .60, -.21), (e * .15, .46, -.21)][::e], "canvas", ribbon)
 
 def bear(g, s=.66, tint=(.50, .27, .12), belly=(.86, .66, .42), ribbon=REDP, look=0.0, arms=False):
@@ -314,13 +315,13 @@ def bench(g, w=1.8, tint=GREENP):
 
 def drift(g, L, W, h, seed=0, c=(0, 0, 0), yaw=0.0):
     """Snow blown up against something."""
-    r = np.random.default_rng(seed); f = r.uniform(.7, 1.2, 9)
+    r = np.random.default_rng(abs(int(seed))); f = r.uniform(.7, 1.2, 9)
     with g.at(c, yaw): g.skin([[(x * L / 2 * (1 - .15 * (1 - t)), h * (math.sin(t * math.pi) ** .8 if t < .5 else (1 - (2 * t - 1) ** 2) ** .5) * f[int((x + 1) * 4)] * math.sqrt(max(0, 1 - x * x)) - .12, (t - .5) * W) for x in lin(1, -1, 9)] for t in lin(0, 1, 6)], "snow")
 
 def roundel(g, cell, r, c=(0, 0, 0), snow=True):
     """A round painted picture in a gilded frame, snow on its upper rim."""
     with g.at(c):
-        g.slab(arc_pts(0, 0, r, 0, 360, 21)[:-1], .16, "gold", W1, W1, .07 * r, z=0, picture=g.picture_cell(100 + cell), back=False)
+        g.slab(arc_pts(0, 0, r, 0, 360, 21 if r < 1.6 else 41)[:-1], .16, "gold", W1, W1, .07 * r, z=0, picture=g.picture_cell(100 + cell), back=False)
         if snow:
             with g.only(NEAR | MID): g.pipe([(x, y, .06) for x, y in arc_pts(0, .03, r * 1.02, 25, 155, 8)], [.03, .08, .11, .12, .12, .11, .08, .03], 5, "snow", W1, flat=1.0)
 

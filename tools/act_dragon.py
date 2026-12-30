@@ -1,5 +1,5 @@
 """Dragon's Rest: ride through the ring under the heart. It beats hard once, light runs along the neck ahead of the rider, the eyes light up, frost fire storms out of the jaws over the last jump, and the ghost of the
-dragon goes with it, out over the valley. blender -b --factory-startup --python tools/act_dragon.py -- [bake] [look] [near]"""
+dragon goes with it, on down the valley, ahead of everyone. blender -b --factory-startup --python tools/act_dragon.py -- [bake] [look] [near]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Dragon'; begin(); snow = Snow(NAME)
@@ -100,8 +100,28 @@ def flame(): # frost fire standing up out of the ground: ragged tongues twisted 
     for k, (h, w, o) in enumerate(((10., 1.25, 0.), (7.2, .95, .9), (6.0, .85, 1.0), (4.6, .75, 1.25), (3.8, .7, 1.4))):
         a = k * 2.4; n = 8; q = np.linspace(0, 1, n); pts = [(o * math.cos(a) * (1 - .5 * v) + .55 * math.sin(3.6 * v + a) * v, o * math.sin(a) * (1 - .5 * v) + .55 * math.cos(3.2 * v + a) * v, h * v - .4) for v in q]; P.append(obj('t', tube(pts, [w * (.55 + .75 * v) * (1 - v) ** .75 + .015 for v in q], 6, True, 1.35), FROST))
     return join('flame', P)
-P = dict(tail=tail(), tip=tip(), comb=comb(), flame=flame(), claw=claw(), splinter=splinter(), wisp=wisp(), ghost=ghost(), wing0=wing(-1), wing1=wing(1)); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(tail=.30, tip=1.1, comb=.8, flame=.45, claw=1.6, splinter=1.8, wisp=2., ghost=.05, wing0=.035, wing1=.035), ao=.6, reach=1.2)
+IRON = paint('iron', lambda n: (n.mix(n.ramp(n.noise(4., 6., .6), (.3, (.030, .026, .026)), (.7, (.11, .095, .095))), (.42, .40, .42), n.math('MULTIPLY', n.edge(.03), .7)), .0)); WOOD = paint('wood', lambda n: snowy(n, n.mix(n.ramp(n.noise(3., 8., .65, n.at((1, 1, .12)), .5), (.3, (.085, .050, .032)), (.7, (.30, .19, .12))), (.44, .32, .22), n.math('MULTIPLY', n.edge(.04), .6)), .8)); SNOW_ = paint('snowball', lambda n: n.ramp(n.noise(2., 5.), (.3, (.70, .76, .88)), (.7, (.93, .95, 1.))))
+KID = paint('kid', lambda n: (n.mix(n.ramp(n.noise(.5, 6., .62, None, 1.), (.3, (.05, .30, .22)), (.7, (.16, .62, .44))), (.80, 1., .86), n.math('MULTIPLY', n.edge(.25), .7)), n.ramp(n.noise(.35), (.4, .15), (.7, .5))))
+def harpoon(): # along z, its point up
+    P = [obj('shaft', tube([(0, 0, -6.2), (0, 0, -2), (0, 0, 2.4)], [.13, .17, .18], 7), WOOD), flat(obj('head', lathe([(.0, 4.6), (.34, 3.2), (.20, 2.9), (.22, 2.2), (0, 2.2)][::-1], 5, False), IRON), 25)]
+    for k in range(3): a = k * 2.094; P.append(flat(shift(obj('barb', plate([(.15, 3.3), (.62, 2.2), (.18, 2.6)], .09, .02), IRON), turn=Rz(math.degrees(a))), 25))
+    for q in (-5.6, -5.0, .6, 1.4): P.append(shift(obj('band', lathe([(.17, -.12), (.23, 0), (.17, .12)], 8, False), IRON), (0, 0, q)))
+    return join('harpoon', P)
+def winch(): # what holds the last crossbow back: a post, a drum of rope, a lever
+    P = [obj('post', tube([(s * .9, 0, -1.2), (s * .75, 0, 2.5)], [.30, .24], 7), WOOD) for s in (-1, 1)] + [shift(obj('drum', lathe([(.0, -.75), (.62, -.75), (.62, -.6), (.45, -.55), (.45, .55), (.62, .6), (.62, .75), (0, .75)], 14, False), WOOD), (0, 0, 1.6), Ry(90)), shift(obj('rope', lathe([(.46, -.5), (.56, -.4), (.58, 0), (.56, .4), (.46, .5)], 14, False), BONE), (0, 0, 1.6), Ry(90))]
+    return join('winch', P)
+def lever(): return join('lever', [obj('arm', tube([(0, 0, -.3), (0, 0, 2.6)], [.11, .09], 7), WOOD), shift(obj('grip', lathe([(0, -.22), (.18, -.1), (.18, .1), (0, .22)], 9, False), IRON), (0, 0, 2.6)), shift(obj('eye', lathe([(.0, -.3), (.24, -.3), (.24, .3), (0, .3)], 9, False), IRON), (0, 0, 0), Ry(90))])
+def egg(): # half a shell, the size of a barrel, light inside
+    n = 12; R = [[(math.cos(a) * 1.15 * math.sin(b) * (1 + .05 * math.sin(3 * a)), math.sin(a) * 1.15 * math.sin(b), 1.25 - 1.45 * math.cos(b) + (.14 * math.sin(5 * a) + .10 * math.sin(9 * a + 1)) * (b > 1.7)) for a in 2 * np.pi * np.arange(n * 2) / (n * 2)] for b in np.linspace(.06, 1.9, 8)]; I = [[(x * .86, y * .86, 1.25 + (z - 1.25) * .88) for x, y, z in r_] for r_ in R]
+    return join('egg', [rings(R + I[::-1][:1], BONE, 'out', False), rings(I[::-1], LIGHT, 'in', False)])
+def lump(): return shift(obj('lump', chunk((2.2, 1.9, 1.5), 77, .25, 16), SNOW_))
+def kid(): # the little one, from the same drawing as its mother
+    global GHOST; keep, GHOST = GHOST, KID; o = [ghost(), wing(-1), wing(1)]; GHOST = keep
+    for q, n_ in zip(o, ('kid', 'kidw0', 'kidw1')): q.name = q.data.name = n_
+    return o[0], o[1:]
+kid_, kidw = kid()
+P = dict(kid=kid_, kidw0=kidw[0], kidw1=kidw[1], harpoon=harpoon(), winch=winch(), lever=lever(), egg=egg(), lump=lump(), tail=tail(), tip=tip(), comb=comb(), flame=flame(), claw=claw(), splinter=splinter(), wisp=wisp(), ghost=ghost(), wing0=wing(-1), wing1=wing(1)); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(tail=.30, tip=1.1, comb=.8, flame=.45, claw=1.6, splinter=1.8, wisp=2., ghost=.05, wing0=.035, wing1=.035, kid=.12, kidw0=.05, kidw1=.05, harpoon=.7, winch=1., lever=1., egg=1.2, lump=.8), ao=.6, reach=1.2)
 
 # --- the splinter: struck, it flares and whirls, then sleeps until the ring is back ---
 T = Show(25, 10); t = T.t; one = lambda p: np.tile(np.array(p, float), (T.n, 1)); T.put(P['claw'], T.bones(one((0, 0, 0)), light=1.)); spin = 1440 * (1 - np.exp(-t * .4)); spin *= 1440 / spin[-1]; lit = 1 + 1.7 * smooth(0, .12, t) * (1 - smooth(.5, 2.5, t)) - .85 * smooth(1.6, 4, t) * (1 - smooth(22.6, 24.6, t)); hop = 1.5 * np.sin(np.pi * np.clip(t / 1.6, 0, 1)) ** 2; T.put(P['splinter'], T.bones(one((0, 2.95, 0)) + hop[:, None] * [0, 1, 0], 1, quat((0, 1, 0), spin), light=lit)); trigger = T
@@ -150,7 +170,7 @@ for k in range(34):
 for k in range(5): soft.add(np.array([-.2, 14, -4]), (0, 1, 9), B0 + k * 1.5, 2.1, 14, 30, 1, 0, 0, 1., GREEN if k % 2 else PALE, .5, 3, 0)
 
 # --- the ghost goes with it: out between the teeth, low over the valley, a turn against the last light, and up into the aurora ---
-G0 = B0 + 2.5; key = np.array([[0, 0, 20, -55], [1.0, 0, 18, 8], [2.0, 2, 2, 76], [3.1, 11, -30, 142], [4.3, 19, -63, 204], [5.5, 10, -68, 254], [6.7, -24, -50, 284], [7.9, -66, -14, 290], [9.4, -100, 80, 250], [12., -60, 190, 170], [14., -20, 260, 110]]); q = np.linspace(-6, 16, 900); path = np.stack([curve(key[:, 0], key[:, i], np.clip(q, 0, 14)) for i in (1, 2, 3)], -1); path[q < 0] += (q[q < 0, None]) * [0, 0, 58]
+G0 = B0 + 2.5; key = np.array([[q_, u_, line_y(Z + z_) - O[1] + h_, z_] for q_, u_, h_, z_ in ((0, 0, 18, 8), (1.1, 2, 26, 74), (2.2, 9, 30, 140), (3.3, 16, 27, 206), (4.5, 6, 27, 276), (5.7, -14, 30, 346), (6.9, -8, 28, 416), (8.1, 12, 34, 484), (9.4, 8, 52, 552), (10.8, -6, 96, 612), (12.4, -20, 170, 662), (14., -10, 260, 700))]); q = np.linspace(-6, 16, 900); path = np.stack([curve(key[:, 0], key[:, i], np.clip(q, 0, 14)) for i in (1, 2, 3)], -1); path[q < 0] += (q[q < 0, None]) * [0, 0, 58]
 seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; at = lambda s: np.stack([np.interp(s, seg, path[:, i]) for i in range(3)], -1); s0 = np.interp(np.clip(t - G0, -6, 16), q, seg); flap = 2 * np.pi * (t - G0) / 2.7; show_ = smooth(G0 + .1, G0 + 1.4, t) * (1 - smooth(END - 1.8, END - .2, t)); Bq, Bp = [], []
 for k in range(NB):
     s = s0 - STEP * k; p = at(s) + np.array([0, 1, 0]) * (1.5 * np.sin(flap - .5 * k + 2) * (.35 + k / NB))[:, None]; d = at(s + 3) - at(s - 3); d[np.linalg.norm(d, axis=1) < 1e-6] = [0, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); turnrate = np.gradient(np.unwrap(np.arctan2(d[:, 0], d[:, 2])), t); bank = np.clip(turnrate * 48, -48, 48)
@@ -180,11 +200,53 @@ B_ = Stage(NAME, O2, TRIG2, snow, 14., 20, mark=(.10, 1., .45)); TALL = 34.6
 for k, (d, side, hit, turned_) in enumerate(((52, 1, 2.1, 6), (104, -1, 2.7, -8), (162, 1, 4.4, -5), (186, -1, 8.6, 8))): zz_ = TRIG2[1] + d; B_.limb(P['tail'], TALL, B_.line(zz_, side * 27), zz_, max(hit - 1.95, .1), hit, 1.5, -side * (90 + turned_), 1., 2.3, 'WHIPPED!', push=8.5, n=9, sway=15., boom=1.35, fire=GREEN)
 for k, (zz_, hit) in enumerate(B_.follow(11, 70, 226, 21.5, .5)): B_.poke(P['comb'], B_.line(zz_, (-13, 9, 16, -6, 12, -15, 3, -10, 14, -3, 8)[k]), zz_, hit, 1.6, 3.4, B_.r.uniform(.85, 1.15), 6., 'SPIKED!', yaw=B_.r.uniform(-15, 15), fire=GREEN)
 flash(B_.soft, B_.on(STAND2[0], STAND2[2], 4.), .02, 20, GREEN, .5); B_.struck(tint=GREEN); B_.danger.report()
+# --- the long way: three little ones ---
+PALE_SNOW = (.93, .96, 1.)
+def small(ringz, ringu, su, sz, seconds, seed, tint=GREEN, mark=(.10, 1., .45)):
+    """Its ring ringu beside the middle line at ringz, its trigger su, sz further on, its show 110 m down the run"""
+    tr = np.array([snow.mid(ringz) + ringu, ringz]); st = np.array([tr[0] + su, 0, ringz + sz]); st[1] = float(snow(st[0], st[2])); oz = ringz + 110; o = np.array([snow.mid(oz), float(snow(snow.mid(oz), oz)), oz]); return tr, st, o, Stage(NAME, o, tr, snow, seconds, 20, seed=seed, mark=mark, lit=mark)
+# the camp: the last crossbows still stand cocked. Whoever trips the winch looses them: harpoons come down in the snow, one after another
+WARM = (1., .78, .42); TRIG3, STAND3, O3, C_ = small(2044., 1., 7.5, 3., 9.5, 41, mark=(1., .22, .0)); T3 = Show(25, 10); tt = T3.t; back = 1 - smooth(22., 24.2, tt); T3.put(P['winch'], T3.bones(np.zeros((T3.n, 3)))); T3.put(P['lever'], T3.bones(np.tile([1.25, 1.6, 0], (T3.n, 1)), 1., quat((1, 0, 0), -38 + 118 * smooth(0, .22, tt) * back + 9 * np.sin(tt * 17) * np.exp(-tt * 3.2) * (tt > .2))))
+for k, (z, aside, hit, side) in enumerate(((2094, 3, 2.0, -1), (2118, -14, 2.7, 1), (2136, 21, 3.4, -1), (2158, 2, 4.2, 1), (2176, 34, 4.9, 1), (2196, -9, 5.6, -1), (2218, 15, 6.4, 1))):
+    src = np.array([C_.line(z + 34, side * 56), float(snow(C_.line(z + 34, side * 52), z + 34)) + 7., z + 34]) - O3; to = C_.on(C_.line(z, aside), z); fly = 1.5; d = (to - src) / fly + np.array([0, .5 * 13 * fly, 0]); q = np.clip(C_.t - hit + fly, 0, fly); v = d - np.array([0, 13., 0]) * q[:, None]; C_.lob(P['harpoon'], src, C_.line(z, aside), z, hit, fly, 2.6, 1.15, say='HARPOONED!', lie=2.6, turn=qmul(look(v), quat((1, 0, 0), 90)), light=1., boom=.38, fire=WARM, sink=.9, push=7., drain=.08, rest=1.2, lead=1.8)
+burst(C_.soft, C_.on(STAND3[0], STAND3[2], 1.), .1, 3, 1.4, 4., 5, 4, 1.1, PALE_SNOW); C_.struck(9, WARM); C_.danger.report()
+# the wood: the shell still holds a sneeze. A small green puff runs down the sunken way, and the bent trees let go of their snow
+TRIG4, STAND4, O4, D_ = small(3676., -1., -7., 4., 9.5, 43); T4 = Show(25, 10); tt = T4.t; sn = np.exp(-tt * 1.1) * np.sin(tt * 21) * (tt > 0); T4.put(P['egg'], T4.bones(np.stack([0 * tt, .15 + .55 * np.abs(sn) * (tt < 3), 0 * tt], -1), 1., qmul(quat((0, 1, 0), 40.), quat((1, 0, .4), 24 + 16 * sn)), light=1 + 1.6 * np.exp(-tt * .8) * (tt > 0)))
+sh = np.array([snow.mid(3757.) - 12., float(snow(snow.mid(3757.) - 12., 3757.)) + 2.4, 3757.]) - O4; rr = np.random.default_rng(7)
+for c, t0 in ((D_.on(STAND4[0], STAND4[2], 1.8), .12), (sh, 1.5), (sh, 2.1)):
+    for k in range(5): a = rr.uniform(-.7, .7); D_.soft.add(c, (6 * math.sin(a) + (3 if c is sh else 1), rr.uniform(1, 3.5), 15 * math.cos(a)), t0 + .07 * k, 1.5, 1.1, rr.uniform(3, 5), 1.4, -.3, 0, .8, (GREEN, PALE)[k % 2], .55)
+    for k in range(6): a = rr.uniform(-1, 1); D_.soft.add(c, (9 * math.sin(a), rr.uniform(3, 9), 13 * math.cos(a)), t0 + .03 * k, 1.0, .35, .1, .8, 12., .09, 1., PALE, 1., 3)
+for k, (z, aside, hit) in enumerate(((3724, 2, 2.3), (3740, -7, 2.8), (3756, 7, 3.3), (3771, -1, 3.9), (3788, 8, 4.4), (3802, -6, 4.9), (3820, 3, 5.5), (3833, -9, 6.0), (3850, 6, 6.6), (3866, -3, 7.2))):
+    x = D_.line(z, aside); top = D_.on(x, z, 10.5); D_.lob(P['lump'], top, x, z, hit, .95, 2.7, .95, g=22., say='SNOWED!', lie=.9, light=1., boom=.42, fire=PALE_SNOW, push=5., drain=.05, lead=1.7); D_.soft.add(top, (0, -4, 0), hit - .95, 1.6, 2.2, 5.5, .8, 3., .02, 0, PALE_SNOW, .7)
+D_.struck(9, GREEN); D_.danger.report()
+# the open slope: it flies! Out from behind whoever set it off, a little too low, a little too steep, touching the snow once, well to the left of whoever rides the middle, and then it has it
+TRIG5, STAND5, O5, E_ = small(4632., 2., 8., 3., 13., 47); T5 = Show(25, 10); tt = T5.t; T5.put(P['egg'], T5.bones(np.stack([0 * tt, .1 + .5 * np.exp(-tt * 1.3) * np.abs(np.sin(tt * 9)) * (tt > 0), 0 * tt], -1), 1., qmul(quat((0, 1, 0), 200.), quat((1, 0, .4), 30 + 22 * np.exp(-tt * 1.2) * np.sin(tt * 13) * (tt > 0))), light=1 + 1.4 * np.exp(-tt * .8) * (tt > 0)))
+K_ = .15; ks = np.array([(.5, -30, 13, 4604), (1.4, -21, 7, 4650), (2.2, -15.5, 2.2, 4694), (3.0, -13, 8, 4734), (3.9, -2, 13, 4774), (4.9, 9, 7, 4812), (5.6, 4, 10, 4838), (6.6, -7, 14, 4872), (7.8, -12, 17, 4914), (9.0, -2, 21, 4962), (10.2, 7, 19, 5008), (11.4, 4.2, 15, 5044)]); tk = E_.t; zk = curve(ks[:, 0], ks[:, 3], np.clip(tk, .5, 11.4)); xk = np.array([snow.mid(z) for z in zk]) + curve(ks[:, 0], ks[:, 1], np.clip(tk, .5, 11.4)); gk = np.array([line_y(z) for z in zk]); yk = gk + curve(ks[:, 0], ks[:, 2], np.clip(tk, .5, 11.4)); pk = np.stack([xk, yk, zk], -1) - O5
+dk = np.gradient(pk, axis=0); dk[np.linalg.norm(dk, axis=1) < 1e-4] = [0, -.3, 1]; dk /= np.linalg.norm(dk, axis=1, keepdims=True); zz_ = np.cross(dk, [0, 1., 0]); zz_ /= np.linalg.norm(zz_, axis=1, keepdims=True); qk = qmul(qmat(np.stack([dk, np.cross(zz_, dk), zz_], -1)), quat((1, 0, 0), np.clip(np.gradient(np.unwrap(np.arctan2(dk[:, 0], dk[:, 2])), tk) * 40, -38, 38) + 9 * np.sin(tk * 5.1) * np.exp(-tk * .22))); mid_ = np.array([34 * K_, 0, 0]); on_ = smooth(.5, .8, tk) * (1 - smooth(11.2, 11.6, tk)); hub = pk + qrot(qk, np.tile(mid_, (E_.S.n, 1)))
+b0 = E_.S.bones(hub, on_, qk, home=pk, light=1.15); E_.S.put(P['kid'], b0, scale=K_); fl = 2 * np.pi * np.cumsum(np.interp(tk, [0, 5, 7, 12], [2.6, 2.3, 1.5, 1.2])) / E_.S.fps
+for s in (-1, 1):
+    U = lambda p: np.array([p[0], p[2], s * p[1]]) * K_; q0, p0, ids = qk, hub, []
+    for piv, ang in ((U(ROOT_), 34 * np.sin(fl) + 6), (U(ELBOW), 26 * np.sin(fl - .75) - 4), (U(WRIST), 18 * np.sin(fl - 1.4) - 3)): qn = qmul(q0, quat((1, 0, 0), -s * ang)); pn = p0 + qrot(q0, np.tile(piv, (len(tk), 1))) - qrot(qn, np.tile(piv, (len(tk), 1))); q0, p0 = qn, pn; ids.append(E_.S.bones(pn, on_, qn, home=pk, light=1.15))
+    def kidreach(v, ids=ids):
+        y = np.abs(v[:, 2]) / (K_ if np.abs(v[:, 2]).max() < 30 else 1.); w1, w2 = smooth(12, 18, y), smooth(24, 34, y); return np.where(y < 21, ids[0], ids[1]), np.where(y < 21, ids[1], ids[2]), np.where(y < 21, w1, w2)
+    E_.S.put(P[f'kidw{(s + 1) // 2}'], ids[0], scale=K_, second=kidreach)
+for t0 in (2.2,): # where its belly touches
+    i = int(t0 * E_.S.fps)
+    for k in range(4): E_.soft.add(pk[i] + [rr.uniform(-1, 1), -1.4, rr.uniform(-2, 3)], (rr.uniform(-4, 4), rr.uniform(3, 6), 16), t0 + .06 * k, 1.4, 1.2, 4.6, 1.2, 3., 0, 0, PALE_SNOW, .8)
+for k in range(16): t0 = .8 + k * .62; i = int(t0 * E_.S.fps); E_.soft.add(pk[i] + rr.normal(0, .6, 3), rr.normal(0, 1, 3), t0, 1.3, .30, .08, .5, 3., .05, 1., (GREEN, PALE)[k % 2], 1., 3)
+# its dip can bowl over who rides there: the track it will take lights up in the snow first. Nobody in the middle gets a wing in the face
+lo_ = (E_.t >= 1.7) & (E_.t <= 2.7); E_.danger.add(E_.t, pk, 2.4, 1.75, 2.65, 'WING BUFFET!', .5, high=2.6, push=6., drain=.05, every=.1); E_.soft.path(pk[lo_][:, 0], pk[lo_][:, 2], E_.t[lo_], E_.ground, 4.8, lead=1.3, tint=(.10, 1., .45), alpha=.7)
+E_.struck(9, GREEN); E_.danger.report()
 if 'look' in ARG:
     light((1., .6, .35), (.12, .10, .24), 2.4, (-.669, .208, .7135), .8); SECOND[0] = IM
     studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (5, 5, -13), (0, 3, 0), 0, 50), ('sc', B_.on(7, 322, 6), B_.on(4, 356, 6), 1.5, 75), ('sc', B_.on(7, 322, 6), B_.on(4, 356, 3), 2.4, 75), ('sc', B_.on(4, 396, 6), B_.on(0, 440, 3), 5.4, 75)])
+if 'look' in ARG:
+    for tag_, G_, T_, views in (('C', C_, T3, ((2052, 4, 5, 2110, 0, 6, .9), (2075, -6, 4, 2140, 6, 3, 2.6), (2090, 8, 5, 2170, 0, 4, 4.3), (2140, -4, 4, 2210, 6, 3, 6.6))), ('D', D_, T4, ((3664, -3, 3, 3680, -8, 1, .4), (3700, 0, 4, 3757, -6, 4, 1.8), (3722, 2, 4, 3775, 0, 6, 3.6), (3760, 0, 4, 3830, 0, 5, 5.6))), ('E', E_, T5, ((4612, 0, 4, 4650, -10, 6, 1.4), (4660, 2, 3, 4694, -11, 3, 2.1), (4715, 2, 4, 4760, 9, 6, 3.9), (4775, 4, 4, 4830, 2, 10, 5.7)))):
+        see = lambda z, a, up: G_.on(G_.line(z, a), z, up)
+        studio(NAME + tag_, T_, G_.S, G_.soft, IM, [('t', (3.5, 3.2, -6), (0, 1.2, 0), .1, 55)] + [('sc', see(*v[:3]), see(*v[3:6]), v[6], 80) for v in views])
 if 'near' in ARG:
     light((1., .6, .35), (.12, .10, .24), 2.4, (-.669, .208, .7135), .8); g = int((G0 + 5.) * S.fps); C = Bp[6][g] + qrot(Bq[6][g], np.array([-34., 0, 0])); SECOND[0] = IM
     studio(NAME, trigger, S, soft, IM, [('t', (4.5, 3.6, -7), (0, 2.4, 0), 0, 55), ('t', (-6.5, 3, -4.5), (0, 2.8, 0), .3, 55), ('s', C + [-60, 60, -80], C, G0 + 5, 70), ('s', C + [80, 6, -40], C, G0 + 5.6, 70), ('sc', C + [-10, -50, -120], C, G0 + 6.2, 70), ('s', C + [30, -40, 90], C, G0 + 4.6, 75)])
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='THE DRAGON BREATHES!', sub='You woke its heart', second='Assets/Alpspace/Dragon/Act/Act.png')
 save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='TAIL WHIP!', sub='You trod on its tail', radius=9)
+for b_, g_, T_, o_, tr_, st_, w_, u_ in (('C', C_, T3, O3, TRIG3, STAND3, 'LOOSE!', 'You let the last harpoons go'), ('D', D_, T4, O4, TRIG4, STAND4, 'BLESS YOU!', 'There was a sneeze left in the shell'), ('E', E_, T5, O5, TRIG5, STAND5, 'IT FLIES!', 'It found its wings')): save(NAME, o_, T_, g_.S, g_.soft, g_.danger, b_, ring=[float(tr_[0]), float(snow(*tr_)), float(tr_[1])], at=list(map(float, st_)), yaw=0., word=w_, sub=u_, radius=9)

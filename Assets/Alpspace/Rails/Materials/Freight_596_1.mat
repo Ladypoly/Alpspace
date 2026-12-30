@@ -30,12 +30,15 @@ Material:
     m_Ints: []
     m_Floats:
     - _Dim: 9
+    - _Hang: 0
     - _Hi: 98.5
     - _Lo: -1.5
     - _Period: 9.022556
     - _Phase: 0
     - _SunY: 4.95
     - _Travel: 198.4
-    m_Colors: []
+    m_Colors:
+    - _CurveY: {r: -0.10968286, g: -0.41389263, b: 1.5853848, a: -0.5047393}
+    - _CurveZ: {r: 0.000007853672, g: -0.000034631004, b: 0.000048150094, a: -0.000027111613}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

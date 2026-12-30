@@ -1,5 +1,6 @@
 """Moon Drop: hit the red button and the rocket beside the run lifts off next to the riders in the air. Its first stage lets go, tumbles over the run in slow motion, opens its red petals and sets down on them beside the finish;
-later it hops back to its pad and the ship comes down on top of it, so that it stands there again. blender -b --factory-startup --python tools/act_moon.py -- [bake] [look] [near]"""
+later it hops back to its pad and the ship comes down on top of it, so that it stands there again. blender -b --factory-startup --python tools/act_moon.py -- [bake] [look] [near] [more]
+The last three (NEXT CHAIR!, GOOD MORNING!, CHEESE!) need output/moon/lift.json and sunflowers.json from the build."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from act_lib import *
 ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; NAME = 'Moon'; begin(); snow = Snow(NAME); W = json.load(open(ROOT + '/output/moon/rocket.json'))
@@ -85,8 +86,54 @@ def dish(): # looks along -y (towards who comes), its pivot at 0
     for k in range(3): a = k * 2.094 + .4; P.append(obj('strut', tube([(2.5 * math.cos(a), 2.5 * math.sin(a), .85), (.22 * math.cos(a), .22 * math.sin(a), 3.1)], .06, 6), DARK))
     P += [flat(obj('horn', lathe([(.34, 2.75), (.40, 2.9), (.24, 3.2), (.24, 3.6), (.12, 3.75), (0, 3.78)], 14), RED), 35), obj('eye', lathe([(0, 2.70), (.26, 2.74), (.33, 2.80)], 14, False), WARM)]
     P.append(flat(obj('hinge', lathe([(.42, -1.25), (.55, -1.05), (.55, -.75), (.42, -.6)], 14), DARK), 35)); o = shift(join('dish', P), (0, 0, 1.15)); return shift(o, turn=Rx(90))
-P = dict(ice0=ice(0), ice1=ice(1), meteor1=meteor(1), meteor2=meteor(2), mount=mount(), dish=dish(), first=first(), second=second(), leg=leg(), plume=plume(), desk=desk(), knob=knob(), lensr=lens('lensr', LAMPR), lensg=lens('lensg', LAMPG), rime0=rime(0), rime1=rime(1)); print({k: tris(o) for k, o in P.items()})
-P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(first=.52, second=.52, leg=.62, plume=.22, desk=1.15, knob=1.2, ice0=1.4, ice1=1.4, meteor1=1.1, meteor2=1.1, mount=.8, dish=.8, lensr=.9, lensg=.9, rime0=.45, rime1=.45), ao=.6, reach=1.5)
+# --- further down (since the run is long): the chair lift to the planet, the field of sunflowers, the cheese ---
+def seat(near):  # hangs from its rope at 0, looks along +y
+    if not near: return flat(join('seatf', [obj('r', tube([(0, 0, 0), (0, -.3, -2.2)], .07, 4), RED), obj('s', box((1.5, .55, .12), (0, .1, -3.2), .0, 1), WOOD), obj('b', box((1.5, .09, .7), (0, -.31, -2.75), .0, 1), WOOD)]), 30)
+    P = [flat(obj('grip', box((.16, .55, .22), (0, 0, .02), .03, 1), DARK), 30), obj('rod', tube([(0, 0, 0), (0, -.05, -.5), (0, -.32, -1.6), (0, -.32, -2.2)], .055, 7), RED)]
+    for s in (-1, 1): P += [obj('side', tube([(0, -.32, -2.2), (s * .55, -.32, -2.22), (s * .72, -.32, -2.36), (s * .74, -.26, -3.0), (s * .74, .05, -3.28), (s * .74, .52, -3.26)], .045, 6), RED), obj('arm', tube([(s * .74, -.28, -2.72), (s * .76, .46, -2.70), (s * .60, .56, -2.74)], .032, 5), STEEL)]
+    P += [flat(obj('slat', box((1.46, .095, .05), (0, .02 + k * .115, -3.20), .012, 1), WOOD), 30) for k in range(5)] + [flat(obj('back', box((1.46, .045, .12), (0, -.31, -3.0 + k * .16), .012, 1), WOOD), 30) for k in range(4)]
+    return join('seat', P)
+def gate():  # a ticket gate of the chair lift: whoever rides through the ring sets its arms turning
+    P = [flat(obj('foot', lathe([(.85, -1.4), (.85, .08), (.70, .20), (.42, .24)], 14), STEEL), 35), flat(obj('case', box((.95, .75, 1.7), (0, 0, 1.05), .10, 2), RED), 30), flat(obj('cap', box((1.12, .92, .16), (0, 0, 1.98), .05, 2), DARK), 30), flat(obj('slot', box((.42, .06, .10), (0, -.38, 1.55), .02, 1), STEEL), 30), obj('mast', tube([(0, .1, 2.0), (0, .1, 3.5)], .07, 8), STEEL), flat(obj('sign', box((1.7, .14, .95), (0, .1, 3.85), .06, 2), WOOD), 30), flat(obj('rim', box((1.5, .16, .10), (0, .1, 4.36), .03, 1), RED), 30), flower(.40, (0, .02, 3.85), Matrix())]
+    return join('gate', P)
+def arms(): return flat(join('arms', [obj('hub', lathe([(0, -.22), (.24, -.20), (.27, 0), (.24, .20), (0, .22)], 12), DARK)] + [obj('arm', tube([(0, 0, 0), (1.15 * math.cos(a), 1.15 * math.sin(a), .55)], .065, 8), STEEL) for a in (0, 2.094, 4.189)]), 40)
+def lump(k): return flat(obj(f'lump{k}', chunk((1.35, 1.15, 1.0), 60 + k, .30, 26), PETAL), 45)
+def clock():  # an old alarm clock as high as two riders, standing in the snow
+    R_ = 1.75; P = [shift(flat(obj('body', lathe([(R_ * .90, -.62), (R_, -.50), (R_ + .03, .42), (R_ + .12, .50), (R_ + .12, .66), (R_ - .10, .70), (R_ - .14, .52), (0, .52)], 32, False), RED), 35), (0, 0, 2.55), Rx(90)), shift(obj('back', lathe([(0, .74), (R_ * .6, .70), (R_ * .90, .62)], 28, False), DARK), (0, 0, 2.55), Rx(-90)), shift(obj('dial', lathe([(R_ - .13, .54), (0, .56)], 28, False), PETAL), (0, 0, 2.55), Rx(90))]
+    for k in range(12): a = k * math.pi / 6; b = .26 if k % 3 else .40; P.append(shift(obj('tick', box((.09 if k % 3 else .14, .05, b), (0, -.585, R_ - .22 - b / 2), .0, 1), DARK), (0, 0, 2.55), Ry(math.degrees(a))))
+    for s in (-1, 1): P += [obj('leg', tube([(s * .9, 0, 1.25), (s * 1.35, 0, .2), (s * 1.45, 0, -.7)], [.13, .11, .09], 8), GOLD), shift(flat(obj('bell', lathe([(.78, 0), (.80, .08), (.77, .24), (.70, .42), (.58, .57), (.42, .68), (.22, .75), (0, .78)], 32), GOLD), 60), (s * 1.02, 0, 4.12), Ry(s * 33)), obj('stem', tube([(s * .80, 0, 3.8), (s * 1.02, 0, 4.15)], .09, 6), DARK)]
+    P.append(obj('grip', tube([(-.95 * math.cos(q * math.pi / 14), 0, 4.75 + .83 * math.sin(q * math.pi / 14)) for q in range(15)], .08, 10), STEEL)); return join('clock', P)
+def beater(): return join('beater', [obj('rod', tube([(0, 0, 0), (0, 0, .95)], .05, 6), STEEL), obj('head', lathe([(0, .72), (.17, .76), (.21, .92), (.17, 1.08), (0, 1.12)], 12), DARK)])
+def hand(L, w): return flat(obj('hand' + str(int(L * 10)), plate([(-w, -.18), (w, -.18), (w * 1.3, L * .72), (0, L), (-w * 1.3, L * .72)], .05, 0), DARK), 30)
+def bloom():  # a young sunflower, as high as a rider: it comes up out of the snow
+    P = [obj('stem', tube([(0, .1, -1.2), (.12, .05, .4), (-.05, 0, 1.5), (0, -.12, 2.5)], [.13, .11, .09, .08], 8), GREEN_)]
+    for s, h in ((1, .7), (-1, 1.3)): P.append(shift(obj('lf', plate([(0, 0), (.35, .30), (.95, .42), (1.35, .18), (.85, .02)], .06, 0), GREEN_), (0, 0, h), Rz(0 if s > 0 else 180)))
+    head = [shift(obj('heart', lathe([(0, -.16), (.42, -.12), (.50, .04), (.40, .16), (0, .20)], 16), SEEDS), turn=Rx(90))]
+    for k in range(13): head.append(shift(obj('pt', plate([(-.10, .42), (.10, .42), (.20, .95), (0, 1.32), (-.20, .95)], .05, 0), GOLD), (0, .02 * (k % 2), 0), Ry(k * 360 / 13)))
+    return join('bloom', P + [shift(join('hd', head), (0, -.2, 2.75), Rx(-12))])
+def crumb(k):  # a piece of the cheese, bitten out: hollows where its holes were
+    q = np.random.default_rng(80 + k); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.); c = q.normal(size=(8, 3)); c /= np.linalg.norm(c, axis=1)[:, None]; w = q.uniform(.38, .72, 8); pl = q.normal(size=(6, 3)); pl /= np.linalg.norm(pl, axis=1)[:, None]
+    for v in bm.verts:
+        n = np.array(v.co); r_ = min([1.] + [.74 / max(float(n @ p), 1e-6) for p in pl if n @ p > .3]); d = np.linalg.norm(c - n, axis=1) / w; v.co = Vector(n * r_ * (1 - .42 * float(np.sqrt(np.clip(1 - d * d, 0, 1)).max())) * [1.25, 1., .85])
+    return flat(modify(obj(f'crumb{k}', bm, CHEESE_), 'DECIMATE', ratio=.55), 38)
+def camera_():  # an old box camera on its three legs, looking up the run at who comes
+    P = [flat(obj('box', box((1.7, 1.1, 1.5), (0, .5, 3.1), .06, 2), WOOD), 30), flat(obj('front', box((1.35, .16, 1.25), (0, -.95, 3.1), .05, 2), WOOD), 30), flat(obj('edge', box((1.8, .12, 1.6), (0, 1.0, 3.1), .05, 1), DARK), 30)]
+    P += [flat(obj('fold', box((1.25 - .10 * (k % 2), .13, 1.12 - .10 * (k % 2)), (0, -.80 + k * .125, 3.1), .02, 1), DARK), 30) for k in range(7)]
+    P += [shift(flat(obj('lens', lathe([(.50, 0), (.52, .10), (.42, .14), (.42, .46), (.48, .50), (.48, .60), (.36, .60), (.33, .42), (0, .40)], 22, False), GOLD), 35), (0, -1.02, 3.1), Rx(90)), flat(obj('plate', lathe([(.55, 2.1), (.60, 2.18), (.60, 2.30), (.3, 2.36)], 14), STEEL), 35)]
+    for k in range(3): a = 2.094 * k + .52; P.append(obj('leg', tube([(.3 * math.cos(a), .3 + .3 * math.sin(a), 2.2), (1.05 * math.cos(a), .3 + 1.05 * math.sin(a), .6), (1.45 * math.cos(a), .3 + 1.45 * math.sin(a), -.8)], [.10, .085, .07], 7), WOOD))
+    P += [shift(flat(obj('dish', lathe([(.12, 0), (.62, .22), (.80, .55), (.76, .56), (.58, .28), (0, .10)], 20, False), STEEL), 35), (1.35, -.1, 4.45), Rx(90)), obj('pole', tube([(1.05, .3, 3.5), (1.35, .15, 3.9), (1.35, .05, 4.4)], .06, 6), DARK)]; return join('camera', P)
+GREEN_ = paint('green', lambda n: n.mix(n.ramp(n.noise(5., 5.), (.35, (.055, .13, .028)), (.7, (.13, .27, .06))), (.34, .46, .16), n.math('MULTIPLY', n.edge(.04), .7)))
+SEEDS = paint('seeds', lambda n: n.mix(n.ramp(n.node('TexVoronoi', 0, dict(feature='DISTANCE_TO_EDGE'), Vector=n.at(), Scale=9.), (.0, (.018, .010, .006)), (.10, (.11, .058, .026))), (.42, .22, .07), n.math('MULTIPLY', n.edge(.05), .8)))
+CHEESE_ = paint('cheese', lambda n: n.mix(n.ramp(n.noise(1.8, 6., .6), (.3, (.70, .36, .045)), (.7, (.93, .60, .13))), (1., .82, .42), n.math('MULTIPLY', n.edge(.06), .8)))
+PANEL = paint('panel', lambda n: n.mix(n.mix((.012, .035, .13), (.03, .10, .30), n.ramp(n.noise(3.), (.3, 0.), (.7, 1.))), (.62, .72, .86), n.math('MAXIMUM', n.ramp(n.math('FRACT', n.math('MULTIPLY', n.axis(0), 3.1)), (.0, 1.), (.06, 0.)), n.ramp(n.math('FRACT', n.math('MULTIPLY', n.axis(2), 3.1)), (.0, 1.), (.06, 0.)))))
+def head():  # a grown flower's face, its hinge at 0, looks along +y
+    P = [shift(obj('cup', lathe([(0, -.62), (.75, -.55), (1.25, -.25), (1.42, .05), (1.36, .24)], 20, False), GREEN_), turn=Rx(-90)), shift(obj('face', lathe([(1.36, .22), (1.16, .34), (.80, .30), (.42, .20), (0, .16)], 20, False), SEEDS), turn=Rx(-90))]
+    for k in range(13):
+        a = Ry(k * 360 / 13); b = Ry((k + .5) * 360 / 13); P += [shift(obj('f', plate([(-.30, 1.25), (.30, 1.25), (.56, 2.62), (0, 3.08), (-.56, 2.62)], .06, 0), GOLD), (0, -.02, 0), a), shift(obj('p', plate([(-.23, 1.32), (.23, 1.32), (.47, 2.56), (-.47, 2.56)], .03, 0), PANEL), (0, .035, 0), a), shift(obj('q', plate([(-.24, 1.25), (.24, 1.25), (.48, 2.40), (0, 2.82), (-.48, 2.40)], .05, 0), GOLD), (0, -.16, 0), b)]
+    return flat(join('head', P), 35)
+P = dict(ice0=ice(0), ice1=ice(1), meteor1=meteor(1), meteor2=meteor(2), mount=mount(), dish=dish(), first=first(), second=second(), leg=leg(), plume=plume(), desk=desk(), knob=knob(), lensr=lens('lensr', LAMPR), lensg=lens('lensg', LAMPG), rime0=rime(0), rime1=rime(1), seat=seat(True), seatf=seat(False), gate=gate(), arms=arms(), lump0=lump(0), lump1=lump(1), clock=clock(), beater=beater(), hand7=hand(.72, .09), hand12=hand(1.15, .07), bloom=bloom(), head=head(), crumb0=crumb(0), crumb1=crumb(1), camera=camera_()); print({k: tris(o) for k, o in P.items()})
+P, IM = cached(P, NAME, 'bake' in ARG, size=1024, weight=dict(first=.52, second=.52, leg=.62, plume=.22, desk=1.15, knob=1.2, ice0=1.4, ice1=1.4, meteor1=1.1, meteor2=1.1, mount=.8, dish=.8, lensr=.9, lensg=.9, rime0=.45, rime1=.45, seat=.7, seatf=.3, gate=1., arms=.8, lump0=.6, lump1=.6, clock=1., beater=.7, hand7=.7, hand12=.7, bloom=.9, head=.6, crumb0=1., crumb1=1., camera=.9), ao=.6, reach=1.5)
+ROPEUV = np.array(P['hand12'].data.uv_layers[0].data[0].uv) * .5 + np.array(P['hand12'].data.uv_layers[0].data[2].uv) * .5  # one dark spot of the sheet
 
 # --- the rocket on bones: anywhere, tilted anyhow, its petals more or less folded ---
 HINGE, FOLD = np.array([2.72, 11.45, 0.]), 12.5
@@ -148,7 +195,7 @@ for k in range(9): a = k * .7; soft.add((8 * math.cos(a), 1.5, 8 * math.sin(a)),
 for k, (z, hit) in enumerate(FRONT(A_.follow(12, 92, 240, 24., .5), TRIG[1], {2: (170, 4.4), 6: (226, 6.)})): u = max(hit - 1.7, GO + .1); A_.lob(P[f'ice{k % 2}'], at_(at1, u) + [-2.6, 24, 0], A_.line(z, (-6, 8, 1, 3, 13, -3, -2, 9, -8, 16, 1, -11)[k]), z, hit, hit - u, 4.4, 3.6 if k in (2, 6) else r.uniform(2.1, 2.7), g=G_, say='ICED!', deep=.6, trail=(.60, .85, 1.), lie=2.2, boom=1.25, fire=(.55, .85, 1.), light=1.25, sink=.12)
 for k, (aside, d, hit) in enumerate(((-24, 104, 3.6), (22, 140, 4.8), (-26, 190, 6.6))): u = max(hit - 1.9, GO + .1); A_.lob(P[f'ice{k % 2}'], at_(at1, u) + [-2.6, 27, 0], A_.line(TRIG[1] + d, aside), TRIG[1] + d, hit, hit - u, 4.4, 2.9, g=G_, say='ICED!', deep=.6, trail=(.60, .85, 1.), lie=2., boom=1.5, fire=(.55, .85, 1.), light=1.25, sink=.12)
 A_.struck(tint=AMB); danger.report()
-run = [float(np.min(np.linalg.norm(mid1[(t > a) & (t < b)] - np.stack([snow.mid(1452 + 30 * t[(t > a) & (t < b)]) - O[0], ground(snow.mid(1452 + 30 * t[(t > a) & (t < b)]) - O[0], 1452 + 30 * t[(t > a) & (t < b)] - O[2]) + 2, 1452 + 30 * t[(t > a) & (t < b)] - O[2]], -1), axis=1))) for a, b in ((0, 5.2), (5.2, 9), (9, 11))]
+run = [float(np.min(np.linalg.norm(mid1[(t > a) & (t < b)] - np.stack([snow.mid(4452 + 30 * t[(t > a) & (t < b)]) - O[0], ground(snow.mid(4452 + 30 * t[(t > a) & (t < b)]) - O[0], 4452 + 30 * t[(t > a) & (t < b)] - O[2]) + 2, 4452 + 30 * t[(t > a) & (t < b)] - O[2]], -1), axis=1))) for a, b in ((0, 5.2), (5.2, 9), (9, 11))]
 over = mid1[(np.abs(mid1[:, 0] + O[0] - snow.mid(mid1[:, 2] + O[2])) < 25)]; low = over[:, 1] - ground(over[:, 0], over[:, 2]); print('nearest to a rider at 30 m/s: rise, tumble, landing', np.round(run), '; over the run its middle is', np.round(low.min()), 'to', np.round(low.max()), 'm high; stage lands at', np.round(LAND + O, 1), 'snow there within', np.round([float(ground(LAND[0] + a, LAND[2] + b)) - LAND[1] for a in (-5, 5) for b in (-5, 5)], 1))
 SUN, SKY = (1., .96, .90), (.22, .20, .36)
 if 'near' in ARG:
@@ -170,5 +217,56 @@ for k in range(9): a, b = rb.uniform(-160, 160), rb.uniform(120, 330); B_.soft.a
 flash(B_.soft, B_.on(STAND2[0], STAND2[2], 5.), .02, 20, HOT, .4); B_.struck(tint=AMB); B_.danger.report()
 if 'look' in ARG:
     studio(NAME + 'B', T2, B_.S, B_.soft, IM, [('t', (4, 5.5, -13), (0, 3.6, 0), 0, 50), ('sc', B_.on(-7, 322, 6), B_.on(-10, 380, 6), 2.6, 75)])
+# --- three small ones further down (since the run is long). They stand on the bent mountain themselves: T is one with its STAND and does not bend ---
+VX = {}
+def from_(stand, yaw, p, way=False):  # a point (or a way) of the straight mountain as the trigger standing there has it
+    k = tuple(stand); V = VX.setdefault(k, View(NAME, np.array(stand, float))); q = quat(UP, -(yaw + float(V.yaw(np.zeros(3)))))
+    if way: a, d = p; return qrot(q, V.at(np.asarray(a, float) - stand + np.asarray(d, float) * .01) - V.at(np.asarray(a, float) - stand)) * 100
+    return qrot(q, V.at(np.asarray(p, float) - stand))
+place = lambda u, z: np.array([float(snow.mid(z)) + u, float(snow(snow.mid(z) + u, z)), z])
+DIR = lambda d: np.asarray(d, float) / np.linalg.norm(d)
+EXTRA = {}
+
+def next_chair():
+    """The gate of the chair lift turns: the lift starts, chair after chair leaves for the great planet, and what lay on them comes down on the run"""
+    ring = place(9., 2190.); stand = place(15.8, 2194.); yaw = -20.; L_ = json.load(open(ROOT + '/output/moon/lift.json')); T = Show(25, 10); t = T.t; still = np.zeros((T.n, 3))
+    T.put(P['gate'], T.bones(still)); T.put(P['arms'], T.bones(np.tile([-.62, 1.15, 0], (T.n, 1)), 1., qmul(quat((0, 0, 1), 90), quat((0, 1, 0), 1200 * (1 - np.exp(-t * .5)) / (1 - np.exp(-12.5)))), still))
+    q0 = quat(UP, -(yaw + float(View(NAME, stand).yaw(np.zeros(3))))); planet = qrot(q0, DIR([.6556, .3746, .6556])); go = 2 * 36. * smooth(.2, 25., t) * .25 + 2 * 36. * .75 * np.clip((t - .2) / 24.8, 0, 1); tr = 0
+    for side in (1, -1):  # up on the right, home on the left: from the wheel over two masts, then a long bow into the sky
+        s_ = np.array(L_['side']) * side; a = np.array([from_(stand, yaw, np.array(p) + s_) for p in L_['rope'][str(side)]]); d0 = DIR(a[-1] - a[-3]); w = np.linspace(0, 1, 40)[1:, None]; bow = a[-1] + d0 * 260 * w * (1 - w) + planet * 1000 * w ** 1.6; way = np.concatenate([a, bow]); c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]; N_ = int(c[-1] // 36.); W_ = N_ * 36.
+        far = np.linalg.norm(bow, axis=1); r_ = .05 + .00062 * far; r_[-14:] *= np.linspace(1, .05, 14)  # a thread, but never thinner than the glasses can draw
+        rope_ = obj('sky', tube([(p[0], p[2], p[1]) for p in np.concatenate([a[-1:], bow])], np.r_[.05, r_], 4, False), DARK); rope_.data.uv_layers.new(name='uv').data.foreach_set('uv', np.tile(ROPEUV, len(rope_.data.loops)).astype('f')); T.put(rope_, T.bones(still)); tr += tris(rope_); rope_.hide_render = True
+        for k in range(N_):
+            s = (k * 36. + 9. + side * go) % W_; p = np.stack([np.interp(s, c, way[:, i]) for i in range(3)], -1); e = np.stack([np.interp(np.minimum(s + 2, c[-1]), c, way[:, i]) for i in range(3)], -1) - p; e[:, 1] = 0; jump = np.r_[False, np.abs(np.diff(s)) > 100]; on = (smooth(3, 9, s) * (1 - smooth(W_ - 120, W_ - 20, s))) * ~(jump | np.r_[jump[1:], False]); near = k * 36. + 9 < 260
+            T.put(P['seat' if near else 'seatf'], T.bones(p, on, qmul(look(e * side), quat((1, 0, 0), 7 * np.sin(t * 1.7 + k * 1.3) * smooth(0, 1.5, t) * (1 - smooth(20, 24.8, t)))), still)); tr += tris(P['seat' if near else 'seatf'])
+    o = place(0., 2300.); B = Stage(NAME, o, ring[[0, 2]], snow, 13., 20, seed=21, mark=(.35, .75, 1.)); rb = B.r
+    for k, (z, hit) in enumerate(FRONT(B.follow(9, 60, 235, 22., .4), ring[2], {})): x = B.line(z, (15, -20, 6, 18, -27, 20, -6, -24, 13)[k]); B.lob(P[f'lump{k % 2}'], B.on(x, z) + [rb.uniform(2, 5), 15, rb.uniform(-6, 0)], x, z, hit, min(1.15, hit - .1), 3.6, rb.uniform(2., 2.6), g=G_, say='SNOWED!', lie=1.6, boom=1., fire=(.55, .85, 1.), light=1.1, sink=.1)
+    B.struck(tint=AMB); B.danger.report(); print('next chair: trigger', tr, 'tris'); return o, T, B, ring, stand, yaw, 'NEXT CHAIR!', 'You turned the gate of the lift', 9
+
+def good_morning():
+    """The alarm clock rings: the flowers hang their heads, then lift them to the sun one after the other, down the field ahead of whoever rang it, and young ones come up"""
+    ring = place(0., 3384.); stand = place(5.4, 3389.); yaw = 0.; T = Show(25, 10); t = T.t; still = np.zeros((T.n, 3)); rat = np.exp(-t * .45) * (t < 9); shake = quat((0, 0, 1), 3.2 * np.sin(t * 31) * rat); T.put(P['clock'], T.bones(still, 1., shake)); at = lambda p: qrot(shake, np.tile(p, (T.n, 1)))
+    T.put(P['beater'], T.bones(at([0., 3.75, 0.]), 1., qmul(shake, quat((0, 0, 1), 26 * np.sin(t * 27 + 1.) * rat)), still)); T.put(P['hand7'], T.bones(at([0., 2.55, -.62]), 1., qmul(shake, quat((0, 0, 1), -150.)), still)); T.put(P['hand12'], T.bones(at([0., 2.55, -.66]), 1., qmul(shake, quat((0, 0, 1), 360 * smooth(0, 24.5, t))), still))
+    o = place(0., 3480.); B = Stage(NAME, o, ring[[0, 2]], snow, 14., 20, seed=22, mark=(1., .72, .16)); rb = B.r
+    for k, f in enumerate(json.load(open(ROOT + '/output/moon/sunflowers.json'))):
+        p, d, s = np.array(f[:3]), np.array(f[3:6]), f[6]; up = 1.2 + max(0., p[2] - ring[2]) / 24.; nod = 62 * smooth(0, .8, t) * (1 - smooth(up, up + .9, t)) - 15 * np.sin(np.clip((t - up - .5) / 2.6, 0, 1) * 2 * math.pi) * np.exp(-np.maximum(t - up, 0) * .7) * (t > up); T.put(P['head'], T.bones(np.tile(from_(stand, yaw, p), (T.n, 1)), 1., qmul(look(from_(stand, yaw, (p, d), True)), quat((1, 0, 0), nod)), still), scale=s)
+        for q in range(2): B.soft.add(p - o + d * 1.2, d * 5 + rb.normal(0, 1.6, 3) + [0, 2.5, 0], up + .35 + .15 * q, 2.6, .9, 3.4, 1.2, 1.2, 0, .25, (1., .80, .34), .7)
+        for q in range(4): B.soft.add(p - o + d, d * 6 + rb.normal(0, 3., 3) + [0, 3, 0], up + .4, 1.6, .30, .12, .9, 5., .05, 1., (1., .76, .30), .9, 3)
+    for k, (z, hit) in enumerate(FRONT(B.follow(9, 58, 215, 22., .4), ring[2], {})): B.poke(P['bloom'], B.line(z, (-9, 14, 2, -20, 24, 12, -15, 27, -5)[k]), z, hit, 1.7, 2.6, 1.35, 3.6, 'BLOOMED!', 7., yaw=rb.uniform(-25, 25), boom=.6, fire=(1., .78, .30), wobble=5.)
+    B.struck(tint=HOT); B.danger.report(); return o, T, B, ring, stand, yaw, 'GOOD MORNING!', 'You rang the alarm clock', 9
+
+def say_cheese():
+    """The old camera clicks, and crumbs pop out of one hole of the cheese after another"""
+    ring = place(1., 4078.); stand = place(6.2, 4085.); yaw = 0.; T = Show(25, 10); t = T.t; still = np.zeros((T.n, 3)); hop = .16 * np.abs(np.sin(t * 9)) * np.exp(-t * 2.2); T.put(P['camera'], T.bones(np.stack([0 * t, hop, 0 * t], -1), 1., quat((1, 0, 0), -5 * np.exp(-t * 1.6) * np.sin(t * 11)), still)); T.put(P['lensg'], T.bones(np.tile([1.35, 4.45, -.30], (T.n, 1)), 1., quat((1, 0, 0), -90.), still, light=.35 + 1.0 * smooth(0, .3, t) * (1 - smooth(2., 4., t))))
+    o = place(0., 4200.); B = Stage(NAME, o, ring[[0, 2]], snow, 13., 20, seed=23, mark=(1., .66, .10)); rb = B.r; H_ = [(4133, .72), (4141, .52), (4166, .80), (4172, .44), (4160, .24), (4205, .26), (4212, .62), (4218, .86), (4244, .42), (4250, .78), (4290, .30), (4296, .66)]
+    for k, (z, hit) in enumerate(FRONT(B.follow(11, 56, 250, 22., .4), ring[2], {})):
+        hz, a = min(H_, key=lambda q: abs(q[0] - z + 6) + 9 * (k % 2 == (q[1] > .5))); x = B.line(z, (-5, 6, -1, 8, -7, 3, -8, 7, 0, -6, 5)[k] + float(np.interp(z, (4080, 4118, 4164, 4214, 4264, 4312, 4356), (0, -6, 5, -8, 6, -4, 0)))); m = B.on(float(snow.mid(hz)), hz); fly = min(1.05, hit - .1)
+        B.lob(P[f'crumb{k % 2}'], m + [-math.cos(math.pi * a) * 14.5, 2.5 + math.sin(math.pi * a) * 13, 0], x, z, hit, fly, 3.6, rb.uniform(1.5, 2.1), g=9., say='CHEESED!', lie=1.6, boom=.9, snow_=(1., .86, .52), fire=(1., .74, .26), light=1.1, sink=.15)
+    B.struck(tint=HOT); B.danger.report(); return o, T, B, ring, stand, yaw, 'CHEESE!', 'You smiled for the old camera', 9
+EXTRA = {b: f() for b, f in (('C', next_chair), ('D', good_morning), ('E', say_cheese))}
+if 'more' in ARG:
+    light(SUN, SKY, 4.2, strength=.5)
+    for b, (o, T, B, ring, stand, yaw, *_) in EXTRA.items(): studio(NAME + b, T, B.S, B.soft, IM, [('t', (3.5, 4.2, -10.5), (0, 2.6, 0), .4, 55), ('t', (-9, 3.0, -9), (0, 2.8, 0), 2.2, 60), ('sc', B.on(float(ring[0]) - 3, ring[2] + 40, 4), B.on(float(snow.mid(ring[2] + 110)), ring[2] + 110, 5), 3.2, 85), ('sc', B.on(float(snow.mid(ring[2] + 90)), ring[2] + 90, 4), B.on(float(snow.mid(ring[2] + 170)), ring[2] + 170, 4), 6., 85)])
 save(NAME, O, trigger, S, soft, danger, ring=[TRIG[0], float(snow(*TRIG)), TRIG[1]], at=list(STAND), yaw=YAW, word='LIFT-OFF!', sub='You pressed the red button')
 save(NAME, O2, T2, B_.S, B_.soft, B_.danger, 'B', ring=[TRIG2[0], float(snow(*TRIG2)), TRIG2[1]], at=list(STAND2), yaw=YAW2, word='METEOR SHOWER!', sub='You spun the big dish', radius=9)
+for b, (o, T, B, ring, stand, yaw, word, sub, wide) in EXTRA.items(): save(NAME, o, T, B.S, B.soft, B.danger, b, ring=list(map(float, ring)), at=list(map(float, stand)), yaw=yaw, word=word, sub=sub, radius=wide)

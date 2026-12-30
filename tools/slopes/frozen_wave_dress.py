@@ -1,10 +1,12 @@
 """The Frozen Wave: a storm sea frozen while it broke. The two great waves riders go through, breakers and swells along the way and on the skyline, chasms of green ice, ridges to ride;
-the ship is in frozen_wave_ship.py, the harbour in frozen_wave_harbour.py. Run by frozen_wave_build.py inside the builder's own names.
+the ship is in frozen_wave_ship.py, the harbour in frozen_wave_harbour.py, the long middle in frozen_wave_long.py. K: how far the finale has moved down. Run by frozen_wave_build.py inside the builder's own names.
 Everything of ice is a grid of points: it knows its place on the picture (metres along the crest and up the face), its light sheet, and how thick the ice behind it is."""
 exec(compile((ROOT / "tools/slope_caves.py").read_text(encoding="utf-8"), "slope_caves.py", "exec"))
 exec(compile((ROOT / "tools/slopes/wild_kit.py").read_text(encoding="utf-8"), "wild_kit.py", "exec"))
 LAMP_UV = (.7535, .8765)  # on this mountain's own sheet
 SR = vc.S
+K_, TOWARDS = vc.K, vc.CUT
+moved_ = lambda z: z + K_ * (z > TOWARDS)  # numbers of the old finale
 road = {r["id"]: r for r in SR.roads}
 deck = {d["id"]: d for d in SR.DECKS}
 FLAGS += [(.90, .12, .08), (.96, .74, .10), (.06, .22, .62), (.94, .94, .90)]
@@ -100,7 +102,66 @@ hump = lambda z0, z1, p=.6: lambda z: np.clip(np.sin(np.pi * np.clip((z - z0) / 
 CURLS = []
 
 
-def wave(z0, z1, u, W, H, reach, side=1, cell=1.7, seed=0, claws=1.0, hard=True, back=1.7, lace=True, spray=1.0, ribs=1.0, skew=None, rough=1.0, clear=None):
+EDGES_ = []  # crest lines a rider can grind, for the count at the end
+
+
+def sharp_crest(O, lo, hi, seed=0, lift=.24, least=.45, drop=.32):
+    """The skin of a frozen wave drawn up into one clean edge along its highest line: what is drawn is what a board lands on, so tools/EdgeBuild.cs finds it and it grinds like a rail.
+    O: points [down the hill][across]; the highest line lies between the columns lo and hi. The edge runs even, never below the ice under it, and melts into the wave at both ends.
+    Returns the new skin (two columns more), a function that brings any other [n][m] sheet along, and the column of the edge; or nothing if the wave is too short."""
+    O = np.asarray(O, float)
+    n, m = O.shape[:2]
+    at = lo + O[:, lo:hi, 1].argmax(1).astype(float)
+    rows = np.arange(n)
+    raw = O[rows, at.astype(int)]
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(raw[:, [0, 2]], axis=0), axis=1))])
+    high = raw[:, 1] - rim(raw[:, 0], raw[:, 2])
+    ok = np.flatnonzero(high > least)
+    if len(ok) < 5 or s[ok[-1]] - s[ok[0]] < 11:
+        return None
+    g = lambda r: (lambda w: w / w.sum(1, keepdims=True))(np.exp(-.5 * ((s[:, None] - s[None]) / r) ** 2))
+    at = np.clip(g(3.0) @ at, lo, hi - 1)
+    j0 = int(np.clip(round(float(np.median(at))), max(lo, 1), min(hi - 1, m - 2)))
+    at = np.clip(at, .55, m - 1.55)
+
+    def pick(a, c):
+        c = np.clip(c, 0, m - 1)
+        e = np.minimum(c.astype(int), m - 2)
+        w = (c - e)
+        r = np.arange(n)[:, None] if c.ndim > 1 else np.arange(n)
+        w = w[..., None] if a.ndim > 2 else w
+        return a[r, e] * (1 - w) + a[r, e + 1] * w
+
+    line = pick(O, at)
+    step = np.linalg.norm(pick(O, at + .5) - pick(O, at - .5), axis=1) + 1e-6
+    side_ = np.minimum(.5, .30 / step)
+    col = np.arange(m)
+    new = np.concatenate([col[None, :j0] * (at / j0)[:, None], (at - side_)[:, None], at[:, None], (at + side_)[:, None], at[:, None] + (col[None, j0 + 1:] - j0) * ((m - 1 - at) / (m - 1 - j0))[:, None]], 1)
+    new[:, j0 - 1] = np.minimum(new[:, j0 - 1], new[:, j0] - .02) if j0 > 1 else new[:, j0 - 1]
+    new[:, j0 + 3] = np.maximum(new[:, j0 + 3], new[:, j0 + 2] + .02) if j0 + 3 < m + 1 else new[:, j0 + 3]
+    G = pick(O, new)
+    c = j0 + 1
+    lin = line[:1] + (line[-1:] - line[:1]) * (s / s[-1])[:, None]  # smoothed without pulling in its ends
+    p = lin + g(2.6) @ (line - lin)
+    top = np.maximum(raw[:, 1], line[:, 1])
+    y = np.where(np.abs(s[:, None] - s[None]) < 1.6, top[None], -1e9).max(1)
+    ly = y[0] + (y[-1] - y[0]) * s / s[-1]
+    y = ly + g(2.6) @ (y - ly)
+    p[:, 1] = y + lift + min(.5, max(0.0, float((top - y).max())))
+    f = smooth(s[ok[0]] - .3, s[ok[0]] + 2.4, s) * (1 - smooth(s[ok[-1]] - 2.4, s[ok[-1]] + .3, s))
+    by = (p - line) * f[:, None]
+    for e in range(m + 2):  # the ice beside it comes along, less and less
+        w = (1, 1, .6, .25)[abs(e - c)] if abs(e - c) < 4 else 0
+        if w and 0 < e < m + 1:
+            G[:, e] += by * w
+    for e in (c - 2, c - 1, c + 1, c + 2):
+        if 0 < e < m + 1:
+            G[:, e, 1] = np.minimum(G[:, e, 1], G[:, c, 1] - drop * f)
+    EDGES_.append(G[f > .5, c])
+    return G, lambda a: pick(np.broadcast_to(np.asarray(a, float), (n, m)), new), c
+
+
+def wave(z0, z1, u, W, H, reach, side=1, cell=1.7, seed=0, claws=1.0, hard=True, back=1.7, lace=True, spray=1.0, ribs=1.0, skew=None, rough=1.0, clear=None, mark=None):
     """Water at the moment it breaks. side 1: it stands on the left and throws itself to the right.
     u: its middle (the way, for one that is ridden through), W, H: half width and height of the hollow, reach: how far round it has come in half circles; under .5 it is still a swell. All may follow z.
     The face is an almond, the lip is thrown and falls, thin as a hand at its edge; the back runs out long into the hill."""
@@ -152,6 +213,8 @@ def wave(z0, z1, u, W, H, reach, side=1, cell=1.7, seed=0, claws=1.0, hard=True,
     far_ = not spray  # one of the skyline: seen from afar, so its foam is broad and its ribs are deep
     if far_:
         foam_ = foam_ + (.62 * smooth(.50, .92, S_) * (.35 + .9 * rib) + .30 * smooth(.45, .75, rib) * smooth(.15, .6, S_)) * smooth(.2, .7, size)
+    if mark:  # something hangs in the ice
+        thick_, foam_ = mark(Z_, y, np.broadcast_to(thick_, (n, m)), np.broadcast_to(foam_, (n, m)))
     # does the sun stand on its other side
     p = I - np.stack([side * nx, ny, nx * 0], -1) * (2.5 + 3 * thick_)[..., None]
     st = (slice(None, None, 3), slice(None, None, 3))
@@ -188,8 +251,12 @@ def wave(z0, z1, u, W, H, reach, side=1, cell=1.7, seed=0, claws=1.0, hard=True,
     d_o = np.concatenate([drift[:, -1:] * (1 - q) ** 2.4, np.zeros((n, len(t)))], 1)
     O = X(xo, yo, d_o)
     O[:, 0] = I[:, -1]
-    dist = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(O, axis=1), axis=-1), 1)], 1)
     qo = np.concatenate([q, 1 + t])
+    if hard and spray and Hz.max() < 19:  # one can jump onto its low upper end and grind it all the way
+        edge_ = sharp_crest(O, 0, len(q) + 1, seed + 60)
+        if edge_:
+            O, qo = edge_[0], edge_[1](qo)
+    dist = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(O, axis=1), axis=-1), 1)], 1)
     tk = np.clip(np.broadcast_to(.05 + .30 * np.clip(qo, 0, 1) + .6 * np.clip(qo - 1, 0, 1), dist.shape) * np.clip(size ** .5, .25, 1), 0, 1)
     fo = np.broadcast_to(.95 - .55 * smooth(.05, .8, qo) - .15 * smooth(1, 1.6, qo), dist.shape) + .25 * noise(zz[:, :1] + 0 * dist, dist, 9, seed + 16)
     above = O[..., 1] - rim(O[..., 0], O[..., 2])
@@ -290,12 +357,13 @@ for z in range(1172, 1306, 34):
 
 # ---- breakers along both sides: each one a wave of its own, caught at another moment ----------------
 near_way = lambda z, u, room: any(abs(u - float(f(z))) < room for f in WAYS)
-HOLD = [(292, 668, -80, 0), (1134, 1322, 0, 80), (640, 960, -60, -16), (755, 905, 14, 60)]  # the great waves' and the ship's own ground
+HOLD = [(292, 668, -80, 0), (1134, 1322, 0, 80), (640, 960, -60, -16), (755, 905, 14, 60), (2430, 2890, -130, -40), (2430, 2890, 40, 130), (3030, 3710, -130, -20), (3030, 3710, 20, 130), (4330, 4630, 10, 130),
+        (4260, 4445, -130, -40), (4560, 4750, -130, -40), (4255, 4350, 40, 130), (4630, 4765, 40, 130)]  # the great waves' and the ship's own ground
 SMALL = (  # z0, length, where its hollow lies, height, how far it has come, side
     (52, 74, -36, 9, .74, 1), (70, 92, 38, 12, .80, -1), (138, 40, -40, 7, .60, 1), (188, 98, -46, 15, .80, 1), (196, 84, 47, 13, .78, -1), (286, 74, 52, 14, .70, -1),
     (392, 96, 58, 16, .78, -1), (505, 84, 50, 13, .80, -1), (596, 78, 55, 15, .72, -1), (672, 70, -50, 13, .78, 1), (676, 64, 58, 12, .64, -1),
-    (905, 96, 52, 16, .80, -1), (925, 80, -52, 14, .80, 1), (1046, 84, -48, 17, .82, 1), (1050, 76, 50, 15, .78, -1), (1150, 92, -56, 16, .76, 1), (1250, 70, -54, 13, .80, 1),
-    (1326, 44, 46, 12, .62, -1), (1328, 42, -44, 12, .66, 1), (1398, 90, -50, 17, .82, 1), (1402, 86, 52, 16, .80, -1), (1500, 74, -54, 14, .78, 1), (1496, 80, 56, 15, .80, -1))
+    (905, 74, 56, 15, .80, -1), (925, 80, -52, 14, .80, 1), (1046, 84, -48, 17, .82, 1), (1050, 76, 50, 15, .78, -1), (1150, 92, -56, 16, .76, 1), (1250, 70, -54, 13, .80, 1),
+    (1326, 44, 46, 12, .62, -1), (1328, 42, -44, 12, .66, 1), *((a + K_, *q) for a, *q in ((1326, 44, 46, 12, .62, -1), (1328, 42, -44, 12, .66, 1), (1398, 90, -50, 17, .82, 1), (1402, 86, 52, 16, .80, -1), (1500, 74, -54, 14, .78, 1), (1496, 80, 56, 15, .80, -1))))
 for k, (a, L, u, h, r, side) in enumerate(SMALL):
     q = hump(a - 3, a + L + 3, .62)
     lean = g_.uniform(-.07, .07)
@@ -305,7 +373,7 @@ g_c = np.random.default_rng(23)
 on_deck = lambda z, u, room: any(d["z0"] - 14 < z < d["z1"] + 14 and abs(u - float(d["u"](min(max(z, d["z0"]), d["z1"])))) < d["w"] + room for d in deck.values())
 free = lambda z, u, room, L=0: not any(near_way(q, u, room) or on_deck(q, u, room * .6) for q in (z - L / 2, z, z + L / 2)) and not any(abs(z - e["lip"]) < 34 or -4 < z - e["lip"] < 26 for e in vc.CRACKS) and not (640 < z < 905 and abs(u) < 60)
 n_c = 0
-for z in np.arange(66, 1560, 13.0):
+for z in np.concatenate([np.arange(66, 1330, 13.0), np.arange(1360, 1830, 34.0), np.arange(4830, 1560 + K_, 13.0)]):  # the middle has its own
     for _ in range(6):
         u, L, h = g_c.uniform(9, 40) * g_c.choice([-1, 1]), g_c.uniform(9, 19), g_c.uniform(1.3, 2.9)
         if free(z, u, 7.0 + h * .9, L) and free(z, u - np.sign(-u) * 2.2 * h, 5.5 + h * .5, L):  # its back runs out long, that must stay off the lines too
@@ -315,7 +383,7 @@ for z in np.arange(66, 1560, 13.0):
             n_c += 1
             break
 n_s = 0
-for z in np.arange(80, 1560, 31.0):  # a drop as big as a cart fell in, and the crown it threw stands
+for z in np.concatenate([np.arange(80, 1330, 31.0), np.arange(1400, 1560, 31.0) + K_]):  # a drop as big as a cart fell in, and the crown it threw stands
     for _ in range(8):
         u = g_c.uniform(8, 38) * g_c.choice([-1, 1])
         if free(z, u, 7.0):
@@ -382,7 +450,7 @@ for k_, c in enumerate(vc.CRACKS):
     lamp(c["z"] + c["w"] / 2, (c["a"] + c["b"]) / 2, -6, 14, 26)
 
 
-def bridge(d, belly=5.0, thin=1.3, step=2.2, seed=0):
+def bridge(d, belly=5.0, thin=1.3, step=2.2, seed=0, root=(.35, .75)):
     """A tongue of ice to ride up: snow on top, green and fluted at its sides, carried by a thick root and thin where it ends in the air."""
     zz = np.linspace(d["z0"], d["z1"], int((d["z1"] - d["z0"]) / step) + 1)
     q = np.linspace(-1, 1, 9)
@@ -416,7 +484,7 @@ def bridge(d, belly=5.0, thin=1.3, step=2.2, seed=0):
         g0 = float(rim(vc.centre(z) + float(d["u"](z)), z))
         y, foot = float(d["y"](z)), 0
         high = max(y - g0, .3)
-        deep_ = (thin + .3 * high) * (1 - k[i]) ** .5 + .35 + (high + 2.2) * (1 - smooth(.35, .75, k[i]))
+        deep_ = (thin + .3 * high) * (1 - k[i]) ** .5 + .35 + (high + 2.2) * (1 - smooth(*root, k[i]))
         w = d["w"] + .25 + .5 * ridge(t * 14 + z * .8, z + t * 0, 3.4, seed) + .3 * noise(z + t * 0, t * 9, 6, seed + 1)
         bank = float(SR.deck_bank(d, 1.0, z))
         a = np.pi * (t * .5 + .5)
@@ -559,10 +627,8 @@ def icicles(line, count, long, seed=0, r=.07):
         props[chunk(c[2])].lathe([(0, -L), (r * .5 + L * .018, -L * .45), (r + L * .045, .10)] if L > .9 else [(0, -L), (r + L * .045, .10)], c, 4, "snow", ICICLE)
 
 
-for part in ("ship", "harbour"):
-    f = ROOT / f"tools/slopes/frozen_wave_{part}.py"
-    if f.exists():
-        exec(compile(f.read_text(encoding="utf-8"), f.name, "exec"))
+for part_ in ("ship", "harbour", "long"):
+    exec(compile((ROOT / f"tools/slopes/frozen_wave_{part_}.py").read_text(encoding="utf-8"), f"frozen_wave_{part_}.py", "exec")) if part_ != "long" or not __import__("os").environ.get("WAVE_TRY") else exec(compile((ROOT / "output/long_wave/try_long.py").read_text(encoding="utf-8"), "try_long.py", "exec"))
 
 
 def ground_colour(x, z, u, col, ic):
@@ -574,7 +640,7 @@ def ground_colour(x, z, u, col, ic):
     along, over = x * .46 + z * .89, x * .89 - z * .46
     ridges = noise(along * .16, over + 1.4 * noise(x, z, 17, 211), 1.9, 212) * .6 + noise(along * .13, over, 5.5, 213) * .55
     gap = noise(along * .20 + 40, over + 3 * noise(x, z, 26, 214), 8.5, 215)
-    swept = (1 - .85 * smooth(735, 760, z) * smooth(925, 900, z)) * smooth(.52, .74, gap + .30 * noise(along * .25, over, 1.7, 216) - .22 * ridges) * smooth(16, 60, z) * smooth(1640, 1560, z)
+    swept = (1 - .85 * smooth(735, 760, z) * smooth(925, 900, z)) * smooth(.52, .74, gap + .30 * noise(along * .25, over, 1.7, 216) - .22 * ridges) * smooth(16, 60, z) * smooth(1640 + K_, 1560 + K_, z)
     old = np.clip(np.abs(col - 1).sum(-1) * 3, 0, 1) * (ic < .02)  # painted edges stay
     ic[...] = np.maximum(ic, swept * .80 * (1 - old))
     halo = smooth(.18, .46, gap) * (1 - old)  # thin snow round the ice lets some green through

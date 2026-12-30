@@ -8,7 +8,7 @@ import numpy as np
 import dragon_rest as c
 OUT = ROOT / "output/dragon"
 OUT.mkdir(parents=True, exist_ok=True)
-z = np.arange(-60, 1880, 2.5)
+z = np.arange(-60, 1460, 2.5)
 u = np.concatenate([np.arange(-170, -70, 5), np.arange(-70, 70, 2.), np.arange(70, 171, 5)])
 Z, U = np.meshgrid(z, u, indexing="ij")
 X = c.S.centre(Z) + U

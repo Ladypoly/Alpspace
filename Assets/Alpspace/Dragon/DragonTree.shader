@@ -16,7 +16,7 @@ SubShader {
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float3 ws = AlpSway(TransformObjectToWorld(i.vertex.xyz), i.color.a, 1.1);
-            o.pos = TransformWorldToHClip(ws);
+            o.pos = TransformWorldToHClip(DragonReach(ws));
             o.uv = i.uv; o.col = i.color.rgb; o.fog = DragonFog(ws);
             return o;
         }

@@ -156,13 +156,13 @@ export type Medal = 0 | 1 | 2 | 3;
 export const MEDALS = ["", "BRONZE", "SILVER", "GOLD"] as const;
 export const RACE_MEDALS = [335, 275, 235] as const; // seconds: the pace riders keep exactly these
 export const EMBER_MEDALS = [270, 220, 185] as const;
-export const CITY_MEDALS = [100, 75, 55] as const;
-export const RAILS_MEDALS = [100, 78, 62] as const;
-export const WAVE_MEDALS = [92, 74, 60] as const;
+export const CITY_MEDALS = [255, 210, 175] as const;
+export const RAILS_MEDALS = [260, 215, 180] as const;
+export const WAVE_MEDALS = [285, 235, 195] as const;
 export const ABYSS_MEDALS = [250, 200, 165] as const;
-export const FAIR_MEDALS = [88, 66, 51] as const;
-export const DRAGON_MEDALS = [94, 75, 61] as const;
-export const MOON_MEDALS = [110, 82, 62] as const;
+export const FAIR_MEDALS = [270, 220, 185] as const;
+export const DRAGON_MEDALS = [260, 215, 180] as const;
+export const MOON_MEDALS = [310, 255, 215] as const;
 export const TRICK_MEDALS = [20000, 100000, 250000] as const;
 export const raceMedal = (seconds: number, times: readonly [number, number, number] = RACE_MEDALS): Medal => (seconds <= times[2] ? 3 : seconds <= times[1] ? 2 : seconds <= times[0] ? 1 : 0);
 export const trickMedal = (score: number): Medal => (score >= TRICK_MEDALS[2] ? 3 : score >= TRICK_MEDALS[1] ? 2 : score >= TRICK_MEDALS[0] ? 1 : 0);
@@ -179,7 +179,7 @@ export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", 
 export type Feat = typeof FEATS[number];
 // Every design comes as a board and as skis, and both open together. Only the first is there from the start.
 // A gear number is one of the two in one design: 0-3 boards, 4-7 skis, then 8-15 boards, 16-23 skis (the first eight keep the numbers players have saved).
-export const BELLS = { village: 26, ember: 13, city: 9, rails: 9, wave: 10, abyss: 16, fair: 11, dragon: 11, moon: 11 } as const, IBEX = 500000; // the tests hold these against the courses
+export const BELLS = { village: 26, ember: 13, city: 14, rails: 20, wave: 22, abyss: 16, fair: 30, dragon: 28, moon: 24 } as const, IBEX = 500000; // the tests hold these against the courses
 // the mountains with gates and bells; a new one makes every skin easier to earn, never harder
 const TRACKS = [{ id: "village", times: RACE_MEDALS }, { id: "ember", times: EMBER_MEDALS }, { id: "city", times: CITY_MEDALS }, { id: "rails", times: RAILS_MEDALS }, { id: "wave", times: WAVE_MEDALS }, { id: "abyss", times: ABYSS_MEDALS }, { id: "fair", times: FAIR_MEDALS }, { id: "dragon", times: DRAGON_MEDALS }, { id: "moon", times: MOON_MEDALS }] as const;
 const bestOn = (p: Progress, id: typeof TRACKS[number]["id"]): Best => (id === "village" ? p : p[id]);

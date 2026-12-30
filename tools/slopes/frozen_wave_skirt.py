@@ -2,7 +2,8 @@
 so whoever drifts against it slides along instead of wedging in underneath.
 The sheets of ice in the .blend whose solid looks away from the side one sees (every wave on the left) are turned round first.
 The small curling waves, which a rider could slip into from above, are filled up whole and get a bow uphill that turns riders aside.
-Blender: -b output/frozen_wave/frozen_wave.blend --python tools/slopes/frozen_wave_skirt.py   Writes WaveSolid.fbx again; the .blend stays as it is, so it can be run again and again."""
+Blender: -b output/long_wave/build/frozen_wave.blend --python tools/slopes/frozen_wave_skirt.py   Writes WaveSolid.fbx again; the .blend stays as it is, so it can be run again and again."""
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import frozen_wave as c
 
 S, TALL, DOWN = c.S, 2.4, 1.5  # as high as a rider; so far into the snow
-OUT = HERE.parents[1] / "Assets/Alpspace/Wave/WaveSolid.fbx"
+OUT = Path(os.environ.get("WAVE_OUT") or HERE.parents[1] / "Assets/Alpspace/Wave") / "WaveSolid.fbx"
 lines = [np.array([(float(S.centre(z)) * 0 + np.interp(z, [p[0] for p in w], [p[1] for p in w]), z) for z in np.arange(w[0][0], w[-1][0], 2.0)]) for w in c.WAYS.values()]
 way = np.concatenate(lines)
 objs = sorted((o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Solid")), key=lambda o: o.name)

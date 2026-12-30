@@ -1,9 +1,9 @@
 """The town round the ways of Whiteout City: rows of houses, what the avalanche left in the streets, the clock plaza, the camp, the skyline. Run by whiteout_city_dress.py, in the same names."""
 for s_ in (rocks, farrocks):  # the shared builder sets broken teeth along both rims: only above the town
     for i_ in s_:
-        s_[i_] = [p for p in s_[i_] if p[0][:, 2].mean() < 300]
+        s_[i_] = [p for p in s_[i_] if p[0][:, 2].mean() < 300 or 2930 < p[0][:, 2].mean() < 3400]  # and on the rims of the gorge
 for i_ in shade_only:
-    if i_ >= 4:
+    if i_ >= 4 and not 30 <= i_ <= 34:
         shade_only[i_] = [[], [], 0]
 TONES = dict(brick=((.40, .125, .075), (.46, .20, .115), (.29, .12, .09), (.52, .32, .19), (.35, .16, .10)), stone=((.80, .72, .60), (.74, .70, .66), (.86, .76, .58), (.68, .62, .56)), glass=((.34, .44, .52), (.30, .48, .50), (.46, .50, .58), (.52, .44, .38)))
 PANEL = ((.62, .22, .12), (.12, .38, .46), (.80, .36, .06), (.30, .42, .28))
@@ -11,6 +11,12 @@ NAMES = ("bakery", "noodle", "records", "cinema")
 SLIDES = FENDS = 0
 last_ = (99, 0)
 count = 0
+KM = int(vc.K)  # the finale stands this far below where it stood in the short run
+
+
+def zone(z):
+    """What kind of country this is: the town, or one of the places with their own things."""
+    return "park" if 1712 < z < 2104 else "arcade" if 2140 < z < 2350 else "gorge" if 2925 < z < 3430 else "harbour" if 3430 <= z < 3890 else "stadium" if 3890 <= z < 4340 else "canal" if 4340 <= z < 4700 else "town"
 
 
 def some_house(kind, z, u, W, L, top, yaw, lean, k, near):
@@ -45,24 +51,34 @@ def kinds_at(z):
         return ("brute", "glass", "deco", "glass", "slab")
     if z < 1215:
         return ("slab", "tenement", "brute", "glass", "tenement")
-    if z < 1480:
+    if z < 1715:
+        return ("tenement", "slab", "tenement", "deco")
+    if z < 2930:
+        return ("deco", "glass", "brute", "deco", "slab")
+    if z < 4700:
+        return ("tenement", "deco", "tenement")
+    if z < 1480 + KM:
         return ("deco", "tenement", "glass", "deco", "brute")
     return ("tenement", "slab", "tenement")
 
 
-CLOCK = (1392, -39)
-SITE = (1336, 49)
+CLOCK = (1392 + KM, -39)
+SITE = (1336 + KM, 49)
 KEEP = [(CLOCK[0], CLOCK[1], 13), (SITE[0], SITE[1], 17)]
 free = lambda z, u, r: all((z - a) ** 2 + (u - b) ** 2 > (r + c) ** 2 for a, b, c in KEEP)
 for sg in (-1, 1):
     # first row: shoulder to shoulder along the street, alleys between them
     z, last_ = 306.0 + (6 if sg > 0 else 0), (0, 306)
-    while z < 1600:
+    while z < 1600 + KM:
+        if zone(z + 10) in ("park", "gorge", "harbour", "stadium"):  # no street there
+            z += 12
+            last_ = (0, z)
+            continue
         L, W = g_.uniform(15, 25), g_.uniform(14, 19)
         zm = z + L / 2
-        low = zm > 1500 or zm < 340
+        low = zm > 1500 + KM or zm < 340 or zone(zm) == "canal"
         top = g_.uniform(9, 16) if low else g_.uniform(16, 38)
-        u = sg * (float(np.max(vc.floor_w(np.array([z, zm, z + L])))) + 1.5 + W / 2 + g_.uniform(0, 3) + (7 if (sg > 0 and 690 < zm < 900) or (sg < 0 and 1090 < zm < 1500) else 0))  # wider where the big jumps come down on the outside of a bend
+        u = sg * (float(np.max(vc.floor_w(np.array([z, zm, z + L])))) + 1.5 + W / 2 + g_.uniform(0, 3) + (7 if (sg > 0 and 690 < zm < 900) or (sg < 0 and (1090 < zm < 1300 or 1300 + KM < zm < 1500 + KM)) else 0))  # wider where the big jumps come down on the outside of a bend
         u = sg * max(abs(u), last_[0] + .7 + W / 2 - .9 - .07 * (z - last_[1]))  # no corner far into the street: the row steps out again a little at a time
         for push in (0, 5, 10, 15):
             if clear(zm, u + sg * push, max(L, W) * .5, 4) and free(zm, u + sg * push, max(L, W) * .5):
@@ -84,12 +100,15 @@ for sg in (-1, 1):
     # behind them the towers
     for row, (off, high, step) in enumerate(((27, (42, 74), 14), (66, (60, 112), 22))):
         z = 290.0 + row * 13 + (9 if sg > 0 else 0)
-        while z < 1640:
+        while z < 1640 + KM:
+            if zone(z + 12) in ("gorge", "harbour", "stadium") or zone(z + 12) == "park" and row == 0:
+                z += 14
+                continue
             L, W = g_.uniform(20, 30), g_.uniform(18, 26)
             zm = z + L / 2
             u = sg * (float(vc.floor_w(zm)) + off + W / 2 + g_.uniform(-3, 6))
             k = count + row
-            some_house(("deco", "glass", "brute", "glass", "deco", "slab")[int(g_.integers(0, 6))], zm, u, W, L, g_.uniform(*high) * (.62 if zm < 420 or zm > 1500 else 1), g_.uniform(-6, 6), (g_.normal(0, .8), g_.normal(0, 1.0)), k, False)
+            some_house(("deco", "glass", "brute", "glass", "deco", "slab")[int(g_.integers(0, 6))], zm, u, W, L, g_.uniform(*high) * (.62 if zm < 420 or zm > 1500 + KM else .6 if zone(zm) == "canal" else 1), g_.uniform(-6, 6), (g_.normal(0, .8), g_.normal(0, 1.0)), k, False)
             count += 1
             z += L + step + g_.uniform(0, 12)
 # houses in the middle that part the ways
@@ -182,7 +201,7 @@ crane(548, 62, 58, 36, 12, 172, 14, (.92, .30, .10))
 crane(1012, -60, 60, 38, 12, -8, 15, (1.0, .42, .03))
 
 # lines of lamps across the street, tram wires, torn cables
-for (z0, u0), (z1, u1), h, torn in (((372, -44), (378, 44), 13, False), ((610, -44), (614, 44), 15, True), ((716, -34), (722, 34), 16, False), ((800, -34), (806, 34), 17, True), ((864, -42), (868, 42), 18, False), ((1300, -37), (1306, 37), 18, False), ((1452, -40), (1446, 40), 14, True)):
+for (z0, u0), (z1, u1), h, torn in (((372, -44), (378, 44), 13, False), ((610, -44), (614, 44), 15, True), ((716, -34), (722, 34), 16, False), ((800, -34), (806, 34), 17, True), ((864, -42), (868, 42), 18, False), ((1300 + KM, -37), (1306 + KM, 37), 18, False), ((1452 + KM, -40), (1446 + KM, 40), 14, True), ((1296, -42), (1300, 42), 17, False), ((1690, -42), (1686, 42), 15, False), ((2392, -44), (2396, 44), 16, False), ((2488, -43), (2484, 43), 15, True), ((2872, -43), (2878, 43), 16, False), ((4404, -38), (4408, 38), 13, False), ((4648, -37), (4642, 37), 13, False)):
     a, b = AT(z0, u0, h), AT(z1, u1, h)
     wires(a, b, 3.0, 2, .03, .35, torn)
     t = np.linspace(0, 1, 15)[1:-1]
@@ -199,7 +218,7 @@ for (z0, u0), (z1, u1), h, torn in (((372, -44), (378, 44), 13, False), ((610, -
             f = [p + [-.3, 0, 0], p + [.3, 0, 0], p + [0, -.75, .1]]
             for sg in (-1, 1):
                 plain(g, f, (0, 0, sg), "steel", c)
-for z, u, yaw, h in ((330, -20, 0, 6.5), (352, 22, 0, 6.0), (640, 26, 0, 6), (856, -30, 0, 7), (1470, 26, 0, 6)):  # wooden power poles, their wires torn down
+for z, u, yaw, h in ((330, -20, 0, 6.5), (352, 22, 0, 6.0), (640, 26, 0, 6), (856, -30, 0, 7), (1470 + KM, 26, 0, 6), (4660, -24, 0, 6)):  # wooden power poles, their wires torn down
     p = AT(z, u)
     g = props[chunk(z)]
     ln = np.array([g_.uniform(-.14, .14), 1, g_.uniform(-.1, .1)])
@@ -253,6 +272,8 @@ def off_way(z, u, a, b, gap):
         return False
     if any(d_["z0"] - 16 < z < d_["z1"] + 30 and abs(u - float(d_["u"](np.clip(z, d_["z0"], d_["z1"])))) < d_["w"] + 3.5 for d_ in SR.DECKS) or any(c[0] - 22 < z < c[1] + 14 and abs(u - float(c[2](z))) < c[3] + 3 for c in CAVES):
         return False
+    if zone(z) == "arcade" and abs(u) < 19:
+        return False
     if any(rl["pts"][0][0] - 16 < z < rl["pts"][-1][0] + 12 and abs(u - float(np.interp(z, [p[0] for p in rl["pts"]], [p[1] for p in rl["pts"]]))) < 5.5 for rl in vc.CABLES):
         return False
     x = float(vc.centre(z)) + u
@@ -260,7 +281,7 @@ def off_way(z, u, a, b, gap):
 
 
 rides = []
-for k, z in enumerate(np.arange(296, 1600, 17.0)):  # close to the riders' lines, never on them
+for k, z in enumerate([z for z in np.arange(296, 1600 + KM, 17.0) if zone(z) in ("town", "canal") or zone(z) == "arcade" and abs(z - 2130) < 12]):  # close to the riders' lines, never on them
     bus = k % 4 == 1
     for f_, sg in [(f_, sg) for f_ in ((WAYS[1], WAYS[0], WAYS[2]) if k % 2 else (WAYS[0], WAYS[1], WAYS[2])) for sg in ((-1, 1) if k % 3 else (1, -1))]:
         u = float(f_(z)) + sg * (5.4 if bus else 4.4)
@@ -274,10 +295,12 @@ for k, z in enumerate(np.arange(296, 1600, 17.0)):  # close to the riders' lines
 say("things to ride", len(rides), rides)
 
 spots = 0
-for z in np.arange(300, 1590, 9.0):
+for z in [z for z in np.arange(300, 1590 + KM, 9.0) if zone(z) in ("town", "canal", "arcade")]:
     for s_ in (-1, 1):
         for _ in range(3):
             zz, u = z + g_.uniform(-4, 4), s_ * g_.uniform(3, float(vc.floor_w(z)) - 1)
+            if zone(zz) == "arcade" and abs(u) < 20:
+                continue
             if clear(zz, u, 2.0, 3.4) and all((float(vc.centre(zz)) + u - bx) ** 2 + (zz - bz) ** 2 > (br * .75 + 2.4) ** 2 for bx, bz, br in busy[-400:]) and free(zz, u, 2):
                 break
         else:
@@ -294,7 +317,7 @@ for z in np.arange(300, 1590, 9.0):
         else:
             wreck(zz, u, g_.uniform(2.6, 4.4), g_.uniform(3.4, 6.0), g_.uniform(.9, 2.2), seed=int(z) + (s_ > 0) * 7)
 say("things in the street", spots)
-for z, u, yaw, tint, tilt in ((610, -6, 24, (.80, .16, .10), (-9, 6)), (770, 24, -14, (.14, .40, .52), (-14, -8)), (832, -25, 18, (.86, .62, .12), (-12, 5)), (1338, -20, 34, (.80, .16, .10), (-14, -7)), (1210, -30, -18, (.14, .40, .52), (-8, 8))):  # trams and buses, pushed off their lines
+for z, u, yaw, tint, tilt in ((610, -6, 24, (.80, .16, .10), (-9, 6)), (770, 24, -14, (.14, .40, .52), (-14, -8)), (832, -25, 18, (.86, .62, .12), (-12, 5)), (1338 + KM, -20, 34, (.80, .16, .10), (-14, -7)), (1210, -30, -18, (.14, .40, .52), (-8, 8)), (2800, 28, -20, (.14, .40, .52), (-14, -7))):  # trams and buses, pushed off their lines
     if clear(z, u, 3, 3):
         tram(z, u, yaw, tint, 1.5, tilt)
         mound(z - 5, u - 1, 3.4, 5, 1.6, seed=int(z), solid_=True)
@@ -303,9 +326,9 @@ for z, u, yaw, tint, tilt in ((610, -6, 24, (.80, .16, .10), (-9, 6)), (770, 24,
 # blocks of packed snow the avalanche carried along
 def lumps_():
     lumps = 0
-    for z in np.arange(262, 1540, 9.0):
+    for z in np.arange(262, 1540 + KM, 9.0):
         for sg in (-1, 1):
-            if g_.random() > .62 - (z - 300) / 3600:
+            if g_.random() > .62 - (z - 300) / 12000 - (.25 if zone(z) in ("park", "stadium") else 0) or 2350 > z > 2140:
                 continue
             u0 = sg * (float(vc.floor_w(z)) * g_.uniform(.45, 1.0))
             for k in range(g_.integers(3, 8)):
@@ -399,6 +422,7 @@ def tent(z, u, yaw, W=8.4, L=12.0, H=3.9, tint=(1.0, .36, .08)):
 
 
 tent = tally("tent", tent)
+night()
 def snowcat(z, u, yaw, tint=(.90, .22, .08)):
     p, M, g = AT(z, u, -.1), rot_y(yaw), props[chunk(z)]
     V_ = lambda a, b, c: p + M @ np.array([a, b, c], float)
@@ -423,12 +447,12 @@ def snowcat(z, u, yaw, tint=(.90, .22, .08)):
 
 
 snowcat = tally("snowcat", snowcat)
-for z, u, yw, t in ((F + 26, -45, 60, (1.0, .36, .08)), (F + 46, -35, 32, (1.0, .45, .03)), (F + 26, 45, -60, (1.0, .45, .03)), (F + 46, 35, -32, (1.0, .36, .08)), (F + 66, -13, 8, (1.0, .36, .08)), (F + 66, 13, -8, (1.0, .45, .03)), (1514, 0, 4, (1.0, .36, .08)), (1536, 1, -6, (1.0, .45, .03))):
+for z, u, yw, t in ((F + 26, -45, 60, (1.0, .36, .08)), (F + 46, -35, 32, (1.0, .45, .03)), (F + 26, 45, -60, (1.0, .45, .03)), (F + 46, 35, -32, (1.0, .36, .08)), (F + 66, -13, 8, (1.0, .36, .08)), (F + 66, 13, -8, (1.0, .45, .03)), (1514 + KM, 0, 4, (1.0, .36, .08)), (1536 + KM, 1, -6, (1.0, .45, .03))):
     tent(z, u, yw, tint=t)
-smooth_ramp(1508.6, 0, 3.7, 15, 4.0, 2.6, seed=8)  # over both tents
-for z, u, yw in ((1562, 1.5, 12), (1602, 32, -30), (F + 8, 41, -70), (F + 10, -40, 74)):
+smooth_ramp(1508.6 + KM, 0, 3.7, 15, 4.0, 2.6, seed=8)  # over both tents
+for z, u, yw in ((1562 + KM, 1.5, 12), (1602 + KM, 32, -30), (F + 8, 41, -70), (F + 10, -40, 74)):
     snowcat(z, u, yw)
-for z, u, a in ((1556, -5, 200), (1500, 30, 215), (1500, -30, 150), (F + 4, -33, 160), (F + 4, 33, 200)):  # lamps on tripods
+for z, u, a in ((1556 + KM, -5, 200), (1500 + KM, 30, 215), (1500 + KM, -30, 150), (F + 4, -33, 160), (F + 4, 33, 200)):  # lamps on tripods
     p, g = AT(z, u), props[chunk(z)]
     for k in range(3):
         b = k * 2.094
@@ -450,7 +474,7 @@ SKY = {}
 
 def far_tower(x, z, y0, y1, W, L, yaw, style, tint, steps):
     s = House.__new__(House)
-    G_ = SKY.setdefault((0 if x < float(vc.centre(min(z, 1790))) else 1) + 2 * int(np.clip((z + 100) // 480, 0, 5)), Geo())
+    G_ = SKY.setdefault((0 if x < float(vc.centre(min(z, 1790 + KM))) else 1) + 2 * int(np.clip((z + 100) // 480, 0, 12)), Geo())
     s.g, s.w, s.r, s.solid, s.seed = G_, None, np.random.default_rng(abs(int(x * 3 + z))), False, 0
     s.x, s.z, s.y, s.R, s.o, s.U = x, z, 0.0, rot_y(yaw), np.array([x, 0.0, z]), UPV
     a = y0
@@ -471,17 +495,17 @@ def far_tower(x, z, y0, y1, W, L, yaw, style, tint, steps):
 
 gs = np.random.default_rng(40)
 n = 0
-for z in np.arange(60, 2700, 34.0):
+for z in np.arange(60, 2700 + KM, 46.0):
     for sg in (-1, 1):
         for row in range(3):
             if gs.random() < (.35 if row else .2):
                 continue
             zc = z + gs.uniform(-14, 14)
-            u = sg * (205 + row * 130 + gs.uniform(0, 90)) if zc < 1840 else sg * gs.uniform(30 + max(0, 2050 - zc) * .5, 560)
-            zi = min(zc, 1800.0)
-            b = float(vc.base(zi)) - .10 * max(0, zc - 1800)
+            u = sg * (205 + row * 130 + gs.uniform(0, 90)) if zc < 1840 + KM else sg * gs.uniform(30 + max(0, 2050 + KM - zc) * .5, 560)
+            zi = min(zc, 1800.0 + KM)
+            b = float(vc.base(zi)) - .10 * max(0, zc - 1800 - KM)
             k = int(gs.integers(0, 5))
-            far_tower(float(vc.centre(min(zc, 1790))) + u, zc, b - 170, b + gs.uniform(30, 95) + row * 26 + (26 if gs.random() < .15 else 0), gs.uniform(22, 38), gs.uniform(22, 38), gs.uniform(-25, 25), (STONE, GLASSY, GRID, GLASSY, LOFT)[k], ((.66, .60, .54), (.36, .44, .54), (.58, .56, .56), (.44, .48, .58), (.64, .52, .44))[k], 1 + int(gs.integers(0, 3)))
+            far_tower(float(vc.centre(min(zc, 1790 + KM))) + u, zc, b - (170 if zc < 1700 + KM else 520), b + gs.uniform(30, 95) + row * 26 + (26 if gs.random() < .15 else 0), gs.uniform(22, 38), gs.uniform(22, 38), gs.uniform(-25, 25), (STONE, GLASSY, GRID, GLASSY, LOFT)[k], ((.66, .60, .54), (.36, .44, .54), (.58, .56, .56), (.44, .48, .58), (.64, .52, .44))[k], 1 + int(gs.integers(0, 3)))
             n += 1
 say("skyline", n, "towers", sum(len(f) - 2 for g in SKY.values() for f in g.f), "triangles")
 
@@ -529,12 +553,13 @@ for s in (-1, 1):
 shine(heli, [(.2, -.45, -.4), (.2, -.45, .4), (.05, .25, .4), (.05, .25, -.4)], (1, 0, 0))
 c0 = X3(1010, 0, 74)
 runs("Helicopter", heli, c0, float(vc.yaw(1000)) - 62, -330, 330, 12, 34, 60)
+runs("Helicopter_B", heli, X3(4600, 0, 84), float(vc.yaw(4600)) + 58, -330, 330, 12, 34, 60)  # it saw the letters
 
 
 def ground_colour(x, z, u, col, ice):
     """City snow: tracks and grit where the streets are."""
-    k = smooth(300, 380, z) * (1 - smooth(1560, 1620, z)) * np.clip(.35 + noise(x, z, 9, 80) * .5 + noise(x, z, 2.3, 81) * .35, 0, 1) * smooth(4, 26, np.abs(u))
-    return col * (1 - .14 * k[..., None]) + np.array([.52, .50, .50]) * .14 * k[..., None]
+    k = smooth(300, 380, z) * (1 - smooth(1560 + KM, 1620 + KM, z)) * (1 - smooth(1700, 1740, z) * (1 - smooth(2080, 2120, z))) * np.clip(.35 + noise(x, z, 9, 80) * .5 + noise(x, z, 2.3, 81) * .35, 0, 1) * smooth(4, 26, np.abs(u))
+    return letters(x, z, u, col * (1 - .14 * k[..., None]) + np.array([.52, .50, .50]) * .14 * k[..., None])
 
 
 _more = extra
@@ -545,12 +570,15 @@ def extra():
     out = {"Mass": mass, "Mid": mid, "Skyline": [(q, loose(f"Skyline_{q}", g)) for q, g in SKY.items()]}
     return {**_more(), **out}
 
+for i in range(N):  # every corner has its place on a sheet: found now, not after the light
+    odd = [f for f, (a, b) in enumerate(zip(props[i].f, props[i].uv)) if len(a) != len(b) or len(set(a)) != len(a)]
+    assert not odd, ("section", i, [OWNER.get(id(props[i]), {}).get(f) for f in odd[:5]])
 say("triangles of each part", sorted(((t, n, k) for k, (n, t) in SPENT.items()), reverse=True))
 import os
 if os.environ.get("CITY_DRY"):  # only the numbers, nothing written
     per = [sum(len(f) - 2 for f in props[i].f) for i in range(N)]
     say("props of each section", per)
-    for i in (3, 4, 5, 6, 10, 11, 15):
+    for i in (4, 10, 15, 17, 23, 26, 31, 36, 41, 45, 50):
         c = {}
         for f, n in OWNER.get(id(props[i]), {}).items():
             c[n] = c.get(n, 0) + len(props[i].f[f]) - 2

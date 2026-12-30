@@ -16,7 +16,7 @@ SubShader {
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half2 turn : TEXCOORD1; half4 col : TEXCOORD2; half4 fog : TEXCOORD3; half3 eye : TEXCOORD4; half3 n : TEXCOORD5; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            float3 ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(ws); o.uv = float4(i.uv, AlpLightUV(i.light)); o.turn = i.turn; o.col = i.color; o.n = TransformObjectToWorldNormal(i.normal); o.fog = DragonFog(ws); o.eye = normalize(_WorldSpaceCameraPos - ws); return o;
+            float3 ws = TransformObjectToWorld(i.vertex.xyz); o.pos = TransformWorldToHClip(DragonReach(ws)); o.uv = float4(i.uv, AlpLightUV(i.light)); o.turn = i.turn; o.col = i.color; o.n = TransformObjectToWorldNormal(i.normal); o.fog = DragonFog(ws); o.eye = normalize(_WorldSpaceCameraPos - ws); return o;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);

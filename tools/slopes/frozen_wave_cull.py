@@ -1,5 +1,5 @@
 """Takes away what no rider of The Frozen Wave can ever see: backs of far swells, undersides, insides. Every face is looked at from some 1500 places on and over the slope.
-Blender: -b output/frozen_wave/frozen_wave.blend --python tools/slopes/frozen_wave_cull.py   Writes WaveBasalt.fbx and WaveProps.fbx again and saves the .blend."""
+Blender: -b output/long_wave/build/frozen_wave.blend --python tools/slopes/frozen_wave_cull.py   Writes WaveBasalt.fbx and WaveProps.fbx again and saves the .blend."""
 import os
 import sys
 from pathlib import Path
@@ -16,13 +16,13 @@ S = c.S
 OUT = Path(os.environ.get("WAVE_OUT") or ROOT / "Assets/Alpspace/Wave")
 g = np.random.default_rng(1)
 views = []
-for z in np.arange(-70, 1712, 13.0):
+for z in np.arange(-70, c.Z1 - 8, 13.0):
     for u in (-46, -30, -15, 0, 15, 30, 46):
         x = float(S.centre(z)) + u + g.uniform(-6, 6)
         y = float(S.surface(x, z))
         views += [(x, y + h, z) for h in ((1.7, 9.0) if abs(u) < 40 else (2.0,))]
 for w in ("barrel", "wreck", "spray"):
-    for z in np.arange(4, 1700, 9.0):
+    for z in np.arange(4, c.Z1 - 20, 9.0):
         x = float(S.centre(z)) + float(S.way(w)(z))
         views.append((x, float(S.surface(x, z, w)) + 1.7, z))
 V = np.array(views)
@@ -109,17 +109,39 @@ for kind, reach, normals in (("Basalt", 330, "OFF"), ("BigIce", 1500, None), ("P
     was = tris(q)
     for o in q:
         cull(o, reach)
+    if kind == "Basalt":
+        for o in q:  # no piece of the mountain may eat what the whole view has to live on
+            if tris([o]) > 13500:
+                m = o.modifiers.new("d", "DECIMATE")
+                m.ratio = 13500 / tris([o])
+                bpy.context.view_layer.objects.active = o
+                with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+                    bpy.ops.object.modifier_apply(modifier="d")
     print(f"[cull] {kind} {was} -> {tris(q)}", [tris([o]) for o in q], flush=True)
     if kind == "Props":  # the ship and the harbour: joints no eye finds are taken out, the cheapest first
         for o in q:
-            r = {"08": .80, "09": .63, "17": .80}.get(o.name[-2:])
+            r = {"07": .80, "08": .64, "09": .60, "52": .8, "53": .66}.get(o.name[-2:])
             if r:
                 m = o.modifiers.new("d", "DECIMATE")
                 m.ratio = r
                 bpy.context.view_layer.objects.active = o
                 with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
                     bpy.ops.object.modifier_apply(modifier="d")
-        print("[cull] ship and harbour thinned", tris(q), flush=True)
+        flat = 0
+        for o in q:  # the same face twice, looking the same way: one goes. Two that look opposite ways both stay, only fronts are drawn
+            b, had = bmesh.new(), set()
+            b.from_mesh(o.data)
+            gone = []
+            for f in b.faces:
+                k_ = tuple(sorted(tuple(round(x / .03) for x in v.co) for v in f.verts))
+                k_ += tuple(round(x) for x in f.normal)
+                (gone if k_ in had else []).append(f), had.add(k_)
+            flat += len(gone)
+            bmesh.ops.delete(b, geom=gone, context="FACES_ONLY")
+            if gone:
+                b.to_mesh(o.data)
+            b.free()
+        print("[cull] boards without thickness", flat, "ship and harbour thinned", tris(q), flush=True)
     if normals:
         export(OUT / f"Wave{kind}.fbx", q, normals)
 bpy.ops.wm.save_mainfile(compress=True)

@@ -54,13 +54,13 @@ def snowdeck(d, flank, thick=.0, step=2.6):
 sheets_ = {}
 
 
-def ridden(d, style, tint, trim=CON, seed=0, things=()):
+def ridden(d, style, tint, trim=CON, seed=0, things=(), n=3):
     """A terrace of three houses stepping down the hill, their roofs drifted into one ramp. Riders leave it over the last cornice."""
     B_ = d["w"] + 2.9
-    zz = np.linspace(d["z0"] + 5, d["z1"] - .4, 4)
+    zz = np.linspace(d["z0"] + 5, d["z1"] - .4, n + 1)
     tops, H = [], []
     fl = BAY[style][1]
-    for k in range(3):
+    for k in range(n):
         a, b = zz[k], zz[k + 1]
         zm = (a + b) / 2
         xa, xb = [float(vc.centre(z)) + float(d["u"](z)) for z in (a, b)]
@@ -68,7 +68,7 @@ def ridden(d, style, tint, trim=CON, seed=0, things=()):
         top = min(float(d["y"](z)) for z in np.linspace(max(a - 1.3, d["z0"]), min(b + 1.3, d["z1"]), 9)) - .62  # under the ramp all along, its cornices too
         s = House(zm, 0, yaw, (0, 0), seed + k, True, None, (xa + xb) / 2)
         plan, t = rect(2 * B_, b - a + .05), top - s.y
-        tn = tuple(np.array(tint) * (1, .90, 1.06)[k])
+        tn = tuple(np.array(tint) * (1, .90, 1.06)[k % 3])
         s.walls_(plan, None, t, style, tn, blank=())
         cornice(s, plan, t - .55, .72, trim)
         s.lid(plan, t - .02, .34, seed=k)
@@ -127,6 +127,7 @@ ridden(deck["roof_b"], STONE, (.80, .70, .54), seed=21, things=((0, "dish", 1, 0
 ridden(deck["roof_c"], BRICK, (.33, .15, .10), seed=31, things=((0, "tank", 1, .1), (2, "dish", -1, .1), (2, "sign", "noodle")))
 ridden(deck["roof_d"], LOFT, (.74, .70, .60), seed=41, things=((0, "dish", 1, .1), (1, "tank", 1, 0), (2, "sign", "cinema")))
 ridden(deck["roof_e"], STONE, (.72, .52, .40), seed=51, things=((0, "tank", 1, 0), (1, "dish", -1, 0), (2, "sign", "records")))
+ridden(deck["shops"], LOFT, (.40, .16, .10), seed=61, things=((0, "tank", 1, 0), (1, "dish", 1, .1), (2, "sign", "bakery")))
 
 
 # ---- the toppled tower ----------------------------------------------------------------
@@ -268,20 +269,26 @@ def highway(d):
             for q in np.linspace(-1, .92, 13):
                 g.tube([e(z, q, 7.6) + [0, 0, .3], e(z, q + .08, 8.8) + [0, 0, .3], e(z, q + .16, 7.6) + [0, 0, .3]], .035, 3, "steel", STEEL, cap=False)
     for z0, L_, q0, half in ((d["z0"] + 24, 26, -.18, .40), (d["z0"] + 66, 34, .12, .46), (d["z0"] + 112, 30, -.10, .42), (d["z0"] + 152, 24, .05, .50)):
-        n = 34
-        rows = []
+        n = 40
+        rows, wave = [], lambda z, s: .15 * math.sin(z * .46 + s) + .05 * math.sin(z * .93 + 2.1 * s) + .015 * math.sin(z * 1.5 + s)  # the wind's edge in metres of road, never quicker than the rows can show
         for k in range(n + 1):
             t = k / n
             z = z0 + L_ * t
-            w_ = half * math.sin(math.pi * (.003 + .994 * t)) ** .6 * (1 + .25 * math.sin(k * 2.3 + z0))
-            wl, wr = (w_ * (1 + .17 * math.sin(k * .9 + z0 + sg) + .11 * math.sin(k * 1.9 + sg * 2) + .05 * math.sin(k * 4.3)) for sg in (-1, 1))
-            m = q0 + .10 * math.sin(k * .5 + z0)
+            w_ = half * math.sin(math.pi * (.003 + .994 * t)) ** .6
+            wl, wr = (w_ * (1 + wave(z, z0 + 2.4 * sg)) for sg in (-1, 1))
+            m = q0 + .10 * math.sin(z * .35 + z0)
+            rim = .055 * min(1, w_ / .12)  # trodden snow, thin enough for the road to show through
             f = lambda q, o: e(z, q) + [0, float(vc.S.deck_bank(d, q, z)) - d.get("crown", 0) * q * q + o, 0]
-            rows.append((z, m - wl, m + wr, f(m - wl, .015), f(m, .02), f(m + wr, .015)))
+            rows.append((z, m - wl, m + wr, f(m - wl, .015), f(m - wl + rim, .018), f(m - wl + 2 * rim, .02), f(m, .022), f(m + wr - 2 * rim, .02), f(m + wr - rim, .018), f(m + wr, .015)))
         for kk, (r0, r1) in enumerate(zip(rows[:-1], rows[1:])):
             g = props[chunk(r0[0])]
-            for i in (3, 4):
-                plain(g, [r0[i], r0[i + 1], r1[i + 1], r1[i]], (0, 1, 0), "steel", (.20, .21, .25), r1[i] - r0[i])
+            sh = sheets_.setdefault(("bare road", z0, chunk(r0[0])), g.chart())
+            for i, tint in zip(range(3, 9), ((.80, .85, .93), (.52, .56, .64), None, None, (.52, .56, .64), (.80, .85, .93))):
+                q = [r0[i], r0[i + 1], r1[i + 1], r1[i]]
+                if tint:  # trodden snow: the same grain as the snow beside it
+                    snowy(g, q, (0, 1, 0), sh, [(p[0], p[2]) for p in q], tint)
+                else:
+                    plain(g, q, (0, 1, 0), "steel", (.20, .21, .25), r1[i] - r0[i])
         for z in np.arange(z0 + 2, z0 + L_ - 4, 6.0):  # its lane lines
             for q in (-.33, 0, .33):
                 a, b = np.interp(z + 1.4, [r_[0] for r_ in rows], [r_[1] for r_ in rows]), np.interp(z + 1.4, [r_[0] for r_ in rows], [r_[2] for r_ in rows])
@@ -470,9 +477,8 @@ metro(road["metro"], 994, 1170)
 
 
 # ---- the office --------------------------------------------------------------------------
-def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
+def office(z0, z1, u, half=10.5, high=7.0, storeys=7, n=3, garage=False):
     """The street goes in through its front and out at its back: open floors between two rows of columns, desks thrown together by the snow, daylight through empty window frames."""
-    n = 3
     zz, W, fl = np.linspace(z0, z1, n + 1), half + 5.0, BAY[GRID][1]
     X0 = lambda z: float(vc.centre(z)) + u
     s = House((z0 + z1) / 2, u, 0, (0, 0), 5, True)
@@ -488,7 +494,7 @@ def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
     cornice(s, plan, top, 1.0, CON)
     parapet(s, plan, top + .8, .9, tint=tint)
     s.lid(rect(2 * W - .9, z1 - z0 - .9), top + .8, 1.2, seed=4)
-    s.bill(-3, top + .8, -(z1 - z0) / 2 + 5, "soup", 15, 7.5, 0, 3)
+    s.bill(-3, top + .8, -(z1 - z0) / 2 + 5, "radio" if garage else "soup", 15, 7.5, 0, 3)
     s.plant(4, top + .8, 10, 12, 10, 3.4), s.mast(9, top + .8, 0, 13), s.tank(-9, top + .8, 12)
     up_ = [i for i, e in enumerate(s.edges(plan)) if e[3][1] < -.5][0]
     s.fascia(big, up_, .5, base - s.y + .8, "cinema", 15)
@@ -506,7 +512,7 @@ def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
             g.beam(p(z, -W, y - .22), p(z, W, y - .22), .45, .5, "roof", inner, bevel=0)
         for i in range(12):
             for j in range(7):
-                if g_.random() < .42:
+                if garage or g_.random() < .42:
                     continue
                 q0, z_ = -W + 2 + i * 2.35, a + 1.2 + j * 2.35
                 tilt = g_.uniform(-.7, 0) if g_.random() < .10 else 0
@@ -529,7 +535,7 @@ def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
                 for zc, wd in ((za, .55), (zb, .55)):
                     g.box((p(zc, sg * W, 0) * [1, 0, 1]) + [0, (min(ga, gb) - 1 + y) / 2, 0], (.8, y - min(ga, gb) + 1, wd * 2), "roof", tint, None, 0)
                 g.box(p((za + zb) / 2, sg * W, (min(ga, gb) - 1 + sill) / 2), (.6, sill - min(ga, gb) + 1, zb - za), "roof", tint, None, 0)
-                g.box(p((za + zb) / 2, sg * W, (head + y) / 2 + .2), (.7, y - head + .4, zb - za), "roof", tint, None, 0)
+                g.box(p((za + zb) / 2, sg * W, (head + y) / 2 + .2), (.7, y - head + .4, zb - za - .04), "roof", tint, None, 0)
                 cap(g, p((za + zb) / 2, sg * W, sill), (.95, .4, zb - za - 1.1), None, (2, 5), .1, seed=int(za + sg))
                 for fz in np.linspace(za + .6, zb - .6, 4)[1:-1]:
                     g.beam(p(fz, sg * W, sill), p(fz, sg * W, head), .10, .10, "steel", DARK, (0, 0, 1), 0)
@@ -566,7 +572,12 @@ def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
             for q in (0,):  # exit lamp
                 board(g, [p(b, q + a_, y2 + .9 + b_) - [0, 0, .06] for a_, b_ in ((-1.7, 0), (1.7, 0), (1.7, .8), (-1.7, .8))], (0, 0, -1), "tenth", .9)
         # what stood in the rooms, pushed to the sides
-        for j in range(5):
+        if garage:  # cars that were left here, and lamps along the beams
+            for sg in (-1, 1):
+                zc = (a + b) / 2 + sg * 3.5
+                car(zc, u + sg * (half + 2.0), 90 + g_.uniform(-14, 14), PAINT[(k * 3 + sg) % 8], .25, (0, 0), hazard=k % 3 == 0)
+                shine(g, [p(zc - 2, sg * 6 - .12, y - .5), p(zc + 2, sg * 6 - .12, y - .5), p(zc + 2, sg * 6 + .12, y - .5), p(zc - 2, sg * 6 + .12, y - .5)], (0, -1, 0), (1.0, .93, .78))
+        for j in range(0 if garage else 5):
             sg = -1 if j % 2 else 1
             z, q = a + 1.8 + j * (b - a - 3) / 5, sg * g_.uniform(half + .7, W - 2.0)
             c = p(z, q, gy(X0(z) + q, z) + g_.uniform(-.15, .2))
@@ -619,4 +630,5 @@ def office(z0, z1, u, half=10.5, high=7.0, storeys=7):
 
 office = tally("office", office)
 office(420, 474, 33)
+exec(compile((ROOT / "tools/slopes/whiteout_city_more.py").read_text(encoding="utf-8"), "whiteout_city_more.py", "exec"))
 exec(compile((ROOT / "tools/slopes/whiteout_city_town.py").read_text(encoding="utf-8"), "whiteout_city_town.py", "exec"))

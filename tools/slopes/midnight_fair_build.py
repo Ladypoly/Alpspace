@@ -29,6 +29,6 @@ swap('export(f"{PRE}Rocks", [o for _, o in R_OBJ])', 'R_OBJ and export(f"{PRE}Ro
 swap('export(f"{PRE}RocksFar", [o for _, o in RF_OBJ])', 'RF_OBJ and export(f"{PRE}RocksFar", [o for _, o in RF_OBJ])')
 swap('say("trees", count, "of tries", tries)', 'for z, u, h in LANE_FIRS:\n    x = cx(z) + u; trees[chunk(z)].append((x, gy(x, z) - .30, z, h, int(rng.integers(0, 4)), rng.uniform(0, 180), 1.0, rng.uniform(.95, 1.1), True))\nsay("trees", count, "of tries", tries)')
 swap("rng.uniform(.88, 1.08), abs(u) < wide + 14))", "rng.uniform(.88, 1.08), abs(u) < wide + 1))")  # the third plane of a fir only beside the run
-if os.environ.get("FAIR_OUT"):  # a trial that leaves Assets alone
-    swap('OUT, WORK = ROOT / "Assets/Alpspace" / PRE,', 'OUT, WORK = Path(__import__("os").environ["FAIR_OUT"]),')
+if os.environ.get("FAIR_OUT"):  # a trial that leaves Assets alone; its .blend goes to FAIR_WORK
+    swap('OUT, WORK = ROOT / next((a[6:] for a in ARGS if a.startswith("--out=")), "Assets/Alpspace/" + PRE), ROOT / CFG.get("work", "output/" + NAME)', 'OUT, WORK = [Path(__import__("os").environ[k]) for k in ("FAIR_OUT", "FAIR_WORK")]')
 exec(compile(T, str(TOOLS / "slope_build.py"), "exec"), dict(__name__="__main__", __file__=str(TOOLS / "slope_build.py")))

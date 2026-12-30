@@ -8,7 +8,10 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "tools/slopes"), str(ROOT / "tools")]
 import midnight_fair as c  # noqa: E402
-S = c.S; OUT = ROOT / "Assets/Alpspace/Fair"; scene = bpy.context.scene
+try: import scipy.spatial
+except ImportError: import types; sys.modules["scipy"] = types.ModuleType("scipy"); sys.modules["scipy.spatial"] = m_ = types.ModuleType("scipy.spatial"); m_.cKDTree = None  # Blender has none; only the way back needs it
+import bend as bending  # noqa: E402
+S = c.S; OUT = Path(os.environ.get("FAIR_OUT", ROOT / "Assets/Alpspace/Fair")); scene = bpy.context.scene
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)); tris = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons); B = lambda p: np.stack([-p[..., 0], -p[..., 2], p[..., 1]], -1)
 
 
@@ -47,11 +50,16 @@ dg = bpy.context.evaluated_depsgraph_get(); bvh = [BVHTree.FromObject(o, dg) for
 def height(x, z):
     ys = [h.z for b in bvh for h in [b.ray_cast(Vector(B(np.array([x, 900.0, z]))), Vector((0, 0, -1)))[0]] if h is not None]; return max(ys) if ys else float(S.rim(x, z))
 Z0, Z1, W = -80.0, c.Z1, 196; cx = lambda z: float(S.centre(z)); turn = np.linspace(0, math.pi / 2, 6)[1:-1]; corner = lambda x, z, a, b: [(x, z, (a[0] * math.cos(t) + b[0] * math.sin(t), a[1] * math.cos(t) + b[1] * math.sin(t))) for t in turn]
-rim = [(cx(z) - W + 4, z, (-1, 0)) for z in np.arange(Z1 - 4, Z0 + 3, -24)] + corner(cx(Z0) - W + 4, Z0 + 4, (-1, 0), (0, -1)) + [(cx(Z0) + u, Z0 + 3, (0, -1)) for u in np.linspace(-W + 4, W - 4, 15)] + corner(cx(Z0) + W - 4, Z0 + 4, (0, -1), (1, 0)) + [(cx(z) + W - 4, z, (1, 0)) for z in np.arange(Z0 + 4, Z1 - 3, 24)] + corner(cx(Z1) + W - 4, Z1 - 4, (1, 0), (0, 1)) + [(cx(Z1) + u, Z1 - 3, (0, 1)) for u in np.linspace(W - 4, -W + 4, 15)] + corner(cx(Z1) - W + 4, Z1 - 4, (0, 1), (-1, 0))
+rim = [(cx(z) - W + 4, z, (-1, 0)) for z in np.arange(Z1 - 4, Z0 + 3, -48)] + corner(cx(Z0) - W + 4, Z0 + 4, (-1, 0), (0, -1)) + [(cx(Z0) + u, Z0 + 3, (0, -1)) for u in np.linspace(-W + 4, W - 4, 15)] + corner(cx(Z0) + W - 4, Z0 + 4, (0, -1), (1, 0)) + [(cx(z) + W - 4, z, (1, 0)) for z in np.arange(Z0 + 4, Z1 - 3, 48)] + corner(cx(Z1) + W - 4, Z1 - 4, (1, 0), (0, 1)) + [(cx(Z1) + u, Z1 - 3, (0, 1)) for u in np.linspace(W - 4, -W + 4, 15)] + corner(cx(Z1) - W + 4, Z1 - 4, (0, 1), (-1, 0))
 steps = np.array([-3, 0, 18, 45, 85, 140, 210, 300.0]); P, C = np.zeros((len(rim), len(steps), 3)), np.ones((len(rim), len(steps), 4))
+BD = bending.load(str(OUT)); lz = np.arange(Z0, Z1, 20.0); lx, lzz = BD(np.array([cx(a) for a in lz]), 0 * lz, lz)[0::2]; cut = 0
 for i, (x, z, d) in enumerate(rim):
     y0 = height(x, z) - .7
-    for j, s in enumerate(steps):
+    far = 1.0  # the mountain winds: a flank never lies over another stretch of the run, it ends in the valley between them
+    for s in steps[2:]:
+        bx, _, bz = BD(np.array([x + d[0] * s]), np.zeros(1), np.array([z + d[1] * s])); near = np.hypot(lx - bx, lzz - bz)[np.abs(lz - z) > W + 80 + s]
+        if len(near) and near.min() < W + 40: far = max(.12, (s - 40) / 300); cut += 1; break
+    for j, s in enumerate(steps * np.where(steps > 0, far, 1)):
         X, Z = x + d[0] * s, z + d[1] * s; P[i, j] = X, y0 - (.75 * s + .0011 * s * s if s > 0 else 1.5 * (s < 0)) + 16 * smooth(20, 120, s) * float(noise(X, Z, 90, 5)) + 6 * smooth(8, 40, s) * float(noise(X, Z, 33, 6)), Z; C[i, j, :2] = .92 + .1 * float(noise(X, Z, 60, 9)), float(smooth(60, 260, s + 30 * float(noise(X, Z, 70, 11))))
 flank = sheet("Flank", P, C, (10, 3, (0, 1, 0)), True); E_, A_ = np.meshgrid(np.radians([-90, -60, -35, -20, -10, -4, 0, 3, 7, 12, 19, 28, 38, 50, 65, 80, 90]), np.linspace(0, 2 * np.pi, 41), indexing="ij")
-dome = sheet("Dome", np.stack([np.sin(A_) * np.cos(E_), np.sin(E_), np.cos(A_) * np.cos(E_)], -1), np.ones((*E_.shape, 4)), None); export(OUT / "FairLand.fbx", [flank, dome]); print("[land]", tris(flank), tris(dome))
+dome = sheet("Dome", np.stack([np.sin(A_) * np.cos(E_), np.sin(E_), np.cos(A_) * np.cos(E_)], -1), np.ones((*E_.shape, 4)), None); export(OUT / "FairLand.fbx", [flank, dome]); print("[land] short flanks", cut, tris(flank), tris(dome))

@@ -1,4 +1,4 @@
-"""What The Frozen Wave shows from far away, made from the finished build. Blender: -b output/frozen_wave/frozen_wave.blend --python tools/slopes/frozen_wave_far.py
+"""What The Frozen Wave shows from far away, made from the finished build. Blender: -b output/long_wave/build/frozen_wave.blend --python tools/slopes/frozen_wave_far.py
 WaveFar.fbx: every 100 m section in few triangles (snow with a skirt, waves without their claws, the bigger built things as one mesh).
 WaveSea.fbx: the flanks of the mountain, the frozen sea round it with great breakers far out, and the dome that carries the sky."""
 import math
@@ -55,6 +55,7 @@ def export(path, objs):
 
 
 done, report = [], []
+SPOUT = (39, 40)  # the sections the waterspout stands in: it is seen from far off
 def skirted(id_, name, ratio, deep):
     """The snow of a section in few triangles, its edges pulled down so that no gap shows beside a finer neighbour."""
     t = copy(bpy.data.objects["Terrain_" + id_], name + id_)
@@ -83,7 +84,7 @@ for i in range(99):
         n = tris(k)
         cut(k, min(1, max(700, min(2200, n * .17)) / n))
         k2 = copy(big, "LowBasalt_" + id_)  # from 400 m on
-        cut(k2, min(1, max(500, min(1000, n * .07)) / n))
+        cut(k2, min(1, max(500, min(2400 if i in SPOUT else 1000, n * .07 * (2 if i in SPOUT else 1))) / n))
         row += [n, tris(k), tris(k2)]
         done += [k, k2]
     prop = bpy.data.objects.get("Props_" + id_)
@@ -120,6 +121,44 @@ for i in range(99):
         else:
             bpy.data.objects.remove(k)
     report.append(row)
+# from 700 m on: three sections in one mesh, in the open sea's own material, which needs no light sheet. Colour as there: how thin, foam, sun, 1 for our own mountain. It lies a little lower, so nothing fights where both show
+FEW = [int(o.name[-2:]) for o in bpy.data.objects if o.name.startswith("Terrain_")]
+for k in range(0, max(FEW) + 1, 3):
+    V_, F_, C_, k0 = [], [], [], 0
+    for i in range(k, min(k + 3, max(FEW) + 1)):
+        for kind, want in (("Terrain_", 300), ("BigIce_", 1200 if i in SPOUT else 380)):
+            src = bpy.data.objects.get(f"{kind}{i:02d}")
+            if not src:
+                continue
+            o = copy(src, "tmp")
+            cut(o, min(1, want / max(tris(o), 1)))
+            me = o.data
+            v = np.array([q.co for q in me.vertices]) - [0, 0, 1.6]
+            col = np.tile([.12, .12, 1.0, 1.0], (len(v), 1))
+            if kind == "BigIce_":
+                at = me.color_attributes[0]
+                raw = np.array([q.color for q in at.data])
+                li = np.array([q.vertex_index for q in me.loops])
+                if at.domain == "POINT":
+                    c_ = raw
+                else:
+                    c_ = np.zeros((len(v), 4))
+                    c_[li] = raw
+                col = np.stack([.85 * (1 - c_[:, 0]) ** 1.5, np.clip(c_[:, 1] * 1.1, 0, 1), c_[:, 2], np.ones(len(v))], 1)
+            V_.append(v), C_.append(col)
+            F_ += [tuple(int(e) + k0 for e in f.vertices) for f in me.polygons]
+            k0 += len(v)
+            bpy.data.objects.remove(o)
+    me = bpy.data.meshes.new(f"Rest_{k // 3:02d}")
+    me.from_pydata(np.concatenate(V_).tolist(), [], F_)
+    me.update()
+    me.uv_layers.new(name="UVMap")
+    me.color_attributes.new("Col", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.concatenate(C_).astype(np.float32).reshape(-1))
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    o = bpy.data.objects.new(me.name, me)
+    scene.collection.objects.link(o)
+    done.append(o)
+print("[far] rest", [tris(o) for o in done if o.name.startswith("Rest")])
 export(OUT / "WaveFar.fbx", done)
 print("[far]", report, sum(tris(o) for o in done))
 
@@ -160,7 +199,7 @@ def sheet(name, P, col, look=None, closed=False):
     return o
 
 
-SEA, objs = -573.0, []
+SEA, objs = -573.0 + float(S.base(c.FINISH)) + 562.5, []
 dg = bpy.context.evaluated_depsgraph_get()
 bvh = [BVHTree.FromObject(o, dg) for o in bpy.data.objects if o.name.startswith("Terrain_")]
 
@@ -175,11 +214,11 @@ Z0, Z1, W = c.Z0, c.Z1, 196
 cx = lambda z: float(S.centre(z))
 rim, turn = [], np.linspace(0, math.pi / 2, 6)[1:-1]  # the mountain's edge all the way round, and which way out is
 corner = lambda x, z, a, b: [(x, z, (a[0] * math.cos(t) + b[0] * math.sin(t), a[1] * math.cos(t) + b[1] * math.sin(t))) for t in turn]
-rim += [(cx(z) - W + 4, z, (-1, 0)) for z in np.arange(Z1 - 4, Z0 + 3, -24)] + corner(cx(Z0) - W + 4, Z0 + 4, (-1, 0), (0, -1))
+rim += [(cx(z) - W + 4, z, (-1, 0)) for z in np.arange(Z1 - 4, Z0 + 3, -34)] + corner(cx(Z0) - W + 4, Z0 + 4, (-1, 0), (0, -1))
 rim += [(cx(Z0) + u, Z0 + 3, (0, -1)) for u in np.linspace(-W + 4, W - 4, 15)] + corner(cx(Z0) + W - 4, Z0 + 4, (0, -1), (1, 0))
-rim += [(cx(z) + W - 4, z, (1, 0)) for z in np.arange(Z0 + 4, Z1 - 3, 24)] + corner(cx(Z1) + W - 4, Z1 - 4, (1, 0), (0, 1))
+rim += [(cx(z) + W - 4, z, (1, 0)) for z in np.arange(Z0 + 4, Z1 - 3, 34)] + corner(cx(Z1) + W - 4, Z1 - 4, (1, 0), (0, 1))
 rim += [(cx(Z1) + u, Z1 - 3, (0, 1)) for u in np.linspace(W - 4, -W + 4, 15)] + corner(cx(Z1) - W + 4, Z1 - 4, (0, 1), (-1, 0))
-steps = np.array([-3, 0, 22, 60, 120, 210, 330, 480, 680, 900.0])
+steps = np.array([-3, 0, 45, 140, 330, 680, 1150, 1700.0])
 P, C = np.zeros((len(rim), len(steps), 3)), np.zeros((len(rim), len(steps), 4)) + [.12, .12, 1, 1]
 for i, (x, z, d) in enumerate(rim):
     y0 = height(x, z) - .7
@@ -189,7 +228,7 @@ for i, (x, z, d) in enumerate(rim):
         P[i, j] = X, max(y, SEA - 12), Z
 objs.append(sheet("Flank", P, C, (10, 3, (0, 1, 0)), True))
 R0 = np.concatenate([[0], 70 * 1.21 ** np.arange(0, 28)])  # the sea: rings round the harbour, finer near it
-MID = np.array([cx(Z1), 0, 1560.0])
+MID = np.array([cx(Z1), 0, c.FINISH - 40])
 
 
 def swell(x, z):
@@ -204,7 +243,7 @@ def swell(x, z):
 
 
 for q in range(6):  # six sectors, so that what is behind is not drawn
-    A = np.linspace(q, q + 1, 15) * math.pi / 3
+    A = np.linspace(q, q + 1, 12) * math.pi / 3
     X, Z = MID[0] + np.sin(A)[None, :] * R0[:, None], MID[2] + np.cos(A)[None, :] * R0[:, None]
     Y = SEA + swell(X, Z)
     Y = np.where((np.abs(X - MID[0]) < 214) & (Z < Z1 + 18) & (Z > Z0), SEA - 14, Y)
@@ -214,7 +253,7 @@ for q in range(6):  # six sectors, so that what is behind is not drawn
 
 def breaker(name, x, z, yaw, L, H, seed):
     """One of the storm's great waves, far out: back, crest, thrown lip and hollow face, highest in the middle."""
-    n, a = 32, math.radians(yaw)
+    n, a = 22, math.radians(yaw)
     s = np.linspace(-1, 1, n)
     env = np.clip(1 - np.abs(s) ** 2.4, 0, 1) ** .8 * (1 + .16 * noise(s * 9, 0 * s, 1, seed)) + .02
     curl = smooth(.35, .8, env)[:, None, None]
@@ -233,9 +272,8 @@ def breaker(name, x, z, yaw, L, H, seed):
 
 # they come from beyond the harbour, towards it
 for k, q in enumerate(((-330, 2330, 168, 420, 74), (420, 2520, 196, 520, 92), (-900, 2900, 160, 640, 104), (90, 3150, 182, 720, 118), (1150, 2650, 212, 560, 84), (-1250, 1900, 118, 520, 78), (1350, 1500, 250, 560, 82), (-1000, 500, 80, 560, 86), (1250, 300, 285, 560, 80))):
-    objs.append(breaker(f"Breaker_{k}", *q, 40 + k * 7))
+    objs.append(breaker(f"Breaker_{k}", q[0], q[1] + c.K, *q[2:], 40 + k * 7))
 E_, A_ = np.meshgrid(np.radians([-12, -5, -1.5, 0, 2, 5, 9, 14, 20, 28, 38, 50, 65, 80, 90]), np.linspace(0, 2 * np.pi, 37), indexing="ij")  # the dome: unit directions, finer at the horizon
 objs.append(sheet("Dome", np.stack([np.sin(A_) * np.cos(E_), np.sin(E_), np.cos(A_) * np.cos(E_)], -1), np.ones((*E_.shape, 4))))
 export(OUT / "WaveSea.fbx", objs)
 print("[sea]", {o.name: tris(o) for o in objs})
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "output/wave/sea.blend"), copy=True)
