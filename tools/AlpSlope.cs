@@ -11,9 +11,9 @@ public static class AlpSlope {
         new Slope { Id = "runaway_express", Name = "Rails", Dir = "Assets/Alpspace/Rails/", Prefab = "Assets/Alpspace/Rails/RunawayExpress.prefab", Shop = "Assets/Alpspace/WorkshopRails.unity", Key = "rails", N = 51, At = new Vector3(-6000, 0, 0), Mood = 0 },
         new Slope { Id = "frozen_wave", Name = "Wave", Dir = "Assets/Alpspace/Wave/", Prefab = "Assets/Alpspace/Wave/FrozenWave.prefab", Shop = "Assets/Alpspace/WorkshopWave.unity", Key = "wave", N = 54, At = new Vector3(9000, 0, 0), Mood = 0 },
         new Slope { Id = "black_abyss", Name = "Abyss", Dir = "Assets/Alpspace/Abyss/", Prefab = "Assets/Alpspace/Abyss/BlackAbyss.prefab", Shop = "Assets/Alpspace/WorkshopAbyss.unity", Key = "abyss", N = 49, At = new Vector3(-9000, 0, 0), Mood = 0 },
-        new Slope { Id = "midnight_fair", Name = "Fair", Dir = "Assets/Alpspace/Fair/", Prefab = "Assets/Alpspace/Fair/MidnightFair.prefab", Shop = "Assets/Alpspace/WorkshopFair.unity", Key = "fair", N = 19, At = new Vector3(3000, 0, -5500), Mood = 0 },
-        new Slope { Id = "dragon_rest", Name = "Dragon", Dir = "Assets/Alpspace/Dragon/", Prefab = "Assets/Alpspace/Dragon/DragonRest.prefab", Shop = "Assets/Alpspace/WorkshopDragon.unity", Key = "dragon", N = 19, At = new Vector3(-3000, 0, -5500), Mood = 0 },
-        new Slope { Id = "moon_drop", Name = "Moon", Dir = "Assets/Alpspace/Moon/", Prefab = "Assets/Alpspace/Moon/MoonDrop.prefab", Shop = "Assets/Alpspace/WorkshopMoon.unity", Key = "moon", N = 20, At = new Vector3(0, 0, -5500), Mood = 0 },
+        new Slope { Id = "midnight_fair", Name = "Fair", Dir = "Assets/Alpspace/Fair/", Prefab = "Assets/Alpspace/Fair/MidnightFair.prefab", Shop = "Assets/Alpspace/WorkshopFair.unity", Key = "fair", N = 59, At = new Vector3(3000, 0, -5500), Mood = 0 },
+        new Slope { Id = "dragon_rest", Name = "Dragon", Dir = "Assets/Alpspace/Dragon/", Prefab = "Assets/Alpspace/Dragon/DragonRest.prefab", Shop = "Assets/Alpspace/WorkshopDragon.unity", Key = "dragon", N = 53, At = new Vector3(-3000, 0, -5500), Mood = 0 },
+        new Slope { Id = "moon_drop", Name = "Moon", Dir = "Assets/Alpspace/Moon/", Prefab = "Assets/Alpspace/Moon/MoonDrop.prefab", Shop = "Assets/Alpspace/WorkshopMoon.unity", Key = "moon", N = 50, At = new Vector3(0, 0, -5500), Mood = 0 },
     };
     // being built: they have a workshop, but the game doesn't know them yet. Ready ones move up to All
     public static readonly Slope[] Drafts = {

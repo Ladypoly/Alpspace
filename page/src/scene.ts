@@ -27,6 +27,7 @@ export async function readScene(scene: Scene) {
     const vec = (p: P) => new BS.Vector3(p.x, p.y, p.z);
     // the seats of the hut and the gondola (tools/SeatBuild.cs): the last one clicked on
     let sat: Chair | null = null; for (const [name, o] of all) if (/^Sit\d/.test(name)) o.On("click", () => { sat = part<Chair>(name, "Seat"); });
+    const stand = () => { if (sat) { sat.Stand(); sat = null; } }; // up from a bench, if they sit on one
     return {
         get, has: (name: string) => all.has(name), names: (like: RegExp) => [...all.keys()].filter(n => like.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
         say(name: string, text: string) {
@@ -43,7 +44,8 @@ export async function readScene(scene: Scene) {
             await o.SetRotation(new BS.Quaternion(0, Math.sin(h), 0, Math.cos(h)));
         },
         // whoever sits gets up first, or the seat would hold on to them
-        async teleport(at: P, yaw: number) { if (sat) { sat.Stand(); sat = null; } return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
+        stand,
+        async teleport(at: P, yaw: number) { stand(); return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
         async pinHands() { for (const h of ["HandL", "HandR", "HudNewsAt"]) if (all.has(h)) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
         music(volume: number) { const m = part<Loop>("Music", "AudioSource"); if (m) m.volume = volume; },
         buzz(amp: number, seconds: number, hand?: number) {

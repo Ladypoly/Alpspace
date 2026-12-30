@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Place } from "../src/maps.ts";
 import { GROUP } from "../src/heat.ts";
-import { cabinAt, cabOf, boardAt, getOff, makeTravel, SEAT, stationAt } from "../src/travel.ts";
+import { cabinAt, cabOf, boardAt, gateAt, getOff, makeTravel, SEAT, stationAt } from "../src/travel.ts";
 
 const same = (a: unknown, b: { x: number; y: number; z: number }) => { const p = a as typeof b; return p.x === b.x && p.y === b.y && p.z === b.z; }, STEP = { x: 8, y: 1, z: 5, yaw: 90 };
 // time only moves when everyone waits, so a minute's download is over at once
@@ -17,12 +17,12 @@ function world(needs: { hut: number; village?: number; ember?: number; thaw?: nu
     const name = (at: unknown) => (at === SEAT ? "cabin" : same(at, boardAt(0)) ? "home" : same(at, boardAt(4)) ? "arrival" : at === STEP ? "podium" : "?");
     const maps = { hut: place("hut"), village: place("village"), ember: place("ember"), thaw: place("thaw"), city: place("city"), rails: place("rails"), wave: place("wave"), abyss: place("abyss"), fair: place("fair"), dragon: place("dragon"), moon: place("moon") };
     const far: boolean[] = [], cabins: number[] = [];
-    const wiring = { maps, wait, cabin: (at: { x: number }) => void cabins.push(at.x), distant: (on: boolean) => void far.push(on), tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); } };
+    const wiring = { maps, wait, cabin: (at: { x: number }) => void cabins.push(at.x), distant: (on: boolean) => void far.push(on), tips: ["A tip"], say: (n: string, t: string) => void said.push(`${n}: ${t}`), tell: (m: string, v: number) => void told.push([m, v]), teleport: async (at: unknown) => void went.push(name(at)), carry: async (move: () => Promise<void>) => { went.push("("); await move(); went.push(")"); }, swap: async (from: string, to: string) => { went.push(`${from}>${to}`); told.push([`${from}>${to}`, clock]); return true; } };
     return { maps, wiring, run, went, said, told, far, cabins, clock: () => clock };
 }
-test("arriving: the cabin waits for the hut, the board climbs to the end, and one veil later you are there", async () => {
+test("arriving: the cabin waits for the hut, the board climbs to the end, and with nothing over the eyes you are there", async () => {
     const w = world({ hut: 30_000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(4));
-    assert.equal(w.went.join(" "), "( arrival )"); const go = w.told.filter(m => m[0] === "Cabin:go").map(m => m[1]);
+    assert.equal(w.went.join(" "), "Cabin>Dock"); const go = w.told.filter(m => m[0] === "Cabin:go").map(m => m[1]);
     assert.ok(go.length > 50); assert.ok(go.every((v, i) => !i || v > go[i - 1])); assert.equal(go.at(-1), 1); assert.deepEqual(w.told[0], ["Cabin:goal", 0]); assert.equal(t.busy(), false);
 });
 test("a slope that is there needs no cable car", async () => {
@@ -35,10 +35,10 @@ test("one that takes longer is reached through the cabin", async () => {
     const w = world({ hut: 0, thaw: 40_000 }), t = makeTravel(w.wiring, false); assert.equal(await w.run(t.to("thaw")), true); assert.equal(w.went.join(" "), "( cabin )"); assert.ok(w.said.includes("Trip: FIRST THAW   100%"));
 });
 test("a slope that fails ends back at the hut", async () => {
-    const w = world({ hut: 0, thaw: 5000 }, { hut: 0, thaw: 1 }), t = makeTravel(w.wiring, false); assert.equal(await w.run(t.to("thaw")), false); await w.run(t.home()); assert.equal(w.went.join(" "), "( cabin ) ( home )"); assert.ok(w.said.includes("Trip: HELD UP BY THE STORM"));
+    const w = world({ hut: 0, thaw: 5000 }, { hut: 0, thaw: 1 }), t = makeTravel(w.wiring, false); assert.equal(await w.run(t.to("thaw")), false); await w.run(t.home()); assert.equal(w.went.join(" "), "( cabin ) Cabin>Dock"); assert.ok(w.said.includes("Trip: HELD UP BY THE STORM"));
 });
 test("a hut that fails is tried until it comes, as there is nowhere else to go", async () => {
-    const w = world({ hut: 3000, thaw: 0 }, { hut: 3, thaw: 0 }), t = makeTravel(w.wiring); await w.run(t.home()); assert.equal(w.maps.hut.ready(), true); assert.equal(w.went.join(" "), "( home )");
+    const w = world({ hut: 3000, thaw: 0 }, { hut: 3, thaw: 0 }), t = makeTravel(w.wiring); await w.run(t.home()); assert.equal(w.maps.hut.ready(), true); assert.equal(w.went.join(" "), "Cabin>Dock");
 });
 test("getting off the board is done once, behind closed eyes", async () => {
     for (const hut of [0, 20_000]) { let left = 0; const w = world({ hut, thaw: 0 }), t = makeTravel(w.wiring, false); await w.run(t.home(undefined, async () => { left++; assert.equal(w.went.at(-1), "("); })); assert.equal(left, 1); }
@@ -55,22 +55,36 @@ test("what the hut cannot see is off up there and on for every ride", async () =
 });
 test("a group from the gondola rides together in a cabin of its own, even to a slope that is there, and the cabin goes back", async () => {
     const w = world({ hut: 0, thaw: 0, ember: 0 }), t = makeTravel(w.wiring, false), cab = cabOf("g.anna.1.0", 2, "With Anna"); assert.equal(await w.run(t.to("ember", undefined, undefined, cab)), true);
-    assert.equal(w.went.join(" "), "( ? )"); assert.ok(w.clock() >= 4500, `${w.clock()} ms`); assert.ok(w.said.includes("Tip: With Anna")); assert.deepEqual(w.cabins, [cabinAt(cab.no).x]); assert.ok(cab.no >= 1); t.out(); assert.equal(w.cabins.at(-1), 0);
+    assert.equal(w.went.join(" "), "Dock>Cabin"); assert.ok(w.clock() >= 4500, `${w.clock()} ms`); assert.ok(w.said.includes("Tip: With Anna")); assert.deepEqual(w.cabins, [cabinAt(cab.no).x]); assert.ok(cab.no >= 1); t.out(); assert.equal(w.cabins.at(-1), 0);
     assert.deepEqual(cabOf("g.anna.1.0", 0, "").no, cab.no, "the same for every one of them"); assert.notEqual(new Set(["g.a", "g.b", "g.c", "g.d"].map(g => cabOf(g, 0, "").no)).size, 1);
 });
 test("whoever has arrived sits in the cabin until the others have, too, and the board says for whom", async () => {
     const w = world({ hut: 0, thaw: 0, ember: 0 }), t = makeTravel(w.wiring, false), cab = { ...cabOf("g.anna.1.0", 2, "With Anna"), hold: () => (w.clock() < 20_000 ? "WAITING FOR BEN" : "") };
     assert.equal(await w.run(t.to("ember", undefined, undefined, cab)), true); assert.ok(w.clock() >= 20_000 && w.clock() < 22_000, `${w.clock()} ms`); assert.equal(w.said.filter(s => s === "Trip: WAITING FOR BEN").length, 1);
 });
-test("a ride ends in fog: the cabin brakes, the gondola stands in its station with shut doors, the fog goes, the doors open", async () => {
-    const w = world({ hut: 9000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(4, undefined, STEP)); assert.equal(w.went.join(" "), "( arrival ) ( podium )"); assert.equal(t.inside(), false);
+test("a ride ends in a tunnel: in it the car becomes the one in the station, with shut doors; the tunnel goes by, the doors open", async () => {
+    const w = world({ hut: 9000, village: 0 }), t = makeTravel(w.wiring); await w.run(t.home(4, undefined, STEP)); assert.equal(w.went.join(" "), "Cabin>Dock ( podium )"); assert.equal(t.inside(), false);
     const near = world({ hut: 0, thaw: 0 }), n = makeTravel(near.wiring, false); await near.run(near.maps.hut.load()); await near.run(n.home(4, undefined, STEP)); assert.equal(near.went.join(" "), "( podium )", "off in front of the hut: no trip, only the few steps");
-    assert.deepEqual(w.told.filter(m => /^(Mist|Dock)/.test(m[0])), [["Mist:to", 1], ["Dock:shut", 1], ["Mist:set", 1], ["Mist:to", 0], ["Dock:open", 1]]);
+    assert.deepEqual(w.told.filter(m => /^(Mist|Dock):/.test(m[0])), [["Mist:to", 1], ["Dock:shut", 1], ["Dock>Cabin", 0], ["Mist:to", 0], ["Dock:open", 1]].filter(m => !String(m[0]).includes(">")));
 });
 test("on a mountain it stands behind the start, and is put there while nobody sees anything", async () => {
     const put: string[] = [], w = world({ hut: 0, village: 9000 }), t = makeTravel({ ...w.wiring, station: at => void put.push(`${at.x} after ${w.went.at(-1)}`) }, false), stop = stationAt({ x: 5, y: 1, z: 3 });
     assert.equal(await w.run(t.to("village", undefined, undefined, cabOf("a1", 2, "Race"))), true); assert.equal(t.inside(), true); await w.run(t.alight(stop, 2, 0));
-    assert.deepEqual(put, ["5 after ("]); assert.equal(t.inside(), false); assert.deepEqual(w.told.filter(m => m[0].startsWith("Station")).map(m => m[0]), ["Station:shut", "Station:open"]); assert.equal(w.told.filter(m => m[0] === "World:slope").at(-1)?.[1], 0);
+    assert.deepEqual(put, ["5 after Dock>Cabin"]); assert.equal(t.inside(), false); assert.deepEqual(w.told.filter(m => m[0].startsWith("Station")).map(m => m[0]), ["Station:shut", "Station:open"]); assert.equal(w.told.filter(m => m[0] === "World:slope").at(-1)?.[1], 0);
     const seats = Array.from({ length: GROUP }, (_, i) => stop.seat(i)); for (const [i, a] of seats.entries()) { assert.ok(Math.abs(a.x - 5) < .7 /* between the benches */ && Math.abs(a.z - 3) < 1.75); for (const [k, b] of seats.entries()) if (k > i) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (k < 12 ? .75 : .28), `${i} ${k}`); }
     const off = Array.from({ length: 9 }, (_, i) => getOff(i)); for (const [i, a] of off.entries()) for (const b of off.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .69);
+});
+test("from the hut to a mountain and back nothing ever lies over the eyes, and each change of cars waits until the tunnel covers the windows", async () => {
+    const w = world({ hut: 0, village: 9000 }), t = makeTravel(w.wiring, false), tunnel: number[] = [], tell = w.wiring.tell; w.wiring.tell = (m, v) => { if (m === "Mist:to" && v === 1) tunnel.push(w.clock()); tell(m, v); };
+    assert.equal(await w.run(t.to("village", undefined, undefined, cabOf("a1", 0, "Race"))), true); await w.run(t.alight(stationAt({ x: 0, y: 0, z: 3.6 }), 0, 0)); assert.equal(w.went.join(" "), "Dock>Cabin Cabin>Station");
+    const at = w.told.filter(m => m[0].includes(">")).map(m => m[1]); assert.equal(at.length, 2); for (const [i, when] of at.entries()) assert.ok(when - tunnel[i] >= 1000, `${when - tunnel[i]} ms`);
+    const pace = w.told.filter(m => m[0] === "Cabin:pace").map(m => m[1]); assert.ok(pace.every(v => v >= 0 && v <= 1)); assert.equal(pace.at(-1), 0); assert.equal(Math.max(...pace), 1);
+});
+test("where the app will not change the car, the tunnel stays and they are put into the same car by hand", async () => {
+    const w = world({ hut: 0, village: 0 }), t = makeTravel({ ...w.wiring, swap: async () => false }, false); assert.equal(await w.run(t.to("village", undefined, undefined, cabOf("a1", 0, "Race"))), true); assert.equal(w.went.join(" "), "?");
+    assert.deepEqual(w.told.filter(m => m[0].startsWith("Mist")), [["Mist:to", 1], ["Mist:set", 1], ["Mist:to", 0]]);
+});
+test("the boards wait right where one steps down, side by side, and none in another", () => {
+    const all = Array.from({ length: 15 }, (_, i) => gateAt([0, .15, 3.6], [0, .3, 12.6], i)); assert.equal(all[0].x, 0); assert.ok(all[0].z - 3.6 > 4.2 && all[0].z - 3.6 < 5.6); assert.equal(all[0].row, 0);
+    for (const [i, a] of all.entries()) { assert.ok(a.y > .15 && a.y < .31); for (const b of all.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.25); }
 });

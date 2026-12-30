@@ -322,6 +322,6 @@ public static partial class RideBuild {
         Chalk(root, ink); // drawing on the two boards: tools/ChalkBuild.cs
         HoloCards(root); // the card game at the round table: tools/CardBuild.cs
         int seats = SeatsIn(root); // tools/SeatBuild.cs
-        AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "hut play built: " + seats + " seats, " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<BSSyncedObject>(true).Length + " synced, " + root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>()).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles in all, scene saved";
+        AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "hut play built: " + seats + " seats, " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<BSSyncedObject>(true).Length + " synced, " + root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>() && r.GetComponent<MeshFilter>().sharedMesh).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles in all, scene saved";
     }
 }

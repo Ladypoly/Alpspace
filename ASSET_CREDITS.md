@@ -15,9 +15,11 @@ Every third-party source used in Alpspace. Licences checked on 2026-12-24.
 | hinoki_planks | Charlotte Baglioni | https://polyhaven.com/a/hinoki_planks | CC0 1.0 | Cable car floor, ceiling and platform boards (recoloured) |
 | Z-Image Turbo (image model, run on this PC) | Tongyi-MAI | https://huggingface.co/Tongyi-MAI/Z-Image-Turbo | Apache-2.0 | Generated pictures for the distant mountains, trees, gear prints and the hut's wood, stone, metal, cloth and flames |
 | Sleeping Saint Bernard (generated model) | Generated for this project with Tripo Studio (HD v3.1) | https://studio.tripo3d.ai | Our own generation, under Tripo's terms of service | The dog in the hut: shape and colours thinned out, repainted and rigged by `tools/hub_pet.py`. The source model stays out of git. Prompt: "A realistic adult Saint Bernard dog lying down asleep on its belly, big head resting with the chin on both stretched front paws, eyes closed, relaxed droopy jowls and floppy ears hanging down, body stretched out straight behind the head, hind legs tucked at the sides, bushy tail lying on the floor behind it. Thick soft fluffy fur sculpted in clumps, white and reddish brown coat with dark brown mask around the eyes, white blaze, white chest and paws, black nose. No collar, no base, no floor. Natural anatomy, photorealistic game asset." |
+| Wind from inside #1 (sound) | Joseph Sardin, BigSoundBank | https://bigsoundbank.com/wind-from-inside-1-s1714.html | CC0 1.0 | The wind while riding and in the cable car: a steady stretch, filtered and folded into a loop by `tools/real_sounds.py` |
+| Body fall #1 (sound) | Joseph Sardin, BigSoundBank | https://bigsoundbank.com/body-fall-1-s2452.html | CC0 1.0 | The three crash sounds: pitched, dulled and layered with thrown snow by `tools/real_sounds.py` |
 | Holograms Against Humanity (card texts and game idea) | falkrons and the AltspaceVR community, after Cards Against Humanity | https://github.com/falkrons/HaH | CC BY-NC-SA 4.0 (non-commercial) | The card game at the hut's round table. Changes: fewer cards (`tools/hah_deck.py`), rules rewritten, card design our own. `page/src/hahdeck.json` is shared under the same licence. The one non-commercial source here: it has to go if Alpspace ever earns money |
 
-Models, sounds, music, shaders and the course are made for this project by the scripts in `tools/`.
+Apart from the entries above, models, sounds, music, shaders and the course are made for this project by the scripts in `tools/`.
 
 ## Songs
 

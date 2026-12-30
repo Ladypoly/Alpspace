@@ -16,7 +16,7 @@ SubShader {
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float t = _Time.y, ph = i.light.x, size = i.light.y; bool veil = size > 1.5; float3 p = i.vertex.xyz; float len = veil ? 34 : 26, fast = veil ? 7.5 : 5.4 + 1.8 * frac(size * 13);
-            float run = frac(ph * 7.31 - t * fast / len); p.z = (run - .5) * len; float fall = veil ? .25 : 1.0 + .8 * frac(size * 29);
+            float run = frac(ph * 7.31 - (t * 1.4 + _AlpWay * .77) * fast / (6 * len)); p.z = (run - .5) * len; float fall = veil ? .25 : 1.0 + .8 * frac(size * 29);
             if (!veil) { p.y = frac((p.y + 2.5) / 7.5 - t * fall / 7.5) * 7.5 - 2.5; float w = t * (1.1 + size) + ph * 40; p.xy += float2(sin(w), cos(w * 1.3)) * .16; }
             half a = smoothstep(0, .16, run) * smoothstep(1, .80, run); float gap = max(abs(p.x) - 1.62, abs(p.z) - 2.42); a *= smoothstep(veil ? 1.2 : .12, veil ? 2.4 : .55, gap);
             float3 ws = TransformObjectToWorld(p), eye = ws - _WorldSpaceCameraPos; float l = max(length(eye), .01); float3 d = eye / l;

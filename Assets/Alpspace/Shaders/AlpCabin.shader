@@ -18,7 +18,7 @@ SubShader {
         V vert(AlpIn i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float3 p = i.vertex.xyz * _Size; float t = _Time.y; half w = i.color.a;
-            p.z += w * (sin(t * 1.25 + p.x * 3 + floor(p.z * 2) * .8) * .024 + sin(t * 2.1 + p.z * 5) * .006); p.x += w * sin(t * .9 + floor(p.z * 2)) * .012; // the straps swing, the floor never does
+            p.z += w * (sin(t * 1.25 + p.x * 3 + floor(p.z * 2) * .8) * .024 + sin(t * 2.1 + p.z * 5) * .006); p.z += w * _AlpSway * sin(t * 5.3 + floor(p.z * 2) * .5) * .085; p.x += w * sin(t * .9 + floor(p.z * 2)) * .012; // the straps swing, the floor never does
             float3 ws = TransformObjectToWorld(p / _Size); o.pos = TransformWorldToHClip(ws); o.uv = float4(_Wrap.x + i.uv.x * _Wrap.y, i.uv.y, i.light); o.col = i.color.rgb * 1.35;
             o.at = p; o.n = i.normal; o.eye = TransformWorldToObject(_WorldSpaceCameraPos) * _Size;
             o.out_ = half4(lerp(lerp(half3(.60, .68, .80), half3(.42, .60, .90), AlpSpring() * step(ws.y, 1500)), AlpWhite, _AlpMist), 0); return o; // what the windows show: the storm, or the day at the hut

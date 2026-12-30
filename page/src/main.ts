@@ -46,6 +46,7 @@ import { TAG as SNOW, makeFight } from "./fight.ts";
 import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
+import { COLUMNS, ROWS, SHOW, TAG as SCHOOL } from "./practice.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
@@ -59,7 +60,7 @@ import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS, urlOf } from "./songs.ts";
 import { wireToys } from "./toys.ts";
-import { cabinAt, makeTravel } from "./travel.ts";
+import { cabinAt, makeTravel, type Car } from "./travel.ts";
 import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
@@ -131,7 +132,10 @@ async function boot() {
     const distant = async (on: boolean) => { if (maps.thaw.ready()) await (await scene.Find("AL_OutOfSight") as BS.GameObject | null)?.SetActive(on); };
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
     let cabinNo = 0; // which cabin this player sits in: each group has one of its own
-    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), cabin: at => { cabinNo = Math.round(at.x / cabinAt(1).x); return world.has("Cabin") ? world.place("Cabin", at, 0) : undefined; }, station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: world.teleport, cut: move => { Object.assign(veilTiming, CUT); return veil.carry(LOOK, move); }, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    // from one gondola into the same place in the next, while the tunnel covers the windows: the graph of tools/TripBuild.cs does it and says whether it worked
+    const CARS: Car[] = ["Dock", "Cabin", "Station"]; let swapped = (_ok: boolean) => {}; if (world.has("Ropeway")) world.get("Ropeway").On("browser-message", e => { const m = /^swap:([01])$/.exec(String(e.detail)); if (m) swapped(m[1] === "1"); });
+    const swapCar = (from: Car, to: Car) => new Promise<boolean>(done => { if (!world.has("Ropeway")) { done(false); return; } world.stand(); swapped = done; setTimeout(() => done(false), 900); void tell("Swap:go", CARS.indexOf(from) * 10 + CARS.indexOf(to)); });
+    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), cabin: at => { cabinNo = Math.round(at.x / cabinAt(1).x); return world.has("Cabin") ? world.place("Cabin", at, 0) : undefined; }, station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: world.teleport, swap: swapCar, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
     const myTurn = () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? ""));
     void travel.home(myTurn());
 
@@ -177,12 +181,17 @@ async function boot() {
         world.get("Lay").On("browser-message", e => game.laid(String(e.detail))); world.names(/^LayPad\d*$/).forEach(n => { world.show(n, false); world.get(n).On("click", () => game.mountUp(Number(n.slice(6)))); }); for (const n of world.names(/^LayText\d*$/)) world.show(n, false);
         world.names(/^SledSpot\d+$/).forEach((n, i) => { world.show(n, false); world.get(n).On("click", () => game.behindFriend(i)); });
     }
+    // the trick ramp: practice.ts, tools/PracticeSigns.cs
+    if (world.has("Practice")) {
+        world.say("PracticeShow", SHOW); for (const n of ["Practise", "PractiseRail"]) world.get(n).On("click", () => void game.practise()); world.get("PracticeEasyKey").On("click", game.practice.easy); world.get("PracticeOut").On("click", () => { if (game.practice.on()) mounts.dismount(); });
+        for (let i = 0; i < COLUMNS * ROWS; i++) world.get(`PracticeRow${i}`).On("click", () => game.practice.choose(i));
+    }
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
     if (world.has("DockIn")) {
         world.get("DockIn").On("trigger-enter", e => { if (isMe(e)) game.boarded(); }); world.get("DockIn").On("trigger-exit", e => { if (isMe(e)) game.steppedOut(); });
         for (const n of ["DockGo", "DockBoard"]) world.get(n).On("click", () => void game.stepIn()); world.get("DockLeave").On("click", game.goNow);
     }
-    if (world.has("StationOut")) { world.get("StationOut").On("trigger-enter", e => { if (isMe(e)) game.offCar(); }); world.get("StationGo").On("click", () => game.offCar()); }
+    if (world.has("StationOut")) { world.get("StationOut").On("trigger-enter", e => { if (isMe(e)) game.offCar(true); }); world.get("StationGo").On("click", () => game.offCar(false)); }
     if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { if (isMe(e)) void game.wander(); });
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
     if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
@@ -200,6 +209,7 @@ async function boot() {
     const isGrab = (b: number) => b === (BS.ButtonType as unknown as { GRAB_ACTION: number }).GRAB_ACTION;
     scene.On("button-pressed", ({ detail }) => { if (isGrab(detail.button)) game.grip(true, Number(detail.side)); });
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
+    const KEY_E = (BS.KeyCode as unknown as Record<string, number> | undefined)?.E ?? 101; scene.On("key-press", ({ detail }) => { if (Number(detail.key) === KEY_E) game.use(); }); // what the rider carries: B or Y in VR, a tap on E here
 
     // --- friends ---
     let switched = () => {}, toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, cards: Awaited<ReturnType<typeof wireCards>> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
@@ -212,10 +222,12 @@ async function boot() {
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
+        const used = readTagged(detail.data, "alp:item"); if (used) game.items.item(from.uid, used);
         const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
         const floor = readTagged(detail.data, GROUND), under = floor && readGround(floor); if (under) game.grounded(from.uid, under);
         const blaze = readTagged(detail.data, FIRE), burns = blaze && readFire(blaze); if (burns) game.fired(from.uid, burns);
         const sledge = readTagged(detail.data, SLEDGE); if (sledge) game.sled(from.uid, sledge);
+        const learns = readTagged(detail.data, SCHOOL); if (learns) game.practice.heard(from.uid, learns, nameOf(from.name));
         const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
         const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);
         const toy = readTagged(detail.data, "alp:toy"); if (toy) toys?.hear(toy);
@@ -252,7 +264,9 @@ async function boot() {
         const c = cards = await wireCards({
             store, me: () => me()?.uid ?? "local", isHost: room.isHost, nameOf: uid => nameOf(room.nameOf(uid)), here: uid => room.room().has(uid), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(),
             shout: m => void scene.OneShot?.(m), say: world.say, show: world.show, place: (n, at, yaw) => world.place(n, at, yaw), sound: which => world.sound(which), buzz: () => { if (words !== KEYS) world.buzz(.15, .04); },
+            hold: text => void scene.SendToVisualScripting("Hand:lay", text), hint: words !== KEYS ? "Grab the handle to move your cards" : "Point at the handle and press E to move your cards",
         });
+        world.get("CardConfirm").On("click", c.confirm); world.get("CardHolder").On("browser-message", e => { if (String(e.detail).includes("moved")) c.moved(); });
         world.names(/^Sit\d+_Round$/).slice(0, STUMPS).forEach((n, seat) => world.get(n).On("click", () => c.sit(seat)));
         for (let i = 0; i < CARDS; i++) world.get(`Card${i}`).On("click", () => c.card(i)); for (let i = 0; i < ANSWERS; i++) world.get(`Answer${i}`).On("click", () => c.answer(i));
         world.get("CardBox").On("click", c.join); world.get("CardBox").On("browser-message", e => { if (String(e.detail).includes("far")) c.leave(); });
@@ -311,8 +325,8 @@ async function boot() {
     }
 
     void world.pinHands();
-    setInterval(() => {
-        game.tick(); dress(); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
+    let schoolUp = true; setInterval(() => {
+        game.tick(); dress(); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
         const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }
     }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);

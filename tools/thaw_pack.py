@@ -20,6 +20,7 @@ h = g["h"]
 at = lambda a, x, z: map_coordinates(a, [(np.asarray(z) - Z0) / TZ - .5, (np.asarray(x) - X0) / TX - .5], order=1, mode="nearest")
 sun, ao, snow = m["sun"], m["ao"], m["snow"]
 rocks = json.load(open(OUT / "bin/rocks.json"))
+import practice_clear; rocks = practice_clear.rocks(rocks)  # room for the trick ramp
 for r in rocks:  # the blocks of the glacier are the tops of ice arches: only their backs look out of the snow, no gate anywhere
     if r["n"].startswith("ice"):
         r["s"] = [q * k for q, k in zip(r["s"], (.85, 1.35, 1.3))]
@@ -99,6 +100,7 @@ blob(OUT / "bin/treeput.bin", np.float32(np.concatenate([T, light[:, None], ((ro
 
 Th = np.fromfile(OUT / "bin/hutlist.bin", np.float32, offset=8).reshape(-1, 6)
 hut = np.fromfile(OUT / "bin/huttrees.bin", np.uint8, offset=8).reshape(77, 86, 4).copy()
+Th, hut, _ = practice_clear.trees(Th, hut)  # none in the run or its flight
 light = np.clip(at(sun, Th[:, 0] + SUN[0] * 7, Th[:, 2] + SUN[2] * 7), 0, 1)
 hut[(*np.nonzero(hut[..., 3]), 3)] = 1 + np.round(light * 118).astype(int)
 blob(OUT / "bin/huttreepic.bin", hut.reshape(77, -1))

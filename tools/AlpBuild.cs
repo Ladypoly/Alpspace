@@ -185,7 +185,11 @@ public static class AlpStage {
     // the same with every mountain's workshop open
     public static UnityEngine.SceneManagement.Scene All() { var s = Both(); foreach (var a in AlpSlope.All) if (!EditorSceneManager.GetSceneByPath(a.Shop).isLoaded) EditorSceneManager.OpenScene(a.Shop, OpenSceneMode.Additive); EditorSceneManager.SetActiveScene(s); Physics.SyncTransforms(); return s; }
     public static string Only() { Keep(); EditorSceneManager.OpenScene(Game); return "game scene open"; }
-    static void Keep() { for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (s.isDirty && s.path != "") EditorSceneManager.SaveScene(s); } }
+    // A scene is saved only while it is ours: the game's own or this mountain's workshop. Another mountain's changed workshop goes to output/stray as a copy, its file stays as it was.
+    static void Keep() { for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (!s.isDirty || s.path == "") continue;
+        if (s.path == Game || s.path == ShopPath) { EditorSceneManager.SaveScene(s); continue; }
+        Directory.CreateDirectory("output/stray"); var to = "output/stray/" + Path.GetFileNameWithoutExtension(s.path) + "_" + System.DateTime.Now.ToString("MMdd_HHmmss") + ".unity";
+        if (EditorSceneManager.SaveScene(s, to, true)) Debug.LogWarning("[AlpStage] " + s.path + " was changed but is not this mountain's: left as it was, copy in " + to); else EditorSceneManager.SaveScene(s); } }
     // once: slope, hut and lights move out of the game's scene
     public static string Split() {
         var s = EditorSceneManager.GetActiveScene(); if (s.path != Game) return "open the game scene first"; if (File.Exists(ShopPath)) return "already split";

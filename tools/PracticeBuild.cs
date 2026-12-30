@@ -1,0 +1,84 @@
+using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Runtime.InteropServices; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UnityEngine.Rendering;
+// The trick ramp beside the hut's terrace, from output/practice/shape.bin (tools/practice_shape.py). Shape() puts it under a root; Try() shows it in a temporary scene that is never saved.
+public static class PracticeBuild {
+    public const string D = "Assets/Alpspace/Practice/"; static readonly Vector3 Hub = new Vector3(0, 2560, -1250); public const float Mid = -28.4f, Half = 5.4f, Apart = 2, Bend = 13.5f; public const int Lanes = 5; // tools/practice_shape.py
+    /** where the middle lane is at a place down the hill: past the terrace the flight turns away from the cliff's nose (tools/practice_clear.py) */
+    public static float Middle(float z) { float t = 22 * Mathf.Deg2Rad, d = z - Bend, e = 21 * Mathf.Sin(t); return Mid + (d <= 0 ? 0 : d < e ? Mathf.Sqrt(21 * 21 - d * d) - 21 : -(d - e) * Mathf.Tan(t) - 21 * (1 - Mathf.Cos(t))); }
+    public const float LipZ = -5.5f; public static float Lane(int i) => (Lanes / 2f - .5f - i) * Apart;
+    static float[] F(BinaryReader r, out int n, out int w) { n = r.ReadInt32(); w = r.ReadInt32(); return MemoryMarshal.Cast<byte, float>(r.ReadBytes(n * w * 4)).ToArray(); }
+    static T Keep<T>(T o, string path) where T : UnityEngine.Object { var old = AssetDatabase.LoadAssetAtPath<T>(path); if (old) { if (old is Mesh m && o is Mesh q) { m.Clear(); m.SetVertices(q.vertices); m.SetNormals(q.normals); m.SetColors(q.colors); m.SetUVs(0, q.uv); m.SetTriangles(q.triangles, 0); m.RecalculateBounds(); m.UploadMeshData(false); } /* copied as a whole, the old shape is drawn until the next reload */ else EditorUtility.CopySerialized(o, old); old.name = Path.GetFileNameWithoutExtension(path); EditorUtility.SetDirty(old); return old; } AssetDatabase.CreateAsset(o, path); return o; }
+    static Dictionary<string, Mesh> Meshes() {
+        var all = new Dictionary<string, Mesh>(); using var r = new BinaryReader(File.OpenRead("output/practice/shape.bin")); int count = r.ReadInt32();
+        for (int k = 0; k < count; k++) {
+            var name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32())); var p = F(r, out int n, out _); var no = F(r, out _, out _); var c = F(r, out _, out int cw); var u = F(r, out _, out _); int f = r.ReadInt32(), w = r.ReadInt32(); var t = MemoryMarshal.Cast<byte, int>(r.ReadBytes(f * w * 4)).ToArray();
+            var m = new Mesh { name = name }; var q = Enumerable.Range(0, n); m.SetVertices(q.Select(i => new Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).ToArray()); m.SetNormals(q.Select(i => new Vector3(no[i * 3], no[i * 3 + 1], no[i * 3 + 2])).ToArray());
+            m.SetColors(q.Select(i => { float C(int j) => Mathf.Clamp01(c[i * cw + j]); return new Color(C(0), C(1), C(2), cw > 3 ? C(3) : 0); }).ToArray()); m.SetUVs(0, q.Select(i => new Vector2(u[i * 2], u[i * 2 + 1])).ToArray()); m.SetTriangles(t, 0); m.RecalculateBounds(); all[name] = m;
+        }
+        return all;
+    }
+    static Material Mat(string name, string shader, string prop, string tex) {
+        AssetDatabase.ImportAsset(D + shader + ".shader", ImportAssetOptions.ForceSynchronousImport); var s = AssetDatabase.LoadAssetAtPath<Shader>(D + shader + ".shader"); var m = new Material(s) { name = name, enableInstancing = true }; m.SetTexture(prop, AssetDatabase.LoadAssetAtPath<Texture2D>(tex)); return Keep(m, D + name + ".mat");
+    }
+    /** the ramp under a root that stands at the hut's place: two far steps, what is ridden also collides as it is drawn */
+    public static string Shape(Transform root) {
+        Directory.CreateDirectory(D); foreach (var s in new[] { "PracticeSnow", "PracticeTimber", "PracticeFigure", "PracticeStreak", "PracticeDim" }) if (File.Exists($"output/practice/unity/{s}.shader")) File.Copy($"output/practice/unity/{s}.shader", D + s + ".shader", true); AssetDatabase.Refresh();
+        var snow = Mat("PracticeSnow", "PracticeSnow", "_Detail", "Assets/Alpspace/Village/Detail.png"); var wood = Mat("PracticeTimber", "PracticeTimber", "_MainTex", "Assets/Alpspace/Hub/Textures/HutTimber.png"); var all = Meshes();
+        Mesh Join(string name, params string[] parts) { var m = new Mesh { name = name }; m.CombineMeshes(parts.Select(q => new CombineInstance { mesh = all[q], transform = Matrix4x4.identity }).ToArray(), true, true); m.Optimize(); return Keep(m, D + name + ".asset"); }
+        GameObject O(string name, Transform under, Mesh m, Material a, bool hard, int layer) { var g = new GameObject(name) { layer = layer }; g.transform.SetParent(under, false); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = a; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; if (hard) g.AddComponent<MeshCollider>().sharedMesh = m; return g; }
+        var ramp = new GameObject("Trick ramp"); ramp.transform.SetParent(root, false); var near = new[] { O("Snow", ramp.transform, Join("PracticeSnowNear", "Run", "Edge", "Hill", "Feet", "Roof"), snow, true, 14), O("Timber", ramp.transform, Join("PracticeTimberNear", "Timber", "House", "School", "Rail"), wood, true, 0), O("Lamps", ramp.transform, Join("PracticeLamps", "Chain"), wood, false, 0) }; Join("PracticeBoard", "Board");
+        var far = new[] { O("Snow far", ramp.transform, Join("PracticeSnowFar", "Run_Far", "Edge_Far", "Hill_Far", "Roof_Far"), snow, false, 0), O("Timber far", ramp.transform, Join("PracticeTimberFar", "Timber_Far", "House_Far"), wood, false, 0) };
+        var lod = ramp.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.22f, near.Select(q => q.GetComponent<Renderer>()).ToArray()), new LOD(.01f, far.Select(q => q.GetComponent<Renderer>()).ToArray()) }); lod.RecalculateBounds();
+        return $"shader errors: snow {ShaderUtil.ShaderHasError(snow.shader)}, timber {ShaderUtil.ShaderHasError(wood.shader)}; near {near.Sum(q => q.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3)}, far {far.Sum(q => q.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3)} triangles, size {lod.size:0} m; ";
+    }
+    /** the ramp into the finished hut (after HutBuild.Place or Fine, before AlpBundle.Make ["hut"]); again and again, the old one goes first */
+    public static string Place(string prefab = "Assets/Alpspace/Hub/Hut.prefab") {
+        var hut = PrefabUtility.LoadPrefabContents(prefab); try { var old = hut.transform.Find("Trick ramp"); if (old) UnityEngine.Object.DestroyImmediate(old.gameObject); var log = Shape(hut.transform); PrefabUtility.SaveAsPrefabAsset(hut, prefab, out var ok); return log + $"saved {ok}, ramp in {prefab}: {(AssetDatabase.LoadAssetAtPath<GameObject>(prefab).transform.Find("Trick ramp") ? "yes" : "NO")}, children {hut.transform.childCount}"; } finally { PrefabUtility.UnloadPrefabContents(hut); }
+    }
+    /** trees of the hut's wood that stand in the run or its flight. Here only on a copy of the mesh; the real ones go out of tools/thaw_pack.py's list */
+    public static string Fell(GameObject thaw) {
+        int felled = 0; var where = new List<string>();
+        foreach (var f in thaw.GetComponentsInChildren<MeshFilter>(true).Where(q => q.sharedMesh && q.name.StartsWith("HutWood"))) {
+            var m = UnityEngine.Object.Instantiate(f.sharedMesh); var v = m.vertices; var t = m.triangles; bool any = false;
+            for (int i = 0; i < t.Length; i += 3) { var p = f.transform.TransformPoint(v[t[i]]) - Hub; if (Mathf.Abs(p.x - Middle(p.z)) >= Half + 3.8f || p.z < -56 || p.z > 64) continue; /* tools/practice_clear.py */ if (i % 6 == 0) { felled++; where.Add($"({p.x:0},{p.z:0})"); } t[i + 1] = t[i + 2] = t[i]; any = true; }
+            if (any) { m.triangles = t; f.sharedMesh = m; }
+        }
+        return $"trees out of the way: {felled} {string.Join(" ", where)}; ";
+    }
+    /** the crags and boulders that make room (output/practice/clear_try.py), on copies of the merged meshes: here only to see it before First Thaw is packed again */
+    public static string Quarry(GameObject thaw) {
+        var at = new Dictionary<(int, int, int), List<(Vector3 p, float by)>>(); (int, int, int) Cell(Vector3 p) => (Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z)); var c = System.Globalization.CultureInfo.InvariantCulture; int moved = 0, gone = 0; var per = new SortedDictionary<string, int>();
+        foreach (var l in File.ReadLines("output/practice/rocks_move.txt")) { var q = l.Split(' ').Select(w => float.Parse(w, c)).ToArray(); var p = new Vector3(q[0], q[1], q[2]); for (int i = 0; i < 27; i++) { var k = Cell(p + new Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1) * .16f); if (!at.TryGetValue(k, out var li)) at[k] = li = new(); if (!li.Any(w => w.p == p)) li.Add((p, q[3])); } }
+        float By(Vector3 p) { float best = .15f, by = 0; if (at.TryGetValue(Cell(p), out var li)) foreach (var (q, b) in li) { var d = (q - p).magnitude; if (d < best) { best = d; by = b; } } return by; }
+        bool Change(Mesh m, Transform t, string name) { var v = m.vertices; var by = v.Select(q => By(t.TransformPoint(q) - Hub)).ToArray(); if (by.All(b => b == 0)) return false; var f = m.triangles; for (int i = 0; i < f.Length; i += 3) if (by[f[i]] > 900 && by[f[i + 1]] > 900 && by[f[i + 2]] > 900) { f[i + 1] = f[i + 2] = f[i]; gone++; } for (int i = 0; i < v.Length; i++) if (by[i] != 0 && by[i] < 900) { v[i] += t.InverseTransformVector(new Vector3(by[i], 0, 0)); moved++; } m.vertices = v; m.triangles = f; m.RecalculateBounds(); per[name] = by.Count(b => b != 0); return true; }
+        foreach (var f in thaw.GetComponentsInChildren<MeshFilter>(true)) if (f.sharedMesh && f.transform.parent && f.transform.parent.name.StartsWith("Rocks_")) { var m = UnityEngine.Object.Instantiate(f.sharedMesh); if (Change(m, f.transform, f.transform.parent.name + "/" + f.name)) f.sharedMesh = m; }
+        foreach (var f in thaw.GetComponentsInChildren<MeshCollider>(true)) if (f.sharedMesh && f.sharedMesh.name.StartsWith("Stand_")) { var m = UnityEngine.Object.Instantiate(f.sharedMesh); if (Change(m, f.transform, f.sharedMesh.name)) f.sharedMesh = m; }
+        return $"rock points moved {moved}, triangles gone {gone}, in {string.Join(", ", per.Select(k => k.Key + " " + k.Value))}; ";
+    }
+    /** the great mountain's front rim lay a little over the ground, with a straight hard edge beside the viaduct's foot: it dips under now. For a point of its mesh, in the hut's metres (ThawBuild, where peak.bin is read) */
+    public static float Dip(Vector3 p) => 1.4f * (1 - Mathf.SmoothStep(0, 1, (new Vector2(p.x, p.z).magnitude - 56) / 9));
+    public static string Tuck(GameObject thaw) { int n = 0; foreach (var f in thaw.GetComponentsInChildren<MeshFilter>(true).Where(q => q.sharedMesh && q.transform.parent && q.transform.parent.name == "Peak")) { var m = UnityEngine.Object.Instantiate(f.sharedMesh); var v = m.vertices; for (int i = 0; i < v.Length; i++) { var d = Dip(f.transform.TransformPoint(v[i]) - Hub); if (d > .001f) { v[i].y -= d; n++; } } m.vertices = v; f.sharedMesh = m; } return $"rim points tucked in {n}; "; }
+    /** do the posts stand on the ground that is there? */
+    public static string Posts(UnityEngine.SceneManagement.Scene s) {
+        float worst = 0; var bad = ""; var all = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText("output/practice/shape.json"))["feet"].Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+        foreach (var p in all) { var hit = Physics.RaycastAll(Hub + p + Vector3.up * 3, Vector3.down, 12, ~0, QueryTriggerInteraction.Ignore).Where(h => h.collider.gameObject.scene == s && h.collider.name.StartsWith("Terrain")).OrderBy(h => h.distance).FirstOrDefault(); float gap = hit.collider ? p.y - (hit.point.y - Hub.y) : 99; if (Mathf.Abs(gap) > Mathf.Abs(worst)) worst = gap; if (gap > .3f || gap < -1) bad += $"({p.x:0.0},{p.z:0.0}: {gap:0.00}) "; }
+        return $"posts {all.Length}, largest gap to the ground {worst:0.00} m (they go .5 m in) {bad}; ";
+    }
+    /** shots "name,x,y,z,yaw,pitch,fov;..."; lines: also draw where the five riders fly */
+    public static string Try(string shots, string lines) {
+        var log = ""; var was = EditorSceneManager.GetActiveScene(); float mood = Shader.GetGlobalFloat("_AlpMood"); var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive); EditorSceneManager.SetActiveScene(s);
+        try {
+            var thaw = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Alpspace/Thaw/FirstThaw.prefab"), s); PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Alpspace/Hub/Hut.prefab"), s);
+            var root = new GameObject("Practice").transform; root.position = Hub; log += Shape(root) + Fell(thaw) + Quarry(thaw); Physics.SyncTransforms(); log += Posts(s);
+            var path = Newtonsoft.Json.JsonConvert.DeserializeObject<float[][]>(File.ReadAllText("output/practice/flight4.json")); var gear = AssetDatabase.LoadAllAssetsAtPath("Assets/Alpspace/Ride/Gear.fbx").OfType<Mesh>().ToDictionary(q => q.name); string[] tint = { "Gold", "Silver", "Bronze" };
+            // three riders in the air: a flip, a turn, a roll, each at another moment of the flight
+            for (int i = 0; i < 3; i++) { var at = path.Where(q => q[4] > .5f && q[1] > -5).OrderBy(q => Mathf.Abs(q[1] - new[] { 7.5f, 1.8f, -1.5f }[i])).First(); var o = new GameObject("Rider"); o.transform.SetParent(root, false); o.transform.localPosition = new Vector3(Middle(at[1]) + Lane(i * 2), at[2] + .9f, at[1]); o.transform.localRotation = Quaternion.Euler(new[] { new Vector3(-150, 0, 0), new Vector3(0, 110, 12), new Vector3(20, 0, 160) }[i]); o.AddComponent<MeshFilter>().sharedMesh = gear["Rider"]; o.AddComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new[] { new Color(.9f, .15f, .35f), new Color(1, .7f, .1f), new Color(.1f, .35f, .85f) }[i] }; }
+            GameObject flight = null; if (lines != "") { flight = new GameObject("Lines"); var lm = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(1, .15f, .5f) }; for (int i = 0; i < Lanes; i++) { var l = new GameObject("Line").AddComponent<LineRenderer>(); l.transform.SetParent(flight.transform); l.sharedMaterial = lm; l.widthMultiplier = .35f; var pts = path.Where(q => q[1] < 56).Select(q => Hub + new Vector3(Middle(q[1]) + Lane(i), q[2] + .9f, q[1])).ToArray(); l.positionCount = pts.Length; l.SetPositions(pts); } flight.SetActive(false); }
+            // what is ridden, felt from above: where the mountain or a rock stands through the snow
+            int bad = 0; var first = ""; for (float z = -48.5f; z <= 58; z += .5f) for (int i = 0; i < Lanes; i++) { if (z > LipZ && z < 20) continue; var x = Middle(z) + Lane(i); var hit = Physics.RaycastAll(Hub + new Vector3(x, z < 0 ? 22.5f : -6, z), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore).Where(q => q.collider.gameObject.scene == s).OrderBy(q => q.distance).FirstOrDefault(); var name = hit.collider ? hit.collider.name : "nothing"; if (z < LipZ ? name != "Snow" : name != "Snow" && !name.StartsWith("Terrain")) { bad++; if (first.Length < 300) first += $"({x:0.0},{z:0.0}: {name}) "; } }
+            log += $"places on the lanes where something else is ridden: {bad} {first}; ";
+            EditorSceneManager.SetActiveScene(was); Shader.SetGlobalFloat("_AlpMood", 2); var go = new GameObject("tmpcam") { hideFlags = HideFlags.HideAndDontSave }; var cam = go.AddComponent<Camera>(); cam.nearClipPlane = .1f; cam.farClipPlane = 1500; cam.clearFlags = CameraClearFlags.Skybox; var rt = new RenderTexture(1280, 800, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; var tex = new Texture2D(1280, 800, TextureFormat.RGB24, false);
+            foreach (var one in shots.Split(';')) { var a = one.Split(','); var q = a.Skip(1).Select(b => float.Parse(b, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); if (flight) flight.SetActive(a[0].Contains("line")); cam.fieldOfView = q[5]; go.transform.SetPositionAndRotation(Hub + new Vector3(q[0], q[1], q[2]), Quaternion.Euler(q[4], q[3], 0)); cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, 1280, 800), 0, 0); tex.Apply(); File.WriteAllBytes("output/practice/" + a[0] + ".jpg", tex.EncodeToJPG(90)); }
+            cam.targetTexture = null; RenderTexture.active = null; UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(go); return log;
+        } finally { Shader.SetGlobalFloat("_AlpMood", mood); EditorSceneManager.SetActiveScene(was); EditorSceneManager.CloseScene(s, true); }
+    }
+}

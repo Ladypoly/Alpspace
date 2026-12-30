@@ -5,8 +5,9 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // one comes down. Same meshes and materials as the travelling cabin (CabinBuild.cs), so it costs the base world hardly anything. Its walls and floor to
 // stand on are in the hut's ground (tools/hub_layout.py, hub_collision.py); while it is away a wall stands in the doorway. Who sits in it: page/src/heat.ts.
 public static partial class RideBuild {
-    public const float DockAway = 14; // seconds from "go" until the next one's doors are open; AWAY in page/src/game.ts
+    public const float DockAway = 16; // seconds from "go" until the next one's doors are open; AWAY in page/src/game.ts
     const float DockTop = 78.4f, RopeAt = 4.72f, RopeEnd = 56.9f; // metres to the tower on the ridge, the rope's height here and there (tools/hub_bowl.py)
+    const float OutAt = -5.2f, OutDeep = 1.6f; // where one steps off the platform and onto the board (gateAt in page/src/travel.ts)
     static ScriptGraphAsset SaveDock(string path, string name = "Dock") {
         var g = new G(); foreach (var n in new[] { "Car", "Left", "Right", "Shut" }) { g.vars[n] = null; g.refs.Add(n); } g.vars["T"] = -1f; g.g.variables.Set("T", -1f);
         Type F1 = typeof(float), V3 = typeof(Vector3), T3 = typeof(Transform), M = typeof(Mathf);
@@ -20,17 +21,10 @@ public static partial class RideBuild {
             g.Set("T", g.V("T") + g.Get(null, typeof(Time), "deltaTime")); var t = g.Let(g.V("T"));
             var d = g.Let(One(t / 1.2f) * (1f - One((t - (DockAway - 1f)) / 1f))); var open = g.Let((1f - d * d * (3f - d * 2f)) * .86f); // the doors, soft at both ends
             g.Put(g.V("Right"), T3, "localPosition", At(open, 0f, 0f)); g.Put(g.V("Left"), T3, "localPosition", At(-open, 0f, 0f));
-            var a = g.Let(One(g.Pick(t < 7.25f, (t - 1.5f) / 5.5f, 1f - (t - 7.5f) / 5.5f))); var w = g.Let(a * a * (2f - a) * 1.1f); var k = g.Let(One(w)); // up over the ridge, and the next one down again
+            var a = g.Let(One(g.Pick(t < 9.25f, (t - 3.5f) / 5.5f, 1f - (t - 9.5f) / 5.5f))); var w = g.Let(a * a * (2f - a) * 1.1f); var k = g.Let(One(w)); // up over the ridge, and the next one down again. It waits with shut doors until who rides in it has been taken over into the travelling one (TripBuild.cs)
             g.Put(g.V("Car"), T3, "localPosition", At(0f, k * (RopeEnd - RopeAt) - k * (1f - k) * 8.8f - (w - k) * 30f, w * DockTop));
             g.If(t > DockAway, () => { g.Set("T", -1f); g.Call(g.V("Shut"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, new X((object)false)); });
         }));
-        var x = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !x; if (fresh) x = ScriptableObject.CreateInstance<ScriptGraphAsset>(); x.graph = g.g; if (fresh) AssetDatabase.CreateAsset(x, path); EditorUtility.SetDirty(x); AssetDatabase.SaveAssetIfDirty(x); return x;
-    }
-    // the fog right outside the windows, white at 1: the ride ends in it, and the gondola in the station comes out of it
-    static ScriptGraphAsset SaveMist(string path) {
-        var g = new G(); foreach (var n in new[] { "Is", "To" }) { g.vars[n] = 0f; g.g.variables.Set(n, 0f); } void Out() => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)"_AlpMist"), g.V("Is"));
-        g.Hear("Mist:to", v => g.Set("To", v)); g.Hear("Mist:set", v => { g.Set("To", v); g.Set("Is", v); Out(); });
-        g.Each<Update>(() => { var gap = g.Let(g.V("To") - g.V("Is")); g.If(g.F(typeof(Mathf), "Abs", new[] { typeof(float) }, gap) > .0005f, () => { var step = g.Let(g.Get(null, typeof(Time), "deltaTime") * .85f); g.Set("Is", g.V("Is") + g.Clamp(gap, step * -1f, step)); Out(); }); });
         var x = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !x; if (fresh) x = ScriptableObject.CreateInstance<ScriptGraphAsset>(); x.graph = g.g; if (fresh) AssetDatabase.CreateAsset(x, path); EditorUtility.SetDirty(x); AssetDatabase.SaveAssetIfDirty(x); return x;
     }
     // one gondola of its own for all mountains: the page stands it behind the start of the chosen one. Its doors look down the course
@@ -42,10 +36,10 @@ public static partial class RideBuild {
         void Wall(string n, Vector3 at, Vector3 size) { var t = G(s, n, at); t.gameObject.AddComponent<BoxCollider>().size = size; }
         Wall("Floor", new Vector3(0, -.15f, -.95f), new Vector3(3.2f, .3f, 6.4f)); Wall("Front", new Vector3(0, 1.3f, 2.3f), new Vector3(3.2f, 2.8f, .2f)); foreach (var x in new[] { -1f, 1f }) { Wall("Side", new Vector3(x * 1.6f, 1.3f, 0), new Vector3(.2f, 2.8f, 4.6f)); Wall("Post", new Vector3(x * 1.22f, 1.3f, -2.33f), new Vector3(.66f, 2.8f, .16f)); }
         var shut = G(s, "Shut", new Vector3(0, 1.2f, -2.33f)); shut.gameObject.AddComponent<BoxCollider>().size = new Vector3(1.9f, 3, .16f); shut.gameObject.SetActive(false);
-        var here = G(s, "AL_StationOut", new Vector3(0, 1.2f, -4.1f)); Page<BSColliderEvents>(here); { var c = here.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(4.4f, 2.6f, 2.6f); }
+        var here = G(s, "AL_StationOut", new Vector3(0, 1.2f, OutAt)); Page<BSColliderEvents>(here); { var c = here.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(4.4f, 2.6f, OutDeep); }
         var click = G(s, "AL_StationGo", new Vector3(0, 1.3f, -2.75f), 5); Id(click); { var c = click.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(1.8f, 2.4f, .2f); }
         var sm = s.gameObject.AddComponent<ScriptMachine>(); sm.nest.SwitchToMacro(SaveDock(R + "Graphs/Station.asset", "Station")); var v = s.GetComponent<Variables>().declarations; v.Set("Car", car); v.Set("Left", left); v.Set("Right", right); v.Set("Shut", shut.gameObject);
-        G(root, "Mist", Vector3.zero).gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(SaveMist(R + "Graphs/Mist.asset"));
+        Debug.Log(Trip(root)); // the tunnel, and the way from car to car
     }
     static void Fog(Transform car) { var m = AssetDatabase.LoadAssetAtPath<Material>(C + "Mist.mat"); if (m) DockPart(car, "Gondola_Mist", m); else Debug.Log("the gondola lacks its fog"); }
     // where that gondola stands on each mountain: behind the row of boards, on snow, clear of everything

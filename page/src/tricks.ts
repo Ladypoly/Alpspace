@@ -52,6 +52,10 @@ const TOYS: readonly Toy[] = [
 const TOY_WAYS: Record<Stick, [number, number]> = { none: [1, 5], up: [3, 8], right: [2, 6], left: [2, 6], down: [4, 7] };
 export const TOY_SECONDS = .96;
 export const toyFor = (stick: Stick, gripped: boolean): Toy => TOYS[TOY_WAYS[stick][gripped ? 1 : 0] - 1];
+// The sled stays under its riders: there the same button throws all three of them about, another way each time it is pressed in one jump. The numbers are those of Acting in tools/RideGraph.cs, their poses are SledAct in tools/RideBuild.cs
+export const STUNTS: readonly Toy[] = [{ id: 1, name: "Superman", points: 900, line: "Hold on, everybody flies" }, { id: 2, name: "No Hands", points: 600, line: "Hands up, all of you" }];
+// up on the tails of the runners, on the snow: what so many seconds of it pay
+export const WHEELIE_FROM = .6, wheeliePoints = (seconds: number) => Math.round((150 + 300 * Math.min(4, seconds)) / 10) * 10;
 // What the arms do in the air, for whoever has tracked hands
 export const FLAP = 6;
 export const POSES: Record<number, { name: string; points: number }> = {
@@ -83,6 +87,7 @@ const REPEAT = [1, .7, .45, .25];
 export const QUALITY = ["CRASH", "SKETCHY", "CLEAN", "PERFECT"] as const;
 const QUALITY_PAY = [0, .5, 1, 1.3];
 export const COMBO_SECONDS = 4.5;
+export const GRIND_BOOST = .12, grindPoints = (seconds: number) => Math.round((200 + 600 * seconds) / 10) * 10; // boost a second, while it lasts, and what one so long pays
 export const TOP_COMBO = 10;
 export const WORD = "ALPSPACE";
 
@@ -108,8 +113,8 @@ export class Scorer {
     // held open while in the air or on a rail, as a long jump must not end a combo
     hold(now: number) { if (this.mult) this.until = Math.max(this.until, now + 2); }
 
-    private add(name: string, points: number, quality: number, now: number, special: boolean): Landed {
-        const times = this.seen.get(name) ?? 0;
+    private add(name: string, points: number, quality: number, now: number, special: boolean, tires = true): Landed { // tires: the same one again pays less
+        const times = tires ? this.seen.get(name) ?? 0 : 0;
         this.seen.set(name, times + 1);
         const pay = Math.round(points * QUALITY_PAY[quality] * REPEAT[Math.min(times, 3)] / 10) * 10 * (now < this.double ? 2 : 1);
         this.mult = Math.min(TOP_COMBO, this.mult + 1);
@@ -131,9 +136,8 @@ export class Scorer {
         return this.add(airName(spin, flip, grabs, special?.name, roll, this.skis) || (air > 3 ? "Huge Air" : "Big Air"), points, quality, now, Boolean(special));
     }
     rail(seconds: number, now: number): Landed | null { // always crosswise: the graph turns the board
-        if (seconds < .35) return null;
-        const name = "Boardslide" + (seconds > 3 ? " Marathon" : "");
-        return this.add(name, Math.round((150 + 420 * seconds) / 10) * 10, 2, now, false);
+        if (seconds < .2) return null;
+        return this.add((this.skis ? "Rail Slide" : "Boardslide") + (seconds > 6 ? " Marathon" : seconds > 3 ? " Deluxe" : ""), grindPoints(seconds), 2, now, false, false);
     }
     act(name: string, points: number, now: number): Landed { return this.add(name, points, 2, now, false); } // something big set off on the way: acts.ts
     lava(seconds: number, now: number): Landed | null { return seconds < .35 ? null : this.add("Lava Surf", Math.round((120 + 380 * seconds) / 10) * 10, 2, now, false); }

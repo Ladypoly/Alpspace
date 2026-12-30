@@ -18,7 +18,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 2;
 
 test("windows: a line drawn by one arrives whole at the friend in the same cabin", () => {
     clock = 0; const a = page(), b = page(); a.panes.tick(4); b.panes.tick(4);
-    const path = Array.from({ length: 40 }, (_, i) => [5000 + i * 20, 400 + i * 5]);
+    const path = Array.from({ length: 40 }, (_, i) => [6500 + i * 20, 400 + i * 5]);
     path.forEach(([u, v], i) => { a.panes.said(`p:1:${i ? 0 : 1}:${u}:${v}`); clock += 50; if (i % 5 === 4) a.panes.tick(4); }); a.panes.said("l:1"); a.panes.tick(4);
     assert.ok(a.log.sent.length <= 8); for (const m of a.log.sent) b.panes.hear(m, "a");
     const got = pieces(b.log.lines).filter(q => q[0] !== q[2] || q[1] !== q[3]); assert.equal(b.log.lines.length % 18, 0); assert.equal(got.length, 39);
@@ -26,7 +26,7 @@ test("windows: a line drawn by one arrives whole at the friend in the same cabin
 });
 test("windows: two hands don't get mixed up, a new line isn't tied to the old one, a tap is a dot", () => {
     clock = 0; const a = page(), b = page(); a.panes.tick(0); b.panes.tick(0);
-    for (const s of ["p:0:1:1000:100", "p:1:1:9000:900", "p:0:0:1050:100", "p:1:0:9050:900", "l:0", "p:0:1:1200:300"]) a.panes.said(s); a.panes.tick(0);
+    for (const s of ["p:0:1:500:100", "p:1:1:7000:900", "p:0:0:550:100", "p:1:0:7050:900", "l:0", "p:0:1:700:300"]) a.panes.said(s); a.panes.tick(0);
     assert.equal(a.log.sent.length, 1); b.panes.hear(a.log.sent[0], "a"); const got = pieces(b.log.lines); assert.equal(got.length, 3);
     assert.deepEqual(got.map(q => q[1]), [100, 900, 300]); assert.deepEqual(got[2].slice(0, 2), got[2].slice(2));
 });
@@ -49,4 +49,11 @@ test("windows: nonsense and floods from others stay out", () => {
     hear([packPoints([0, 0, 4000, 0])]); assert.equal(a.log.lines, ""); // no jump right across the car
     for (let i = 0; i < 400; i++) hear(Array(9).fill(packPoints(Array.from({ length: 40 }, (_, k) => 100 + k)))); assert.ok(pieces(a.log.lines).length <= 800); const was = a.log.lines.length;
     clock += 11_000; hear([packPoints([1, 1, 2, 2])]); assert.equal(a.log.lines.length, was + 18);
+});
+test("windows: only the front window and the doors can be drawn on", () => {
+    for (const u of [0, 780, P.WIDE - 780, P.WIDE, P.WIDE / 2 - 860, P.WIDE / 2, P.WIDE / 2 + 860]) assert.ok(P.drawable(u), `${u}`); for (const u of [1000, 2300, 3602, 6000, 8400, 10806, 13400]) assert.ok(!P.drawable(u), `${u}`);
+    clock = 0; const a = page(), b = page(); a.panes.tick(1); b.panes.tick(1);
+    for (const s of ["p:0:1:3600:500", "p:0:0:3650:500", "l:0", "p:0:1:7200:500", "p:0:0:7250:500", "p:0:0:3600:500", "p:0:0:7300:500"]) a.panes.said(s); a.panes.tick(1);
+    for (const m of a.log.sent) b.panes.hear(m, "a"); const got = pieces(b.log.lines); assert.ok(got.length >= 2 && got.every(q => P.drawable(q[0]) && P.drawable(q[2]) && Math.abs(q[2] - q[0]) < 60));
+    const was = b.log.lines; b.panes.hear({ tag: P.TAG, c: 1, s: [packPoints([1000, 500, 1010, 500]), packPoints([1000, 500])] }, "old page"); assert.equal(b.log.lines, was);
 });

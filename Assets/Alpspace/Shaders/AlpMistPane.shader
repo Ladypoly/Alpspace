@@ -14,6 +14,7 @@ SubShader {
         #include "AlpMist.hlsl"
         TEXTURE2D(_Clouds); SAMPLER(sampler_Clouds); TEXTURE2D(_Lines); SAMPLER(sampler_Lines);
         CBUFFER_START(UnityPerMaterial) half _Thick; CBUFFER_END
+        float4 _AlpPaneDot0, _AlpPaneDot1; // left and right finger close to the glass but not on it yet: place, strength
         float _AlpPaneLeft; // when the ride ended: a drawing stays on the standing car for a few seconds more
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 sky : TEXCOORD1; half keep : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(AlpIn i) {
@@ -26,7 +27,7 @@ SubShader {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float2 m = i.uv.xy * float2(14.408, 1.28); half2 n = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, m * .62, 3).rg; half f = SAMPLE_TEXTURE2D(_Clouds, sampler_Clouds, float2(m.x + m.y * .6, m.y - m.x * .4) * 1.7).r; // soft clouds of breath, and grain for the ice
             // breath and ice
-            half rim = min(min(i.uv.z, i.uv.w), min(m.y - .084, 1.202 - m.y)), low = 1 - i.uv.y, a = _Thick + .26 * low * low + .20 * saturate(1 - rim * 4) + (n.r + n.g - 1) * .55 + (f - .5) * .05;
+            half rim = min(min(i.uv.z, i.uv.w), min(m.y - .084, 1.202 - m.y)), low = 1 - i.uv.y, side = smoothstep(2.5, 2.2, abs(frac(m.x / 7.204) - .5) * 7.204), a = _Thick * lerp(1, .55, side) /* one sees out over the benches, and draws in front and on the doors */ + .26 * low * low + .20 * saturate(1 - rim * 4) + (n.r + n.g - 1) * .55 + (f - .5) * .05;
             half ice = saturate((n.g * 1.5 + f * .5 - .42 - rim * 7) * 2); ice *= ice * (.45 + .8 * smoothstep(.35, .7, f)); a = max(a, ice * .92);
             // drops that run on their own: every fifth strip of 11 cm has one, stopping and going
             float strip = i.uv.x * 130, cell = floor(strip); half luck = frac(cell * .618034), other = frac(cell * .7548777); float phase = _Time.y / (11 + 15 * other) + luck * 7, k = frac(phase);
@@ -37,7 +38,10 @@ SubShader {
             half clear = smoothstep(.12, .55, l.r), wet = saturate(l.r * 5) * (1 - clear), lip = saturate((h.r - l.r) * 1.7), drop = smoothstep(.20, .40, l.g);
             half open = max(clear, trail); a = lerp(saturate(a), .40, open) + (wet * .14 + lip * .16) * (1 - open); // wiped glass is wet and dark against the milky breath
             lens = drop > bead ? saturate(.5 + (h.g - l.g) * 1.4) : lens; bead = max(bead, drop); // a drop shows the world upside down: dark above, bright below
-            half3 c = i.sky.rgb * (.93 + (.02 + .22 * ice) * f + .12 * lip); c = lerp(c, half3(.88, .87, .86), .5 * (1 - ice)); /* the breath catches the lamps of the cabin */ c = lerp(c, i.sky.rgb * half3(.36, .42, .52), open); c = lerp(c, i.sky.rgb * lerp(.42, 1.25, lens), bead);
+            half3 c = i.sky.rgb * (.93 + (.02 + .22 * ice) * f + .12 * lip); c = lerp(c, half3(.88, .87, .86), .5 * (1 - ice) * (1 - _AlpMist * .9)); a *= 1 - _AlpMist * .5; /* the breath catches the lamps of the cabin; in the tunnel it is dark behind it */ c = lerp(c, i.sky.rgb * half3(.36, .42, .52), open); c = lerp(c, i.sky.rgb * lerp(.42, 1.25, lens), bead);
+            // where a finger that comes close would draw: a light dot with a dark rim, so it shows on breath and on wiped glass alike
+            float2 off = float2(length(m - _AlpPaneDot0.xy), length(m - _AlpPaneDot1.xy)); half2 on = half2(_AlpPaneDot0.z, _AlpPaneDot1.z), core = on * (1 - smoothstep(.0065, .0085, off)), spot = on * (1 - smoothstep(.0125, .0155, off));
+            half dot1 = max(spot.x, spot.y); c = lerp(c, lerp(half3(.10, .13, .20), half3(1, .97, .90), saturate(max(core.x, core.y) / max(dot1, .01))), dot1); a = max(a, dot1 * .9);
             return half4(c, saturate(max(a, bead * .62)) * i.sky.a);
         }
         ENDHLSL

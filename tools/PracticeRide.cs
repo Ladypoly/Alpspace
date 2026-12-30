@@ -1,0 +1,38 @@
+using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using Unity.VisualScripting; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using UV = Unity.VisualScripting;
+// Rides the trick ramp with the board's real graph and Unity's own physics, steered as practice.ts does it. The ramp, the hut and First Thaw stand in a temporary scene that is never saved.
+public static class PracticeRide {
+    static readonly Vector3 Hub = new Vector3(0, 2560, -1250);
+    /** runs "lane,jump,trick;...": lane 0..4; jump: how long the key is held before the edge in metres (0: none); trick: none, spin, flip, wild (any steering all the time), easy */
+    public static string Go(string runs) {
+        var log = new System.Text.StringBuilder(); var was = EditorSceneManager.GetActiveScene(); var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive); var mode = Physics.simulationMode; var old = Time.fixedDeltaTime;
+        var still = Enumerable.Range(0, EditorSceneManager.sceneCount).Select(EditorSceneManager.GetSceneAt).Where(q => q != s && q.isLoaded).SelectMany(q => q.GetRootGameObjects()).SelectMany(g => g.GetComponentsInChildren<Rigidbody>(true)).Where(r => !r.isKinematic).ToArray(); // nothing of the open scene may move
+        try {
+            foreach (var r in still) r.isKinematic = true; EditorSceneManager.SetActiveScene(s); var thaw = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Alpspace/Thaw/FirstThaw.prefab"), s); PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Alpspace/Hub/Hut.prefab"), s);
+            var root = new GameObject("Practice").transform; root.position = Hub; PracticeBuild.Shape(root); PracticeBuild.Quarry(thaw); Physics.simulationMode = SimulationMode.Script; Physics.SyncTransforms(); Time.fixedDeltaTime = .02f;
+            foreach (var one in runs.Split(';')) { var a = one.Split(','); log.Append("\n" + Ride(int.Parse(a[0]), float.Parse(a[1], CultureInfo.InvariantCulture), a[2])); }
+            return log.ToString();
+        } finally { Physics.simulationMode = mode; Time.fixedDeltaTime = old; EditorSceneManager.SetActiveScene(was); EditorSceneManager.CloseScene(s, true); foreach (var r in still) if (r) r.isKinematic = false; }
+    }
+    static string Ride(int lane, float hold, string trick) {
+        float X = PracticeBuild.Mid + PracticeBuild.Lane(lane), lip = PracticeBuild.LipZ; var go = RideGraph.Frame("PracticeRide");
+        try {
+            var au = go.AddComponent<AudioSource>(); var ps = go.AddComponent<ParticleSystem>(); var home = new GameObject("h"); home.transform.SetParent(go.transform, false); var v = go.GetComponent<Variables>(); foreach (var n in new[] { "Wind", "Carve", "Grind" }) v.declarations.Set(n, au); v.declarations.Set("Burst", ps); v.declarations.Set("SeatT", home.transform); v.declarations.Set("Home", home.transform); foreach (var n in new[] { "Hud", "HudBar", "HandL", "HandR", "Fx", "Rush", "Seat", "Board", "Boards", "Me" }) if (!v.declarations.IsDefined(n)) v.declarations.Set(n, null);
+            var m = go.AddComponent<ScriptMachine>(); m.nest.SwitchToEmbed(RideGraph.Build(true)); var rb = go.GetComponent<Rigidbody>(); rb.isKinematic = false; rb.interpolation = RigidbodyInterpolation.None;
+            var at = Hub + new Vector3(X, 21.4f + 1.2f, -48.4f); go.transform.position = at; Physics.SyncTransforms(); rb.position = at; var r = GraphReference.New(m, true); var gv = Variables.Graph(r); float N(string n) => Convert.ToSingle(gv.Get(n)); gv.Set("Riding", 1f); gv.Set("Pull", 9.8f); gv.Set("Gap", 1.4f); gv.Set("Hold", 1f); gv.Set("Hill", Vector3.forward); gv.Set("Boost", 0f);
+            var u = m.nest.embed.units.OfType<UV.FixedUpdate>().First(); var on = new Dictionary<int, float>(); var seen = new List<string>(); float t = 0, left = -1, landed = -1, near = 99, xWas = X, side = 0, worst = 0, top = 0, vLand = 0, turned = 0; var down = Vector3.zero; bool told = false; var back = Vector3.zero; float backAt = -1; string hits = "";
+            for (int k = 0; k < 900; k++) {
+                t = k * .02f; var p = rb.position - Hub; float st = N("St"); bool air = st > .5f && st < 1.5f && p.z > lip - .5f; if (t > 1) gv.Set("Hold", 0f); if (k % 5 == 0) { side = (p.x - xWas) * 10; xWas = p.x; if (p.z > PracticeBuild.Bend && turned == 0) { turned = -22; gv.Set("Hill", Quaternion.Euler(0, -22, 0) * Vector3.forward); } }
+                if (air && left < 0) left = t; if (left >= 0 && landed < 0 && st < .5f) { landed = t; down = p; vLand = rb.linearVelocity.magnitude; }
+                float steer = 0, lean = 0; if (landed >= 0) { told = true; lean = -1; } else if (!air && st < .5f && trick != "wild") steer = p.z > lip - 14 ? 0 : Mathf.Clamp(-((p.x - X) * .22f + side * .1f), -.5f, .5f); else if (!air && trick == "wild") steer = p.z > lip - 14 ? 0 : Mathf.Clamp(-((p.x - X) * .22f + side * .1f), -.5f, .5f);
+                float inAir = left < 0 ? 0 : t - left; if (air && landed < 0) { if (trick == "spin" && inAir < .75f) steer = 1; if (trick == "flip" && inAir < .8f) lean = -1; if (trick == "wild") { steer = Mathf.Sin(t * 7); lean = Mathf.Cos(t * 5); } }
+                gv.Set("Grip", air && trick is "flip" or "wild" ? 1f : 0f); gv.Set("Pull", trick == "easy" && left >= 0 && landed < 0 ? 7f : 9.8f); gv.Set("Steer", steer); gv.Set("Lean", lean); gv.Set("JumpIn", hold > 0 && t > 1 && p.z > lip - hold && p.z < lip - .7f && left < 0 ? 1f : 0f);
+                var before = (Vector3)gv.Get("Vel"); u.Trigger(r, default); var msg = (string)gv.Get("Msg");
+                if (msg.Contains("jump:")) { var now = (Vector3)gv.Get("Vel"); var half = before + (now - before) * .5f; gv.Set("Vel", half); rb.linearVelocity -= now - half; } // the rider's body hangs on the board by a joint and swallows half of a ramp's jump (RideGraph.cs): there is nobody on this one
+                Physics.Simulate(.02f); foreach (var q in msg.Split('|')) if (q != "" && q[0] != 'p' && q[0] != 's') seen.Add($"{t:0.0}s z{p.z:0} {q}"); gv.Set("Msg", ""); top = Mathf.Max(top, rb.linearVelocity.magnitude);
+                foreach (var z in new[] { -2, 3, 9, 11 }) if (!on.ContainsKey(z) && p.z >= z) on[z] = p.y; if (left < 0 && t > 1.2f) worst = Mathf.Max(worst, Mathf.Abs(p.x - X)); if (p.z > -3 && p.z < 11) near = Mathf.Min(near, -21.94f - p.x);
+                foreach (var q in msg.Split('|')) if (q.StartsWith("hit")) hits += $" {t - landed:0.0}s z{p.z:0}"; if (told && (t - landed > 1.4f || (p.z > 52 && t - landed > .5f))) { back = p; backAt = t - landed; break; } // here the page takes them back (practice.ts tick) if (p.y < -90) break;
+            }
+            var e = rb.position - Hub; return string.Format(CultureInfo.InvariantCulture, "lane {0} hold {1} {2}: middle of the board over the terrace floor at z -2/3/9/11 {3}; {4:0.00} m beside the timber at the nearest; {5:0.00} m off its lane on the run; air {6:0.00} s; lands ({7:0.0}, {8:0.0}, {9:0.0}) at {10:0.0} m/s (top {11:0.0}); taken back after {12:0.0} s at ({13:0.0}, {14:0.0}, {15:0.0}) at {17:0} m/s; knocked:{18}; said: {16}", lane + 1, hold, trick, string.Join(" ", new[] { -2, 3, 9, 11 }.Select(z => on.TryGetValue(z, out var y) ? y.ToString("0.0", CultureInfo.InvariantCulture) : "-")), near, worst, landed - left, down.x, down.y, down.z, vLand, top, backAt, e.x, e.y, e.z, string.Join(" ", seen.Take(12)), rb.linearVelocity.magnitude, hits == "" ? " never" : hits);
+        } finally { UnityEngine.Object.DestroyImmediate(go); }
+    }
+}

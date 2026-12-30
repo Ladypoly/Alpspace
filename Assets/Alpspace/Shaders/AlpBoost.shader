@@ -1,8 +1,11 @@
-// The boost level, lit into the board and the skis: a strip of light along both edges that fills from tail to nose, and three arrows on the nose, one for each third.
-// It lies on the deck as one thin skin. The object's x scale carries the number: 1 + how full (0 to 1), and 2 more while the boost burns; the shader takes it out again.
-// Mesh: uv x across the deck (-1 to 1), y metres along it from the middle, z half its width there, w half its length.
+// The boost level: blocks that fill up one after the other, five big ones on the deck of a board, on skis and a sled, and ten of light on the snow ahead (_Lane), where a rider sees it
+// without looking down. Length and shape say it, never colour alone: empty blocks are hollow, the one being filled pulses, a full gauge lights the bolt at its end.
+// The object's scale carries the numbers, and the shader takes them out again: x = 1 + how full (0 to 1) + 2 while it burns; z = 1 + help for whoever is behind (0 to 1) + 2 while it is being filled + 4 in the air, where there is no snow to shine on.
+// Mesh: uv x across (-1 to 1), y metres along it from the middle, z half its width there, w half its length.
 Shader "Alpspace/Boost" {
-Properties { _Low ("Colour, empty end", Color) = (0,.50,1,1) _High ("Colour, full end", Color) = (1,.45,0,1) _Arrow ("Arrows: first one at, step, slant, half thickness", Vector) = (.415,.105,.55,.023) _Edge ("Width of the strips", Float) = .022 }
+Properties {
+    _Low ("Colour, empty end", Color) = (0,.50,1,1) _High ("Colour, full end", Color) = (1,.45,0,1) _Help ("Colour, catching up", Color) = (.55,1,.25,1)
+    _Bar ("Blocks: first at, last at, half width, how far to each side", Vector) = (-.62,.44,.030,.10) _Bolt ("Bolt: at, half height, stretched by", Vector) = (.60,.085,1,0) _Blocks ("Blocks", Float) = 10 [Toggle] _Lane ("Light on the snow", Float) = 0 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-5" "DisableBatching"="True" }
     Pass {
@@ -12,29 +15,41 @@ SubShader {
         #pragma fragment frag
         #pragma multi_compile_instancing
         #include "Alp.hlsl"
-        CBUFFER_START(UnityPerMaterial) half4 _Low, _High; float4 _Arrow; float _Edge; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half4 _Low, _High, _Help; float4 _Bar, _Bolt; float _Lane, _Blocks; CBUFFER_END
         struct A { float4 vertex : POSITION; float4 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-        struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 lamp : TEXCOORD1; half full : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+        struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 state : TEXCOORD1; float2 run : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            float4x4 m = GetObjectToWorldMatrix(); float3 X = float3(m._m00, m._m10, m._m20), Y = float3(m._m01, m._m11, m._m21); float unit = max(length(Y), 1e-4), z = length(X) / unit - 1;
-            float3 ws = float3(m._m03, m._m13, m._m23) + X / (z + 1) * i.vertex.x + Y * i.vertex.y + float3(m._m02, m._m12, m._m22) * i.vertex.z; o.pos = TransformWorldToHClip(ws); o.uv = i.uv;
-            half burn = step(1.5, z), k = saturate(z - burn * 2), ready = smoothstep(.93, .97, k);
-            o.full = k; o.lamp = half4(lerp(_Low.rgb, _High.rgb, smoothstep(.62, .95, k)) * (1 + ready * .4 * (.5 + .5 * sin(_Time.y * 6.5)) + burn * .3), burn); return o;
+            float4x4 m = GetObjectToWorldMatrix(); float3 X = float3(m._m00, m._m10, m._m20), Y = float3(m._m01, m._m11, m._m21), Z = float3(m._m02, m._m12, m._m22);
+            float unit = max(length(Y), 1e-4), kx = max(length(X) / unit, .01), kz = max(length(Z) / unit, .01), a = kx - 1, b = kz - 1, up = step(3.5, b); b -= up * 4;
+            float3 ws = float3(m._m03, m._m13, m._m23) + X / kx * i.vertex.x + Y * i.vertex.y + Z / kz * i.vertex.z;
+            if (_Lane > .5) ws += normalize(_WorldSpaceCameraPos - ws) * .30; // over the small bumps between the board and its light
+            o.pos = TransformWorldToHClip(ws); if (_Lane * up > .5) o.pos = float4(2, 2, 2, 1); o.uv = i.uv; half burn = step(1.5, a), fill = step(1.5, b);
+            o.state = half4(saturate(a - burn * 2), burn, fill, saturate(b - fill * 2)); o.run = float2(frac(_Time.y * .9), .5 + .5 * sin(_Time.y * 7.5)); return o;
         }
+        float box(float2 p, float2 h, float r) { float2 d = abs(p) - h + r; return length(max(d, 0)) + min(max(d.x, d.y), 0) - r; }
+        float seg(float2 p, float2 a, float2 b) { float2 q = p - a, l = b - a; return length(q - l * saturate(dot(q, l) / dot(l, l))); }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            float x = abs(i.uv.x) * i.uv.z, z = i.uv.y, rim = (1 - abs(i.uv.x)) * i.uv.z, px = max(fwidth(z), fwidth(rim)) + 1e-5;
-            float strip = abs(rim - .5 * _Edge) - .36 * _Edge; half stripOn = saturate((i.full * 2 * i.uv.w - i.uv.w - z) / px + .5) * step(.004, i.full);
-            float q = (z + x * _Arrow.z - _Arrow.x) / _Arrow.y; float n = clamp(round(q), 0, 2), reach = i.uv.z * .60;
-            float arrow = max(abs(q - n) * _Arrow.y - _Arrow.w, x - reach); half arrowOn = saturate((saturate(i.full * 3 - n) * reach * 1.02 - x) / px + .5) * step(.004, i.full * 3 - n);
-            half run = i.lamp.a * saturate(sin(z * 16 + _Time.y * 15)); // light runs back along the deck while it burns
-            float mid = _Arrow.x + _Arrow.y - reach * _Arrow.z * .5, plate = max(abs(z - mid) - _Arrow.y - reach * _Arrow.z * .5 - .034, x - reach - .012); // a dark glass under the arrows, so they read on every print
-            half a = saturate(.5 - strip / px), b = saturate(.5 - arrow / px), bed = saturate(.5 - (min(strip - .005, plate)) / px);
-            half on = max(a * stripOn, b * arrowOn), glow = max(exp(-max(strip, 0) * 90) * stripOn, exp(-max(arrow, 0) * 90) * arrowOn) * (1 - on) * .5;
-            half3 c = lerp(half3(.012, .018, .035), half3(.07, .10, .16), max(a, b)); // glass, and lamps that are off
-            c = lerp(c, i.lamp.rgb + run * .5, on) + i.lamp.rgb * glow; half cover = max(bed * .95, on);
-            return half4(c * max(cover, glow), cover);
+            half full = i.state.x, burn = i.state.y, fill = i.state.z, help = i.state.w, ready = step(.955, full) * (1 - burn); float beat = i.run.y;
+            float x = i.uv.x * i.uv.z, z = i.uv.y, px = max(fwidth(z), fwidth(x)) + 1e-5, last = _Blocks - 1, pitch = (_Bar.y - _Bar.x) / last, gap = min(pitch * .17, _Bar.z * .22);
+            float n = clamp(round((z - _Bar.x) / pitch), 0, last); float2 at = float2(abs(x) - _Bar.w, z - _Bar.x - n * pitch); if (_Lane > .5) at.y += abs(x) * .30 - _Bar.z * .15; // on the snow each block is an arrow head
+            float block = box(at, float2(_Bar.z, pitch * .5 - gap), min(_Bar.z, pitch) * .22), line_ = min(_Bar.z, pitch) * .13;
+            half lit = step(n + .5, full * _Blocks), next = step(abs(n - floor(full * _Blocks + .5)), .5) * (1 - lit) * step(full, .95);
+            half solid = saturate(.5 - block / px), ring = saturate(.5 - (abs(block + line_ * .5) - line_ * .5) / px), bed = saturate(.5 - (block - gap * .75) / px);
+            // the bolt at the end
+            float s = _Bolt.y; float2 q = float2(x, (z - _Bolt.x) / _Bolt.z) / s; float bolt = min(seg(q, float2(.30, .95), float2(-.32, -.02)), min(seg(q, float2(-.32, -.02), float2(.32, .02)), seg(q, float2(.32, .02), float2(-.30, -.95)))) * s - s * .17;
+            half boltOn = saturate(.5 - bolt / px), boltBed = saturate(.5 - (bolt - s * .24) / px);
+            // arrow heads run ahead beside the blocks while there is help
+            float side = abs(x) - _Bar.w - _Bar.z - gap * 2.2, wide = _Bar.z * .34 + gap; float t = frac((z - side * -.9) / (pitch * 2) - i.run.x * 2) - .5;
+            half arrow = step(.02, help) * saturate(.5 - max(abs(side - wide) - wide, abs(t) * pitch * 2 - pitch * .34) / px) * step(_Bar.x - pitch * .5, z) * step(z, _Bar.y + pitch * .5);
+            half3 tint = lerp(_Low.rgb, _High.rgb, smoothstep(.55, .95, burn > .5 ? 1 : full)); half stream = burn * saturate(sin(z / pitch * 2.1 + i.run.x * 25.13)); // light runs back along it while it burns
+            half sweep = ready * saturate(1 - abs(z - lerp(_Bar.x - pitch, _Bolt.x + s * 2, i.run.x)) / pitch);
+            half3 c = half3(.010, .016, .034); half cover = max(bed, boltBed) * (_Lane > .5 ? .72 : .94);
+            c = lerp(c, half3(.26, .36, .50), max(ring, boltOn * .55)); half pulse = next * solid * fill * (.35 + .65 * beat); c = lerp(c, tint, pulse);
+            half on = solid * lit; c = lerp(c, tint * (1 + .25 * burn) + stream * .6 + sweep * .9, on); c = lerp(c, lerp(_High.rgb, half3(1, .93, .60), .35 + .5 * beat), boltOn * ready); c += ring * lit * .22;
+            c = lerp(c, _Help.rgb, arrow); cover = max(cover, max(arrow * (.55 + .45 * help), max(on, boltOn * ready)));
+            half edge = saturate((1 - abs(i.uv.x)) * i.uv.z / px); return half4(c, 1) * cover * edge;
         }
         ENDHLSL
     }

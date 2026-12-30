@@ -1,6 +1,6 @@
 // The board TRICK SCHOOL between the hut and the gondola: every trick and how it is done, in three columns, and under them the keys for how this player steers.
 // Names and points come from tricks.ts, so the board never says anything else than the game does. Places: tools/hub_lesson.py, objects: tools/RideBuild.cs.
-import { airName, big, COMBO_SECONDS, grabName, POSES, SPECIALS, TOP_COMBO, toyFor, WORD, type Stick } from "./tricks.ts";
+import { airName, big, COMBO_SECONDS, grabName, POSES, SPECIALS, STUNTS, TOP_COMBO, toyFor, WORD, type Stick } from "./tricks.ts";
 import type { Words } from "./words.ts";
 
 type Way = Exclude<Stick, "none">;
@@ -22,15 +22,16 @@ export function lesson(w: Words): [string, string, string] {
         head("RIDING"),
         how("Steer", `${stick}: ${sides.toLowerCase()}`), how("Faster, brake", `${stick}: ${along.toLowerCase()}`),
         how("Jump", `Hold ${w.jump}, let go at the edge`), how("Boost", `Hold ${w.boost}. Tricks fill it up`),
-        how("Grind", "Land on a rail or a roof ridge"), how("Snowball", `Pick them up, tap ${w.grip} to throw`),
-        how("Back to the hut", `${w.leave} twice. Hold: start over`),
-        how("Free ride", "Lay it in the snow, then click it"),
-        "", head("TURNS IN THE AIR"),
+        how("Grind", "Land on a rail or a roof ridge"), how("Snowball", `Pick them up, tap ${w.use} to throw`),
+        how("Back to the hut", `Hold ${w.leave}, then ${w.jump}`),
+        how("Free ride", "Lay it in the snow, then click it"), how("Sled in the air", `Tap ${w.boost}: ${STUNTS[0].name}, ${STUNTS[1].name}`),
+        how("Sled wheelie", `On snow: ${w.grip}, ${stick} ${way("down").toLowerCase()}`),
+        head("TURNS IN THE AIR"),
         how(airName(360, 0, []), `${stick} ${way("right").toLowerCase()}. Skis: ${airName(360, 0, [], undefined, 0, true)}`), how(airName(-360, 0, []), `${stick} ${way("left").toLowerCase()}. Skis: ${airName(-360, 0, [], undefined, 0, true)}`),
         how(airName(0, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()}`), how(airName(0, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()}`),
         how(airName(0, 0, [], undefined, 360), `Hold ${w.grip}, ${stick} ${sides.toLowerCase()}`),
         how(airName(360, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()} + side`), how(airName(360, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()} + side`),
-        how(`${airName(720, 360, [])}`, `The same, two turns and more`), how(airName(720, -360, []), "The same, two turns and more"),
+        how(airName(720, 360, []), `${airName(720, -360, [])}: two turns or more`),
         "", ICE(`Let go of the ${stick.toLowerCase()} and you land straight.`), ICE(`Hold ${w.jump} with the ${stick.toLowerCase()} to a side: a faster spin.`),
     );
     // both sides do the same with the board, so they share a line

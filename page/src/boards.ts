@@ -28,7 +28,7 @@ export function makeBoards(w: BoardWiring) {
         if (what === "guest" && !value) { if (at !== i) return undefined; behind = false; return w.tell("Ride:guest", 0); }
         if (LOOKS.has(what)) { if (value >= 0) light(i); if (on[i]) void w.tell(`Board:${what}`, i * 100 + (value < 0 ? 99 : value)); if (i !== at || w.own() !== i) return undefined; }
         else if (CHOOSES.has(what) ? !take(i) : at !== i) return undefined;
-        if (what === "ride") riding = true; if (what === "guest") behind = true;
+        if (what === "ride") riding = true; if (what === "guest") behind = true; // 1 on the bench, 2 at the back
         return w.tell(`Ride:${what}`, value);
     }
     return {
