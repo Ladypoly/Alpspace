@@ -51,7 +51,20 @@ test("the second mountain comes when the first and the hut have gone, and the ot
 test("what the hut cannot see is off up there and on for every ride", async () => {
     const w = world({ hut: 0, thaw: 9000 }), t = makeTravel(w.wiring); await w.run(t.home(4)); await w.run(w.wiring.wait(10_000)); assert.equal(w.far.at(-1), false);
     await w.run(t.to("thaw")); assert.equal(w.far.at(-1), true); t.out(); await w.run(t.home()); assert.equal(w.far.at(-1), false);
-    const q = world({ hut: 0, thaw: 9000 }), r = makeTravel(q.wiring); await q.run(r.home(4)); await q.run(r.to("thaw")); await q.run(q.wiring.wait(10_000)); assert.equal(q.far.at(-1), true); // boarded before the mountain had come
+    const q = world({ hut: 0, thaw: 9000 }), r = makeTravel(q.wiring); await q.run(r.home(4)); await q.run(r.to("thaw")); await q.run(q.wiring.wait(10_000)); assert.equal(q.far.at(-1), true);
+});
+test("the doors stay shut until the mountain behind the hut is there, too, and the board counts both", async () => {
+    const w = world({ hut: 10_000, thaw: 20_000 }), t = makeTravel(w.wiring); let out = -1; w.wiring.swap = async () => { out = w.clock(); assert.equal(w.maps.thaw.ready(), true); return true; };
+    await w.run(t.home(4)); assert.ok(out >= 30_000 && out < 34_000, `${out} ms`); const go = w.told.filter(m => m[0] === "Cabin:go").map(m => m[1]); assert.ok(go.every((v, i) => !i || v > go[i - 1])); assert.equal(go.at(-1), 1); assert.equal(w.far.at(-1), false);
+});
+test("a mountain that fails or never ends locks nobody in, and is fetched again behind their backs", async () => {
+    const f = world({ hut: 5000, thaw: 5000 }, { hut: 0, thaw: 1 }), a = makeTravel(f.wiring); await f.run(a.home(4)); assert.ok(f.clock() < 16_000, `${f.clock()} ms`); assert.equal(a.inside(), false); await f.run(f.wiring.wait(6000)); assert.equal(f.maps.thaw.ready(), true); assert.equal(f.far.at(-1), false);
+    const s = world({ hut: 5000, thaw: 400_000 }), b = makeTravel(s.wiring); await s.run(b.home(4)); assert.ok(s.clock() > 95_000 && s.clock() < 100_000, `${s.clock()} ms`); assert.equal(b.inside(), false);
+    const at = s.clock(), went = s.went.length; await s.run(b.home(4)); assert.ok(s.clock() - at < 5000, "who is off already is not put back into the car"); assert.ok(!s.went.slice(went).includes("cabin"));
+});
+test("back from another mountain with the hut fetched ahead: into the car first, that mountain goes, then the one behind the hut comes", async () => {
+    const w = world({ hut: 300, thaw: 8000, ember: 300 }), t = makeTravel(w.wiring, false); await w.run(t.to("ember")); t.out(); await w.run(w.maps.hut.load()); let gone = true; const load = w.maps.thaw.load; w.maps.thaw.load = () => { gone &&= !w.maps.ember.ready(); return load(); };
+    w.went.length = 0; await w.run(t.home(4, undefined, STEP)); assert.equal(w.went.join(" "), "( cabin ) Cabin>Dock ( podium )"); assert.equal(gone, true, "never two mountains in memory"); assert.equal(w.maps.thaw.ready(), true);
 });
 test("a group from the gondola rides together in a cabin of its own, even to a slope that is there, and the cabin goes back", async () => {
     const w = world({ hut: 0, thaw: 0, ember: 0 }), t = makeTravel(w.wiring, false), cab = cabOf("g.anna.1.0", 2, "With Anna"); assert.equal(await w.run(t.to("ember", undefined, undefined, cab)), true);
