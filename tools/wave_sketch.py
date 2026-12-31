@@ -15,15 +15,17 @@ def nz(x,seed,scale):
     r=np.random.default_rng(seed); return sum(np.sin(np.asarray(x)/scale*f+r.uniform(0,6.3))*a for f,a in ((1,.5),(2.3,.3),(4.9,.2)))
 # id: walls (from, to, outer side +1 right / -1 left), wall radius, steepest angle, lip radius and angle, view
 SC={
- 'swell':dict(walls=[(1385,1615,-1)],R=27,th=54,lr=3.2,la=115),
- 'reef':dict(walls=[(1812,1990,1),(1992,2170,-1)],R=29,th=61,lr=3.6,la=128),
- 'maelstrom':dict(walls=[(2445,2725,1)],R=37,th=67,lr=4.6,la=132,eye=True),
- 'tube':dict(walls=[(3205,3455,-1)],R=30,th=64,lr=9.5,la=200),
- 'edge':dict(walls=[(4330,4550,1)],R=35,th=69,lr=3.0,la=108,rail=True)}
-FL=6.0
+ 'swell':dict(walls=[(1408,1592,-1)],len=20,th=68,lr=3.2,la=118),
+ 'reef':dict(walls=[(1822,1984,1),(1996,2158,-1)],len=24,th=76,lr=3.6,la=130),
+ 'maelstrom':dict(walls=[(2478,2692,1)],len=30,th=84,lr=4.6,la=138,eye=True),
+ 'tube':dict(walls=[(3234,3426,-1)],len=24,th=80,lr=9.5,la=205),
+ 'edge':dict(walls=[(4350,4530,1)],len=28,th=86,lr=3.0,la=112,rail=True)}
+FL=5.0; FOOT=14.
+def prof(c,e,q):  # q 0 foot .. 1 top of the ridden wall, e how far it has grown: metres out, metres up, steepness. A quick foot, then a face that goes on getting steeper
+    D=c['len']*(.16+.84*e); T=math.radians(c['th'])*(.17+.83*e); f=min(T,math.radians(58)); d=np.linspace(0,D,160); a=np.where(d<FOOT*f,d/FOOT,f+np.clip((d-FOOT*f)/12,0,1)*(T-f)); a=np.minimum(a,T)
+    x=np.r_[0,np.cumsum((np.cos(a[1:])+np.cos(a[:-1]))/2*np.diff(d))]; y=np.r_[0,np.cumsum((np.sin(a[1:])+np.sin(a[:-1]))/2*np.diff(d))]; k=np.asarray(q)*D; return np.interp(k,d,x),np.interp(k,d,y),np.interp(k,d,a)
+def bendy(z): return np.interp(z,Z[1:]-.5,np.diff(H))  # + to the right
 def env(z,a,b): L=min(62,(b-a)*.34); return S(a,a+L,z)*(1-S(b-L,b,z))
-def ride(q,R,th,e):  # q metres along the wall from its foot; gives (outwards, up)
-    T=np.radians(th)*(.16+.84*e); t=np.minimum(q/R,T); rest=np.maximum(q-R*T,0); return FL+R*np.sin(t)+rest*np.cos(T),R*(1-np.cos(t))+rest*np.sin(T)
 def mat(name,rough,alpha=1,emit=0,metal=0):
     m=bpy.data.materials.new(name); m.use_nodes=True; n=m.node_tree.nodes; b=n['Principled BSDF']; a=n.new('ShaderNodeVertexColor'); a.layer_name='Col'
     m.node_tree.links.new(a.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=rough; b.inputs['Metallic'].default_value=metal
@@ -56,10 +58,8 @@ def scene(key):
     E={i:env(zz,a,b) for i,(a,b,s) in enumerate(W)}
     for i,(a,b,s) in enumerate([(None,None,-1),(None,None,1)]):  # both sides of the run: q along the snow
         own=[j for j,w in enumerate(W) if w[2]==s]; e=sum((E[j] for j in own),np.zeros(len(zz))); q=np.r_[np.linspace(0,1,40)]
-        T=np.radians(c['th'])*(.17+.83*e); L=FL+c['R']*T; Q=np.concatenate([np.linspace(0,FL,8)[None]*np.ones((len(zz),1)),FL+(np.linspace(0,1,34)[1:][None]*(c['R']*T)[:,None])],1)
-        o_,y_=[],[]
-        for k in range(len(zz)):
-            d=np.maximum(Q[k]-FL,0); t=d/c['R']; o_.append(np.where(Q[k]<=FL,Q[k],FL+c['R']*np.sin(t))); y_.append(c['R']*(1-np.cos(t)))
+        o_,y_,T=[],[],np.zeros(len(zz)); qq=np.linspace(0,1,34)[1:]
+        for k in range(len(zz)): x,y,t=prof(c,float(e[k]),qq); o_.append(np.r_[np.linspace(0,FL,8),FL+x]); y_.append(np.r_[np.zeros(8),y]); T[k]=t[-1]
         O,Y=np.array(o_),np.array(y_); Y=Y+.18*nz(zz[:,None]*1.+O*1.4,9,14)*S(0,6,O)
         top=(O[:,-1].copy(),Y[:,-1].copy()); f=Y/np.maximum(Y.max(),1); hi=S(.35,1,f)*e[:,None]*.85
         C=np.array([.93,.96,1.])*(1-hi[...,None])+np.array([.10,.62,.62])*hi[...,None]
@@ -70,7 +70,7 @@ def scene(key):
         x0=top[0][:,None]-(np.sin(T)*lr)[:,None]; y0=top[1][:,None]+(np.cos(T)*lr)[:,None]; LO,LY=x0+np.sin(A)*lr[:,None],y0-np.cos(A)*lr[:,None]
         th=(.3+1.9*ee)[:,None]*(1-.82*np.linspace(0,1,22)[None]**1.5); BO,BY=x0+np.sin(A)*(lr[:,None]+th),y0-np.cos(A)*(lr[:,None]+th)
         # keep the back on the outer side, falling away to the far snow
-        hb=np.maximum(BY[:,:1],0); far=np.linspace(0,1,14)[None]; bo=BO[:,:1]+far**1.0*(26+hb*1.5+(0 if own else -8)); by=BY[:,:1]*(1-S(0,1,far))+((-5 if not own else 4)+1.2*nz(zz[:,None]+far*30,41,22))*S(0,1,far)
+        hb=np.maximum(BY[:,:1],0); far=np.linspace(0,1,14)[None]; bo=BO[:,:1]+far**1.0*(26+hb*1.5+(0 if own else -8)); room=np.where(bendy(zz)*s>1e-4,.80/np.maximum(bendy(zz)*s,1e-4),1e4)[:,None]; bo=np.where(bo>room*.6,room*.6+(room*.4)*np.tanh((bo-room*.6)/(room*.4)),bo); by=BY[:,:1]*(1-S(0,1,far))+((-5 if not own else 4)+1.2*nz(zz[:,None]+far*30,41,22))*S(0,1,far)
         GO=np.concatenate([LO,BO[:,::-1],bo[:,1:]],1); GY=np.concatenate([LY,BY[:,::-1],by[:,1:]],1); k=np.concatenate([np.linspace(.0,1,22),np.linspace(1,.2,22),np.linspace(.2,0,13)])
         base=np.array([.05,.50,.53]); foam=np.array([.95,.99,1.]); fo=np.r_[S(.72,1,np.linspace(0,1,22)),S(.0,.6,np.linspace(1,0,22))*.0+.45+.5*S(.75,1,np.linspace(1,0,22)),np.linspace(.55,.95,13)][None]+.12*nz(zz[:,None]+np.arange(57)[None]*1.7,51,5); fo=np.clip(fo+(1-ee[:,None])*.9,0,1)
         CC=base*(1-fo[...,None])+foam*fo[...,None]; grid('lip%d'%i,world(np.repeat(zz[:,None],GO.shape[1],1),s*GO,GY),CC,icem)
@@ -81,7 +81,7 @@ def scene(key):
             if c.get('rail'):
                 j=ee>.5; line('rail',world(zz[j],s*(top[0][j]+.1),top[1][j]+.35),.16,(1,.78,.2),.6)
     def spot(z,s,lift,q):  # a place on the wall: q 0 foot .. 1 top
-        e=sum(float(env(z,a,b)) for a,b,w in W if w==s); T=math.radians(c['th'])*(.17+.83*e); d=q*c['R']*T; t=d/c['R']; O=FL+c['R']*math.sin(t) if q>0 else FL*(1+q); Y=c['R']*(1-math.cos(t)) if q>0 else 0
+        e=sum(float(env(z,a,b)) for a,b,w in W if w==s); x,y,t=(float(v) for v in prof(c,e,max(q,0))); O=FL+x if q>0 else FL*(1+q); Y=y
         p=world(np.array(z),s*O,Y); n=(world(np.array(z),s*(O-math.sin(t)),Y+math.cos(t))-p) if q>0 else np.array([0,0,1.]); return p+n*lift,n
     def way(f,lift=.12):
         out=[]
@@ -95,7 +95,7 @@ def scene(key):
     line('low',way(low),.055,(.02,.30,1),.5); line('high',way(high),.055,(1,.03,.35),.5)
     cm=bpy.data.materials.new('chev'); cm.use_nodes=True; bb=cm.node_tree.nodes['Principled BSDF']; bb.inputs['Base Color'].default_value=(1,.22,.02,1); bb.inputs['Roughness'].default_value=.6
     for a,b,s in W:
-        for zc in np.arange(a+45,b-45,13.):
+        for zc in np.arange(a+34,b-34,12.):
             t=np.linspace(0,1,15); V=[]; 
             for d in (0,2.4): V+= [spot(zc+d+(1-abs(2*q-1))*4.6,s,.30,.34+.34*q)[0].tolist() for q in t]
             me=bpy.data.meshes.new('chev'); me.from_pydata(V,[],[(k,k+1,k+16,k+15) for k in range(14)]); me.materials.append(cm); bpy.context.collection.objects.link(bpy.data.objects.new('chev',me))
@@ -105,7 +105,7 @@ def scene(key):
     gold,box,white=solid((1,.62,.02),.9),solid((.45,.10,1),.35),solid((1,1,1),.8)
     for a,b,s in W:
         mm_=(a+b)/2
-        for z in np.arange(a+52,b-50,8.):
+        for z in np.arange(a+36,b-34,8.):
             if abs(z-mm_)<9: continue
             p,n=spot(z,s,1.1,.87); bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.55,location=p); o=bpy.context.object; bpy.ops.object.shade_smooth(); o.data.materials.append(gold)
         for q_ in (.72,.84,.96):
@@ -114,7 +114,7 @@ def scene(key):
     for z,f,col in ((m-12,high,(1,.05,.35)),(m-20,low,(.03,.30,1)),(m+14,low,(.1,.7,.25)),(m+34,high,(1,.6,.05))):
         s,q=f(z); p,n=spot(z,s,.0,q); p2,_=spot(z+1,*[f(z+1)[0],0.,f(z+1)[1]]); rider(p,p2-p,n+np.array([0,0,.35]),col)
     if c.get('eye'):  # the whirlpool's eye on the inside of the hairpin
-        x,y,h=frame(np.array(2585.)); ce=np.array([x-math.cos(h)*66,y+math.sin(h)*66]); a=np.linspace(0,2*np.pi,90); rr=np.linspace(0,1,26); A_,R_=np.meshgrid(a,rr,indexing='ij'); rad=2+R_*34; zz_=-GR*2585-24*(1-R_)**1.6-GR*0+2.0-np.sin(A_)*rad*GR*.5+.7*np.sin(A_*3+R_*11)*(R_*(1-R_)*4)
+        x,y,h=frame(np.array(2585.)); ce=np.array([x-math.cos(h)*35,y+math.sin(h)*35]); a=np.linspace(0,2*np.pi,90); rr=np.linspace(0,1,26); A_,R_=np.meshgrid(a,rr,indexing='ij'); rad=1.5+R_*15; zz_=-GR*2585-13*(1-R_)**1.6-GR*0+2.0-np.sin(A_)*rad*GR*.5+.7*np.sin(A_*3+R_*11)*(R_*(1-R_)*4)
         P=np.stack([ce[0]+np.cos(A_)*rad,ce[1]+np.sin(A_)*rad,zz_],-1); k=.5+.5*np.sin(A_*3+R_*11); C=np.array([.03,.42,.47])*(1-k[...,None]*.6)+np.array([.9,1,1])*k[...,None]*.6; grid('eye',P,C,icem)
     # far sea
     bpy.ops.mesh.primitive_plane_add(size=9000,location=(float(np.interp(z1,Z,CX)),float(np.interp(z1,Z,CZ)),-GR*z1-120)); o=bpy.context.object; mm=bpy.data.materials.new('sea'); mm.use_nodes=True; b=mm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.16,.20,1); b.inputs['Roughness'].default_value=.95; b.inputs['Specular IOR Level'].default_value=.1; o.data.materials.append(mm)
@@ -130,7 +130,7 @@ for key in (sys.argv[sys.argv.index('--')+1:] or list(SC)):
     sc,spot,low,high,m,W=scene(key); a,b,s=W[0]
     p,_=spot(m-38,*(low(m-38)[0],0,low(m-38)[1])); q,_=spot(m+14,s,0,.45); eye=p+np.array([0,0,2.3]); f=Vector(q-eye).normalized()
     if key=='tube': p,_=spot(m-52,s,2.0,.34); q,_=spot(m-4,s,3.,.55); eye=p
-    if key in('maelstrom','edge'): p,_=spot(m-40,s,2.3,.70); q,_=spot(m-4,s,2.,.80); eye=p
+    if key in('maelstrom','edge'): p,_=spot(m-34,s,2.3,.62); q,_=spot(m-2,s,2.,.74); eye=p
     sun=bpy.data.lights.new('sun','SUN'); sun.energy=3.4; sun.angle=.03; sun.color=(1,.86,.66); so=bpy.data.objects.new('sun',sun); bpy.context.collection.objects.link(so)
     inner=world(np.array(m+30.),-s*70,60.); foot,_=spot(m,s,0,.4); d=Vector(foot-inner); d=Vector((d.x+.5*(world(np.array(m+30.),0.,0.)-world(np.array(m),0.,0.))[0],d.y-60,0)); d.z=-d.length*.62; so.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
     shoot(sc,key+'_eye.jpg',eye,q+np.array([0,0,1.]),17)

@@ -4,7 +4,8 @@ import layout from "../../Assets/Alpspace/Hub/hub_layout.json" with { type: "jso
 import type { Maps, Place } from "./maps.ts";
 import type { P } from "./run.ts";
 
-export const SEAT: P = { x: 0, y: 1940.05, z: 1249.65 }; // the cabin's floor, seen from the hut
+export const SEAT: P = { x: 0, y: 1940.05, z: 1250.25 }; // the cabin's floor, seen from the hut
+const TO_DOOR = 180; // whoever is set down in a car looks at its door, with the board over it
 // on the platform in front of the gondola, looking at the hut: for whoever finds it full. Friends stand side by side
 export const OFF_YAW = -138; const DOCK = layout.cableCar;
 export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * .7, y: DOCK.position[1] + .05, z: DOCK.position[2] + (Math.floor(i / 3) % 3 - 1) * .7 });
@@ -13,11 +14,11 @@ export const getOff = (i: number): P => ({ x: DOCK.position[0] + .5 - (i % 3) * 
 // (it looks along +x) and the travelling one, of which every group has its own
 const GAPS = [...[.7, -.1, -.9, -1.7, 1.5].flatMap(along => [{ side: -.65, along }, { side: .65, along }]), ...[1.1, .3, -.5, -1.3, 1.5].map(along => ({ side: 0, along })), ...Array.from({ length: 24 }, (_, k) => ({ side: k % 2 ? .325 : -.325, along: 1.55 - .29 * (k >> 1) }))];
 const APART_BY = 200, CARS = 30, inside_ = (i: number) => (i < 12 ? { side: [-.65, .65, 0][i % 3], along: 1.1 - .8 * Math.floor(i / 3) - (i % 3 === 2 ? .4 : 0) } : GAPS[(i - 12) % GAPS.length]);
-export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOCK.gondola[0] + s.along, y: DOCK.gondola[1] + .05, z: DOCK.gondola[2] - s.side }; }, BOARD_YAW = 90;
+export const boardAt = (i: number): P => { const s = inside_(i); return { x: DOCK.gondola[0] + s.along, y: DOCK.gondola[1] + .05, z: DOCK.gondola[2] - s.side }; }, BOARD_YAW = 90, BOARD_DOOR = BOARD_YAW + 180;
 // A gondola standing in a station. Every ride begins and ends in one: a snowstorm comes down on the car, and while it covers every window the same car around the player is another one.
 // Whoever is in it keeps their place, height and heading (the ropeway's graph, tools/TripBuild.cs), so nothing has to cover their eyes. The hut has its own (Dock), the other (Station) stands at the start of the chosen mountain
 export interface Stop { name: "Dock" | "Station"; yaw: number; seat(i: number): P; put?: P }
-export const DOCK_STOP: Stop = { name: "Dock", yaw: BOARD_YAW + 180, seat: i => boardAt(i) };
+export const DOCK_STOP: Stop = { name: "Dock", yaw: BOARD_DOOR, seat: i => boardAt(i) };
 export const stationAt = (at: P): Stop => ({ name: "Station", yaw: 0, put: at, seat: i => { const s = inside_(i); return { x: at.x - s.side, y: at.y + .05, z: at.z - s.along }; } }); // its doors look down the course (+z)
 export interface Cab { no: number; place: number; line: string; hold?(): string /* what the board says while others still load; nothing once all are there */ } // which cabin, where in it, and what its board says first
 export const cabOf = (group: string, place: number, line: string): Cab => { let h = 7; for (const c of group) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { no: 1 + h % CARS, place, line }; };
@@ -94,8 +95,8 @@ export function makeTravel(w: TravelWiring, aboard = true) {
             if (!inside) {
                 if (!cab && !hold /* first the other mountain has to go */ && !APART[where].includes("hut") && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
                 w.say("Trip", name); void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
-                if (cab) await change("Dock", "Cabin", async () => { await leave?.(); moved = true; await w.cabin?.(cabinAt(cab.no)); await w.tell("World:slope", GOLDEN); }, seatIn(cab), 0); // they stand in the hut's car already
-                else { await w.carry(async () => { await leave?.(); void w.tell("Mist:set", 1); await w.teleport(SEAT, 0); await w.tell("World:slope", GOLDEN); }); void w.tell("Mist:to", 0); }
+                if (cab) await change("Dock", "Cabin", async () => { await leave?.(); moved = true; await w.cabin?.(cabinAt(cab.no)); await w.tell("World:slope", GOLDEN); }, seatIn(cab), TO_DOOR); // they stand in the hut's car already
+                else { await w.carry(async () => { await leave?.(); void w.tell("Mist:set", 1); await w.teleport(SEAT, TO_DOOR); await w.tell("World:slope", GOLDEN); }); void w.tell("Mist:to", 0); }
                 inside = true; clear(where);
             }
             while (!await ride(place, where, name, cab)) {

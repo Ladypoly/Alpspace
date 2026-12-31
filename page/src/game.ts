@@ -19,7 +19,7 @@ import type { Maps } from "./maps.ts";
 import { exitAt, FADE, makePractice } from "./practice.ts";
 import { HUB, type World } from "./scene.ts";
 import type { Choice } from "./table.ts";
-import { BOARD_YAW, boardAt, cabOf, DOCK_STOP, gateAt, getOff, stationAt, type Travel } from "./travel.ts";
+import { BOARD_DOOR, BOARD_YAW, boardAt, cabOf, DOCK_STOP, gateAt, getOff, stationAt, type Travel } from "./travel.ts";
 import {
     big, clock, designOf, DESIGNS, earnedSet, freshTracks, type Gear, gearAt, skinOpen, grabName, kindOf, MEDALS, nextUnlock, QUALITY, raceMedal, reachedGrab, readProgress,
     FLAP, POSES, SLED, STUNTS, WHEELIE_FROM, wheeliePoints, Scorer, TOY_SECONDS, toyFor, type Toy, specialFor, SPECIALS, TOP_COMBO, TRICK_MEDALS, trickMedal, unlocked, WORD, type Feat, type Landed, type Medal, GRIND_BOOST, grindPoints, type Special, type Stick,
@@ -199,7 +199,7 @@ export function makeGame(w: Wiring) {
     // a click on the gondola or its sign does the same, from anywhere on the terrace, seated and with one hand
     async function stepIn() {
         if (phase !== "hut" || busy || aboard || w.travel.busy()) return; if (now() < awayUntil) { world.sound("miss"); return; }
-        busy = true; await carry(BLINK, async () => { await world.teleport(boardAt(w.turn()), BOARD_YAW); }); busy = false; boarded();
+        busy = true; await carry(BLINK, async () => { await world.teleport(boardAt(w.turn()), BOARD_DOOR); }); busy = false; boarded();
     }
     function goNow() { if (!aboard) return; if (calls.hold(heats.group().map(r => r.uid)) > 0) { world.sound("miss"); return; } world.sound("click"); heats.push(); } // not without the one who called it
     // everyone at the hut sees it go and the next one come

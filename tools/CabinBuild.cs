@@ -106,8 +106,9 @@ public static partial class RideBuild {
         var a = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !a; if (fresh) a = ScriptableObject.CreateInstance<ScriptGraphAsset>(); a.graph = g.g; if (fresh) AssetDatabase.CreateAsset(a, path); EditorUtility.SetDirty(a); AssetDatabase.SaveAssetIfDirty(a); return a;
     }
     // the route picture of a car that has arrived, for the ones standing at a station: the same card and material as in the travelling car. car: the frame of the cabin, unscaled
+    static Transform OverDoor(Transform car, string name) { var b = G(car, name, new Vector3(0, 2.26f, -1.86f)); b.localEulerAngles = new Vector3(-11, 180, 0); return b; } // the board hangs over the door: whoever arrives in a car looks that way
     static Transform RouteArrived(Transform car, bool atSlope) {
-        var board = G(car, "RouteBoard", new Vector3(0, 2.26f, 1.86f)); board.localEulerAngles = new Vector3(-11, 0, 0); var bar = G(board, "Gondola_Route", new Vector3(0, -.025f, -.028f)); bar.localScale = new Vector3(1, 1, atSlope ? 3.01f : 1.01f); // the depth is the number the shader reads: how far, and 2 more for a slope as the goal
+        var board = OverDoor(car, "RouteBoard"); var bar = G(board, "Gondola_Route", new Vector3(0, -.025f, -.028f)); bar.localScale = new Vector3(1, 1, atSlope ? 3.01f : 1.01f); // the depth is the number the shader reads: how far, and 2 more for a slope as the goal
         bar.gameObject.AddComponent<MeshFilter>().sharedMesh = Flat("Route", 1.52f, .19f); var r = bar.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(C + "Route.mat"); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return board;
     }
     // words that would run over their board are drawn smaller instead
@@ -119,18 +120,18 @@ public static partial class RideBuild {
         foreach (var n in new[] { "Gondola_Shell", "Gondola_Door", "Gondola_DoorL" }) Part(root, n, Paint(), Unit); Part(root, "Gondola_Mist", Haze(), Unit); // the same body, leaves and fog as the car standing in the station: the change between them must not show
         void Wall(string n, Vector3 at, Vector3 size) { var t = G(root, n, at); t.gameObject.AddComponent<BoxCollider>().size = size; }
         Wall("Floor", new Vector3(0, -.15f, 0), new Vector3(3.4f, .3f, 4.9f)); Wall("Roof", new Vector3(0, 2.72f, 0), new Vector3(3.4f, .2f, 4.9f)); foreach (var x in new[] { -1f, 1f }) { Wall("Side", new Vector3(x * 1.6f, 1.3f, 0), new Vector3(.2f, 2.8f, 4.9f)); Wall("End", new Vector3(0, 1.3f, x * 2.35f), new Vector3(3.4f, 2.8f, .2f)); Wall("Bench", new Vector3(x * 1.23f, .26f, .12f), new Vector3(.50f, .52f, 2.55f)); }
-        // the board over the front window
-        var board = G(root, "Board", new Vector3(0, 2.26f, 1.86f)); board.localEulerAngles = new Vector3(-11, 0, 0); Color ink = new Color(1, .96f, .86f), gold = new Color(1, .84f, .25f);
+        // the board over the door
+        var board = OverDoor(root, "Board"); Color ink = new Color(1, .96f, .86f), gold = new Color(1, .84f, .25f);
         Words(board, "AL_Trip", new Vector3(0, .135f, -.030f), 1.15f, gold, new Vector2(1.6f, .14f), "SKI HUT"); Words(board, "AL_Tip", new Vector3(0, -.160f, -.030f), .72f, ink, new Vector2(1.62f, .10f), "Next stop: the hut"); foreach (Transform t in board) Fit(t);
-        // small, on the strip of wall over the right window: who is still loading, once that takes long (start.ts late). Empty, and so not drawn, the rest of the time
-        Fit(Words(root, "AL_CarLate", new Vector3(1.462f, 2.165f, .40f), .60f, ink, new Vector2(2.2f, .20f))).localEulerAngles = new Vector3(0, 90, 0);
+        // small, on the strip of wall over the window at the right hand of whoever looks at the door: who is still loading, once that takes long (start.ts late). Empty, and so not drawn, the rest of the time
+        Fit(Words(root, "AL_CarLate", new Vector3(-1.462f, 2.165f, -.40f), .60f, ink, new Vector2(2.2f, .20f))).localEulerAngles = new Vector3(0, -90, 0);
         var bar = G(board, "Route", new Vector3(0, -.025f, -.028f)); bar.gameObject.AddComponent<MeshFilter>().sharedMesh = Flat("Route", 1.52f, .19f); var br = bar.gameObject.AddComponent<MeshRenderer>(); br.sharedMaterial = M("Route", "Route", false); br.sharedMaterial.SetFloat("_Wide", 8); br.shadowCastingMode = ShadowCastingMode.Off; br.receiveShadows = false; br.lightProbeUsage = LightProbeUsage.Off; br.reflectionProbeUsage = ReflectionProbeUsage.Off; bar.localScale = new Vector3(1, 1, .01f);
-        var plate = Words(root, "AL_Plate", new Vector3(0, 2.235f, -2.160f), 1.05f, ink, new Vector2(.8f, .14f), "ALPSPACE"); plate.localEulerAngles = new Vector3(0, 180, 0);
+        var plate = Words(root, "AL_Plate", new Vector3(0, 2.235f, 2.160f), 1.05f, ink, new Vector2(.8f, .14f), "ALPSPACE");
         var go = G(root, "CabinGo", Vector3.zero).gameObject; var sm = go.AddComponent<ScriptMachine>(); sm.nest.SwitchToMacro(SaveRoute(C + "Route.asset")); go.GetComponent<Variables>().declarations.Set("Bar", bar);
         var wind = Loop(root, "Wind"); wind.volume = .30f; wind.pitch = .8f; wind.spatialBlend = 1; wind.minDistance = 4; wind.maxDistance = 14; wind.rolloffMode = AudioRolloffMode.Linear; wind.transform.localPosition = new Vector3(0, 2, 0);
         // whoever comes to stand in here is told to the page: it takes them on to the hut once that is there
         var here = G(root, "AL_CabinIn", new Vector3(0, 1.2f, 0)); Page<BSColliderEvents>(here); var box = here.gameObject.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(2.9f, 2.3f, 4.4f);
-        foreach (var q in s.GetRootGameObjects().Where(q => q.name == "Spawn")) { q.transform.position = Cabin + new Vector3(0, .05f, -.35f); var so = new SerializedObject(q.GetComponent<BSSpawn>()); so.FindProperty("radius").floatValue = .45f; so.ApplyModifiedPropertiesWithoutUndo(); }
+        foreach (var q in s.GetRootGameObjects().Where(q => q.name == "Spawn")) { q.transform.SetPositionAndRotation(Cabin + new Vector3(0, .05f, .25f), Quaternion.Euler(0, 180, 0)); /* looking at the door */ var so = new SerializedObject(q.GetComponent<BSSpawn>()); so.FindProperty("radius").floatValue = .45f; so.ApplyModifiedPropertiesWithoutUndo(); }
         Mist(root); foreach (var q in s.GetRootGameObjects()) if (q.transform.Find("AL_Station")) Debug.Log(Trip(q.transform)); // the storm and the way from car to car know this car
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s); return "cable car placed";
     }
