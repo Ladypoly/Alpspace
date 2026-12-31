@@ -58,7 +58,7 @@ import { GATE_BONUS, readShove, SLOTS } from "./run.ts";
 import { makeBoards } from "./boards.ts";
 import { TAG as SLEDGE } from "./sled.ts";
 import { makeCover, sees } from "./cover.ts";
-import { START, makeJukebox } from "./jukebox.ts";
+import { LOUD, START, makeJukebox } from "./jukebox.ts";
 import { lesson, steering, view } from "./lesson.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
@@ -257,7 +257,7 @@ async function boot() {
     const jukebox = await makeJukebox({
         cover: s => void cover.show(coverOf(s)),
         store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: step => void tell("Juke:loud", step), press: b => void tell(`Juke:${b}`, 1), built: world.music,
-        streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
+        streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: LOUD[START] })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);
     if (world.has("Curl")) {

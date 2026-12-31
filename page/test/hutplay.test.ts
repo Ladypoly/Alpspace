@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as C from "../src/curling.ts";
 import { rack, wireCurling } from "../src/curlplay.ts";
-import { LOUD, PATH, START, makeJukebox, readLevel } from "../src/jukebox.ts";
+import { LOUD, PATH, RIDE, START, makeJukebox, readLevel } from "../src/jukebox.ts";
 import { PLACES, makePodium, readNames } from "../src/podium.ts";
 import { SONGS, after, forMode, idOf, songOf, urlOf, type Song } from "../src/songs.ts";
 import { readStage, wireToys } from "../src/toys.ts";
@@ -25,14 +25,20 @@ test("songs: names in small letters, no song twice, one for every way to ride", 
 });
 
 const three: Song[] = [{ title: "A" }, { title: "B", file: "b.mp3" }, { title: "C", file: "c.mp3", mode: 0 }];
-function box(store: ReturnType<ReturnType<typeof shared>["page"]>) {
+function box(store: ReturnType<ReturnType<typeof shared>["page"]>, was: [string, unknown][] = []) {
     const log = { riding: null as number | null, loud: -1, built: -1, playing: "", pressed: [] as string[], level: 0 }; let clock = 0, tick = () => {}, track = "b.mp3", wanted = false;
     const player = { play: () => { wanted = true; log.playing = track; }, pause: () => { wanted = false; log.playing = ""; }, choose: (id: string) => { track = id; return true; }, volume: (v: number) => { log.level = v; }, update: async () => {}, next() {}, previous() {}, dispose: async () => {},
         view: () => ({ wanted, playing: wanted, loading: false, track: { id: track, url: "" } }) };
-    const kept = new Map<string, unknown>();
-    return { log, runsOut() { track = track === "b.mp3" ? "c.mp3" : "b.mp3"; tick(); }, fails() { wanted = false; log.playing = ""; }, tick: () => tick(), wait(ms: number) { clock += ms; },
+    const kept = new Map<string, unknown>(was);
+    return { log, kept, runsOut() { track = track === "b.mp3" ? "c.mp3" : "b.mp3"; tick(); }, fails() { wanted = false; log.playing = ""; }, tick: () => tick(), wait(ms: number) { clock += ms; },
         made: makeJukebox({ store, riding: () => log.riding, loud: n => { log.loud = n; }, press: b => log.pressed.push(b), built: g => { log.built = g; }, streams: Promise.resolve(player), storage: { read: k => kept.get(k), write: (k, v) => kept.set(k, v) }, first: START, songs: three, now: () => clock, every: run => { tick = run; } }) };
 }
+test("jukebox: quiet behind the talk in the hut, louder on the way down, and off stays off", async () => {
+    const a = box(shared().page()), A = await a.made; await new Promise(r => setTimeout(r)); assert.equal(a.log.level, LOUD[START]); assert.ok(LOUD[START] <= .05); assert.ok(RIDE.length === LOUD.length && RIDE.every((g, i) => i === 0 ? g === 0 : g > LOUD[i] && g > RIDE[i - 1]));
+    a.log.riding = 0; a.tick(); assert.equal(a.log.level, RIDE[START]); a.log.riding = null; a.tick(); assert.equal(a.log.level, LOUD[START]); A.quieter(); assert.equal(a.kept.get("alpspace.loud.v2"), START - 1);
+    const b = box(shared().page(), [["alpspace.loud", 0]]), B = await b.made; assert.equal(B.level(), 0, "whoever had it off keeps it off"); B.louder(); assert.equal(b.kept.get("alpspace.loud"), null);
+    const c = box(shared().page(), [["alpspace.loud", 5]]); assert.equal((await c.made).level(), START, "the old steps were too loud: start afresh");
+});
 test("jukebox: next is for everybody, loudness for oneself, and a joiner hears the running song", async () => {
     const room = shared(), a = box(room.page()), b = box(room.page()), A = await a.made, B = await b.made; await Promise.resolve();
     assert.equal(a.log.built, LOUD[START]); a.wait(9000); A.next();

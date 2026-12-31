@@ -217,6 +217,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 - Drei Fundstellen je Strecke, in drei verschiedenen Abschnitten: eine leichte, eine schwere, eine, die erst nach den ersten beiden
   erscheint. **[Ziel]**
+- Dazu **ein besonderes Board je Strecke**, das zu ihrer Geschichte passt. Es erscheint erst, wenn man alle normalen Fundstellen dieser
+  Strecke hat, dazu Gold im Rennen und Gold in Tricks. Es bekommt das spektakulärste Versteck der Strecke. **[Muss]**
 - Jede liegt an einem Ort, der zur Geschichte gehört und den man beim normalen Fahren übersieht, aber nicht zufällig finden muss: ein
   Lichtschein, eine Spur oder ein Loch im Zaun weist hin. **[Muss]**
 - Ohne Boost erreichbar, außer der Plan sagt es anders. Im Rennen kostet der Abstecher Zeit, bringt aber niemanden in eine Sackgasse. **[Muss]**
@@ -413,6 +415,7 @@ neues Licht schon erlaubt ist. **[Muss]**
 - [ ] Jedes Vorbild steht im Plan, mit mindestens drei Unterschieden
 - [ ] Nichts aus fremden Spieldateien im Projekt
 - [ ] Drei Fundstellen, in drei Abschnitten, ohne Boost erreichbar
+- [ ] Ein besonderes Board mit eigenem Versteck, erst mit allen Funden und zweimal Gold zu sehen
 
 **Nur bei Änderungen**
 - [ ] Bilder und Messwerte vorher und nachher

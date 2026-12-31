@@ -4,7 +4,8 @@ import type { MusicPlayer } from "altspacevr-kit/features";
 import type { Store } from "altspacevr-kit/sdk";
 import { SONGS, after, forMode, idOf, songOf, type Song } from "./songs.ts";
 
-export const PATH = "alp.song", LOUD = [0, .1, .2, .32, .5, .75] as const, START = 3;
+export const PATH = "alp.song", LOUD = [0, .025, .05, .1, .18, .3] as const, START = 2; // in the hut people talk: the music stays behind them
+export const RIDE = [0, .28, .42, .54, .66, .8] as const; // the same steps on the way down, against wind and snow
 const NEXT_EVERY = 1500, POLL = 700, PATIENCE = 12_000, AGAIN = [2000, 5000, 15_000, 60_000]; // ms without a sound from a stream until the built-in song stands in; ms until a stream that gave up is tried again, the last one for good
 export interface JukeboxWiring {
     store: Pick<Store, "share" | "watch" | "read">;
@@ -25,19 +26,20 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
-    let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
+    let level = w.storage.read("alpspace.loud") === 0 ? 0 : readLevel(w.storage.read("alpspace.loud.v2"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
+    const gain = () => (way === null ? LOUD : RIDE)[level];
     const draw = () => (w.cover?.(song), w.loud(level));
     function apply() {
         const file = (ride ?? song).file;
-        w.built(file && !stand && (streams || !settled) ? 0 : LOUD[level]); // never silent by accident, and no snatch of the built-in song while the first stream starts
-        if (streams) { streams.volume(LOUD[level]); if (file && level) { streams.choose(file); streams.play(); } else streams.pause(); }
+        w.built(file && !stand && (streams || !settled) ? 0 : gain()); // never silent by accident, and no snatch of the built-in song while the first stream starts
+        if (streams) { streams.volume(gain()); if (file && level) { streams.choose(file); streams.play(); } else streams.pause(); }
         draw();
     }
     const take = (raw: unknown) => { const s = songOf(raw, songs); if (s && s !== song) { song = s; apply(); } };
     w.store.watch(PATH, take);
     take(await w.store.read(PATH, "Jukebox"));
     const share = (s: Song) => { song = s; apply(); void w.store.share(PATH, idOf(s), "Jukebox"); };
-    const louder = (by: number) => { level = Math.max(0, Math.min(LOUD.length - 1, level + by)); w.storage.write("alpspace.loud", level); w.press(by > 0 ? "Louder" : "Quieter"); apply(); };
+    const louder = (by: number) => { level = Math.max(0, Math.min(LOUD.length - 1, level + by)); if (level) w.storage.write("alpspace.loud", null); w.storage.write("alpspace.loud.v2", level); w.press(by > 0 ? "Louder" : "Quieter"); apply(); };
     apply();
     void w.streams.then(s => { streams = s; }, () => undefined).then(() => { settled = true; silent = now(); apply(); });
     (w.every ?? setInterval)(() => {
