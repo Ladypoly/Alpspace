@@ -219,6 +219,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
   erscheint. **[Ziel]**
 - Dazu **ein besonderes Board je Strecke**, das zu ihrer Geschichte passt. Es erscheint erst, wenn man alle normalen Fundstellen dieser
   Strecke hat, dazu Gold im Rennen und Gold in Tricks. Es bekommt das spektakulärste Versteck der Strecke. **[Muss]**
+- First Thaw hat kein Rennen und keine Trickwertung. Dort erscheint das besondere Board, wenn alle drei Designs gefunden sind und jeder
+  der fünf Wege (Mitte, Sonnenseite, Schattenseite, Türme, Wald) einmal bis unten gefahren wurde. **[Muss]**
 - Jede liegt an einem Ort, der zur Geschichte gehört und den man beim normalen Fahren übersieht, aber nicht zufällig finden muss: ein
   Lichtschein, eine Spur oder ein Loch im Zaun weist hin. **[Muss]**
 - Ohne Boost erreichbar, außer der Plan sagt es anders. Im Rennen kostet der Abstecher Zeit, bringt aber niemanden in eine Sackgasse. **[Muss]**
@@ -415,7 +417,7 @@ neues Licht schon erlaubt ist. **[Muss]**
 - [ ] Jedes Vorbild steht im Plan, mit mindestens drei Unterschieden
 - [ ] Nichts aus fremden Spieldateien im Projekt
 - [ ] Drei Fundstellen, in drei Abschnitten, ohne Boost erreichbar
-- [ ] Ein besonderes Board mit eigenem Versteck, erst mit allen Funden und zweimal Gold zu sehen
+- [ ] Ein besonderes Board mit eigenem Versteck, erst mit allen Funden und zweimal Gold zu sehen (First Thaw: alle Funde und alle fünf Wege)
 
 **Nur bei Änderungen**
 - [ ] Bilder und Messwerte vorher und nachher
