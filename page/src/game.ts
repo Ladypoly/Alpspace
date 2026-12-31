@@ -282,7 +282,7 @@ export function makeGame(w: Wiring) {
         steppedOut(); calls.drop(); pickSlope(wild.index, true); busy = true; mode = 2; sled = shifted = false; from = practice.enter(w.turn()); lay.away(true); point(false); world.sound("click"); phase = "boarding";
         if (!await w.travel.to(slope.id)) { practice.leave(); phase = "hut"; from = null; await homeward(); indoors(); busy = false; tellMe("THE RAMP DID NOT ARRIVE", "Please try again"); return; }
         if (w.travel.inside()) await w.travel.alight(DOCK_STOP, w.turn()); await mount(BLINK);
-        if (practice.dropping() && slot >= 0 && mounts.riding() === slot) { phase = "ride"; launched = 0; startAt = now(); practice.slide(); void toRide("hold", 0); }
+        if (practice.dropping() && slot >= 0 && mounts.riding() === slot) { phase = "ride"; launched = 0; startAt = now(); practice.slide(); from = practice.place(); /* from here on the stopping line is the one at the top */ void toRide("atz", slope.at.z + from.z - START); void toRide("hold", 0); }
     }
     // off the ramp: the last flight bends over the rail and ends beside its gap, on one's own feet
     async function overHome() {
@@ -561,6 +561,7 @@ export function makeGame(w: Wiring) {
         else if (what === "rail") { touchdown(n[0], n[1], n[2] / 100, 2); slide = secs(); world.buzz(.4, .1); }
         else if (what === "grind") slid(n[0] / 100);
         else if (what === "jump") { world.buzz(.25 + n[0] / 200, .08); launched = secs(); practice.jumped(n[0] / 100); if (n[0] >= 40) did("jump"); }
+        else if (what === "kick") { world.buzz(1, .22); if (boost <= .05) world.sound("boost"); if (phase === "ride" && !practice.on()) { hud.pop("KICKSTART!", "", 1, 2); did("boost"); } } // thrown forward out of a standstill (RideGraph)
         else if (what === "hit") { world.buzz(1, .3); if (practice.on()) practice.fell(); else if (phase === "ride" && secs() - cheered > CHEER && !items.block()) { scorer.crash(); hud.pop("OUCH!", kept(), 1.4, 3); } }
         else if (what === "shove" && phase === "ride") w.shout({ tag: "alp:shove", to: n[0], by: slot, x: n[1] / 100, z: n[2] / 100 }); // the other half of the bump
         else if (what === "bump") { world.buzz(Math.min(1, .3 + n[0] / 120), .12); }

@@ -25,10 +25,10 @@ export interface Leg { at: P; near: number /* m from it the next one is asked fo
 /** quick: from wherever the rider is, straight up behind closed ice */
 export const wayBack = (p: P, quick = false): Leg[] => {
     const cave = { at: { x: p.x, y: p.y + .1, z: -89.5 }, near: 4, haste: 55, ice: true }, out = { at: { ...p }, near: 0, haste: 15, ice: false }; if (quick) return [{ at: { x: p.x, y: p.y - 10, z: -99 }, near: 14, haste: 55, ice: true }, cave, out];
-    return [{ at: laneAt(GATE.s + 19, GATE.t, GATE.y + 1.2), near: 15, haste: 26, ice: false }, { at: { x: -40, y: -50, z: 8 }, near: 18, haste: 40, ice: true }, { at: { x: MIDDLE, y: 6, z: -101 }, near: 16, haste: 40, ice: true }, { ...cave, haste: 40 }, out];
+    return [{ at: laneAt(GATE.s + 1, GATE.t, GATE.y + .5), near: 4, haste: 24, ice: false }, /* in front of it and low, never through its wall or its brow */ { at: laneAt(GATE.s + 19, GATE.t, GATE.y + 1.2), near: 15, haste: 26, ice: false }, { at: { x: -40, y: -50, z: 8 }, near: 18, haste: 40, ice: true }, { at: { x: MIDDLE, y: 6, z: -101 }, near: 16, haste: 40, ice: true }, { ...cave, haste: 40 }, out];
 };
 /** in and out: whoever jumps off the terrace sits on a board on the landing and slides into the gate; whoever holds the stick to the right on the run flies over onto the terrace and gets off beside the gap in its rail */
-export const dropAt = (place: number): P => laneAt(21, 3 + place * 1.3, -5.7), exitAt = (place: number): P => ({ x: -15.2 - place * .45, y: .05, z: 8.7 - place * .5 });
+export const dropAt = (place: number): P => laneAt(19, 8 + place * 1.3, -4.15 + place * .38), exitAt = (place: number): P => ({ x: -15.2 - place * .45, y: .05, z: 8.7 - place * .5 });
 export const wayHome = (place: number): Leg[] => [{ at: { x: -17.5, y: 4.6, z: 3 }, near: 4.5, haste: 16, ease: 2.5, ice: false }, { at: { ...exitAt(place), y: -.5 } /* the board itself comes to a stop a hand above the floor */, near: 0, haste: 10, ease: 4, ice: false }];
 export const TO_TERRACE = 400, FLIES_HOME = 900; // ms: so long the stick is held to the right for it, and so long after the edge the flight bends over
 export const ROLL = 5; // m/s: whoever asked for it in the tunnel comes out rolling and does not stop at the start
@@ -276,7 +276,7 @@ export function makePractice(w: Wiring) {
             const l = legs[0]; if (Math.hypot(p.x - l.at.x, p.y - l.at.y, p.z - l.at.z) >= l.near) return null; legs.shift(); return start(); // near enough: on to the next bit without slowing down
         },
         /** the way back to one's own place: in at the ice gate and up inside the mountain, or quick, straight up behind closed ice */
-        way(quick = false): P { stage = "back"; fast = quick; rolling = sent = false; deaf = calm = false; legs = wayBack(PLACES[place], quick); if (!quick && Math.abs(along({ x, y, z }).t - GATE.t) > 2.5) legs.unshift({ at: laneAt(GATE.s + 1, GATE.t, GATE.y + 1.4), near: 4, haste: 24, ice: false }); /* beside the gate: first in front of it, never through its wall */ hasted = 0; void w.ride("flow", 0); w.brake(); pull(false); turned = false; if (!quick) w.rest(`NEXT: ${lesson().name.toUpperCase()}`, onText(w.w)); return start(); },
+        way(quick = false): P { stage = "back"; fast = quick; rolling = sent = false; deaf = calm = false; legs = wayBack(PLACES[place], quick); hasted = 0; void w.ride("flow", 0); w.brake(); pull(false); turned = false; if (!quick) w.rest(`NEXT: ${lesson().name.toUpperCase()}`, onText(w.w)); return start(); },
         /** the last flight: over the rail and down onto the terrace */
         home(): P { stage = "home"; rolling = sent = false; legs = wayHome(place); hasted = 0; line(""); pull(false); void w.ride("flow", 0); return start(); },
         /** pressed in the tunnel: no stop at the top. True: heard */

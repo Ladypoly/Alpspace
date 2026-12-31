@@ -12,7 +12,7 @@ MID, APART, LANES, HALF = -28.4, 2.0, 5, 5.4          # five lanes of 2 m: a tum
 PAD_Y, LIP, LIP_Y, DROP, UP, R = 32., -26., 8., math.radians(40), math.radians(36), 18.5
 FOOT = LIP - R * (math.sin(UP) + math.sin(DROP)); FOOT_Y = LIP_Y - R * (math.cos(DROP) - math.cos(UP))
 START = round(FOOT - (PAD_Y - FOOT_Y) / math.tan(DROP), 1); BACK_Z = START - 7.      # where the pad tips over, and the wall with the cave
-TOP, TOP_Y, FALL = 18., -6., math.radians(33)      # the landing: where it begins, how high, how steep
+TOP, TOP_Y, FALL, BEHIND = 12.76, -2.6, math.radians(33), 5.      # the landing: where it begins, how high, how steep
 BEND, TURN = 13.5, math.radians(-22)      # past the terrace the flight and the fall of the snow turn away from the cliff's nose
 def along(x, z):
     """how far down the landing's own fall line, and how far to the right of its middle"""
@@ -27,7 +27,7 @@ def hill_y(z):
     z = np.asarray(z, float); y = np.minimum(TOP_Y, TOP_Y - (z - TOP - 3) * math.tan(FALL)); return -np.logaddexp(-y * 1.1, -TOP_Y * 1.1) / 1.1
 def hill(x, z):
     """the shoulder: level towards the cliff on the right, where it comes from, falling away softly on the left and at the back"""
-    s, t = along(x, z); soft = lambda d, k, m: np.where(d < m / k / 2, d * d * k, m * d - m * m / k / 4); return hill_y(s) - soft(np.maximum(-t - 5.6, 0), .06, .52) - soft(np.maximum(TOP + .5 - s, 0), .06, .62) + soft(np.clip(t - 5.4, 0, 14), .05, .42)
+    s, t = along(x, z); soft = lambda d, k, m: np.where(d < m / k / 2, d * d * k, m * d - m * m / k / 4); y = hill_y(s) - soft(np.maximum(-t - 5.6, 0), .06, .52) - soft(np.maximum(BEHIND - s, 0), .06, .85) + soft(np.clip(t - 5.4, 0, 14), .05, .42); return -np.logaddexp(-y * 1.8, 2.3 * 1.8) / 1.8
 light = np.asarray(Image.open('Assets/Alpspace/Thaw/ThawLight.png').convert('RGB'), float) / 255; light = np.where(light <= .04045, light / 12.92, ((light + .055) / 1.055) ** 2.4)
 def snow_light(x, z):      # the mountain's own light at a place, as ThawGround reads it (the picture lies upside down)
     h, w = light.shape[:2]; u = np.clip((x + 1536) / 3072 * w, 0, w - 1).astype(int); v = np.clip(h - 1 - (z + 768) / 6144 * h, 0, h - 1).astype(int); return light[v, u] * 1.25
@@ -41,7 +41,7 @@ def shade(p):
     s = np.ones(len(p))
     for t in np.r_[.5:12:.5, 12:46:1.]:
         q = p + SUN * t; x, y, z = q.T; g = ground(x, z); near = np.abs(x - MID); inside = (near < 5.) & (z > BACK_Z) & (z < LIP) & (y < run_y(z) - .15) & (y > g)
-        inside |= (y < top(x, z) - .6) & ((near > 8.) | (z < BACK_Z - 1)) & (z < LIP + 2); inside |= (z > TOP - 9) & (x > MID - 40) & (y < hill(x, z) - .1) & (y > g); s = np.minimum(s, np.where(inside, 0., 1.))
+        inside |= (y < top(x, z) - .6) & ((near > 8.) | (z < BACK_Z - 1)) & (z < LIP + 2); inside |= (z > BEHIND - 22) & (x > MID - 40) & (y < hill(x, z) - .1) & (y > g); s = np.minimum(s, np.where(inside, 0., 1.))
     return s
 def lit(p, n, under=1.):      # sun and sky, linear
     return np.clip(n @ SUN, 0, 1)[:, None] ** 1.35 * 1.04 * SUNL * shade(p + n * .06)[:, None] + SKYL * ((.62 + .38 * n[:, 1]) * under)[:, None] + BACK * (np.clip(.55 - .45 * n[:, 1], 0, 1) * (under < 1) * under)[:, None]
@@ -224,7 +224,7 @@ def mouth(far):
     p = V.reshape(-1, 3); f = field(m, k); n = normals(p, f); n = n if n[:, 1].mean() > 0 else -n; f = facing(p, n, f); melt = np.clip((V[..., 1] - G) / 1.6, 0, 1).reshape(-1, 1); add('Hump' + tag, p, n, np.c_[(lit(p, n) * melt + snow_light(p[:, 0], p[:, 2]) * (1 - melt)) / 1.25, np.zeros(len(p))], np.stack([p[:, 0] - MID, np.full(len(p), 60.)], 1), f)
 def landing(far):
     # the shoulder to land on: only what stands above the mountain is drawn, and it runs out into it over metres
-    s = 3.4 if far else 2.1; X, Z = np.meshgrid(np.arange(-74, -9.9, s), np.arange(-8, 74, s)); G = ground(X, Z); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - 5.2, TOP - 1 - a) / 3, 0, 1)
+    s = 3.4 if far else 2.1; X, Z = np.meshgrid(np.arange(-74, -9.9, s), np.arange(-8 - 8 * s, 74, s)); G = ground(X, Z); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - 5.2, BEHIND - 1 - a) / 3, 0, 1)
     lump = gaussian_filter(rng.normal(size=X.shape), 1.3 if far else 2.); lump /= lump.std(); wave = gaussian_filter(rng.normal(size=X.shape), 2. if far else 3.6); Y = Y + (lump * .22 + wave / wave.std() * .55) * rough; own = Y; E = Y - G; w = 1.6 + 1.8 * rough; Y = G + np.where(E > w, E, np.where(E > -w, (E + w) ** 2 / (4 * w), 0)); E = Y - G; on = (E > .014) & (Z < 72)
     grown = on.copy()
     for i in (-1, 0, 1):

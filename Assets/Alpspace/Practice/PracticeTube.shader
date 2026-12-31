@@ -25,7 +25,9 @@ SubShader {
             float run = fmod(_Time.y, 600) * Speed, z = i.vertex.z, far = z + run, a = i.uv.x * 6.2831853; float2 q = i.vertex.xy;
             q *= 1 + .10 * sin(far * .42 + a * 2) + .07 * sin(far * .23 - a * 3); // bulges
             float2 h = bend(run + .5) - bend(run - .5); q += bend(far) - bend(run) - h * z; // straight ahead where the eye is, winding further on
-            float3 p = float3(q, z); o.pos = TransformWorldToHClip(eye + p); o.way = p; o.at = float4(i.uv.x, far, z, 0); o.much = half2(saturate(length(TransformObjectToWorldDir(float3(1, 0, 0), false))), 0); return o;
+            float3 p = float3(q, z); o.pos = TransformWorldToHClip(eye + p); 
+            if (o.pos.w > 2.6) { float d = 2.6 + (o.pos.w - 2.6) * .004; o.pos.z = (UNITY_MATRIX_P._m23 - UNITY_MATRIX_P._m22 * d) / d * o.pos.w; } // further off than the nose of the board it hides the rocks that stand in the mountain, and still folds in the right order
+            o.way = p; o.at = float4(i.uv.x, far, z, 0); o.much = half2(saturate(length(TransformObjectToWorldDir(float3(1, 0, 0), false))), 0); return o;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
