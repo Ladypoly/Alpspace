@@ -9,7 +9,7 @@ import { placeOf, readCourse } from "../src/slopes.ts";
 import { SLOTS } from "../src/run.ts";
 import { makeTravel } from "../src/travel.ts";
 import { grabName, POSES, RACE_MEDALS, toyFor } from "../src/tricks.ts";
-import { KEYS } from "../src/words.ts";
+import { CONTROLLER, KEYS } from "../src/words.ts";
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspace/${f}`, import.meta.url), "utf8"));
 const hands = (body: P.Body) => ({ w: KEYS, body, gear: "board" as const });
@@ -20,28 +20,27 @@ function perfect({ need }: P.Lesson): P.Try {
 const plain = (s: string) => s.replace(/<[^>]*>/g, "");
 
 test("the page and the builder mean the same ramp", { skip: !existsSync(new URL("../../Assets/Alpspace/Practice/places.json", import.meta.url)) }, () => {
-    const s = read("Practice/places.json"); assert.equal(P.MIDDLE, s.mid); assert.equal(P.HALF, s.half); assert.equal(P.LIP, s.lip); assert.equal(P.BEND, s.bend); assert.equal(P.TURN, s.turn); assert.equal(P.PLACES.length, s.places.length);
+    const s = read("Practice/places.json"); assert.equal(P.MIDDLE, s.mid); assert.equal(P.HALF, s.half); assert.equal(P.LIP, s.lip); assert.equal(P.PLACES.length, s.places.length);
     s.places.forEach((p: { x: number; y: number; z: number }, i: number) => { assert.equal(P.PLACES[i].x, p.x); assert.ok(Math.abs(P.PLACES[i].z - p.z) < 1e-9); assert.ok(Math.abs(P.PLACES[i].y - p.y - .85) < .06, `${P.PLACES[i].y} over ${p.y}`); });
     s.boards.forEach((b: object, i: number) => assert.deepEqual(P.BOARDS[i], b)); assert.ok(Math.abs(P.runAt(s.lip) - s.lipY) < .02); assert.ok(Math.abs(P.runAt(s.start - 5) - s.padY) < .02);
-    assert.deepEqual([P.GATE.s, P.GATE.t, P.GATE.y], s.gate); for (const q of [{ s: 40, t: 3 }, { s: 46, t: -2 }]) { const back = P.along(P.laneAt(q.s, q.t, 0)); assert.ok(Math.abs(back.s - q.s) + Math.abs(back.t - q.t) < 1e-9); }
+    assert.ok(Math.abs(P.GATE.z - s.gate[0]) < .01 && Math.abs(P.GATE.y - s.gate[2]) < .01 && Math.abs(s.gate[1]) < .01, "the mouth lies straight ahead"); s.drops.forEach((d: object, i: number) => assert.deepEqual(P.dropAt(i), d));
 });
 test("nobody can reach the terrace: lanes outside the rail, neighbours clear of each other, boards out of the view down the run", () => {
     for (const p of P.PLACES) assert.ok(-21.94 - p.x > 1.23, "the tip of a ski stays clear of the timber"); for (let i = 1; i < P.PLACES.length; i++) assert.ok(P.PLACES[i - 1].x - P.PLACES[i].x >= 2 * .92);
     for (const [i, p] of P.PLACES.entries()) {
         const b = P.boardOf(i), away = Math.abs(Math.atan2(b.x - p.x, b.z - p.z)) * 180 / Math.PI, far = Math.hypot(b.x - p.x, b.z - p.z, b.y - p.y - .7); assert.ok(away > 35 && away < 60, `${away} degrees to the side`);
         assert.ok(Math.atan(.198 / far) * 180 / Math.PI > 2.9, "a line of the list is about three degrees high");
-        const legs = P.wayBack(p), quick = P.wayBack(p, true); assert.deepEqual(legs.map(l => [l.at, !!l.tunnel, !!l.dim]), [[p, true, false]], "the tunnel is one ride, never dimmed"); assert.deepEqual(quick.at(-1)!.at, p); assert.deepEqual(quick.map(l => !!l.dim), [true, true, false]); assert.ok(quick.at(-2)!.at.z < -86.5 && Math.abs(quick.at(-2)!.at.y - p.y) < .3, "straight out of the cave");
-        assert.ok(Math.abs(P.gateAt(i) - P.GATE.t) < 3, "every lane fits into the mouth");
+        const quick = P.wayBack(p); assert.deepEqual(quick.at(-1)!.at, p); assert.deepEqual(quick.map(l => !!l.dim), [true, true, false]); assert.ok(quick.at(-2)!.at.z < -86.5 && Math.abs(quick.at(-2)!.at.y - p.y) < .3, "straight out of the cave");
     }
 });
-/** the tunnel's middle line, as the graph rides it: a point every `step` metres, how fast it goes there, how close the lanes lie */
-const WAY = read("Practice/places.json").way as { step: number; first: number; stop: number; knots: [number, number, number, number, number][] };
+/** the tunnel's middle line, as the graph follows it: a point every `step` metres, how fast the wind blows there */
+const WAY = read("Practice/places.json").way as { step: number; first: number; end: number; stop: number; knots: [number, number, number, number, number][] };
 const wayAt = (s: number) => { const q = Math.max(0, Math.min(WAY.knots.length - 1.001, (s - WAY.first) / WAY.step)), i = Math.floor(q), a = WAY.knots[i], b = WAY.knots[i + 1]; return a.map((v, k) => v + (b[k] - v) * (q - i)) as typeof a; };
-test("the tunnel: in line with the landing, quick but gentle to the stomach, out at the start", () => {
-    const start = wayAt(WAY.first), mouth = wayAt(0), end = wayAt(WAY.stop); for (const p of [start, mouth]) assert.ok(Math.abs(P.along({ x: p[0], y: p[1], z: p[2] }).t - P.GATE.t) < .6, "straight on from the landing"); assert.ok(Math.abs(P.along({ x: mouth[0], y: 0, z: mouth[2] }).s - P.GATE.s) < .8 && Math.abs(mouth[1] - P.GATE.y) < .6);
-    assert.ok(Math.abs(end[2] - P.LINE) < .3 && Math.abs(end[0] - P.MIDDLE) < .01, JSON.stringify(end)); assert.equal(end[4], 1, "in their own lanes again"); let top = 0, turn = 0, was: number | null = null;
-    for (let s = 0; s < WAY.stop - 8; s += 8) { const a = wayAt(s), b = wayAt(s + 8), d = [0, 1, 2].map(k => (b[k] - a[k]) / 8); assert.ok(Math.abs(Math.hypot(...d) - 1) < .06, `${Math.hypot(...d)} at ${s}`); top = Math.max(top, a[3]); const yaw = Math.atan2(d[0], d[2]) * 180 / Math.PI; if (was !== null) turn = Math.max(turn, Math.abs(((yaw - was + 540) % 360) - 180) / 8 * a[3]); was = yaw; }
-    assert.ok(top > 45 && top < 48, `${top} m/s`); assert.ok(turn < 65, `${turn} degrees a second`);
+test("the tunnel: straight on from the landing, no bend tighter than a board holds, out behind the start", () => {
+    const start = wayAt(WAY.first), mouth = wayAt(0), end = wayAt(WAY.stop); for (const p of [start, mouth]) assert.ok(Math.abs(p[0] - P.MIDDLE) < .6, "straight on from the landing"); assert.ok(Math.abs(mouth[2] - P.GATE.z) < .8 && Math.abs(mouth[1] - P.GATE.y) < .6);
+    assert.ok(Math.abs(end[2] - P.LINE) < .3 && Math.abs(end[0] - P.MIDDLE) < .01, JSON.stringify(end)); assert.ok(wayAt(WAY.end)[2] < P.LINE - 3, "it lets go behind the line"); let top = 0, tight = 999;
+    for (let s = 0; s < WAY.stop - 16; s += 4) { const [a, b, c] = [wayAt(s), wayAt(s + 8), wayAt(s + 16)], d = [0, 1, 2].map(k => (b[k] - a[k]) / 8), e = [0, 1, 2].map(k => (c[k] - b[k]) / 8); assert.ok(Math.abs(Math.hypot(...d) - 1) < .06, `${Math.hypot(...d)} at ${s}`); top = Math.max(top, a[3]); tight = Math.min(tight, 8 / Math.max(1e-6, Math.hypot(e[0] - d[0], e[1] - d[1], e[2] - d[2]))); }
+    assert.ok(top > 50 && top < 60, `${top} m/s`); assert.ok(tight > 30, `${tight} m`);
 });
 test("every lesson: three short steps with the player's own keys, done when it is done, one hint when it is not", () => {
     for (const body of [0, 1, 2] as const) for (const l of P.LESSONS) {
@@ -53,10 +52,10 @@ test("every lesson: three short steps with the player's own keys, done when it i
     assert.equal(P.judge(P.LESSONS.find(l => l.id === "backflip")!, { ...P.blank(), charge: 1, flip: 360 }, hands(0)).line, "THE OTHER WAY ROUND");
     assert.ok(P.lessonsFor(true).every(l => !l.arms), "no arms without tracked hands"); assert.equal(P.LESSONS.length <= P.COLUMNS * P.ROWS, true);
 });
-test("one word at the right moment", () => {
-    const jump = P.LESSONS[0], at = (z: number, loaded = false) => P.cue(jump, { z, speed: 17, air: null, loaded, pushed: 0 }, hands(0));
-    assert.equal(at(P.LIP - 40), ""); assert.match(at(P.LIP - P.MARKS), /^HOLD .* NOW$/); assert.equal(at(P.LIP - 9, true), "HOLD IT"); assert.equal(at(P.LIP - 3, true), "LET GO!");
-    const flip = P.LESSONS.find(l => l.id === "backflip")!, air = (s: number, pushed: number) => P.cue(flip, { z: 0, speed: 17, air: s, loaded: false, pushed }, hands(0)); assert.notEqual(air(.1, 0), ""); assert.equal(air(.5, .4), ""); assert.equal(air(1, .8), "LET GO"); assert.equal(air(1.8, 0), "");
+test("nothing is said on the run: the board at the start says when to jump, on every device", () => {
+    const jump = P.LESSONS[0]; for (const w of [KEYS, CONTROLLER]) for (const body of (w === KEYS ? [0] : [0, 1, 2]) as (0 | 1 | 2)[]) {
+        const how = plain(P.howText(jump, 1, { w, body, gear: "board" }, false, "")); assert.match(how, body === 2 ? /blue edge/ : /blue marks.*edge/, how); if (!body) assert.ok(how.includes(`Hold ${w.jump} `), how);
+    }
 });
 test("what is kept is only what is known", () => {
     assert.deepEqual(P.readSaved(null), { done: [], at: "jump" }); assert.deepEqual(P.readSaved({ done: ["jump", "nonsense", 3, "jump"], at: "x", easy: true }), { done: ["jump"], at: "jump" });
@@ -78,11 +77,11 @@ async function make(time: { clock: number; due: { at: number; go: () => void }[]
     const travel = makeTravel({ maps: maps as never, distant() {}, tell() {}, say: world.say, tips: ["A tip"], teleport: async at => void stood.push(at), wait, carry: move => veil.carry(null, move) }, false);
     const mounts = { ride(slot: number) { later(100, () => { mine = slot; }); }, dismount() { if (mine === null) return; mine = null; void game.left(); }, steer(s: typeof still) { steered = s; }, riding: () => mine, view: (slot: number) => ({ mount: slot, ride: 0, rider: mine === slot ? "u0" : null, riderName: null, mine: mine === slot, asking: false }) };
     // the board: where it is, and where it is being carried to
-    const b = { x: 0, y: 0, z: 0, to: null as null | { x: number; y: number; z: number }, s: null as null | number, v: 0, set: {} as Record<string, number> };
+    const b = { x: 0, y: 0, z: 0, to: null as null | { x: number; y: number; z: number }, s: null as null | number, down: false, out: false, side: P.PLACES[0].x - P.MIDDLE, v: 0, set: {} as Record<string, number> };
     const say = (p: { x: number; y: number; z: number }) => game.hear(`p:${Math.round((p.x + HUB.x) * 10)}:${Math.round((p.y + HUB.y) * 10)}:${Math.round((p.z + HUB.z) * 10)}`);
     const game: ReturnType<typeof makeGame> = makeGame({
         world, slopes: [{ id: "thaw", index: 2, name: "FIRST THAW", at: placeOf(thaw), course: readCourse(thaw, bare.thaw), bend: STRAIGHT, pace: [], times: RACE_MEDALS, homes: [], ghosts: "", free: true }], slots: SLOTS, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: 0, music: false }),
-        tell(m: string, v: number) { told.push([m, v]); if (m === "Practice:dim") dims.push({ on: v > 0, at: time.clock }); const [, what] = m.split(":"); if (m.startsWith("Ride")) b.set[what] = v; if (what === "where") later(25, () => game.hear("where:1:1")); if (what === "tunnel") { const q = P.along(b); b.to = null; b.s = Math.max(-20, Math.min(4, (q.s - P.GATE.s) / .84)); b.v = 11; } if (what === "goto") b.s = null; if (what === "goto") b.to = { x: b.set.x - HUB.x, y: b.set.y - HUB.y - 1.6, z: b.set.z - HUB.z }; }, words: KEYS, me: () => "u0", myName: () => "Rider 0", nameOf: () => "Rider 0", turn: () => 0, setGear() {}, ranked() {}, shout: (m: object) => void shouts.push(m as Record<string, unknown>), podium: { spot: (n: number) => { steps.push(n); return { x: 0, y: 0, z: 0, yaw: 0 }; }, show() {} },
+        tell(m: string, v: number) { told.push([m, v]); if (m === "Practice:dim") dims.push({ on: v > 0, at: time.clock }); const [, what] = m.split(":"); if (m.startsWith("Ride")) b.set[what] = v; if (what === "where") later(25, () => game.hear("where:1:1")); if (what === "goto") { b.s = null; b.down = b.out = false; } if (what === "goto") b.to = { x: b.set.x - HUB.x, y: b.set.y - HUB.y - 1.6, z: b.set.z - HUB.z }; }, words: KEYS, me: () => "u0", myName: () => "Rider 0", nameOf: () => "Rider 0", turn: () => 0, setGear() {}, ranked() {}, shout: (m: object) => void shouts.push(m as Record<string, unknown>), podium: { spot: (n: number) => { steps.push(n); return { x: 0, y: 0, z: 0, yaw: 0 }; }, show() {} },
     } as unknown as Wiring);
     const flush = async () => { for (let k = 0; k < 6; k++) await new Promise(d => setImmediate(d)); };
     async function run(ms: number, each?: () => void) {
@@ -90,21 +89,22 @@ async function make(time: { clock: number; due: { at: number; go: () => void }[]
             time.clock += 20; for (;;) { const k = time.due.findIndex(d => d.at <= time.clock); if (k < 0) break; const [d] = time.due.splice(k, 1); d.go(); } await flush();
             if (time.clock % 100) continue;
             if (b.to) { const w = b.to, d = Math.hypot(w.x - b.x, w.y - b.y, w.z - b.z), go = Math.min(1, Math.max(2, Math.min(b.set.haste ?? 55, d * 3)) / 10 / Math.max(d, .01)); b.x += (w.x - b.x) * go; b.y += (w.y - b.y) * go; b.z += (w.z - b.z) * go; game.hear("s:300:0:3"); say(b); if (b.to === w && d < (b.set.flow > .5 ? 1.7 : 1.2) && !lost.yes) { b.to = null; out.push({ flow: b.set.flow ?? 0, hold: b.set.hold ?? 0, at: time.clock }); game.hear("there:1"); } }
-            if (b.s !== null) { // up the tunnel, as RideGraph.cs Tunnel does it
-                const left = WAY.stop - b.s, rolls = b.set.flow > .5, want = Math.min(wayAt(b.s)[3], rolls ? Math.sqrt(b.set.flow ** 2 + 7.8 * left) : Math.sqrt(10 * left)); b.v += Math.max(-1.4, Math.min(1.4, want - b.v)); b.s = Math.min(WAY.stop, b.s + b.v / 10); const p = wayAt(b.s); b.x = p[0] + (b.set.x - HUB.x - P.MIDDLE) * p[4]; b.y = p[1] + .9; b.z = p[2]; game.hear(`s:${Math.round(b.v * 10)}:0:3`); say(b);
-                if (WAY.stop - b.s < .12 && !lost.yes) { b.s = null; out.push({ flow: b.set.flow ?? 0, hold: b.set.hold ?? 0, at: time.clock }); game.hear("there:0"); }
-            }
+            if (b.down) { b.z += 1.6; b.y = P.GATE.y + .9 + (P.GATE.z - b.z) * .45; game.hear("s:160:0:0"); say(b); if (b.z > P.GATE.z - 1) { b.down = false; b.s = 0; b.v = 18; game.hear("in:0"); } }
+            else if (b.s !== null) { // up the tunnel, as RideGraph.cs InTunnel does it
+                const rolls = b.set.flow > .5, want = Math.min(wayAt(b.s)[3], Math.sqrt((rolls ? b.set.flow : 4.5) ** 2 + 24 * Math.max(0, WAY.end - 9 - b.s))); b.v += Math.max(-1.4, Math.min(5, want - b.v)); b.s = Math.min(WAY.end + .1, b.s + b.v / 10); const p = wayAt(b.s); b.x = p[0] + b.side; b.y = p[1] + .9; b.z = p[2]; game.hear(`s:${Math.round(b.v * 10)}:0:0`); say(b);
+                if (b.s > WAY.end) { b.s = null; b.out = true; out.push({ flow: b.set.flow ?? 0, hold: b.set.hold ?? 0, at: time.clock }); game.hear("there:0"); }
+            } else if (b.out && b.set.hold > .5) { b.z = Math.min(P.LINE, b.z + .5); game.hear(`s:${b.z < P.LINE ? 50 : 0}:0:0`); say(b); if (b.z >= P.LINE) b.out = false; }
             each?.(); game.tick();
         }
     }
     const until = async (ok: () => boolean, most = 15_000) => { for (let t = 0; t < most && !ok(); t += 100) await run(100); assert.ok(ok(), `${game.phase()} ${game.practice.stage()}\n${log.slice(-8).join("\n")}`); };
-    /** down the run, over the edge and onto the hill: 17 m/s and 4.1 s of air. What happens on the way is the test's */
+    /** down the run, over the edge and onto the hill: 17 m/s and 4.1 s of air, and there it rides on by itself. What happens on the way is the test's */
     async function down(land: string, off = 0, during?: (z: number, air: number) => void, from?: number, stop?: () => boolean) {
-        const p = P.PLACES[0]; let z = from ?? P.LINE, air = -1, jumped = false; Object.assign(b, { x: p.x + off, y: p.y, z }); const seen: string[] = [];
+        const p = { ...P.PLACES[0], x: P.MIDDLE + b.side }; b.out = false; let z = from ?? P.LINE, air = -1, jumped = false; Object.assign(b, { x: p.x + off, y: p.y, z }); const seen: string[] = [];
         while (air < 4.1 && !stop?.()) {
-            await run(100, () => { z += 1.7; if (z > P.LIP) { if (air < 0) air = 0; air += .1; } if (air > 0 && !jumped) { jumped = true; game.hear("jump:100"); } if (air > 0) { kept.x ??= b.x; const s = P.LIP + 14.2 * air, q = P.laneAt(s, P.along({ x: p.x, y: 0, z: 0 }).t, 0); b.z = z = s < P.BEND ? s : q.z; if (s >= P.BEND) b.x = q.x; } else { b.z = z; b.x += (steered.turn ?? 0) * .6; } b.y = air < 0 ? P.runAt(z) + .85 : 8.85 + 12 * air - 4.2 * air * air; game.hear(`s:170:0:${air < 0 ? 0 : 1}`); say(b); during?.(z, air); }); const w = plain(text.get("HudTrick") ?? ""); if (w && w !== seen.at(-1)) seen.push(w);
+            await run(100, () => { z += 1.7; if (z > P.LIP) { if (air < 0) air = 0; air += .1; } if (air > 0 && !jumped) { jumped = true; game.hear("jump:100"); } if (air > 0) { kept.x ??= b.x; b.z = z = P.LIP + 21 * air; } else { b.z = z; b.x += (steered.turn ?? 0) * .6; } b.y = air < 0 ? P.runAt(z) + .85 : 8.85 + 12 * air - 4.2 * air * air; game.hear(`s:170:0:${air < 0 ? 0 : 1}`); say(b); during?.(z, air); }); const w = plain(text.get("HudTrick") ?? ""); if (w && w !== seen.at(-1)) seen.push(w);
         }
-        if (!stop?.()) game.hear(`land:${land}`); return seen;
+        if (!stop?.()) { game.hear(`land:${land}`); b.down = true; } return seen;
     }
     return { homes, kept, out, game, run, until, down, text, log, told, shouts, shown, saved, steps, stood, veils, dims, lost, board: b, time, steer: () => steered, riding: () => mine, mounts };
 }
@@ -112,27 +112,27 @@ test("a stay on the ramp: pick, go, one good and one bad try, back at the top ea
     const before = JSON.stringify(r.game.progress); await up(r); assert.equal(r.shown.get("PracticeBoard"), true); assert.match(plain(r.text.get("PracticeHow")!), /^1 {2}JUMP/); assert.ok(r.told.some(([m, v]) => m.endsWith(":gap") && v === P.GAP));
     r.game.practice.choose(3); assert.match(plain(r.text.get("PracticeHow")!), /4 {2}BACKFLIP/); r.game.practice.choose(0); await r.run(300);
     r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); assert.equal(r.game.practice.stage(), "run"); assert.equal(r.game.phase(), "ride");
-    const said = await r.down("0:0:4103", .6); assert.ok(said.some(s => s.startsWith("HOLD")) && said.includes("LET GO!"), said.join(" | ")); assert.ok(Math.abs(r.kept.x! - P.PLACES[0].x) < .45, `kept to its lane: ${r.kept.x}`);
-    await r.run(200); assert.equal(plain(r.text.get("HudTrick")!), "JUMP!"); assert.equal(r.steer().moveY, 0, "it rolls on into the gate"); const from = r.time.clock, veils = r.veils.length; assert.equal(r.dims.length, 0, "bright while the verdict comes");
-    await r.until(() => r.game.practice.stage() === "back"); assert.ok(P.along(r.board).s < P.GATE.s, "taken in line with the mouth, before it"); assert.ok(r.game.practice.inTunnel()); await r.run(1500); assert.match(plain(r.text.get("HudTrick")!), /NEXT: TURN RIGHT/);
-    await r.until(() => r.game.practice.stage() === "pad", 25_000); const back = r.time.clock - from; assert.ok(back < 19_000, `back at the start after ${back} ms`); assert.equal(r.veils.length, veils, "the dark veil is not used"); assert.equal(r.dims.length, 0, "nothing dims: one sees the whole way"); console.log(`# way back ${back} ms after the verdict`);
+    const said = await r.down("0:0:4103", .6); assert.deepEqual(said, [], "no words between the start and the landing"); assert.ok(Math.abs(r.kept.x! - P.PLACES[0].x - .6) < .01, `nobody steers it: ${r.kept.x}`);
+    await r.run(200); assert.equal(plain(r.text.get("HudTrick")!), "JUMP!"); assert.deepEqual([r.steer().turn, r.steer().moveY], [0, 0], "it rolls on by itself"); const from = r.time.clock, veils = r.veils.length;
+    await r.until(() => r.game.practice.stage() === "back"); assert.ok(r.game.practice.inTunnel()); await quiet(r, () => r.game.practice.stage() === "pad"); const back = r.time.clock - from; assert.ok(back < 19_000, `back at the start after ${back} ms`); assert.equal(r.veils.length, veils, "the dark veil is not used"); assert.equal(r.dims.length, 0, "nothing dims: one sees the whole way"); console.log(`# way back ${back} ms after the verdict`); await r.run(1500);
     assert.ok(Math.hypot(r.board.x - P.PLACES[0].x, r.board.z - P.LINE) < 1.5); assert.deepEqual((r.saved.get(P.SAVE) as { done: string[] }).done, ["jump"]); assert.match(plain(r.text.get("PracticeHow")!), /2 {2}TURN RIGHT/, "the next one is offered"); assert.match(plain(r.text.get("PracticeHow")!), /Jump done/);
-    // the hill turned with the flight, and is straight again for the next one
-    const hills = r.told.filter(([m]) => m.endsWith(":hill")).map(([, v]) => v); assert.ok(hills.includes(P.TURN)); assert.equal(hills.at(-1), 0);
+    assert.ok(!r.told.some(([m, v]) => /:(ease|x|goto|tunnel)$/.test(m) || (m.endsWith(":hill") && v !== 0)), "nothing carries or turns it"); assert.equal(r.text.get("HudTrick") ?? "", "", "nothing in front of the eyes at the start: it stands on the board");
     await r.run(400); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:0:4102"); await r.run(200); assert.equal(plain(r.text.get("HudTrick")!), "NO TURN YET"); await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.match(plain(r.text.get("PracticeHow")!), /2 {2}TURN RIGHT[^]*Last try: no turn yet/);
     r.mounts.dismount(); await r.until(() => r.game.phase() === "hut"); assert.equal(r.shown.get("PracticeBoard"), false); assert.equal(r.shouts.filter(m => m.tag === P.TAG).at(-1)!.place, -1);
     assert.equal(JSON.stringify(r.game.progress), before, "no points, no records, no career");
 }));
 /** off the terrace, down the landing, through the tunnel and up to the start for the first time */
-async function up(r: Awaited<ReturnType<typeof make>>) { void r.game.practise(); await r.until(() => r.game.practice.stage() === "pad", 45_000); r.dims.length = 0; r.out.length = 0; }
+async function up(r: Awaited<ReturnType<typeof make>>) { void r.game.practise(); await r.until(() => r.game.phase() === "ride", 45_000); Object.assign(r.board, P.dropAt(0)); r.board.down = true; await r.until(() => r.game.practice.stage() === "pad", 45_000); await r.run(1500); r.dims.length = 0; r.out.length = 0; }
+/** nothing stands in front of the eyes all the way up */
+async function quiet(r: Awaited<ReturnType<typeof make>>, ok: () => boolean) { await r.run(100); for (let k = 0; k < 200 && !ok(); k++) { for (const n of ["HudTrick", "HudSub", "HudCount", "HudTop"]) assert.equal(r.text.get(n) ?? "", "", `${n}: ${r.text.get(n)}`); await r.run(100); } assert.ok(ok()); }
 async function carried(r: Awaited<ReturnType<typeof make>>) { await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:0:4103"); await r.until(() => r.game.practice.inTunnel()); await r.run(3000); r.game.intents({ ...still, exit: true }); await r.run(100); r.game.intents(still); await r.run(300); assert.deepEqual(r.dims.map(d => d.on), [true]); }
 test("nobody stays in the dim: jumped off on the way back", { timeout: 60_000 }, () => ramp(async r => { await carried(r); r.mounts.dismount(); await r.until(() => r.game.phase() === "hut"); assert.equal(r.dims.at(-1)!.on, false); assert.equal(r.shown.get("PracticeBoard"), false); }));
 test("nobody stays in the dim: the board never arrives", { timeout: 60_000 }, () => ramp(async r => { r.lost.yes = true; await carried(r); await r.run(10_000); assert.equal(r.dims.at(-1)!.on, false); assert.ok(r.dims.at(-1)!.at - r.dims[0].at < 9000); }));
 test("a fall in the air: a word, the dim, and the next try", { timeout: 60_000 }, () => ramp(async r => {
-    await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:200:4100"); await r.run(200); assert.equal(r.steer().moveY, -1, "a fall slides no further"); await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.ok(r.dims.length === 0 || !r.dims.at(-1)!.on); assert.match(plain(r.text.get("PracticeHow")!), /Last try/);
+    await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:200:4100"); await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.ok(r.dims.length === 0 || !r.dims.at(-1)!.on); assert.match(plain(r.text.get("PracticeHow")!), /Last try/);
 }));
 test("the others: a taken lane is left alone, their tricks stand at the rail and draw their streak", { timeout: 60_000 }, () => ramp(async r => {
-    r.game.practice.heard("u7", { place: 0, slot: 4 }, "Mia"); r.game.practice.heard("u8", { place: 1, slot: 9 }, "Tom"); await up(r); assert.equal(r.shouts.filter(m => m.tag === P.TAG).at(-1)!.place, 2);
+    r.game.practice.heard("u7", { place: 0, slot: 4 }, "Mia"); r.game.practice.heard("u8", { place: 1, slot: 9 }, "Tom"); r.board.side = P.PLACES[2].x - P.MIDDLE; await up(r); assert.equal(r.shouts.filter(m => m.tag === P.TAG).at(-1)!.place, 2);
     assert.ok(r.told.some(([m, v]) => m === "Practice:lane0" && v === 5) && r.told.some(([m, v]) => m === "Practice:lane1" && v === 10)); assert.ok(!r.told.some(([m, v]) => m === "Practice:lane2" && v > 0), "never one's own");
     r.game.practice.heard("u7", { place: 0, slot: 4, did: 3, clean: 1 }, "Mia"); assert.match(plain(r.text.get("PracticeShow")!), /BACKFLIP\nMia/); for (const bad of [{ place: 9 }, { place: "x" }, { did: 99 }, {}]) r.game.practice.heard("u9", bad as never);
 }));
@@ -140,11 +140,10 @@ const press = { ...still, jump: true }, leave = { ...still, exit: true };
 /** from the hut to the first run, over the edge and down again */
 async function landed(r: Awaited<ReturnType<typeof make>>) { await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:0:4103"); }
 test("the jump button in the tunnel: out of the cave without a stop and straight into the next run, and it is no jump until the marks", { timeout: 60_000 }, () => ramp(async r => {
-    await landed(r); const n = r.out.length; await r.until(() => r.game.practice.inTunnel()); await r.run(4000); r.game.intents(press); await r.run(200); assert.match(plain(r.text.get("HudSub")!), /Here we go/);
-    await r.until(() => r.out.length === n + 1, 25_000); const { flow, hold, at } = r.out[n]; assert.equal(flow, P.ROLL); assert.equal(hold, 0, "nothing holds the board"); await r.until(() => r.game.practice.stage() === "run"); assert.ok(r.time.clock - at < 250, `${r.time.clock - at} ms until the run counts`); assert.equal(r.game.phase(), "ride"); assert.equal(r.dims.length, 0); assert.equal(r.steer().jump, false, "held since the tunnel");
-    const jumps: [number, boolean][] = []; await r.down("0:360:4103", 0, z => jumps.push([z, r.steer().jump]), P.LINE + 1); assert.ok(jumps.filter(([z]) => z < P.LIP - P.MARKS - 6).every(([, on]) => !on)); assert.ok(jumps.some(([z, on]) => z > P.LIP - P.MARKS && z < P.LIP && on), "held up to the marks it is the jump"); await r.until(() => r.game.practice.stage() !== "run");
+    await landed(r); const n = r.out.length; await r.until(() => r.game.practice.inTunnel()); await r.run(4000); r.game.intents(press); await quiet(r, () => r.out.length === n + 1); const { flow, hold, at } = r.out[n]; assert.equal(flow, P.ROLL); assert.equal(hold, 0, "nothing holds the board"); await r.until(() => r.game.practice.stage() === "run"); assert.ok(r.time.clock - at < 250, `${r.time.clock - at} ms until the run counts`); assert.equal(r.game.phase(), "ride"); assert.equal(r.dims.length, 0); assert.equal(r.steer().jump, false, "held since the tunnel");
+    const jumps: [number, boolean][] = []; await r.down("0:360:4103", 0, z => jumps.push([z, r.steer().jump]), P.LINE + 1);  assert.ok(jumps.filter(([z]) => z < P.LIP - P.MARKS - 6).every(([, on]) => !on)); assert.ok(jumps.some(([z, on]) => z > P.LIP - P.MARKS && z < P.LIP && on), "held up to the marks it is the jump"); await r.until(() => r.game.practice.stage() !== "run");
     // not pressed: it stands at the start
-    r.game.intents(still); await r.until(() => r.out.length === n + 2, 25_000); assert.equal(r.out[n + 1].flow, 0); await r.until(() => r.game.practice.stage() === "pad"); await r.run(1500); assert.equal(r.game.practice.stage(), "pad");
+    r.game.intents(still); await r.until(() => r.out.length === n + 2, 25_000); assert.equal(r.out[n + 1].flow, 0); assert.equal(r.out[n + 1].hold, 1); await r.until(() => r.game.practice.stage() === "pad"); await r.run(1500); assert.equal(r.game.practice.stage(), "pad");
 }));
 test("held since before the gate counts, too; tapped it is no hop on the way down", { timeout: 60_000 }, () => ramp(async r => {
     await landed(r); const n = r.out.length; r.game.intents(press); await r.until(() => r.out.length === n + 1, 25_000); assert.equal(r.out[n].flow, P.ROLL); await r.until(() => r.game.practice.stage() === "run"); r.game.intents(still); await r.run(100); assert.equal(r.steer().jump, false); r.game.intents(press); await r.run(100); assert.equal(r.steer().jump, true, "a new press is a jump again");
@@ -152,32 +151,40 @@ test("held since before the gate counts, too; tapped it is no hop on the way dow
 test("the leave button: under way straight to the top, in the tunnel as well, and at the top it asks", { timeout: 60_000 }, () => ramp(async r => {
     await up(r); await r.run(300); const { clock } = r.time; r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.run(400); Object.assign(r.board, { x: P.PLACES[0].x, y: 14, z: 0 });
     r.game.intents(leave); await r.run(100); r.game.intents(still); assert.equal(r.game.practice.stage(), "back"); assert.equal(r.dims.length, 1); assert.ok(r.dims[0].on); await r.until(() => r.game.practice.stage() === "pad"); assert.ok(r.time.clock - clock < 7000, `${r.time.clock - clock}`); assert.equal(r.riding() !== null, true); assert.equal(r.dims.at(-1)!.on, false);
-    r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:0:4103"); await r.until(() => r.game.practice.inTunnel()); await r.run(4000); assert.equal(r.dims.length, 2); r.game.intents(press); await r.run(100); r.game.intents(leave); await r.run(100); r.game.intents(still); const from = r.time.clock; await r.until(() => r.game.practice.stage() === "pad"); assert.ok(r.time.clock - from < 6500); assert.equal(r.out.at(-1)!.flow, 0, "it stops there");
+    r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:0:4103"); await r.until(() => r.game.practice.inTunnel()); await r.run(4000); assert.equal(r.dims.length, 2); r.game.intents(leave); await r.run(100); r.game.intents(still); const from = r.time.clock; await r.until(() => r.game.practice.stage() === "pad"); assert.ok(r.time.clock - from < 6500); assert.equal(r.out.at(-1)!.flow, 0, "it stops there");
     await r.run(500); r.game.intents(leave); await r.run(100); r.game.intents(still); assert.match(plain(r.text.get("HudTrick")!), /BACK TO THE HUT/); assert.notEqual(r.riding(), null); r.game.intents(leave); await r.run(100); r.game.intents(still); assert.equal(r.game.practice.stage(), "pad", "no: it stays"); r.game.intents(leave); await r.run(100); r.game.intents(still); await r.run(100); r.game.intents(press); await r.until(() => r.game.phase() === "hut");
 }));
 test("in from the terrace: a board on the landing right away, down into the gate and up the tunnel, no sign and no veil in between", { timeout: 60_000 }, () => ramp(async r => {
-    const seen: string[] = []; void r.game.practise(); await r.until(() => { seen.push(r.game.practice.stage()); return r.game.phase() === "ride"; }); assert.ok(!seen.includes("pad"), "never the start first"); const on = r.homes[0], at = placeOf(thaw), d = P.dropAt(0); assert.ok(Math.hypot(on.x - d.x - at.x, on.z - d.z - at.z) < .1, JSON.stringify(on)); assert.ok(P.along(d).s < P.GATE.s - 20);
-    assert.equal(plain(r.text.get("HudTrick")!), "HERE WE GO!"); assert.equal(r.told.filter(([m]) => m.endsWith(":hill")).at(-1)![1], P.TURN); assert.equal(r.told.filter(([m]) => m.endsWith(":hold")).at(-1)![1], 0); assert.equal(r.steer().moveY, 0, "it slides"); assert.ok(Math.abs(r.told.filter(([m]) => m.endsWith(":atz")).at(-1)![1] - (at.z + P.PLACES[0].z - 27)) < .1, "held at the top it stands there, and does not roll off to where it began"); const veils = r.veils.length;
-    // the hill carries it down to the gate
-    const q = P.laneAt(P.GATE.s - 9, P.GATE.t, P.GATE.y + 1); Object.assign(r.board, q); await r.run(200, () => { r.game.hear("s:120:0:0"); r.game.hear(`p:${Math.round((q.x + HUB.x) * 10)}:${Math.round((q.y + HUB.y) * 10)}:${Math.round((q.z + HUB.z) * 10)}`); }); assert.equal(r.game.practice.stage(), "back");
-    await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.equal(r.dims.length, 0); assert.equal(r.veils.length, veils); assert.ok(Math.hypot(r.board.x - P.PLACES[0].x, r.board.z - P.LINE) < 1.5); assert.equal(r.shown.get("PracticeBoard"), true);
+    const seen: string[] = []; void r.game.practise(); await r.until(() => { seen.push(r.game.practice.stage()); return r.game.phase() === "ride"; }); assert.ok(!seen.includes("pad"), "never the start first"); const on = r.homes[0], at = placeOf(thaw), d = P.dropAt(0); assert.ok(Math.hypot(on.x - d.x - at.x, on.z - d.z - at.z) < .1, JSON.stringify(on)); assert.ok(d.z < P.GATE.z - 60);
+    assert.equal(r.told.filter(([m]) => m.endsWith(":hold")).at(-1)![1], 0); assert.ok(Math.abs(r.told.filter(([m]) => m.endsWith(":atz")).at(-1)![1] - (at.z + P.PLACES[0].z - 27)) < .1, "held at the top it stands there, and does not roll off to where it began"); const veils = r.veils.length;
+    r.game.intents({ ...still, turn: .7 }); await r.run(100); assert.equal(r.steer().turn, .7, "the stick is the rider's"); r.game.intents(still); Object.assign(r.board, d); r.board.down = true; await quiet(r, () => r.game.practice.stage() === "pad");
+    assert.equal(r.dims.length, 0); assert.equal(r.veils.length, veils); await r.run(1500); assert.ok(Math.hypot(r.board.x - P.PLACES[0].x, r.board.z - P.LINE) < 1.5); assert.equal(r.shown.get("PracticeBoard"), true);
 }));
-test("out over the terrace: the stick to the right on the way down, the flight ends beside the gap, on foot", { timeout: 60_000 }, () => ramp(async r => {
-    const before = JSON.stringify(r.game.progress), right = { ...still, turn: 1 }; await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still);
-    await r.down("0:0:4103", 0, z => { r.game.intents(z > -66 && z < -52 ? right : still); }, undefined, () => r.game.practice.stage() === "home"); assert.equal(r.game.practice.stage(), "home", r.log.slice(-6).join(" | ")); assert.ok(r.log.some(l => /OVER TO THE TERRACE/.test(l))); assert.ok(r.board.z > P.LIP && r.board.z < 0, `turns off at ${r.board.z}`);
-    const veils = r.veils.length; await r.until(() => r.game.phase() === "hut"); await r.run(1500); assert.equal(r.veils.length, veils, "nothing goes dark"); const on = r.stood.at(-1)!, e = P.exitAt(0); assert.ok(Math.hypot(on.x - e.x, on.z - e.z) < .1, JSON.stringify(on)); assert.equal(r.riding(), null); assert.equal(r.game.practice.stage(), "off"); assert.equal(r.told.filter(([m]) => m.endsWith(":ease")).at(-1)![1], 0); assert.equal(JSON.stringify(r.game.progress), before);
+test("the stick is the rider's own everywhere: on the run, in the air, on the landing and in the tunnel, and the lane one comes out in is one's own", { timeout: 60_000 }, () => ramp(async r => {
+    await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); const same = (turn: number) => { r.game.intents({ ...still, turn }); assert.equal(r.steer().turn, turn, `${r.game.practice.stage()} ${r.board.z}`); };
+    await r.down("0:0:4103", 0, z => same(z > P.LIP - 10 ? -.6 : .8)); await r.until(() => { same(-1); return r.game.practice.inTunnel(); }); r.board.side = P.PLACES[3].x - P.MIDDLE; for (const turn of [1, -.4, 0, .9]) { same(turn); await r.run(700); assert.equal(r.steer().turn, turn); } r.game.intents(still);
+    r.game.intents({ ...still, action: true }); assert.equal(r.steer().action, false, "no boost is burnt in there"); r.game.intents(still); await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.equal(r.shouts.filter(m => m.tag === P.TAG).at(-1)!.place, 3);
 }));
-test("not by accident: a short push, a push after the marks or a pull back to the left stays on the ramp", { timeout: 60_000 }, () => ramp(async r => {
-    for (const push of [(z: number) => z > -66 && z < -61, (z: number) => z > P.LIP - P.MARKS, null]) {
-        if (r.game.practice.stage() === "off") await up(r); await r.until(() => r.game.practice.stage() === "pad", 25_000); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still);
-        await r.down("0:0:4103", 0, z => r.game.intents(push ? (push(z) ? { ...still, turn: 1 } : still) : { ...still, turn: z > -66 && z < -54 ? 1 : z >= -54 && z < -48 ? -1 : 0 })); r.game.intents(still); await r.run(100); assert.equal(r.game.practice.stage(), "told"); assert.equal(r.game.phase(), "ride");
-    }
+test("whoever falls out of the tunnel is taken to the start", { timeout: 60_000 }, () => ramp(async r => { await landed(r); await r.until(() => r.game.practice.inTunnel()); await r.run(2000); r.board.s = null; r.game.hear("there:1"); await r.run(100); await r.until(() => r.game.practice.stage() === "pad", 25_000); assert.ok(Math.hypot(r.board.x - P.PLACES[0].x, r.board.z - P.LINE) < 1.5); }));
+test("over to the terrace: the shoulder beside the run is no fall, and the snow beside the hut is home as well", { timeout: 60_000 }, () => ramp(async r => {
+    const before = JSON.stringify(r.game.progress); await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents({ ...still, turn: 1 });
+    const on = { x: -19, y: 5.5, z: -30 }; Object.assign(r.board, on); await r.run(1200, says(r, on, 0)); assert.equal(r.game.practice.stage(), "run", "still on the way"); const air = { x: -15, y: 4, z: -8 }; Object.assign(r.board, air); await r.run(300, says(r, air, 1)); assert.equal(r.game.phase(), "ride");
+    const down = { x: -4, y: .8, z: -6 }; Object.assign(r.board, down); await r.run(100, says(r, down, 0)); await r.until(() => r.game.phase() === "hut"); await r.run(1500); const at = r.stood.at(-1)!; assert.ok(Math.hypot(at.x - down.x, at.z - down.z) < .6, JSON.stringify(at)); assert.equal(r.riding(), null); assert.equal(r.game.practice.stage(), "off"); assert.equal(JSON.stringify(r.game.progress), before);
+}));
+test("a rider who jumps over and comes down in the snow beside the hut is home: no verdict, the ride ends, even when the landing is told first", { timeout: 60_000 }, () => ramp(async r => {
+    await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); const air = { x: -15.5, y: 4, z: -8 }; Object.assign(r.board, air); await r.run(300, says(r, air, 1));
+    const down = { x: -15.2, y: .3, z: -3.1 }; Object.assign(r.board, down); says(r, down, 1)(); r.game.hear("land:0:0:1503"); assert.notEqual(r.game.practice.stage(), "told"); await r.run(100, says(r, down, 0)); await r.until(() => r.game.phase() === "hut"); assert.equal(r.game.practice.stage(), "off");
+}));
+test("whoever steers off to the right in the air falls like anywhere else, and the yard behind the terrace is home too", { timeout: 60_000 }, () => ramp(async r => {
+    await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); const pulls = () => r.told.filter(([m]) => /^Ride\d*:pull/.test(m)).at(-1)?.[1];
+    const mid = { x: -24.4, y: 9, z: -20 }; Object.assign(r.board, mid); await r.run(200, says(r, mid, 1)); const soft = pulls(); assert.ok(soft! < 9); const right = { x: -21, y: 11, z: -10 }; Object.assign(r.board, right); await r.run(200, says(r, right, 1)); assert.equal(pulls(), 9.8);
+    const down = { x: -7.8, y: -.9, z: 34 }; Object.assign(r.board, down); await r.run(100, says(r, down, 0)); await r.until(() => r.game.phase() === "hut"); assert.equal(r.game.practice.stage(), "off");
 }));
 test("three at once: everyone drops in and gets off at a place of their own, all of it inside the terrace", () => {
-    for (let i = 0; i < P.PLACES.length; i++) { const e = P.exitAt(i), d = P.dropAt(i); assert.ok(e.x > -21 && e.x < -14.5 && e.z < 10.4 && e.z > 1, JSON.stringify(e)); assert.ok(P.wayHome(i)[0].at.y > 3); for (let k = 0; k < i; k++) { assert.ok(Math.hypot(e.x - P.exitAt(k).x, e.z - P.exitAt(k).z) > .6); assert.ok(Math.hypot(d.x - P.dropAt(k).x, d.z - P.dropAt(k).z) > 1.2); } }
+    for (let i = 0; i < P.PLACES.length; i++) { const e = P.exitAt(i), d = P.dropAt(i); assert.ok(e.x > -21 && e.x < -14.5 && e.z < 10.4 && e.z > 1, JSON.stringify(e)); for (let k = 0; k < i; k++) { assert.ok(Math.hypot(e.x - P.exitAt(k).x, e.z - P.exitAt(k).z) > .6); assert.ok(Math.hypot(d.x - P.dropAt(k).x, d.z - P.dropAt(k).z) > 1.2); } }
 });
 /** the board says where it is and what it does (0 on the ground, 1 in the air), as its graph does */
-const says = (r: Awaited<ReturnType<typeof make>>, q: { x: number; y: number; z: number }, state: number) => () => { r.game.hear(`s:120:${state}:0`); r.game.hear(`p:${Math.round((q.x + HUB.x) * 10)}:${Math.round((q.y + HUB.y) * 10)}:${Math.round((q.z + HUB.z) * 10)}`); };
+const says = (r: Awaited<ReturnType<typeof make>>, q: { x: number; y: number; z: number }, state: number) => () => { r.game.hear(`s:120:0:${state}`); r.game.hear(`p:${Math.round((q.x + HUB.x) * 10)}:${Math.round((q.y + HUB.y) * 10)}:${Math.round((q.z + HUB.z) * 10)}`); };
 test("planks end the ride: a board that comes down on the terrace leaves its rider standing there, one that flies over it does not", { timeout: 60_000 }, () => ramp(async r => {
     await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); assert.equal(r.game.practice.stage(), "run");
     const over = { x: -19, y: 3.4, z: 3 }; Object.assign(r.board, over); await r.run(400, says(r, over, 1)); assert.equal(r.game.phase(), "ride", "over the boards in the air is no touch");

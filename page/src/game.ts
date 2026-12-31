@@ -145,7 +145,7 @@ export function makeGame(w: Wiring) {
     const practice = makePractice({
         w: w.words, flat: Boolean(w.flat), body: () => Number(w.settings().body) || 0, gear: () => kindOf(progress.gear), storage: w.storage, now, say: world.say, show: world.show, ghost: w.tell, ride: toRide, pop: hud.pop, rest: hud.rest, sound: world.sound, shout: w.shout, me: w.me, slot: () => slot, present: uid => w.present?.(uid) ?? true,
         mark(at) { world.show("PracticeLit", !!at); if (at && world.has("PracticeLit")) void world.place("PracticeLit", at, at.yaw); }, board(at, teacher) { if (world.has("PracticeBoard")) { void world.place("PracticeBoard", at, at.yaw); void world.place("PracticeTeacher", teacher, teacher.yaw); } },
-        brake() { steer(held ?? STILL); }, back: quick => void backUp(quick), home: () => void overHome(), off: () => mounts.dismount(),
+        hush: () => hud.wipe(), back: () => void backUp(), there: atTop, off: () => mounts.dismount(),
     });
     // what is picked up on the way, and the snowballs that riders throw
     const items = makeItems({
@@ -311,22 +311,17 @@ export function makeGame(w: Wiring) {
         if (w.travel.inside()) await w.travel.alight(DOCK_STOP, w.turn()); await mount(BLINK);
         if (practice.dropping() && slot >= 0 && mounts.riding() === slot) { phase = "ride"; launched = 0; startAt = now(); practice.slide(); from = practice.place(); /* from here on the stopping line is the one at the top */ void toRide("atz", slope.at.z + from.z - START); void toRide("hold", 0); }
     }
-    // off the ramp: the last flight bends over the rail and ends beside its gap, on one's own feet
-    async function overHome() {
+    // up through the rock to the trick ramp's start (practice.ts way): the leave button, or whoever got stuck below
+    async function backUp() {
         if (busy || phase !== "ride") return; busy = switching = true; const was = slot; noSpecial(); toy = null; endGrab();
-        phase = "count"; goAt = Infinity; void toRide("hold", 1); put({ position: practice.home(), yaw: 0 }); for (let i = 0; i < 90 && (carried || practice.flying()) && mounts.riding() === was; i++) await wait(100);
-        void toRide("ease", 0); switching = busy = false; if (mounts.riding() === was) { await wait(250); mounts.dismount(); } else await jumpedOff(); // the board on the floor first, then off
+        const to = practice.way(); phase = "count"; goAt = Infinity; void toRide("hold", 1); await wait(FADE); // dim first, then off
+        if (mounts.riding() === was) { put({ position: to, yaw: 0 }); for (let most = now() + 25_000; now() < most && (carried || practice.flying()) && mounts.riding() === was;) await wait(practice.flying() ? 100 : 40); }
+        practice.bright(); if (mounts.riding() === was) { hud.wipe(); launched = 0; practice.ready(); } switching = busy = false; await jumpedOff();
     }
-    // in at the ice gate and up the tunnel (practice.ts way), or quick from anywhere; the next try begins at the start, or already rolling
-    async function backUp(quick = false) {
-        if (busy || phase !== "ride") return; busy = switching = true; const was = slot; noSpecial(); toy = null; endGrab();
-        const to = practice.way(quick); phase = "count"; goAt = Infinity; void toRide("hold", 1); if (quick) await wait(FADE); // dim first, then off
-        if (mounts.riding() === was) { put({ position: to, yaw: 0 }, practice.inTunnel()); for (let most = now() + 25_000; now() < most && (carried || practice.flying()) && mounts.riding() === was;) await wait(practice.flying() ? 100 : 40); }
-        practice.bright(); const on = mounts.riding() === was; if (on) { hud.wipe(); launched = 0; practice.ready(); }
-        switching = busy = false; if (on && practice.rolls()) go(); await jumpedOff();
-    }
+    // out of the ice tunnel, on one's own board: on into the next run, or it has come to a stop at the start
+    function atTop() { if (busy || phase !== "ride" || mounts.riding() !== slot) return; noSpecial(); toy = null; endGrab(); phase = "count"; goAt = Infinity; launched = 0; hud.wipe(); from = practice.place(); practice.ready(); if (practice.rolls()) go(); }
     // the leave button on the trick ramp: under way it is the short way to the top, at the top it asks as everywhere
-    function leaveRamp() { const at = practice.stage(); if (at === "pad") { question(); return; } if (at === "back") { if (practice.inTunnel() && carried) put({ position: practice.way(true), yaw: 0 }); return; } if (phase === "ride" && !busy) { world.sound("click"); void backUp(true); } }
+    function leaveRamp() { if (practice.stage() === "pad") { question(); return; } if (phase === "ride" && !busy) { world.sound("click"); void backUp(); } }
     function wears(t: Thing) { if (t.kind === 2) return; look = skinOpen(progress, t.design) ? t.design : 0; kind = t.kind ? "skis" : "board"; progress.gear = gearAt(kind, look); save(); shelve(); }
     // a click on what this player laid into the snow: up on it, and off when they push forward
     function mountUp(pad = 0) {
@@ -606,6 +601,8 @@ export function makeGame(w: Wiring) {
         else if (what === "shove" && phase === "ride") w.shout({ tag: "alp:shove", to: n[0], by: slot, x: n[1] / 100, z: n[2] / 100 }); // the other half of the bump
         else if (what === "bump") { world.buzz(Math.min(1, .3 + n[0] / 120), .12); }
         else if (what === "stuck" && phase === "ride" && !practice.on() && stick.y > -.4 && !roams()) carryBack(); // who brakes to a stop means it
+        else if (what === "in") practice.inside(Boolean(held?.jump)); // into the ice tunnel, riding (RideGraph InTunnel)
+        else if (what === "there" && practice.inTunnel()) { if (n[0]) void backUp(); else practice.out(); }
         else if (what === "there") { carried = false; practice.shade(false); }
         else if (what === "hand" && asked) {
             const [x, y, z] = n.map(v => v / 100), near = Math.abs(x) < .5 && Math.abs(z) < 1.1 && y > -1.15 && y < -.45;
@@ -708,7 +705,7 @@ export function makeGame(w: Wiring) {
         const was = grips.size; if (down) grips.add(hand); else grips.delete(hand);
         if (!was !== !grips.size) thrown(); // held, the stick throws the whole body: flips and rolls
         if (!down) { if (hand === grabHand || asked?.hand === hand) endGrab(); return; }
-        stillAt = now(); if (inAir()) trySpecial(); // the hand may come a moment after the button
+        stillAt = now(); if (inAir() && !practice.inTunnel()) trySpecial(); // the hand may come a moment after the button
     }
     let crouchAt = 0;
     // Leaving always asks first: a tap on the button uses what the rider carries, held down it brings up the question, and only a yes leads off the mountain.
@@ -726,15 +723,15 @@ export function makeGame(w: Wiring) {
     function stay() { askedAt = 0; world.sound("click"); hud.pop("RIDE ON!", "", .8, 8); }
     function goodbye() { askedAt = 0; world.sound("click"); if (phase === "guest") void getOff_(); else mounts.dismount(); }
     // the kit's intents with either stick, so one hand is enough whichever it is
-    const steer = (i: ControlIntents) => mounts.steer({ ...i, ...practice.drive(st), exit: false, jump: !practice.deaf(i.jump) && i.jump && (phase === "ride" || yard) && !practice.braking(), action: i.action && (!practice.on() || inAir()) });
+    const steer = (i: ControlIntents) => mounts.steer({ ...i, exit: false, jump: !practice.deaf(i.jump) && i.jump && (phase === "ride" || yard) && !practice.inTunnel(), action: i.action && (!practice.on() || (inAir() && !practice.inTunnel())) });
     function intents(i: ControlIntents) {
         const jumped = i.jump && !held?.jump; if (jumped) crouchAt = now(); const acted = i.action && !held?.action; leaving(i.exit, held?.exit ?? false); held = i; stick = { x: i.turn, y: i.moveY };
         const way = stickOf(i.turn, i.moveY); if (way !== "none") { stillAt = now(); if (inAir()) leaned = way; }
         if (jumped && askedAt) { goodbye(); return; }
-        if (practice.on() && practice.onward(jumped, i.moveY)) return;
+        if (jumped && practice.on()) practice.onward();
         if (phase === "count" && jumped && mode !== 2) heats.ready(); if (phase === "count" && slope.free && jumped) goAt = now(); // kept, should the getting on not be over yet
         steer(i); // at the start and at the end the button says something else
-        if (acted) { pressedAt = inAir() ? now() : -Infinity; if (!trySpecial() && !tryToy() && phase === "ride" && !special && (boost > .05 || specials.endless(secs()))) { world.sound("boost"); world.buzz(.5, .12); did("boost"); } }
+        if (acted && !practice.inTunnel()) { pressedAt = inAir() ? now() : -Infinity; if (!trySpecial() && !tryToy() && phase === "ride" && !special && (boost > .05 || specials.endless(secs()))) { world.sound("boost"); world.buzz(.5, .12); did("boost"); } }
     }
 
     /** The account's own save has come: nothing moves under a rider on the way down, so it waits until they are at the hut. */
@@ -760,7 +757,7 @@ export function makeGame(w: Wiring) {
         } else if (grabHand >= 0 || asked) endGrab();
         if (asked && t - asked.at > 300) grab(grabName(kindOf(progress.gear), leaned), asked.hand);
         lay.away(phase !== "hut"); lay.tick();
-        practice.steered(stickOf(stick.x, stick.y), over || grips.size > 0); practice.tick(Boolean(held?.jump)); if (practice.on() && phase === "ride") steer(held ?? STILL); // the hands are only heard when they move, the lane is kept all the time
+        if (over || grips.size > 0) practice.gripped(); practice.tick(Boolean(held?.jump)); if (practice.on() && phase === "ride") steer(held ?? STILL); // the hands are only heard when they move, and what the jump button is for changes on the way
         if (phase === "count" && practice.on()) { if (!busy && practice.steer(stick.x, stick.y, t >= goAt)) go(); }
         else if (phase === "count" && slope.free) { if (stick.y < .3) eased = true; else if (eased && stick.y > .4) goAt = Math.min(goAt, t); setOut(t); }
         else if (phase === "count") {

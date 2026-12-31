@@ -150,8 +150,8 @@ test("turning round on the free ride and riding onto wood: off the board, standi
 }));
 test("riding into the trick ramp's tunnel on the free ride: brought back out onto the snow, once", { timeout: 60000 }, () => together(1, async r => {
     const [a] = r.all, { game } = a, to = async (x: number, y: number, z: number) => { game.hear(`p:${Math.round((HUB.x + x) * 10)}:${Math.round((HUB.y + y) * 10)}:${Math.round((HUB.z + z) * 10)}`); await r.run(150); }, went = () => a.told.filter(([n]) => n === `Ride${game.slot()}:goto`).length;
-    game.laid("lay:5:0:0:3000:-365:17500"); game.mountUp(); await r.reach("count", 20_000); await push(r, 0); await edge(r, 0); await r.reach("ride", 1000); game.hear("s:60:50:0"); await to(-28, -14, 34); const before = went(); assert.equal(game.phase(), "ride");
-    await to(-31.4, -25, 50); await to(-31.6, -27, 53); assert.equal(went(), before + 1); const z = a.told.filter(([n]) => n === `Ride${game.slot()}:z`).at(-1)![1]; assert.ok(Number(z) - HUB.z > 48, "further down the mountain"); game.hear("there"); await to(14, -18, 72); assert.equal(went(), before + 1); assert.equal(game.phase(), "ride");
+    game.laid("lay:5:0:0:3000:-365:17500"); game.mountUp(); await r.reach("count", 20_000); await push(r, 0); await edge(r, 0); await r.reach("ride", 1000); game.hear("s:60:50:0"); await to(-28, -36, 78); const before = went(); assert.equal(game.phase(), "ride");
+    await to(-28.3, -44, 97); await to(-27.2, -48.5, 108); assert.equal(went(), before + 1); const z = a.told.filter(([n]) => n === `Ride${game.slot()}:z`).at(-1)![1]; assert.ok(Number(z) - HUB.z > 95, "further down the mountain"); game.hear("there"); await to(-60, -58, 120); assert.equal(went(), before + 1); assert.equal(game.phase(), "ride");
 }));
 test("a sled laid in the snow: a friend clicks it, sits behind and rides along; the next one stands at the back, a fourth finds no place, and a sled does tricks", { timeout: 60000 }, () => together(4, async r => {
     const [a, b, c, d] = r.all; a.game.laid("lay:9:2:0:6000:-365:17500"); a.game.mountUp(); await r.reach("count", 20_000, [0]); await r.run(2500); const slot = a.game.slot();

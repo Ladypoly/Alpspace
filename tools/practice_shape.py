@@ -4,17 +4,18 @@ the mountain and out of the cave. Its line and speed are tools/practice_way.json
 points, normals, light and what it is, uv, faces) and shape.json (the places the page and the builder need). Fourth of the light: 0 snow, 1 bare rock; uv.y above 100 is ice.
 Its light stands in the vertices: the mountain's own colours, its own sun, and the shade the ramp throws on itself. No bake. Metres of the hut: x, y up, z out of the door.
 The flight: output/practice/big/plan.md."""
-import sys, struct, json, math; sys.path[:0] = ['tools/slopes', 'tools']
+import os, sys, struct, json, math; sys.path[:0] = ['tools/slopes', 'tools']
 import numpy as np, first_thaw as ft
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from PIL import Image
+TRY = os.environ.get('PRACTICE_TRY', ''); WAY = (TRY + '/tools/' if TRY else 'tools/') + 'practice_way.json'; OUT = TRY + '/out/' if TRY else 'output/practice/'      # a try writes nothing into the project
 H = ft.load()['h']; ground = lambda x, z: ft.sample(H, np.asarray(x, float), np.asarray(z, float))
 MID, APART, LANES, HALF = -28.4, 2.0, 5, 5.4          # five lanes of 2 m: a tumbling rider reaches .92 m to the side (tools/practice_reach.py). The first one flies 2.8 m outside the terrace's rail (x -21.6)
 PAD_Y, LIP, LIP_Y, DROP, UP, R = 32., -26., 8., math.radians(40), math.radians(36), 18.5
 FOOT = LIP - R * (math.sin(UP) + math.sin(DROP)); FOOT_Y = LIP_Y - R * (math.cos(DROP) - math.cos(UP))
 START = round(FOOT - (PAD_Y - FOOT_Y) / math.tan(DROP), 1); BACK_Z = START - 7.      # where the pad tips over, and the wall with the cave
 TOP, TOP_Y, FALL, BEHIND = 12.76, -2.6, math.radians(33), 5.      # the landing: where it begins, how high, how steep
-BEND, TURN = 13.5, math.radians(-5)      # past the terrace the flight and the fall of the snow turn a little to the left, into the tunnel's mouth
+BEND, TURN = 13.5, 0.      # the flight and the fall of the snow go straight on: nobody is turned into the tunnel's mouth, it lies at the bottom of the snow
 def along(x, z):
     """how far down the landing's own fall line, and how far to the right of its middle"""
     x, z = np.asarray(x, float) - MID, np.asarray(z, float) - BEND; return BEND + x * math.sin(TURN) + z * math.cos(TURN), x * math.cos(TURN) - z * math.sin(TURN)
@@ -24,18 +25,22 @@ def run_y(z):
     """what the boards ride on, along the middle"""
     z = np.asarray(z, float); s = np.clip((z - FOOT) / R - math.sin(DROP), -1, 1); y = np.where(z < FOOT, FOOT_Y + (FOOT - z) * math.tan(DROP), FOOT_Y + R * (math.cos(DROP) - np.sqrt(1 - s * s)))
     return -np.logaddexp(-y * 2.2, -PAD_Y * 2.2) / 2.2      # the pad rolls over into the drop
-GATE_S, GATE_Y = 46.4, -22.5      # the tunnel's mouth on that line
-_hs = np.arange(-80, 160.01, .1)
-def _fall(k): d = np.interp(_hs, [9., 12.5, 22., 31., 43., 49.], [0, .70 + k, .70 + k, .48 + k, .48 + k, math.tan(FALL)]); return TOP_Y - .63 - np.cumsum(d) * .1
+GATE_S, GATE_Y = 93., -43.; DZ, DY = GATE_S - 46.4, GATE_Y + 22.5      # the tunnel's mouth on that line, well behind the farthest landing (output/ramp2/plan.md); how far that is from where it first was
+_hs = np.arange(-80, 200.01, .1)
+def _fall(k): d = np.interp(_hs, [9., 12.5, 22., 40., 70., 84., 96., 120.], [0, .66 + k, .60 + k, .54 + k, .50 + k, .44 + k, .41, .41]); return TOP_Y - .63 - np.cumsum(d) * .1
 _lo, _hi = -.3, .3
 for _ in range(40): _m = (_lo + _hi) / 2; _lo, _hi = (_m, _hi) if np.interp(GATE_S, _hs, _fall(_m)) > GATE_Y else (_lo, _m)
 _hy = _fall(_lo)
 def hill_y(z):
-    """down at once from the terrace's front edge, straight, and flatter into the tunnel's mouth (the user's red line)"""
+    """down at once from the terrace's front edge and on, half a metre down for every metre, into the tunnel's mouth"""
     return np.interp(np.asarray(z, float), _hs, _hy)
+def half(s): return np.interp(s, [14., 30., 52., 76., 88., 96.], [5.6, 9.5, 12.5, 11.5, 9.4, 9.])      # so far to either side the snow is open; then the banks begin
 def hill(x, z):
-    """the landing: level under the terrace, clean across below it, falling away softly on the left and at the back"""
-    s, t = along(x, z); soft = lambda d, k, m: np.where(d < m / k / 2, d * d * k, m * d - m * m / k / 4); y = hill_y(s) - soft(np.maximum(-t - np.interp(s, [22., 40.], [5.6, 13.5]), 0), .06, .52) - soft(np.maximum(BEHIND - s, 0), .06, .85) + soft(np.clip(t - 5.4, 0, 14), .05, .42) * np.interp(s, [8., 14.], [1, 0]) + np.exp(-((s - 45.5) / 3.6) ** 2) * (1.7 * np.exp(-((t - 12.4) / 2.) ** 2) + 2. * np.exp(-((t + 13.2) / 2.3) ** 2)); return -np.logaddexp(-y * 1.8, 2.3 * 1.8) / 1.8
+    """the landing: level under the terrace, clean across below it, falling away softly at the back. On both sides the snow rounds up into banks, on the left first into a long low drift with the
+    gully behind it. They lead down into the tunnel's mouth"""
+    s, t = along(x, z); soft = lambda d, k, m: np.where(d < m / k / 2, d * d * k, m * d - m * m / k / 4); y = hill_y(s); low_ = np.interp(s, [18., 30., 56., 74., 84., 92.], [0, 1.7, 2.4, 2.6, 4.4, 6.]); d = np.maximum(-t - half(s), 0); up = soft(d, .055, .95)
+    left = np.maximum(-np.logaddexp(-up * 2, -low_ * 2) / 2 + np.logaddexp(0, -low_ * 2) / 2, 0); crest = np.sqrt(np.maximum(low_, 0) / .055) + 1.5; y = y + left - soft(np.maximum(d - crest, 0), .06, .62)
+    y = y + soft(np.maximum(t - half(s), 0), .055, .95) * np.interp(s, [30., 44.], [0, 1]) - soft(np.maximum(BEHIND - s, 0), .06, .85) + soft(np.clip(t - 5.4, 0, 14), .05, .42) * np.interp(s, [8., 14.], [1, 0]); return -np.logaddexp(-y * 1.8, 2.3 * 1.8) / 1.8
 light = np.asarray(Image.open('Assets/Alpspace/Thaw/ThawLight.png').convert('RGB'), float) / 255; light = np.where(light <= .04045, light / 12.92, ((light + .055) / 1.055) ** 2.4)
 def snow_light(x, z):      # the mountain's own light at a place, as ThawGround reads it (the picture lies upside down)
     h, w = light.shape[:2]; u = np.clip((x + 1536) / 3072 * w, 0, w - 1).astype(int); v = np.clip(h - 1 - (z + 768) / 6144 * h, 0, h - 1).astype(int); return light[v, u] * 1.25
@@ -44,6 +49,14 @@ def top(x, z):
     """what one sees of the hillside before anything is built: the ground or the great mountain over it"""
     x, z = np.asarray(x, float), np.asarray(z, float); i, j = np.clip(z + 130, 0, 219.99), np.clip(x + 70, 0, 79.99); a, b = i.astype(int), j.astype(int); u, v = i - a, j - b; q = np.stack([_P[a, b], _P[a + 1, b], _P[a, b + 1], _P[a + 1, b + 1]]); w = np.stack([(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v])
     return np.maximum(ground(x, z), np.where((q > -900).all(0), (q * w).sum(0), -999.))
+# --- the shoulder beside the run's bowl, towards the terrace: whoever steers right, over the run's low edge, rides on across it, takes off from a lip of its own and lands on the terrace. Nothing steers them ---
+SIDE_LIP, SIDE_UP, SIDE_R = -23.5, math.radians(17), ((-48, -44, -38, -30, -23), (-23.2, -20.2, -17.2, -15.4, -14.6))      # its edge, how steeply that throws, how far to the right it is open (z, x)
+_sz = np.arange(-80, SIDE_LIP + .01, .05); _sg = np.gradient(run_y(_sz), _sz); _k = np.interp(_sz, [-43, -40], [0, 1]); _sg = _sg * (1 - _k) + np.tan(np.interp(_sz, [-41, -38, -36, SIDE_LIP], [math.atan(-.2), -.08, -.03, SIDE_UP])) * _k; _i = np.searchsorted(_sz, -43); _sy = run_y(_sz); _sy[_i:] = _sy[_i] + np.cumsum(_sg[_i:]) * .05; SIDE_Y = float(_sy[-1])
+def side(x, z):
+    """the hillside with that shoulder in it: cut into it at the back, standing out of it in front, a low bank along its right"""
+    x, z = np.asarray(x, float), np.asarray(z, float); T = top(x, z); c = np.where(z <= SIDE_LIP, np.interp(z, _sz, _sy), SIDE_Y - 1.9 * (z - SIDE_LIP)); e = np.maximum(x - np.interp(z, *SIDE_R), 0); u = np.clip(e / 2.6, 0, 1); c = c + np.interp(z, [-42, -37, SIDE_LIP - 2, SIDE_LIP + 1], [0, 1.2, 1.2, 0]) * u * u * (3 - 2 * u)
+    f = np.maximum(MID + IN - .4 - x, 0); return np.where((z > -50) & (z < SIDE_LIP + 14) & (x > MID + IN - 3), np.clip(T, c - 1.2 * np.maximum(e - 3.4, 0) - 3. * f, c + 1.1 * e), T)
+IN = 4.9                                               # so far the run is flat; the banks begin
 def shade(p):
     """0 in the ramp's own shadow, 1 in the sun: a walk towards the sun, through the nose, the hillside beside the cut and the landing hill"""
     s = np.ones(len(p))
@@ -131,7 +144,6 @@ _N = np.random.default_rng(11).normal(size=(3, 32, 32, 32)); _N = np.stack([gaus
 def noise(p, size, k=0):
     """soft lumps of about this size, the same everywhere for the same place"""
     return map_coordinates(_N[k], (np.asarray(p, float) / size).reshape(-1, 3).T % 32, order=1, mode='grid-wrap').reshape(np.shape(p)[:-1])
-IN = 4.9                                               # so far the run is flat; the banks begin
 ARCH_W, ARCH_H = 4.7, 5.6                              # the cave's mouth: half its width, its height
 def rows(far): return np.r_[BACK_Z, BACK_Z + 2.4, BACK_Z + 4.8, np.arange(START - 1.2, START + 2.1, 1.1 if not far else 3.2), np.arange(START + 3.4, FOOT - 1.4, 5.2 if far else 2.6), np.linspace(FOOT, LIP, 7 if far else 15)]
 def cols(far): return np.r_[-IN, -3.2, -1.6, 0, 1.6, 3.2, IN] if not far else np.r_[-IN, 0, IN]
@@ -158,7 +170,7 @@ def edge(far):
     P.append(P[0]); N.append(N[0]); return np.array(P), np.array(N)
 def profile(x, z, nx, nz, m):
     """from the run's edge outwards: over the bank, then up to the hillside where the run lies in it, or down the rock where it stands above it, and out onto the mountain. m points on the face. Returns d, y"""
-    y0 = float(run_y(z)); front, back = max(nz, 0.) ** 2, max(-nz, 0.) ** 2 * (z < START); T = lambda d: float(top(x + nx * d, z + nz * d)); s = np.clip((LIP - z) / 9, 0, 1); b = (.25 + .85 * s * s * (3 - 2 * s)) * (1 + .30 * float(noise(np.array([x * 3, 0, z]), 7.))) * (1 - front) * (1 - back)
+    y0 = float(run_y(z)); front, back = max(nz, 0.) ** 2, max(-nz, 0.) ** 2 * (z < START); T = lambda d: float(side(x + nx * d, z + nz * d)); s = np.clip((LIP - z) / 9, 0, 1); b = (.25 + .85 * s * s * (3 - 2 * s)) * (1 + .30 * float(noise(np.array([x * 3, 0, z]), 7.))) * (1 - front) * (1 - back); w_ = float(np.interp(z, [-49, -46, -33, -29], [0, 1, 1, 0])) * max(nx, 0.) ** 2; b = b * (1 - w_) + .3 * w_      # towards the terrace the bank is hardly there
     lip = front * .35; D = [0., .55 + .1 * front, 1.15 - .45 * front, 1.75 - .75 * front, 2.05 - 1.05 * front]; Y = [y0, y0 + .30 * b - .04 * front, y0 + .86 * b - .16 * front, y0 + b - .50 * front, y0 + .82 * b - 1.0 * front]
     d0, y1 = D[-1], Y[-1]; h = T(d0 + 1.2) - y1; way = [(d0, y1)]
     if h > -.4:      # the hillside is higher: up to it, steeper the higher it is
@@ -200,6 +212,24 @@ def nose(far):
             for u in rng.random(3):
                 a = V[i, 4] * (1 - u) + V[i + 1, 4] * u; h, w_ = .35 + 1.5 * rng.random() ** 2, .05 + .06 * rng.random(); g = np.radians([90, 210, 330]); b = len(I); I += [(a[0] + math.cos(t) * w_, a[1] + .12, a[2] - .12 + math.sin(t) * w_) for t in g] + [(a[0], a[1] - h, a[2] - .12)]; J += [(math.cos(t), .1, math.sin(t)) for t in g] + [(0, -1., 0)]; K += [(b + (j + 1) % 3, b + j, b + 3) for j in range(3)]
         I, J, K = np.array(I), np.array(J), np.array(K); K = np.where(((np.cross(I[K[:, 1]] - I[K[:, 0]], I[K[:, 2]] - I[K[:, 0]]) * J[K].sum(1)).sum(1) < 0)[:, None], K[:, ::-1], K); add('Icicles', I, J, np.c_[lit(I, J) / 1.25, np.zeros(len(I))], np.stack([I[:, 0] - MID, np.full(len(I), 140.)], 1), K)
+def above(p, f, X, Z):
+    """how high a mesh lies over places on the map; -999 where it does not. What sinks into the ground at its edge does not count"""
+    H = np.full(X.shape, -999.); t = p[f]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); t = t[(t[..., 0].max(1) > X.min()) & (t[..., 0].min(1) < X.max()) & (t[..., 2].max(1) > Z.min()) & (t[..., 2].min(1) < Z.max()) & (np.abs(n[:, 1]) > .12 * np.linalg.norm(n, axis=1))]
+    for a, b, c in t:
+        d = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
+        if abs(d) < 1e-9: continue
+        u = ((X - a[0]) * (c[2] - a[2]) - (Z - a[2]) * (c[0] - a[0])) / d; v = ((b[0] - a[0]) * (Z - a[2]) - (b[2] - a[2]) * (X - a[0])) / d; i = (u >= -.01) & (v >= -.01) & (u + v <= 1.01); H[i] = np.maximum(H[i], (a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))[i])
+    return H
+def shoulder(far):
+    zs = np.r_[np.arange(-50., -37, 3.2 if far else 2.), np.linspace(-37, SIDE_LIP, 6 if far else 11), SIDE_LIP + (np.array([1.6, 4.5, 8, 12, 14.5]) if far else np.array([.35, 1.1, 2.2, 3.6, 5.2, 7, 9, 11, 13, 14.5]))]; xs = np.arange(MID + IN + .6, -7.4, 2.8 if far else 1.5); X, Z = np.meshgrid(xs, zs); T = top(X, Z); Y = side(X, Z); E = Y - T
+    gz, gx = np.gradient(Y, zs, xs); wall = np.clip((np.hypot(gx, gz) - .85) / .5, 0, 1); q = np.stack([X, Y, Z], -1); big, rib = noise(q, 4.6), noise(q * [1, .25, 1], 3., 1); push = wall * (Z > SIDE_LIP + .2) * np.clip((Y - T) / 2, 0, 1); X = X + push * (big * .9); Z = Z + push * (1.0 * big + (np.abs(rib) - .6) * 1.7)      # rock under the snow's edge, like the nose beside it
+    on = np.abs(E) > .03; grown = on.copy()
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1): grown |= np.roll(np.roll(on, i, 0), j, 1)
+    nose_ = [o for o in out if o[0] == 'Nose' + far * '_Far'][0]; over = above(nose_[1], nose_[5], X, Z); inside = over > -900; hid_ = inside.copy()
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1): hid_ &= np.roll(np.roll(inside, i, 0), j, 1)
+    Y = np.where(on, Y, T - .10); Y = np.where(inside, np.minimum(Y, over - .25), Y); grown &= ~hid_; grid('_', X, Y, Z, grown, np.stack([np.full(X.shape, 9.), np.full(X.shape, 60.)], -1), np.clip(np.abs(E) / 1.2, 0, 1)); _, p, n, c, uv, f = out.pop(); c[:, 3] = np.clip((.60 - n[:, 1]) / .2, 0, 1) * (p[:, 2] > SIDE_LIP + .3); i = [k for k, o in enumerate(out) if o[0] == 'Nose' + far * '_Far'][0]; o = out[i]; out[i] = (o[0], np.r_[o[1], p], np.r_[o[2], n], np.r_[o[3], c], np.r_[o[4], uv], np.r_[o[5], f + len(o[1])]); print('shoulder', len(f), 'triangles')
 def ring(far, k, m, thick, wide, high, seed):
     """a thick uneven curtain of ice round an opening, in its own metres: x across, y up from the snow, z out of the hole. Returns points, normals, faces, the arch's line and which way is out"""
     a = np.linspace(-.06, math.pi + .06, k); sg = lambda v: np.sign(v) * np.abs(v) ** (2 / 2.4); cx, cy = -sg(np.cos(a)) * wide, sg(np.maximum(np.sin(a), 0)) * high - np.where(np.sin(a) < 0, .5, 0); o = np.stack([cx / wide ** 2, cy / high ** 2], 1); o /= np.linalg.norm(o, axis=1, keepdims=True); t = np.linspace(0, 2 * math.pi, m + 1); V = np.zeros((k, m + 1, 3))
@@ -220,63 +250,75 @@ def throat(line, far, deep, floor):
     L = line[:: 3 if far else 1]; zs = np.linspace(0, -deep, 3 if far else 6); k = len(L); R_ = np.stack([np.stack([L[:, 0] * (1 + .12 * math.sin(j * 1.9)) * (1 - .10 * j / len(zs)), np.maximum(L[:, 1], 0) * (1 + .10 * math.sin(j * 2.7 + 1)) * (1 - .06 * j / len(zs)) - .3 * (L[:, 1] < .05), np.full(k, z)], 1) for j, z in enumerate(zs)]); p = R_.reshape(-1, 3); n = np.c_[-p[:, 0], 2.2 - p[:, 1], 0 * p[:, 0]]; f = field(len(zs), k); d = np.repeat(np.linspace(0, 1, len(zs)), k); b = len(p)
     e = np.r_[[(0, 2.2, -deep)], R_[-1]]; g = np.array([(-6., floor, .8 if floor > 0 else 2.7), (6., floor, .8 if floor > 0 else 2.7), (-6., floor, -deep - .1), (6., floor, -deep - .1)]); p = np.r_[p, e, g]; n = np.r_[n, np.tile([0, 0, 1.], (len(e), 1)), np.tile([0, 1., 0], (4, 1))]; f = np.r_[f, [(b, b + 1 + i, b + 1 + (i + 1) % k) for i in range(k)], [(b + len(e), b + len(e) + 2, b + len(e) + 1), (b + len(e) + 1, b + len(e) + 2, b + len(e) + 3)]]; d = np.r_[d * .72, 1., np.full(len(e) - 1, .72), [0, 0, .72, .72]]; return p, n / np.linalg.norm(n, axis=1, keepdims=True), f, d
 # --- the tunnel: ridden, no trick. Its floor's middle, one point a metre, from the foot of the landing through the mountain to the cave behind the start ---
-_W = json.load(open('tools/practice_way.json')); F_ = np.array(_W['floor']); S_ = np.arange(len(F_), dtype=float); N_ = len(F_); T_ = np.gradient(F_, axis=0); T_ /= np.linalg.norm(T_, axis=1)[:, None]
+_W = json.load(open(WAY)); F_ = np.array(_W['floor']); S_ = np.arange(len(F_), dtype=float); N_ = len(F_); T_ = np.gradient(F_, axis=0); T_ /= np.linalg.norm(T_, axis=1)[:, None]
 R_ = np.stack([T_[:, 2], 0 * S_, -T_[:, 0]], 1); R_ /= np.linalg.norm(R_, axis=1)[:, None]; U_ = np.cross(T_, R_); U_ *= np.sign(U_[:, 1:2])      # right and up, never rolled
-W_ = gaussian_filter(np.interp(S_, [0, 4, 9, 15, 26, N_ - 26, N_ - 8, N_ - 1], [11.6, 10.4, 8.7, 7.2, 5.6, 5.6, 5.1, 5.0]), 1.2, mode='nearest'); H_ = np.interp(S_, [0, 6, 26, N_ - 26, N_ - 10, N_ - 1], [9.2, 8.8, 8.0, 8.0, 6.3, 5.8]); CURB = 1.5      # half its width, its height, how round the wall runs out into the floor
+W_ = gaussian_filter(np.interp(S_, [0, 4, 9, 15, 30, N_ - 40, N_ - 10, N_ - 1], [11.6, 10.4, 8.9, 7.6, 6.1, 6.1, 5.2, 5.0]), 1.2, mode='nearest'); H_ = np.interp(S_, [0, 6, 30, N_ - 40, N_ - 10, N_ - 1], [9.4, 9.2, 9.0, 9.0, 6.3, 5.8]); CURB = 1.5      # half its width, its height; round all the way, so a board carves up its walls
+FULL = 2. + 4. * np.clip(1 - S_ / 45, 0, 1) + 3. * np.clip(1 - (N_ - 1 - S_) / 45, 0, 1)      # 2: the lower half is as round as the upper; more: a flat floor with round corners, at both ends
 def frame(q): return [np.stack([np.interp(q, S_, A[:, i]) for i in range(3)], -1) for A in (F_, R_, U_, T_)]
 def near_way(p, last=70):
     """for places near the lower mouth: how far along the tunnel, how far to its right, how high over its floor"""
     k = np.concatenate([((q[:, None, [0, 2]] - F_[None, :last][..., [0, 2]]) ** 2).sum(-1).argmin(1) for q in np.array_split(p, max(1, len(p) // 4000))]); d = p - F_[k]; return k + (d * T_[k]).sum(1), (d * R_[k]).sum(1), (d * U_[k]).sum(1)
-def arch(a, w, h): return np.cos(a) * w, CURB + np.sin(a) * (h - CURB)      # a: 0 at the right wall's foot, pi at the left one's
+def arch(a, w, h): return np.cos(a) * w, h / 2 + np.sin(a) * h / 2      # a: 0 at the right wall, pi at the left one, both half way up
+def section(a, w, h, p):
+    """once round the ice: a from 0 at the right over the roof to the left and back under the board"""
+    c, q = np.cos(a), np.sin(a); e = np.where(q < 0, 2 / p, 1.); return np.sign(c) * np.abs(c) ** e * w, h / 2 + np.sign(q) * np.abs(q) ** e * h / 2
 def tunnel():
-    """walls, roof and floor in one skin, seen from inside, in four pieces. uv.x runs once round, uv.y metres along; red: how high, green: how much floor, blue: daylight, fourth: which wall"""
-    s = np.r_[np.arange(0, N_ - 5, 2.5), N_ - 4.]; f0, r0, u0, _ = frame(s); w, h = np.interp(s, S_, W_), np.interp(s, S_, H_); a = np.linspace(0, math.pi, 17); c = np.radians([30., 60.]); P, C, UV = [], [], []
+    """walls, roof and floor in one skin, seen from inside, in four pieces. uv.x runs once round, uv.y metres along; red: how high, green: how much floor, blue: daylight, fourth: which wall. What is ridden is the same
+    skin without its lumps and in finer steps (Ride0..3): they only stand out where no board gets to"""
+    lay = np.r_[np.linspace(0, math.pi, 9)[:-1], math.pi + np.linspace(0, math.pi, 14)]; s = np.r_[np.arange(0, N_ - 5, 2.86), N_ - 4.]; f0, r0, u0, _ = frame(s); w, h, pw = (np.interp(s, S_, q) for q in (W_, H_, FULL)); P, C, UV = [], [], []
     for i in range(len(s)):
-        x, y = arch(a, w[i], h[i]); fl = w[i] - CURB; x = np.r_[x, -fl - CURB * np.cos(c), np.linspace(-fl, fl, 6), fl + CURB * np.cos(c[::-1])]; y = np.r_[y, CURB * (1 - np.sin(c)), np.zeros(6), CURB * (1 - np.sin(c[::-1]))]; x, y = np.r_[x, x[0]], np.r_[y, y[0]]
-        L = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; p = f0[i] + np.outer(x, r0[i]) + np.outer(y, u0[i]); o = np.outer(x / w[i] ** 2, r0[i]) + np.outer((y - CURB) / (h[i] - CURB) ** 2, u0[i]); o /= np.maximum(np.linalg.norm(o, axis=1), 1e-6)[:, None]
-        k = np.clip((y - CURB * .5) / 2.5, 0, 1) * np.clip(s[i] / 8, 0, 1) * np.clip((N_ - 1 - s[i]) / 14, 0, 1); p = p + o * ((noise(p, 11.) * .26 + noise(p, 5., 1) * .07) * k)[:, None]; p[:, 1] -= np.interp(s[i], [0, 2.5], [.22, 0]) * (y < .3)
+        x, y = section(lay, w[i], h[i], pw[i]); x[-1], y[-1] = x[0], y[0]
+        L = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; p = f0[i] + np.outer(x, r0[i]) + np.outer(y, u0[i]); o = np.outer(x / w[i] ** 2, r0[i]) + np.outer((y - h[i] / 2) / (h[i] / 2) ** 2, u0[i]); o /= np.maximum(np.linalg.norm(o, axis=1), 1e-6)[:, None]
+        k = np.clip((y / h[i] - .62) / .25, 0, 1) * np.clip(s[i] / 8, 0, 1) * np.clip((N_ - 1 - s[i]) / 14, 0, 1); p = p + o * (.04 + (np.abs(noise(p, 11.)) * .34 + noise(p, 5., 1) * .07) * k)[:, None]; p[:, 1] -= np.interp(s[i], [0, 2.5], [.22, 0]) * (y < .3)
         P.append(p); UV.append(np.stack([L / L[-1], np.full(len(x), s[i])], 1)); day = max(math.exp(-s[i] / 11), .8 * math.exp(-(s[-1] - s[i]) / 8)); C.append(np.stack([y / h[i], np.clip(1 - y / 1.1, 0, 1), np.full(len(x), day), np.clip(.5 + x / w[i] * .5, 0, 1)], 1))
-    P, C, UV = np.array(P), np.array(C), np.array(UV); m = P.shape[1]; p = P.reshape(-1, 3); f = field(len(s), m); mid = np.repeat(f0 + u0 * 3, m, 0); n = normals(p, f); n = n * np.sign(((mid - p) * n).sum(1).mean()); q = n.reshape(P.shape); q[:, 0] = q[:, -1] = q[:, 0] + q[:, -1]; n = q.reshape(-1, 3); n /= np.linalg.norm(n, axis=1)[:, None]; f = facing(p, n, f); cut_ = np.linspace(0, len(s) - 1, 5).round().astype(int)
+    P, C, UV = np.array(P), np.array(C), np.array(UV); m = P.shape[1]; p = P.reshape(-1, 3); f = field(len(s), m); mid = np.repeat(f0 + u0 * 4, m, 0); n = normals(p, f); n = n * np.sign(((mid - p) * n).sum(1).mean()); q = n.reshape(P.shape); q[:, 0] = q[:, -1] = q[:, 0] + q[:, -1]; n = q.reshape(-1, 3); n /= np.linalg.norm(n, axis=1)[:, None]; f = facing(p, n, f); cut_ = np.linspace(0, len(s) - 1, 5).round().astype(int)
     for k in range(4):
         i0, i1 = cut_[k] * m, (cut_[k + 1] + 1) * m; g = f[(f.min(1) >= i0) & (f.max(1) < i1)] - i0; add(f'Tunnel{k}', p[i0:i1], n[i0:i1], C.reshape(-1, 4)[i0:i1], UV.reshape(-1, 2)[i0:i1], g)
+    lay = np.linspace(0, 2 * math.pi, 41); s = np.r_[np.arange(0, N_ - 1.5, 1.5), N_ - 1.]; f0, r0, u0, _ = frame(s); P = []
+    for i in range(len(s)): x, y = section(lay, np.interp(s[i], S_, W_), np.interp(s[i], S_, H_), np.interp(s[i], S_, FULL)); P.append(f0[i] + np.outer(x, r0[i]) + np.outer(y, u0[i]))
+    P = np.array(P); m = P.shape[1]; p = P.reshape(-1, 3); f = field(len(s), m); mid = np.repeat(f0 + u0 * 4, m, 0); n = mid - p; n /= np.linalg.norm(n, axis=1)[:, None]; f = facing(p, n, f); cut_ = np.linspace(0, len(s) - 1, 5).round().astype(int)
+    for k in range(4): i0, i1 = cut_[k] * m, (cut_[k + 1] + 1) * m; g = f[(f.min(1) >= i0) & (f.max(1) < i1)] - i0; add(f'Ride{k}', p[i0:i1], n[i0:i1], np.ones((i1 - i0, 3)), np.zeros((i1 - i0, 2)), g)
 def within(p, more=0.):
     """which places lie inside the tunnel (or so many metres round it)"""
     out_ = np.zeros(len(p), bool); lo, hi = F_.min(0) - 12, F_.max(0) + 12; j = np.nonzero(((p > lo) & (p < hi)).all(1))[0]
     for a in np.array_split(j, max(1, len(j) // 4000)):
         if not len(a): continue
-        k = ((p[a][:, None] - (F_ + U_ * 3)[None]) ** 2).sum(-1).argmin(1); d = p[a] - F_[k]; s, t, h = (d * T_[k]).sum(1), (d * R_[k]).sum(1), (d * U_[k]).sum(1); out_[a] = (np.abs(s) < 1.2) & (h > -more - .1) & ((np.abs(t) / (W_[k] + more)) ** 2 + (np.maximum(h - CURB, 0) / (H_[k] - CURB + more)) ** 2 < 1)
+        k = ((p[a][:, None] - (F_ + U_ * 3)[None]) ** 2).sum(-1).argmin(1); d = p[a] - F_[k]; s, t, h = (d * T_[k]).sum(1), (d * R_[k]).sum(1), (d * U_[k]).sum(1); out_[a] = (np.abs(s) < 1.2) & (h > -more - .1) & ((np.abs(t) / (W_[k] + more)) ** 2 + (np.maximum(h - H_[k] / 2, 0) / (H_[k] / 2 + more)) ** 2 < 1)
     return out_
 def crossing(P, f, more=.5):
     """which triangles run through the tunnel"""
     w = np.array([(a, b, 8 - a - b) for a in range(9) for b in range(9 - a)]) / 8.; t = P[f]; hit = np.zeros(len(f), bool); near = np.nonzero(((t.max(1) > F_.min(0) - 10) & (t.min(1) < F_.max(0) + 10)).all(1))[0]; hit[near] = within(np.einsum('wk,tkc->twc', w, t[near]).reshape(-1, 3), more).reshape(-1, len(w)).any(1); return hit
-STEP, KNOT0, KNOT1 = 4., -20., 404.      # the ride's knots: every 4 m, from the landing before the mouth to past the start's line
+STEP, KNOT0, KNOT1 = 4., -20., 4. * math.ceil((N_ + 19) / 4)      # the ride's knots: every 4 m, from the landing before the mouth to past the start's line
 def knots():
-    """for the ride's graph: places on the snow STEP apart, how fast there, and how close together the lanes run. The cave's opening is narrower than the five lanes"""
+    """for the ride's graph: places on the snow STEP apart, how fast there the wind blows"""
     out_ = []
     for s in np.arange(KNOT0, KNOT1 + 1, STEP):
         if s < 0: p = F_[0] + T_[0] * s; p[1] = F_[0, 1] + float(hill(p[0], p[2]) - hill(F_[0, 0], F_[0, 2]))      # on the landing's snow
         elif s <= N_ - 1: p = np.array([np.interp(s, S_, F_[:, i]) for i in range(3)])
         else: z = F_[-1, 2] + s - (N_ - 1); p = np.array([MID, float(run_y(min(z, START - .9))), z])      # level past the line, or the curve would dive before it
-        out_.append([round(float(q), 3) for q in p] + [round(float(np.interp(s, S_, _W['speed'])), 2), round(float(np.interp(s, [N_ - 60, N_ - 34, N_ - 5, N_ - 1], [.72, .56, .56, 1.])), 3)])
-    return dict(step=STEP, first=KNOT0, stop=round(N_ - 1 + (START - .9) - F_[-1, 2], 2), knots=out_)
+        out_.append([round(float(q), 3) for q in p] + [round(float(np.interp(s, S_, _W['speed'])), 2), 1.])
+    return dict(step=STEP, first=KNOT0, end=N_ - 1, stop=round(N_ - 1 + (START - .9) - F_[-1, 2], 2), knots=out_)
 # --- First Thaw's own ground where the tunnel goes in: its points lie 4 m apart, some go down to the landing's height and some go altogether (ThawGround.shader, ThawBuild) ---
-GX, GZ = np.arange(-64, 5, 4.), np.arange(4, 109, 4.)
+GX, GZ = np.arange(-64, 5, 4.), np.arange(4, 149, 4.)
 def opening():
     """the ground's own points round the mouth: how high each may stand, and which are gone"""
-    global LOW, GONE; X, Z = np.meshgrid(GX, GZ); G = ground(X, Z); s, t, h = (q.reshape(X.shape) for q in near_way(np.stack([X, G, Z], -1).reshape(-1, 3))); w = np.interp(s, S_, W_); room = (s > -20) & (s < 40); near = np.abs(t) < w + np.where(s < -13, 1., 4.6)      # its triangles are 4 m wide; what they leave open the cave's own rock covers
+    global LOW, GONE; X, Z = np.meshgrid(GX, GZ); G = ground(X, Z); s, t, h = (q.reshape(X.shape) for q in near_way(np.stack([X, G, Z], -1).reshape(-1, 3))); w = np.interp(s, S_, W_); room = (Z > 26) & (s < 40); near = np.abs(np.where(s < 0, X - MID, t)) < np.where(s < 0, half(Z), w) + np.where(((X > MID) | (s > -14)) & (s < 3.5), 7.6, np.where(s < -12, 7., 5.))      # its triangles are 4 m wide; what they leave open the cave's own rock covers
     hl = np.minimum(hill(X, Z) - .6, G); LOW = np.where(room & near & (s <= 3.5), hl, G); GONE = room & (s > 3.5) & (np.abs(t) < w + np.where(s < 26, 4.6, 2)) & (h > -4) & (h < np.interp(s, S_, H_) + np.where(s < 26, 7, 2.5))
     y_ = np.full(X.size, F_[0, 1])
     for _ in range(6): s2, u2, _h = near_way(np.stack([X.ravel(), y_, Z.ravel()], -1)); y_ = np.interp(s2, S_, F_[:, 1])
-    s2, u2, y_ = (q.reshape(X.shape) for q in (s2, u2, y_)); GONE |= (s2 > 2.5) & (s2 < 22) & (Z < 72) & (np.abs(u2) < np.interp(s2, S_, W_) + 4.6) & (G > y_ - 4)
+    s2, u2, y_ = (q.reshape(X.shape) for q in (s2, u2, y_)); GONE |= (s2 > 2.5) & (s2 < 22) & (Z < 72 + DZ) & (np.abs(u2) < np.interp(s2, S_, W_) + 4.6) & (G > y_ - 4)
+    keep = lambda j, i: crossing(np.stack([X, np.where(GONE, G, LOW), Z], -1).reshape(-1, 3), np.array([t_ for v in (j - 1, j) for u in (i - 1, i) if 0 <= v < len(GZ) - 1 and 0 <= u < len(GX) - 1 for m in [v * len(GX) + u] for t_ in ((m, m + 1, m + len(GX) + 1), (m, m + len(GX) + 1, m + len(GX))) if j * len(GX) + i in t_ and all(not GONE.ravel()[q] or q == j * len(GX) + i for q in t_)] or [(0, 0, 0)]), .5).any()
+    for j, i in sorted(np.argwhere(GONE & (s2 > 4)).tolist(), key=lambda q: -abs(float(u2[q[0], q[1]]))):      # only what the tunnel needs stays open: a hole beside the rock over the mouth would show its ice, and swallow a rider passing by
+        if G[j, i] > y_[j, i] + 1 and not keep(j, i): GONE[j, i] = False; LOW[j, i] = G[j, i]
     LOW = np.where(GONE, np.minimum(G, hill(X, Z)), LOW); print('ground: lowered', int((LOW < G - .01).sum()), 'open at', [(int(a), int(b)) for a, b in zip(X[GONE], Z[GONE])]); return np.where(LOW < G - .01, LOW, 999.), GONE
 def low(x, z):
     """the ground's triangles as they are then (ThawKit.hlsl Field), nothing where it is open"""
     x, z = np.asarray(x, float), np.asarray(z, float); u, v = np.clip((x - GX[0]) / 4, 0, len(GX) - 1.001), np.clip((z - GZ[0]) / 4, 0, len(GZ) - 1.001); i, j = u.astype(int), v.astype(int); fx, fz = u - i, v - j; g = np.where(GONE, np.nan, LOW); r = fx > fz
     a, d, b = g[j, i], g[j + 1, i + 1], np.where(r, g[j, i + 1], g[j + 1, i]); return np.where(r, a + (b - a) * fx + (d - b) * fz, a + (b - a) * fz + (d - b) * fx)
 def flank(far):
-    """rock and snow over the steep sides of what was cut out of the ground beside the mouth: 4 m triangles stood there, bare and flat"""
-    d = 2. if far else .8; X, Z = np.meshgrid(np.arange(-34, -7.9, d), np.arange(20, 84.1, d)); Y = low(X, Z); Yo = np.where(np.isnan(Y), ground(X, Z), Y); a = np.stack([low(X + e, Z + g) for e, g in ((1.6, 0), (-1.6, 0), (0, 1.6), (0, -1.6))]); steep = np.nanmax(np.abs(np.nan_to_num(a, nan=-999.) - Yo) * (~np.isnan(a)), 0) / 1.6; fresh = np.abs(np.where(np.isnan(Y), 0, Y) - ground(X, Z)) > .05
-    wide = int(round(3 / d)); near = distance_transform_edt(~(fresh | np.isnan(Y))) * d < 13; on = np.clip((steep - .75) / .6, 0, 1) * near; on = np.maximum.reduce([np.roll(np.roll(on, i, 0), j, 1) for i in range(-wide // 2, wide // 2 + 1) for j in range(-wide // 2, wide // 2 + 1)]); k = np.clip(gaussian_filter(on, 1.2 / d) * 1.5, 0, 1); own = np.clip((k - .25) / .45, 0, 1)
+    """rock and snow over the steep side towards the yard, from the terrace down to the mouth: 4 m triangles stood there, bare and flat"""
+    d = 3. if far else 1.4; X, Z = np.meshgrid(np.arange(-21, -2.9, d), np.arange(15, 90.1, d)); Y = low(X, Z); Yo = np.where(np.isnan(Y), ground(X, Z), Y); a = np.stack([low(X + e, Z + g) for e, g in ((1.6, 0), (-1.6, 0), (0, 1.6), (0, -1.6))]); steep = np.nanmax(np.abs(np.nan_to_num(a, nan=-999.) - Yo) * (~np.isnan(a)), 0) / 1.6; fresh = np.abs(np.where(np.isnan(Y), 0, Y) - ground(X, Z)) > .05
+    wide = int(round(3 / d)); near = distance_transform_edt(~(fresh | np.isnan(Y))) * d < 13; on = np.clip((steep - .75) / .6, 0, 1) * near; on = np.maximum.reduce([np.roll(np.roll(on, i, 0), j, 1) for i in range(-wide // 2, wide // 2 + 1) for j in range(-wide // 2, wide // 2 + 1)]); k = np.clip(gaussian_filter(on, 1.2 / d) * 1.5, 0, 1) * np.clip((Z - 15) / 5, 0, 1) * np.clip((90 - Z) / 4, 0, 1) * np.clip((-3 - X) / 4, 0, 1); own = np.clip((k - .25) / .45, 0, 1)
     P = np.stack([X, Yo, Z], -1); Q = np.stack([X, Yo * (1 - own) + gaussian_filter(Yo, 1.1 / d) * own, Z], -1); gz, gx = np.gradient(gaussian_filter(Yo, 1.9 / d), d); n = np.stack([-gx, 1 + 0 * gx, -gz], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
     big, mid = noise(Q, 5.4), noise(Q * [1, 1.7, 1], 2.4, 1); q_ = Q[..., 1] / 3.1 + noise(Q * [1, .3, 1], 6., 2) * .4; shelf = np.clip((1 - (q_ - np.floor(q_))) * 1.8, 0, 1); rib = noise(Q * [1, .22, 1], 3.3, 1); push = k * (.55 + .55 * big + (np.abs(rib) - .5) * .8 + (np.abs(mid) - .5) * .35 + shelf * .8); V = Q + n * np.maximum(push, 0)[..., None]
     for _ in range(40):      # nowhere may the old ground look through
@@ -284,7 +326,7 @@ def flank(far):
         if not bad.any(): break
     V[..., 1] -= np.clip(.24 - k, 0, 1) * 5; s, t, h = (q.reshape(X.shape) for q in near_way(V.reshape(-1, 3))); w = np.interp(s, S_, W_)
     V[..., 1] = np.minimum(V[..., 1], np.interp(s, S_, F_[:, 1]) - .5 + np.maximum(np.abs(t) - w + .4, 0) * 4.5 + np.maximum(-3 - s, 0) * 2 + np.maximum(s - 1, 0) * 9)      # a bank of snow that ends at the floor's corner, no broken edge before the ice
-    s, t, h = (q.reshape(X.shape) for q in near_way(V.reshape(-1, 3))); w, hh = np.interp(s, S_, W_), np.interp(s, S_, H_); free = (k > .06) & ~((s > .3) & (h > -3) & ((t / (w + .5)) ** 2 + (np.maximum(h - CURB, 0) / (hh - CURB + .5)) ** 2 < 1))      # never into the tunnel
+    s, t, h = (q.reshape(X.shape) for q in near_way(V.reshape(-1, 3))); w, hh = np.interp(s, S_, W_), np.interp(s, S_, H_); free = (k > .06) & (V[..., 0] > MID + half(V[..., 2]) - np.where(V[..., 1] > hill(V[..., 0], V[..., 2]) + .1, .3, 2.5)) & ~((s > .3) & (h > -3) & ((t / (w + .5)) ** 2 + (np.maximum(h - CURB, 0) / (hh - CURB + .5)) ** 2 < 1))      # never into the tunnel
     p, f, nn, _ = pick(V, free); y = nn[:, 1]; snow = snow_light(p[:, 0], p[:, 2]); m = np.clip((k[free_used(free)] - .15) / .4, 0, 1)[:, None]; c = lit(p, nn) + np.array([.07, .075, .085]); rock = np.clip((.70 - y + noise(p, 3., 2) * .10) / .22, 0, 1) * m[:, 0]; add('Flank' + far * '_Far', p, nn, np.c_[(c * m + snow * (1 - m)) / 1.25, rock], np.stack([np.full(len(p), 9.), np.full(len(p), 60.)], 1), f)
 def free_used(on):
     cell = on[:-1, :-1] & on[1:, :-1] & on[:-1, 1:] & on[1:, 1:]; use = np.zeros(on.shape, bool)
@@ -311,7 +353,7 @@ def gate(far):
         for u, k in ((0, 1.35), (.12, 1.1), (.32, .86 * g.uniform(.9, 1.15)), (.55, .56 * g.uniform(.85, 1.3)), (.80, .27)): rings.append(np.stack([b[0] + lean[0] * u * u + np.cos(th) * r * k, np.full(6, b[1] - l * u), b[2] + lean[1] * u * u + np.sin(th) * r * k], 1))
         I.append(np.concatenate(rings + [[[b[0] + lean[0], b[1] - l, b[2] + lean[1]]]])); J.append(np.r_[np.tile(np.stack([np.cos(th), 0 * th + .12, np.sin(th)], 1), (5, 1)), [[0, -1., 0]]]); K += [t for v in range(4) for i in range(6) for t in ((m + v * 6 + i, m + v * 6 + (i + 1) % 6, m + v * 6 + 6 + i), (m + v * 6 + (i + 1) % 6, m + v * 6 + 6 + (i + 1) % 6, m + v * 6 + 6 + i))] + [(m + 24 + i, m + 24 + (i + 1) % 6, m + 30) for i in range(6)]
     I, J, K = np.concatenate(I), np.concatenate(J), np.array(K); J /= np.linalg.norm(J, axis=1)[:, None]; tip = np.tile(np.r_[np.repeat([0, .1, .32, .55, .8], 6), 1.], len(I) // 31)[:, None]; add('GateIce', I, J, np.c_[np.clip(lit(I, J) * (.75 + .5 * tip) + .10 * tip, 0, 1.25) / 1.25, np.zeros(len(I))], np.stack([np.full(len(I), 9.), np.full(len(I), 140.)], 1), facing(I, J, K))
-BOX, FINE = ((-61., -7.), (-42., 3.), (29., 82.)), .42
+BOX, FINE = ((-68., 3.), (-66., -12.), (22., 82. + DZ)), .46
 def cave():
     """the tunnel's lower mouth as part of the mountain, one skin: the cliff on the right runs on over it as a brow and comes down on the left as a buttress. Rock is worked out as a body
     (below 0 is inside), so everything grows together; the cave is cut out of it, and ice of real thickness lines its rim and hangs down the rock at its feet. Ground points: how thick the ice is, how deep inside, how near the ice"""
@@ -321,23 +363,31 @@ def cave():
     smin = lambda a, b, r: np.minimum(a, b) - np.maximum(r - np.abs(a - b), 0) ** 2 / (4 * r); smax = lambda a, b, r: -smin(-a, -b, r); step = lambda a, b, v: (lambda q: q * q * (3 - 2 * q))(np.clip((v - a) / (b - a), 0, 1))
     n = lambda size, k, sq=(1, 1, 1): noise(p * np.array(sq) + 17.3 * k, size, k % 3).reshape(X.shape); n2 = lambda size, k: noise(flat + 9.1 * k, size, k % 3).reshape(x2.shape)
     # the spur: how high its ridge is from left to right, and how it falls back into the hillside
-    ridge = np.interp(t2, [-31, -26, -23.5, -20.5, -17.5, -13, -7, -1, 5, 10, 15, 22], [-52, -42, -33, -22., -14.5, -11.2, -8.8, -7.8, -7.2, -6.8, -7., -7.4]); ridge = gaussian_filter(ridge, 1.8); rib = np.clip(1 - np.abs(n2(7., 4)) * 1.5, 0, 1); top_ = ridge + .8 * n2(9., 1) + rib * 1.5 * step(-1, 4, sg) - np.maximum(sg - 7, 0) * .40 - np.maximum(2 - sg, 0) * .35
-    face = -2.2 - 3.6 * step(-11, -19, T3) - 1.6 * step(-15, -9, Y) + .12 * (Y + 14) * (Y < -14); body = smax((Y - up(top_)) * .72, (face - S3) * .92, 2.4)
-    g = gaussian_filter(ground(x2, z2), 1.9); gx, gz = np.gradient(g, FINE); infl = step(-27, -21, T3) * step(27, 21, T3) * step(-17, -11, S3) * step(27, 17, S3); own = (Y - up(g) - (.55 * infl - 1.6 * (1 - infl))) / up(np.sqrt(1 + gx ** 2 + gz ** 2)); d = smin(body, own, 3.2)
+    ridge = DY + np.interp(t2, [-31, -26, -23.5, -20.5, -17.5, -13, -7, -1, 5, 9, 13, 17, 21], [-30, -24, -20, -16., -12.5, -10.2, -8.8, -7.8, -7.2, -7.2, -9.4, -14.5, -21]); ridge = gaussian_filter(ridge, 1.8); rib = np.clip(1 - np.abs(n2(7., 4)) * 1.5, 0, 1); top_ = ridge + .8 * n2(9., 1) + rib * 1.5 * step(-1, 4, sg) - np.maximum(sg - 7, 0) * .40 - np.maximum(sg - 13, 0) * .45 - np.maximum(2 - sg, 0) * .35
+    face = -2.2 - 3.6 * step(-11, -19, T3) - 1.6 * step(-15, -9, Y - DY) + .12 * (Y - DY + 14) * (Y - DY < -14); body = smax((Y - up(top_)) * .72, (face - S3) * .92, 2.4)
+    g = gaussian_filter(ground(x2, z2), 1.9); gx, gz = np.gradient(g, FINE); infl = step(-29, -23, T3) * step(23, 19, T3) * step(-70, -62, S3) * step(27, 17, S3); own = (Y - up(g) - (.55 * infl - 1.6 * (1 - infl))) / up(np.sqrt(1 + gx ** 2 + gz ** 2)); d = smin(body, own, 3.2)
+    flank = Y - up(hill(x2, z2)); wide_ = half(S3 + GATE_S) + np.interp(S3, [-30, -12, 0], [3.4, 2.6, 2.8]) + np.where(T3 > 0, np.interp(S3, [-40, -20], [8, 0]), 0) + np.where(T3 > 0, .24, .42) * np.clip(flank, 0, 30); channel = np.maximum(np.maximum((np.abs(T3) - wide_) * .92, S3 + 5.2), -9 - (Y - up(hill_y(z2)))); d = smax(d, -channel, 1.6)      # the way down to it, cut into the hillside, its walls leaning back
+    # behind the brow it runs out into the slope as snow the wind laid there: over 10 m, level with the ground where it ends. Free riders pass there
+    solid = d < 0; i = solid.shape[1] - 1 - np.argmax(solid[:, ::-1], axis=1); high = np.where(solid.any(1), ax[1][i], -999.); bed = low(x2, z2); open_ = np.isnan(bed); bed = np.maximum(np.where(open_ | (x2 > GX[-1]) | (x2 < GX[0]), g, bed), g); bed = gaussian_filter(bed, 1. / FINE); E0 = np.maximum(high - bed - .6, 0) * step(23, 19, t2) * step(-31, -27, t2) * step(34, 28, sg); E0 = np.maximum(E0, np.clip(hill(x2, z2) - bed, 0, 4) * step(4, 0, sg) * step(-12, -17, t2) * step(-37, -33, t2)); E1 = E0.copy(); m = int(10 / FINE)
+    for a in range(-m, m + 1, 2):
+        for b in range(-m, m + 1, 2):
+            f_ = 1 - step(0, 10, math.hypot(a, b) * FINE)
+            if f_ > 0: q = np.zeros_like(E0); q[max(a, 0):len(q) + min(a, 0), max(b, 0):q.shape[1] + min(b, 0)] = E0[max(-a, 0):len(q) - max(a, 0), max(-b, 0):q.shape[1] - max(b, 0)]; E1 = np.maximum(E1, q * f_)
+    E1 = gaussian_filter(E1 * step(-36, -29, t2), 1. / FINE); E1 = np.where(open_, np.maximum(E1, .6), E1) - .4 * step(.10, 0, E1) - 3 * np.maximum.reduce([step(b - 4, b - 1, a) for a, b in ((z2, BOX[2][1]), (x2, BOX[0][1]), (-x2, -BOX[0][0]))]); y2 = bed + E1; a, b = np.gradient(y2, FINE); behind = np.maximum(step(3, 8, sg), np.maximum(step(15, 19, t2) * step(-14, -6, sg), step(-21, -25, t2) * step(-3, 3, sg))); d = d * (1 - up(behind)) + (Y - up(y2)) / up(np.sqrt(1 + a ** 2 + b ** 2)) * up(behind); calm = up(1 - behind * (1 - np.clip(E1 / 2.5, 0, 1)))      # the lumps fade out with it
     steep = 1 - step(.45, .95, np.gradient(gaussian_filter(d, 1.8), FINE, axis=1)); ledge = Y / 2.9 + .45 * n(7., 2); ledge = np.clip((1 - (ledge - np.floor(ledge))) * 1.7, 0, 1)
     crop = np.clip(n(5.5, 8) - .35, 0, 1.2) * (1 - steep) * step(-3, 2, S3)      # rock that looks out of the snow
-    d -= (.70 * n(8.5, 0) + 1.15 * crop + steep * (.62 * (np.abs(n(4.2, 1, (1, .45, 1))) - .6) + .55 * ledge + .24 * n(1.7, 2, (1, .6, 1)))) * np.clip(infl + .25, 0, 1)
+    d -= (.70 * n(8.5, 0) + 1.15 * crop + steep * (.62 * (np.abs(n(4.2, 1, (1, .45, 1))) - .6) + .55 * ledge + .24 * n(1.7, 2, (1, .6, 1)))) * np.clip(infl + .25, 0, 1) * calm
     # the wind's cornice along the brow
-    wide = np.clip(.62 + .55 * n2(5., 5), 0, 1.25) * step(-19, -14, t2) * step(15, 9, t2); corn = (np.sqrt(((Y - up(top_) + 1.45) / .62) ** 2 + ((S3 - face - 1.0) / 1.5) ** 2) - up(wide)) * .62; d = smin(d, np.where(up(wide) > .15, corn, 9.), .5)
+    wide = np.clip(.62 + .55 * n2(5., 5), 0, 1.25) * step(-19, -14, t2) * step(15, 9, t2); corn = (np.sqrt(((Y - up(top_) + 1.45) / .62) ** 2 + ((S3 - face - 1.0) / 1.5) ** 2) - up(wide)) * .62; d = smin(d, np.where(up(wide) > .15, corn, 9.), .5); d = smax(d, np.where(T3 < 0, (-4.2 + .8 * n(4., 11) - S3) * .8 - 6 * step(-6, -1, T3), -9), 1.2)
     # the way in stays free, open to the sky before the brow; from 1 to 4 m in, the rock goes back behind the tunnel's own wall
     w3, h3 = np.interp(K3, S_, W_), np.interp(K3, S_, H_); e = np.sqrt((U3 / w3) ** 2 + (np.maximum(h - CURB, 0) / (h3 - CURB)) ** 2); hole = (e - 1) * h3 * .85; hole = np.where((K3 < 0) & (K3 < -16), 9., hole); d = smax(d, -(hole - 1.1 * step(.8, 4.2, K3) + .25 * n(3., 3) * step(1, -1, K3)), .8)
-    channel = np.maximum(np.maximum(np.abs(T3) - np.interp(S3, [-20, 0], [10., 12.2]), S3 + 5.2), -9 - h); d = np.maximum(d, -channel)
+    d = np.maximum(d, -channel - 1.3)      # the way down to it stays free
     # ice: a rim of uneven thickness with broken edges, and water that froze as it ran down the rock at both feet
-    rim = np.minimum(np.clip(.66 + .66 * n(3.1, 7), .45, 1.9) + .20 * n(1.3, 3) - np.maximum(hole, 0), (K3 + 2.0 + 1.3 * n(2.6, 4)) * .8); run = __import__("functools").reduce(np.minimum, [(n(1.15, 5, (1, .10, 1)) + .7 * n(5., 6, (1, .15, 1)) - .55) * .9, (4.4 - hole) * .5, -15.4 - Y + 1.6 * n(2.2, 9, (1, .1, 1)), 3 - S3, (K3 + 6.0) * .5, (gaussian_filter(steep, 1.5) - .40) * 3]); ice = np.maximum(rim, run); thick = np.clip(ice * 1.7, -.2, .50 + .16 * n(1.5, 10, (1, .35, 1))) * step(4.0, 1.4, K3); d = d - np.maximum(thick, 0)
+    rim = np.minimum(np.clip(.66 + .66 * n(3.1, 7), .45, 1.9) + .20 * n(1.3, 3) - np.maximum(hole, 0), (K3 + 2.0 + 1.3 * n(2.6, 4)) * .8); run = __import__("functools").reduce(np.minimum, [(n(1.15, 5, (1, .10, 1)) + .7 * n(5., 6, (1, .15, 1)) - .55) * .9, (2.9 - hole) * .7, DY - 15.4 - Y + 1.6 * n(2.2, 9, (1, .1, 1)), 3 - S3, (K3 + 6.0) * .5, (gaussian_filter(steep, 1.5) - .40) * 3]); ice = np.maximum(rim, run); thick = np.clip(ice * 1.7, -.2, .50 + .16 * n(1.5, 10, (1, .35, 1))) * step(4.0, 1.4, K3); d = d - np.maximum(thick, 0)
     v, f, _, _ = marching_cubes(d.astype(np.float32), 0.); o = np.array([b[0] for b in BOX]); grab = lambda a: map_coordinates(a, v.T.astype(float), order=1, mode='nearest'); nn = np.stack([grab(a) for a in np.gradient(gaussian_filter(d, .8), FINE)], 1); nn /= np.linalg.norm(nn, axis=1)[:, None] + 1e-9
-    P = v.astype(float) * FINE + o; k, u, hh = near_way(P, 40); ow = np.interp(k, S_, W_); hd = grab(hole); icy = grab(gaussian_filter(np.clip(ice, -1.2, 1.2), .7)) * 1; icy = np.where((k > 2.2) & (hd < 3), .6, np.where(k > 5, -1, icy)); deep = np.clip(k, 0, 9) * (hd < 1); close = np.exp(-np.maximum(hd, 0) / 3.2) * np.exp(-np.maximum(-k - 1, 0) / 3.5); white = ((nn[:, 1] > -.05) & (grab(corn) < .22) & (grab(np.broadcast_to(up(wide), X.shape)) > .15)) * 1.
+    P = v.astype(float) * FINE + o; k, u, hh = near_way(P, 40); ow = np.interp(k, S_, W_); hd = grab(hole); icy = grab(gaussian_filter(np.clip(ice, -1.2, 1.2), .7)) * 1; icy = np.where((k > 2.2) & (k < 8) & (hd < 3), .6, np.where(k > 5, -1, icy)); deep = np.clip(k, 0, 9) * (hd < 1); close = np.exp(-np.maximum(hd, 0) / 3.2) * np.exp(-np.maximum(-k - 1, 0) / 3.5); white = ((nn[:, 1] > -.05) & (grab(corn) < .22) & (grab(np.broadcast_to(up(wide), X.shape)) > .15)) * 1.
     # what nobody can see goes: under the snow, under the ground, behind the tunnel's own skin
-    lo = low(P[:, 0], P[:, 2]); lo = np.where(np.isnan(lo), -999, lo); lo = np.where((P[:, 0] < GX[0]) | (P[:, 0] > GX[-1]), ground(P[:, 0], P[:, 2]), lo); sn = np.where(k < 3, hill(P[:, 0], P[:, 2]), -999); sn = np.where(np.abs(u) < ow + 1, np.maximum(sn, np.interp(k, S_, F_[:, 1])), sn); hid = (P[:, 1] < np.maximum(lo, sn) - .55) | ((np.abs(u) < ow - .6) & (hh < -.2)); skin = ((k > 3.) & (hd > .55) & (hd < 2.6)) | ((k > 4.2) & (hd < 2.6)) | ((k > 1.5) & (np.abs(u) < ow - 1.8) & (hh < 3))
+    lo = low(P[:, 0], P[:, 2]); lo = np.where(np.isnan(lo), -999, lo); lo = np.where((P[:, 0] < GX[0]) | (P[:, 0] > GX[-1]), ground(P[:, 0], P[:, 2]), lo); sn = np.where(k < 3, hill(P[:, 0], P[:, 2]), -999); sn = np.where(np.abs(u) < ow + 1, np.maximum(sn, np.interp(k, S_, F_[:, 1])), sn); hid = (P[:, 1] < np.maximum(lo, sn) - .55) | ((np.abs(u) < ow - .6) & (hh < -.2)); skin = ((k > 3.) & (hd > .55) & (hd < 2.6)) | ((k > 4.2) & (hd < 2.6)) | ((k > 1.5) & (np.abs(u) < ow - 1.8) & (hh < 3)); skin &= ~((k > 6) & (lo > -900) & (P[:, 1] > lo - .55))
     edge_ = ((P < o + .3) | (P > np.array([b[1] for b in BOX]) - .3)).any(1); f = f[~(hid | edge_ | skin)[f].all(1)]; f = f[~(edge_ | skin)[f].any(1)]
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     _, lab = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(P), len(P)))); many = np.bincount(lab[f[:, 0]], minlength=lab.max() + 1); print('cave: pieces', np.sort(many)[::-1][:6]); f = f[many[lab[f[:, 0]]] > 600]
@@ -378,12 +428,13 @@ def tag_(far): return far * '_Far'
 def brow(far):
     global CAVE
     if not far: CAVE = cave()
-    P, N, f, *A = CAVE; v, n, f, A = slim(P, N, f, A, 1000 if far else 5600, 1 + 2.2 * np.exp(-(A[0] / .5) ** 2) + 1.2 * A[2])
+    P, N, f, *A = CAVE; v, n, f, A = slim(P, N, f, A, 1500 if far else 7200, 1 + 2.2 * np.exp(-(A[0] / .5) ** 2) + 1.2 * A[2])
     # every face is ice or rock. The ice's edge is cut through the faces along its own line; there each has its own points
-    v, n, f, side, (ice, deep, close, white) = cut_along(v, n, f, A); f = facing(v, n, f)
+    v, n, f, side, (ice, deep, close, white) = cut_along(v, n, f, A); f = f if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * n[f].sum(1)).sum() > 0 else f[:, ::-1]      # one skin, one way round: a small fold turned by its own normal would be a hole to look through
     of = side > 0; ids = np.unique(np.r_[f[~of].ravel(), f[of].ravel() + len(v)]); at = -np.ones(2 * len(v), int); at[ids] = np.arange(len(ids)); f = np.concatenate([at[f[~of]], at[f[of] + len(v)]]); is_ice = (ids >= len(v)) * 1.; v, n, ice, deep, close, white = (q[ids % len(v)] for q in (v, n, ice, deep, close, white))
     rock = np.clip((.70 - n[:, 1] + noise(v, 3., 2) * .10 + noise(v, 8., 1) * .10) / .22, 0, 1) * (1 - white) * (1 - is_ice); dark = np.exp(-deep / 5.)[:, None]; under_ = np.clip(.35 - n[:, 1], 0, 1)[:, None] * close[:, None]; rime = np.clip(1 - ice / .75, 0, 1) * is_ice      # ice is white with rime at its thin edge, clear and darker where it is thick
     c = (lit(v, n) + np.array([.07, .075, .085]) + .15 * rock[:, None]) * (.35 + .65 * dark) + (1 - dark) * np.array([.02, .10, .16]) + under_ * np.array([.10, .24, .31]) * (1 - is_ice[:, None] * .6); c *= 1 - (is_ice * (1 - rime) * np.clip(.26 + .30 * noise(v, 2.4, 1), 0, .6))[:, None]
+    m = low(v[:, 0], v[:, 2]); m = np.where(np.isnan(m) | (v[:, 2] < 97) | (is_ice > 0), 1, np.clip((v[:, 1] - m) / 1.6, 0, 1))[:, None]; c = c * m + snow_light(v[:, 0], v[:, 2]) * (1 - m); rock = rock * m[:, 0]      # where it runs out it has the ground's own light
     add('Gate' + tag_(far), v, n, np.c_[np.clip(c, 0, 1.25) / 1.25, rock], np.stack([np.full(len(v), 9.), 60 + (78 - 40 * rime) * is_ice], 1), f)
     if far: x, y = arch(np.linspace(0, math.pi, 9), W_[4], H_[4]); q = np.r_[[F_[4] + U_[4] * 3], F_[4] + np.outer(np.r_[x[:1], x, x[-1:]], R_[4]) + np.outer(np.r_[-.6, y, -.6], U_[4])]; k = len(q) - 1; n = np.tile(-T_[4], (len(q), 1)); add('GateIn_Far', q, n, np.c_[np.tile(SKYL * .5, (len(q), 1)), np.zeros(len(q))], np.stack([np.full(len(q), .5), np.full(len(q), 220.)], 1), facing(q, n, np.array([(0, i + 1, (i + 1) % k + 1) for i in range(k)]))); return
     # icicles in groups under the brow: each a slightly bent, knotty spear, its wide root well inside the ice
@@ -408,8 +459,8 @@ def mouth(far):
     brow(far)
 def landing(far):
     # the shoulder to land on: only what stands above the mountain is drawn, and it runs out into it over metres
-    s = 3.4 if far else 2.1; X, Z = np.meshgrid(np.arange(-74, -9.9, s), np.arange(-8 - 8 * s, 74, s)); G = ground(X, Z); own = low(X, Z); G = np.where((X >= GX[0]) & (Z >= GZ[0]) & (Z < 50), np.minimum(G, np.where(np.isnan(own), G - 30, own)), G); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - 5.2, BEHIND - 1 - a) / 3, 0, 1)
-    lump = gaussian_filter(rng.normal(size=X.shape), 1.3 if far else 2.); lump /= lump.std(); wave = gaussian_filter(rng.normal(size=X.shape), 2. if far else 3.6); Y = Y + (lump * .22 + wave / wave.std() * .55) * rough; own = Y; E = Y - G; w = 1.6 + 1.8 * rough; Y = G + np.where(E > w, E, np.where(E > -w, (E + w) ** 2 / (4 * w), 0)); E = Y - G; on = (E > .014) & (Z < 72); k_, t_, h_ = near_way(np.stack([X, Y, Z], -1).reshape(-1, 3)); open_ = ((k_ > 5.) & (np.abs(t_) < np.interp(k_, S_, W_) - 1.2) & (k_ < 45)).reshape(X.shape); on &= ~open_
+    s = 3.6 if far else 2.4; X, Z = np.meshgrid(np.arange(-74, -9.9, s), np.arange(-8 - 8 * s, 74 + DZ, s)); G = ground(X, Z); own = low(X, Z); G = np.where((X >= GX[0]) & (Z >= GZ[0]) & (Z < 50 + DZ), np.minimum(G, np.where(np.isnan(own), G - 30, own)), G); a, t = along(X, Z); Y = hill(X, Z); rough = np.clip(np.maximum(np.abs(t) - np.maximum(half(a) - 1, 5.2), BEHIND - 1 - a) / 3, 0, 1)
+    lump = gaussian_filter(rng.normal(size=X.shape), 1.3 if far else 2.); lump /= lump.std(); wave = gaussian_filter(rng.normal(size=X.shape), 2. if far else 3.6); Y = Y + (lump * .22 + wave / wave.std() * .55) * rough; own = Y; E = Y - G; w = 1.6 + 1.8 * rough; Y = G + np.where(E > w, E, np.where(E > -w, (E + w) ** 2 / (4 * w), 0)); E = Y - G; on = (E > .014) & (Z < 72 + DZ); k_, t_, h_ = near_way(np.stack([X, Y, Z], -1).reshape(-1, 3)); open_ = ((k_ > 5.) & (np.abs(t_) < np.interp(k_, S_, W_) - 1.2) & (k_ < 45)).reshape(X.shape); on &= ~open_
     grown = on.copy()
     for i in (-1, 0, 1):
         for j in (-1, 0, 1): grown |= np.roll(np.roll(on, i, 0), j, 1)
@@ -435,7 +486,7 @@ def board():
     add('Board', *(np.concatenate(q) for q in (p, n, c, u, f)))
 def cut(cap):
     """how high First Thaw's own ground and the great mountain may stand where the ramp lies in the hillside (output/practice/cut.bin, one number a metre: x CUT_X.., z CUT_Z..; 999 anywhere else), and a third layer for the ground's own points: 1 open, for the tunnel's mouth, 2 only not drawn, where it runs under the great mountain. The ground's points lie 4 m apart, so whatever is nearer than that goes down, too; the skin's own rim covers 6 m. output/practice/peak_open.bin: the mountain's triangles that stood in the tunnel, and what is left of them"""
-    k = 4 + 18; q = [SKIN[:, :k + 1:1].reshape(-1, 3)]; z, x = np.meshgrid(np.arange(BACK_Z, LIP - 4, 1.), np.linspace(MID - IN, MID + IN, 11)); q.append(np.stack([x.ravel(), run_y(z.ravel()), z.ravel()], 1)); q = np.concatenate(q); q = q[q[:, 1] < top(q[:, 0], q[:, 2]) + 1.2]; q = q[q[:, 2] < LIP - 4]
+    k = 4 + 18; q = [SKIN[:, :k + 1:1].reshape(-1, 3)]; z, x = np.meshgrid(np.arange(BACK_Z, LIP - 4, 1.), np.linspace(MID - IN, MID + IN, 11)); q.append(np.stack([x.ravel(), run_y(z.ravel()), z.ravel()], 1)); q = np.concatenate(q); q = q[q[:, 1] < top(q[:, 0], q[:, 2]) + 1.2]; z, x = np.meshgrid(np.arange(-50., SIDE_LIP + 14, 1.), np.arange(MID + IN, -7.9, 1.)); w = np.stack([x.ravel(), side(x, z).ravel(), z.ravel()], 1); w = w[w[:, 1] < top(w[:, 0], w[:, 2]) - .02]; q = np.r_[q[q[:, 2] < LIP - 4], w]
     X, Z = np.meshgrid(np.arange(CUT_X[0], CUT_X[1] + 1.), np.arange(CUT_Z[0], CUT_Z[1] + 1.)); C = np.full(X.shape, 999.)
     for a, y, b in q: near = (np.abs(X - a) < 4.3) & (np.abs(Z - b) < 4.3); C[near] = np.minimum(C[near], y - .45)
     M = C.copy(); y_, x_ = np.meshgrid(np.arange(BACK_Z, -87.7, -1.), np.arange(MID - 5, MID + 5.1, 1.))      # room for the cave behind the wall
@@ -447,7 +498,8 @@ def cut(cap):
     x, z = np.meshgrid(np.arange(-44., 41, 4), np.arange(-128., -83, 4)); g = np.minimum(ground(x, z), C[(z - CUT_Z[0]).astype(int), (x - CUT_X[0]).astype(int)]); soft = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); room = soft(57, 81, np.hypot(x, z)) * (1 - soft(1.366, 1.436, np.abs(np.arctan2(x, -z)))); P = np.stack([x, g - room * (12 + .45 * np.maximum(g, 0)), z], -1).reshape(-1, 3); f = np.concatenate([field(*x.shape)]); n = x.shape[1]; a = np.arange(x.size).reshape(x.shape)[:-1, :-1].ravel(); f = np.concatenate([np.stack([a, a + n + 1, a + 1], 1), np.stack([a, a + n, a + n + 1], 1)]); hit = crossing(P, f, .6); todo = f[hit]; count = np.bincount(todo.ravel(), minlength=len(P)); hide = []
     while len(todo): v = int(np.bincount(todo.ravel()).argmax()); hide.append(v); todo = todo[(todo != v).all(1)]
     for v in hide: assert room.ravel()[v] > .99 and top(x.ravel()[v], z.ravel()[v]) > P[v, 1] + 8, 'the ground may only go where the great mountain hides it'; O[int(z.ravel()[v] - CUT_Z[0]), int(x.ravel()[v] - CUT_X[0])] = 2
-    np.stack([C, M, O]).astype('<f4').tofile('output/practice/cut.bin'); down_ = top(X, Z) - C; print('cut: %d m2 go down, at most %.1f m, open %d points, not drawn under the mountain %d of %d triangles through' % ((down_ > 0).sum(), down_[C < 900].max(), (O == 1).sum(), len(hide), hit.sum()))
+    for a in range(-36, -19, 4): assert ground(np.array([float(a)]), np.array([-92.]))[0] > PAD_Y + 12; O[int(-92 - CUT_Z[0]), int(a - CUT_X[0])] = 1      # the last of the tunnel comes up through the ground here, deep in the mountain: whoever rides it must not meet that ground
+    np.stack([C, M, O]).astype('<f4').tofile(OUT + 'cut.bin'); down_ = top(X, Z) - C; print('cut: %d m2 go down, at most %.1f m, open %d points, not drawn under the mountain %d of %d triangles through' % ((down_ > 0).sum(), down_[C < 900].max(), (O == 1).sum(), len(hide), hit.sum()))
     d = open('output/first_thaw/bin/peak.bin', 'rb').read(); o = 0; go = []; more = []; total = 0
     def block(kind):
         nonlocal o; r, c = struct.unpack_from('<ii', d, o); a = np.frombuffer(d, kind, r * c, o + 8).reshape(r, c); o += 8 + r * c * 4; return a
@@ -457,24 +509,24 @@ def cut(cap):
             for b in range(n_ + 1 - a): at[a, b] = len(w); w.append((a / n_, b / n_, 1 - (a + b) / n_))
         w = np.array(w); small = np.array([(at[a, b], at[a + 1, b], at[a, b + 1]) for a in range(n_) for b in range(n_ - a)] + [(at[a + 1, b], at[a + 1, b + 1], at[a, b + 1]) for a in range(n_ - 1) for b in range(n_ - 1 - a)]); q = np.einsum('wk,tkc->twc', w, p[f[hit]]).reshape(-1, 3); qu = np.einsum('wk,tkc->twc', w, uv[f[hit]]).reshape(-1, 2); t = (small[None] + np.arange(len(hit))[:, None, None] * len(w)).reshape(-1, 3); t = t[~crossing(q, t, .3)] if len(t) else t; use, t = np.unique(t, return_inverse=True); more.append((q[use], qu[use], t.reshape(-1, 3)))
         if len(hit): c = p[f[hit]].reshape(-1, 3); print('great mountain, piece', i, ':', len(hit), 'triangles go, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f' % (c[:, 0].min(), c[:, 0].max(), c[:, 1].min(), c[:, 1].max(), c[:, 2].min(), c[:, 2].max()))
-    with open('output/practice/peak_open.bin', 'wb') as w:      # per piece: which triangles go, and what is left of them
+    with open(OUT + 'peak_open.bin', 'wb') as w:      # per piece: which triangles go, and what is left of them
         w.write(struct.pack('<ii', total, len(go)))
         for h, (q, u, t) in zip(go, more): w.write(struct.pack('<iii', len(h), len(q), len(t))); w.write(h.astype('<i4').tobytes()); w.write(q.astype('<f4').tobytes()); w.write(u.astype('<f4').tobytes()); w.write(t.astype('<i4').tobytes())
-CUT_X, CUT_Z = (-64, 40), (-130, 110)      # ThawBuild.Cap has the same
+CUT_X, CUT_Z = (-64, 40), (-130, 150)      # ThawBuild.Cap has the same
 
 if __name__ == '__main__':
     cap = opening()
-    for far in (False, True): run(far); nose(far); landing(far); mouth(far)
+    for far in (False, True): run(far); nose(far); shoulder(far); landing(far); mouth(far); flank(far)
     tunnel(); cut(cap); board(); signs()
-    with open('output/practice/shape.bin', 'wb') as o:
+    with open(OUT + 'shape.bin', 'wb') as o:
         o.write(struct.pack('<i', len(out)))
         for name, *arr, f in out:
             b = name.encode(); o.write(struct.pack('<i', len(b)) + b)
             for q in arr: o.write(struct.pack('<ii', *q.shape)); o.write(q.astype('<f4').tobytes())
             o.write(struct.pack('<ii', *f.shape)); o.write(f.astype('<i4').tobytes())
     places = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART, 2), y=round(float(run_y(START - .9)), 2), z=START - .9) for i in range(LANES)]      # first the lane next to the terrace
-    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), up=math.degrees(UP), drop=math.degrees(DROP), round=R, rail=RAIL)
-    for q in ('output/practice/shape.json', 'Assets/Alpspace/Practice/places.json'): open(q, 'w', newline='\n').write(json.dumps(plan, indent=1))
+    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), drops=[dict(x=round(-20.6 - 2 * i, 2), y=round(float(hill(-20.6 - 2 * i, 19.)) + .95, 2), z=19.) for i in range(LANES)], up=math.degrees(UP), drop=math.degrees(DROP), round=R, rail=RAIL)
+    for q in (OUT + 'shape.json', OUT + 'places.json' if TRY else 'Assets/Alpspace/Practice/places.json'): open(q, 'w', newline='\n').write(json.dumps(plan, indent=1))
     size = sum(len(a) * 4 * (3 + 1 + 1 + 1) + len(f) * 6 for _, a, *_, f in out)
     for name, p, n, c, u, f in out:
         g = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); bad = ((g * n[f[:, 0]]).sum(1) < 0); bad.any() and print('   wrong way round:', p[f[bad, 0]][:6].round(2).tolist(), 'area', (np.linalg.norm(g[bad], axis=1)[:6] / 2).round(4).tolist()); print(f'{name:12} points {len(p):5} triangles {len(f):5}  faces against their normals {int(((g * n[f[:, 0]]).sum(1) < 0).sum())}  empty {int((np.linalg.norm(g, axis=1) < 1e-6).sum())}  light {c.mean(0).round(2)}  y {p[:, 1].min():.1f}..{p[:, 1].max():.1f}')

@@ -1,4 +1,5 @@
-// The trick ramp beside the hut's terrace: pick a trick, read it in three steps, ride down, do it past the people at the rail, hear what was right, and be back at the top a few seconds later.
+// The trick ramp beside the hut's terrace: pick a trick, read it in three steps, ride down, do it past the people at the rail, hear what was right, ride on down into the ice tunnel, and be back at the top a few seconds later.
+// The rider steers all the way, nothing here ever does it for them. Whoever wants to stop steers right on the run, over its low edge, and lands on the terrace.
 // Nothing here counts for records, medals or the career. The places are the scene's (tools/PracticeBuild.cs, tools/practice_shape.py); what a rider did comes from the ride's own graph. No app calls in here.
 import type { P } from "./run.ts";
 import { facing, woodAt } from "./wood.ts";
@@ -13,26 +14,21 @@ const FOOT = LIP - ROUND * (Math.sin(KICK) + Math.sin(SLOPE));
 export const runAt = (z: number) => (z < FOOT ? Math.min(PAD_Y, LIP_Y - ROUND * (Math.cos(SLOPE) - Math.cos(KICK)) + (FOOT - z) * Math.tan(SLOPE)) : LIP_Y - ROUND * (Math.cos(SLOPE) - Math.cos(KICK)) + ROUND * (Math.cos(SLOPE) - Math.sqrt(1 - Math.min(1, (z - FOOT) / ROUND - Math.sin(SLOPE)) ** 2)));
 /** five lanes, the first one next to the terrace, 2.8 m outside its rail: friends jump side by side, and nobody waits for more than their own lane */
 export const PLACES: readonly P[] = Array.from({ length: 5 }, (_, i) => ({ x: +(MIDDLE + (2 - i) * APART).toFixed(2), y: PAD_Y - .1 + RISE, z: LINE }));
-export const BEND = 13.5, TURN = -5, GAP = 1.4; // past the terrace the hill falls away to the left, clear of the cliff's nose: the flight turns with it. GAP: the ground lies more than 30 m below the flight, and still nobody falls faster than anywhere else
+export const GAP = 1.4; // the ground lies more than 30 m below the flight, and still nobody falls faster than anywhere else
 export const SOFT = 6; // m/s² instead of 9.8, only after the edge and only here: four seconds in the air. The ramp throws as far as ever
-export const RESULT = 1400, ROLL_ON = 2800, TIMEOUT = 17_000, DARKEST = 9500, FADE = 260; // ms: how long whoever fell reads the verdict, how long a landed one rolls on towards the gate at most, how long a try may last, how long the quick way up may stay dim, and how long that takes to come
-// --- the way back: in at the ice gate below, ridden all the way up the tunnel inside the mountain, out of the cave behind the start ---
-export const GATE = { s: 46.51, t: .18, y: -22.57 }; // how far down the turned lane, how far to its right, the snow in it (tools/practice_shape.py)
-const COS = Math.cos(TURN * Math.PI / 180), SIN = Math.sin(TURN * Math.PI / 180);
-/** a place on the landing, told along the turned lane and to the right of it */
-export const laneAt = (s: number, t: number, y: number): P => ({ x: MIDDLE + (s - BEND) * SIN + t * COS, y, z: BEND + (s - BEND) * COS - t * SIN });
-export const along = (p: P) => ({ s: BEND + (p.x - MIDDLE) * SIN + (p.z - BEND) * COS, t: (p.x - MIDDLE) * COS - (p.z - BEND) * SIN });
-export const SQUEEZE = .72; // so close together lie the lanes inside
-/** where a rider's lane is in the gate, to the right of the landing's middle line */
-export const gateAt = (place: number) => GATE.t + (PLACES[place].x - MIDDLE) * SQUEEZE;
-export interface Leg { at: P; near: number /* m from it the next one is asked for */; haste: number /* m/s at most */; dim?: boolean /* through the rock: the picture is dimmed */; tunnel?: boolean /* the graph rides the tunnel by itself (RideGraph.cs Tunnel) */; ease?: number }
-/** quick: from wherever the rider is, straight up through the rock, softly dimmed */
-export const wayBack = (p: P, quick = false): Leg[] => quick ? [{ at: { x: p.x, y: p.y - 10, z: -99 }, near: 14, haste: 55, dim: true }, { at: { x: p.x, y: p.y + .1, z: -89.5 }, near: 4, haste: 55, dim: true }, { at: { ...p }, near: 0, haste: 15 }] : [{ at: { ...p }, near: 0, haste: 55, tunnel: true }];
-/** in and out: whoever jumps off the terrace sits on a board on the landing and slides into the gate; whoever holds the stick to the right on the run flies over onto the terrace and gets off beside the gap in its rail */
-export const dropAt = (place: number): P => laneAt(16.5 + place * .38, 6.05 + place * 1.243, -5.2 - place * .25), exitAt = (place: number): P => ({ x: -15.2 - place * .45, y: .05, z: 8.7 - place * .5 });
-export const wayHome = (place: number): Leg[] => [{ at: { x: -17.5, y: 4.6, z: 3 }, near: 4.5, haste: 16, ease: 2.5 }, { at: { ...exitAt(place), y: -.5 } /* the board itself comes to a stop a hand above the floor */, near: 0, haste: 10, ease: 4 }];
-export const TO_TERRACE = 400, FLIES_HOME = 900; // ms: so long the stick is held to the right for it, and so long after the edge the flight bends over
-export const ROLL = 5; // m/s: whoever asked for it in the tunnel comes out rolling and does not stop at the start
+export const TIMEOUT = 17_000, STANDS = 2500, ASTRAY = 15_000, LONGEST = 40_000, DARKEST = 9500, FADE = 260, SAID = 1.3; // ms: how long a try may last, how long somebody who came to a stop below waits, how long one may take from the landing to the tunnel, how long up it, how long the quick way up may stay dim, how long that takes to come; s: the verdict, gone before the tunnel's mouth
+// --- the way back: down the landing, in at the ice gate at its foot, up the tunnel inside the mountain and out of the cave behind the start. All of it is ridden (RideGraph.cs InTunnel) ---
+export const GATE = { x: MIDDLE, y: -43, z: 93.5 }; // the snow in the middle of its mouth (tools/practice_shape.py)
+export interface Leg { at: P; near: number /* m from it the next one is asked for */; haste: number /* m/s at most */; dim?: boolean /* through the rock: the picture is dimmed */ }
+/** B: from wherever the rider is, straight up through the rock, softly dimmed */
+export const wayBack = (p: P): Leg[] => [{ at: { x: p.x, y: p.y - 10, z: -99 }, near: 14, haste: 55, dim: true }, { at: { x: p.x, y: p.y + .1, z: -89.5 }, near: 4, haste: 55, dim: true }, { at: { ...p }, near: 0, haste: 15 }];
+/** whoever jumps off the terrace sits on a board on the landing and rides down into the tunnel. Beside the gap in the rail they stand again */
+export const dropAt = (place: number): P => ({ ...DROPS[place] }), exitAt = (place: number): P => ({ x: -15.2 - place * .45, y: .05, z: 8.7 - place * .5 });
+/** the shoulder of snow to the right of the run, on the way to the terrace; and the snow beside the hut, for whoever steers too far: that is home as well */
+export const aside = (p: P) => p.x > MIDDLE + 4.9 && p.z > -50 && p.z < -8;
+export const beside = (p: P) => p.x > -17.5 && p.x < 12 && p.z > -23 && p.z < (p.x > -12.5 ? 40 : 13) && p.y > -2.6 && p.y < 2.4;
+export const ROLL = 9; // m/s: whoever holds or presses the jump button in the tunnel comes out of it like this and does not stop at the start. 0: the wind lets go, and the snow at the start brings them to a stop
+const DROPS: readonly P[] = [{ x: -20.6, y: -7.23, z: 19 }, { x: -22.6, y: -7.23, z: 19 }, { x: -24.6, y: -7.23, z: 19 }, { x: -26.6, y: -7.23, z: 19 }, { x: -28.6, y: -7.23, z: 19 }]; // on the snow under the terrace's front edge (tools/practice_shape.py)
 export const TAG = "alp:school", BEAT = 2500, GONE = 7000; // who stands where: said now and then
 
 // --- the lessons ---
@@ -82,8 +78,8 @@ export function steps(l: Lesson, h: Hands): [string, string, string] {
     return [jump, "In the air do nothing at all", "You land straight by yourself"];
 }
 /** what the ghost beside the board has written under it: only the keys */
-export function keys(l: Lesson, { w, body }: Hands, short = false): string {
-    const { need } = l, way = (s: Way) => (w.keys ? w.way[s] : `${short ? "" : "STICK "}${{ up: "FORWARD", down: "BACK", left: "LEFT", right: "RIGHT" }[s]}`), grip = w.grip.toUpperCase(), boost = w.boost.toUpperCase();
+export function keys(l: Lesson, { w, body }: Hands): string {
+    const { need } = l, way = (s: Way) => (w.keys ? w.way[s] : `STICK ${{ up: "FORWARD", down: "BACK", left: "LEFT", right: "RIGHT" }[s]}`), grip = w.grip.toUpperCase(), boost = w.boost.toUpperCase();
     if (need.special) return `${grip} + ${way(need.special.way)} + ${boost}`; if (need.toy) return `${way(need.toy)} + ${boost}`; if (need.pose) return "ARMS OUT";
     if (need.spin && need.flip) return w.keys ? "S + D" : `${grip} + STICK BACK + RIGHT`; if (need.spin && need.grab) return `${way(side(need.spin))}, THEN ${grip}`;
     if (need.spin) return body === 2 ? `${need.spin > 0 ? "RIGHT" : "LEFT"} HAND LOW` : way(side(need.spin)); if (need.flip) return body === 2 ? (need.flip > 0 ? "ARMS AHEAD" : "ARMS BACK") : `${w.keys ? "" : `${grip} + `}${way(need.flip > 0 ? "up" : "down")}`;
@@ -144,21 +140,6 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
     return { ok: true, line: `${l.name.toUpperCase()}!`, sub: t.quality === 1 ? `Done. Even better: ${body === 2 ? "arms level" : letGo(w)} sooner` : PRAISE[t.quality] };
 }
 
-// --- what is said on the way, one thing at a time ---
-export interface Moment { z: number; speed: number; air: number | null /* s since leaving the ramp */; loaded: boolean; pushed: number /* s the stick has been held in the air */ }
-const LATENCY = .16; // s between a place on the snow and the words about it in front of the eyes
-export function cue(l: Lesson, m: Moment, { w, body }: Hands): string {
-    const key = w.jump.toUpperCase(), { need } = l, ahead = LIP - m.z - m.speed * LATENCY;
-    if (m.air === null) {
-        if (ahead > MARKS + 3 || ahead < -4) return "";
-        if (ahead < 2.6) return body === 2 ? "HANDS UP!" : body === 1 ? "SPRING UP!" : "LET GO!";
-        return body === 2 ? "HANDS LOW" : body === 1 ? "CROUCH NOW" : m.loaded ? "HOLD IT" : `HOLD ${key} NOW`;
-    }
-    if (m.air > 1.5) return ""; const round = need.special ? 9 : need.spin && !need.flip ? .62 : need.flip || need.roll ? .70 : 9; // s the stick is held for once round, less the time it takes to react
-    if (m.pushed > round) return need.grab ? `NOW ${w.grip.toUpperCase()}` : body === 2 ? "ARMS LEVEL" : "LET GO";
-    if (m.pushed > .1 && !need.special && !need.toy) return ""; return Object.keys(need).length ? keys(l, { w, body, gear: "board" }, true) : "";
-}
-
 // --- the words on the board at the start ---
 const GOLD = (t: string) => `<color=#FFD640>${t}</color>`, ICE = (t: string) => `<color=#BFE2FF>${t}</color>`, PALE = (t: string) => `<color=#FFFFFFA0>${t}</color>`;
 export const COLUMNS = 4, ROWS = 5;
@@ -177,11 +158,7 @@ export function listText(all: readonly Lesson[], done: ReadonlySet<string>, at: 
 export function howText(l: Lesson, no: number, h: Hands, done: boolean, last: string): string {
     return [`<size=140%>${GOLD(`${no}  ${l.name.toUpperCase()}`)}</size>${done ? `   ${GOLD("OK")}` : ""}${l.need.special ? `<pos=42%><size=88%>${ICE(l.need.special.line)}</size>` : ""}`, ...(last ? [`<size=80%>${last}</size>`] : []), ...steps(l, h).map((s, i) => `${ICE(`${i + 1}`)}  ${s}`)].join("\n");
 }
-export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"}: another trick    ${w.way.up}: go    ${w.keys ? "D" : "Right"} on the run: terrace`;
-/** on the way back up */
-export const onText = (w: Words) => `${w.jump}: ride on without a stop    ${w.leave}: straight to the top`;
-/** the same in front of the eyes, for whoever does not look at the board */
-export const goText = (w: Words) => `${w.way.up}: go`;
+export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"}: another trick    ${w.way.up}: go\nIn the tunnel ${w.jump}: ride on, ${w.leave}: top    Off the run to the right: terrace`;
 
 export const showText = (name: string, l: Lesson) => `${GOLD(l.name.toUpperCase())}\n<size=62%>${name.length > 18 ? `${name.slice(0, 17)}…` : name}</size>`;
 /** before anybody did anything */
@@ -206,9 +183,9 @@ export interface Wiring {
     ride(message: string, value: number): unknown; // to the board under this player
     pop(line: string, sub: string, seconds: number, importance: number): void; sound(which: "click" | "trick2" | "miss" | "unlock"): void;
     shout(message: object): void; me(): string; present(uid: string): boolean;
-    brake(): void; // send the steering again: the board slows down by itself while the verdict is read, rocks lie further down
-    back(quick: boolean): void; // carried to the start
-    home(): void; // over onto the terrace, and off the board
+    hush(): void; // nothing in front of the eyes any more
+    back(): void; // carried to the start
+    there(): void; // out of the tunnel, at the start
     off(): void; // off the board, right where it is
 }
 export const SAVE = "alpspace.practice.v1";
@@ -217,19 +194,17 @@ export function readSaved(raw: unknown): Saved {
     const r = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>, known = (s: unknown): s is string => typeof s === "string" && LESSONS.some(l => l.id === s);
     return { done: Array.isArray(r.done) ? [...new Set(r.done.filter(known))] : [], at: known(r.at) ? r.at : LESSONS[0].id };
 }
-type Stage = "off" | "pad" | "run" | "told" | "back" | "home";
+type Stage = "off" | "pad" | "run" | "told" | "back";
 export function makePractice(w: Wiring) {
     const all = lessonsFor(w.flat), kept = readSaved(w.storage.read(SAVE)), done = new Set(kept.done), taken = new Map<string, { place: number; at: number; slot: number }>(), seen = Array(PLACES.length).fill(0) as number[];
-    let stage: Stage = "off", at = Math.max(0, all.findIndex(l => l.id === kept.at)), place = 0, said = "", last = "", beat = -1e9;
-    let t = blank(), z = LINE, y = PAD_Y, speed = 0, st = 1, left = 0, went = 0, pushedAt = 0, x = 0, drift = 0, turned = false, still = false, toldAt = 0, light = false, legs: Leg[] = [], rolling = false, sent = false, deaf = false, calm = false, hasted = 0, fast = false, aside = 0, upright = false, wentIn = 0, dropping = false, rightAt = 0, homing = false;
+    let stage: Stage = "off", at = Math.max(0, all.findIndex(l => l.id === kept.at)), place = 0, last = "", beat = -1e9;
+    let t = blank(), z = LINE, y = PAD_Y, speed = 0, st = 1, went = 0, x = 0, still = false, toldAt = 0, movedAt = 0, light = false, legs: Leg[] = [], rolling = false, deaf = false, hasted = 0, tunnel = false, wentIn = 0, dropping = false, quiet = false;
     const hands = (): Hands => ({ w: w.w, body: (w.flat ? 0 : Math.max(0, Math.min(2, w.body()))) as Body, gear: w.gear() }), lesson = () => all[at], keep = () => { w.storage.write(SAVE, { done: [...done], at: lesson().id }); };
-    const winds = (on: boolean) => { if (on !== turned) { turned = on; void w.ride("hill", on ? TURN : 0); } };
-    const line = (text: string) => { if (text !== said) { said = text; if (text) w.pop(text, "", 1.1, 5); } };
     const pull = (soft: boolean) => { if (soft !== light) { light = soft; w.ride("pull", soft ? SOFT : 9.8); } };
     function draw() {
         w.say("PracticeList", listText(all, done, stage === "off" ? -1 : at));
         w.show("PracticeBoard", stage !== "off"); w.say("PracticeHow", stage === "off" ? "" : howText(lesson(), at + 1, hands(), done.has(lesson().id), last)); w.say("PracticeFoot", footText(w.w));
-        w.say("PracticeKeys", stage === "off" ? "" : keys(lesson(), hands())); w.mark(stage === "off" ? null : cellAt(at, boardOf(place))); if (stage === "pad") w.rest(lesson().name.toUpperCase(), `${keys(lesson(), hands())}    ${goText(w.w)}`);
+        w.say("PracticeKeys", stage === "off" ? "" : keys(lesson(), hands())); w.mark(stage === "off" ? null : cellAt(at, boardOf(place)));
     }
     function ghost(on: boolean) { if (on) for (const [k, v] of Object.entries(ghostOf(lesson()))) void w.ghost(`Practice:${k}`, v); void w.ghost("Practice:on", on ? 1 : 0); w.show("PracticeKeys", on); }
     // whose board draws a streak in which lane, on this screen. One's own never does: nothing in front of the eyes
@@ -241,25 +216,26 @@ export function makePractice(w: Wiring) {
     // the quick way up goes through the rock: the picture dims (PracticeDim.shader), and the verdict stands before it. Only "back" has it: whatever else happens, it clears
     let dark = 0, lent = false; const dim = (on: boolean) => { if (on === dark > 0) return; dark = on ? w.now() : 0; void w.ghost("Practice:dim", on ? 1 : 0); };
     function choose(i: number) { if (stage !== "pad" || !all[i] || i === at) return; at = i; last = ""; keep(); w.sound("click"); draw(); ghost(true); }
-    function told(v: Verdict, clean = false, stands = false) {
+    function told(v: Verdict, clean = false) {
         const doing = lesson(), { name } = doing, first = v.ok && !done.has(lesson().id); if (v.ok) { done.add(lesson().id); keep(); }
-        stage = "told"; toldAt = w.now(); upright = stands; line(""); pull(false); w.brake(); const next = all.findIndex((l, i) => i > at && !done.has(l.id)), then = next >= 0 ? next : all.findIndex(l => !done.has(l.id));
-        const offer = v.ok && then >= 0 ? `Next: ${all[then].name}` : v.ok && first ? "That was the last one: you can do them all" : ""; w.pop(v.line, v.ok ? [v.sub, offer].filter(Boolean).join(". ") : v.sub, 4, 5); w.sound(v.ok ? (first ? "unlock" : "trick2") : "miss"); if (v.ok) { w.shout({ tag: TAG, place, slot: w.slot(), did: LESSONS.indexOf(doing), clean: clean ? 1 : 0 }); if (clean) cheer(); } // the plank at the terrace's rail tells everybody
-        last = v.ok ? GOLD(`${name} done! ${v.sub.split(".")[0]}`) : ICE(`Last try: ${low(v.line.replace(/[!:].*$/, "").toLowerCase())}. ${v.sub}`); if (v.ok && then >= 0) { at = then; keep(); }
+        stage = "told"; quiet = z > GATE.z - 30; toldAt = movedAt = w.now(); pull(false); const next = all.findIndex((l, i) => i > at && !done.has(l.id)), then = next >= 0 ? next : all.findIndex(l => !done.has(l.id));
+        if (!quiet) w.pop(v.line, v.sub.split(".")[0], SAID, 5); w.sound(v.ok ? (first ? "unlock" : "trick2") : "miss"); if (v.ok) { w.shout({ tag: TAG, place, slot: w.slot(), did: LESSONS.indexOf(doing), clean: clean ? 1 : 0 }); if (clean) cheer(); } // the plank at the terrace's rail tells everybody
+        last = v.ok ? GOLD(`${name} done! ${v.sub.split(".")[0]}`) : ICE(`Last try: ${low(v.line.replace(/[!:].*$/, "").toLowerCase())}. ${v.sub}`); if (v.ok && then >= 0) { at = then; keep(); } draw(); // what comes next stands on the board at the start
     }
-    // the way back, leg by leg; the graph carries at the speed told it, and in at the start it lets go standing or rolling
-    const start = () => { const l = legs[0]; if (l.haste !== hasted) void w.ride("haste", hasted = l.haste); if (l.ease) void w.ride("ease", l.ease); if (legs.length === 1) { dim(false); send(); } else if (l.dim) dim(true); return l.at; };
-    const send = () => { if (sent || !rolling || legs.length !== 1) return; sent = true; void w.ride("flow", ROLL); void w.ride("hold", 0); };
-    function onward(jump: boolean, sy: number): boolean { if (stage !== "back") return false; if (sy < .3) calm = true; if (rolling || !(jump || (calm && sy > .5))) return false; rolling = true; deaf = jump; w.sound("click"); w.rest(`NEXT: ${lesson().name.toUpperCase()}`, "Here we go!"); send(); return true; }
+    // B, leg by leg; the graph carries at the speed told it, and in at the start it lets go
+    const start = () => { const l = legs[0]; if (l.haste !== hasted) void w.ride("haste", hasted = l.haste); dim(Boolean(l.dim)); return l.at; };
+    // the jump button in the tunnel: the wind does not slow this rider down, and no stop at the start
+    function onward(): boolean { if (stage !== "back" || !tunnel) return false; if (!rolling) { rolling = deaf = true; w.sound("click"); void w.ride("flow", ROLL); void w.ride("hold", 0); } return true; }
+    const nearest = () => PLACES.reduce((b, q, i) => (Math.abs(q.x - x) < Math.abs(PLACES[b].x - x) ? i : b), 0);
     return {
         on: () => stage !== "off", stage: () => stage, lesson, done: () => [...done],
         /** takes a place at the start that nobody has said is theirs: true while there is room */
-        enter(turn: number): P { fresh(); const busy = new Set([...taken.values()].map(q => q.place)), free = PLACES.findIndex((_, i) => !busy.has(i)); place = free >= 0 ? free : turn % PLACES.length; stage = "back"; last = ""; planks = null; dropping = true; homing = false; tell(); return dropAt(place); },
-        place: () => (dropping ? dropAt(place) : PLACES[place]), exit: () => planks ?? { ...exitAt(place), yaw: 0, here: stage === "home" }, /* flown there, stopped by wood, or fetched from anywhere else */ dropping: () => dropping,
-        /** just jumped in from the terrace: down the landing and into the gate */
-        slide() { dropping = false; toldAt = w.now() + 3500; w.pop("HERE WE GO!", "The ice tunnel takes you up", 3, 5); },
+        enter(turn: number): P { fresh(); const busy = new Set([...taken.values()].map(q => q.place)), free = PLACES.findIndex((_, i) => !busy.has(i)); place = free >= 0 ? free : turn % PLACES.length; stage = "back"; tunnel = false; last = ""; planks = null; dropping = true; tell(); return dropAt(place); },
+        place: () => (dropping ? dropAt(place) : PLACES[place]), exit: () => planks ?? { ...exitAt(place), yaw: 0, here: false }, /* stopped by wood, or fetched from anywhere else */ dropping: () => dropping,
+        /** just jumped in from the terrace: down the landing and into the tunnel */
+        slide() { dropping = false; toldAt = movedAt = w.now(); },
         /** on the board at the start, for the first time or again */
-        ready() { stage = dropping ? "told" : "pad"; if (dropping) { upright = true; toldAt = w.now() + 3500; } w.board(boardOf(place), teacherOf(place)); still = false; said = ""; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; drift = 0; st = 1; homing = false; rightAt = 0; pull(false); turned = dropping; void w.ride("hill", dropping ? TURN : 0); void w.ride("gap", GAP); void w.ride("calm", 1); void w.ride("pad", 1); draw(); ghost(!dropping); },
+        ready() { stage = dropping ? "told" : "pad"; tunnel = false; toldAt = movedAt = w.now(); w.board(boardOf(place), teacherOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(false); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 1); void w.ride("pad", 1); draw(); ghost(!dropping); },
         choose, step(by: number) { choose((at + by + all.length) % all.length); },
         /** the stick at the start: sideways picks, forward goes. True: off now */
         steer(sx: number, sy: number, jump: boolean): boolean {
@@ -267,24 +243,25 @@ export function makePractice(w: Wiring) {
             if (!still) return jump; if (Math.abs(sx) > .6 && Math.abs(sx) > Math.abs(sy)) { still = false; choose((at + (sx > 0 ? 1 : -1) + all.length) % all.length); return false; }
             if (sy > .4) { still = false; return true; } return jump;
         },
-        go() { if (stage !== "pad") return; stage = "run"; t = blank(); went = w.now(); left = 0; pushedAt = 0; said = ""; ghost(false); void w.ride("boost", lesson().need.special ? 1 : -1); },
+        go() { if (stage !== "pad") return; stage = "run"; t = blank(); went = w.now(); ghost(false); void w.ride("boost", lesson().need.special ? 1 : -1); },
         /** ten times a second from the board's own graph */
         moved(p: P, v: number, state: number) {
-            const wood = (stage === "run" || stage === "told") && (state === 0 || state === 2) && woodAt(p); if (wood) { planks ??= { x: p.x, y: .05, z: p.z, yaw: facing({ x, y, z }, p), here: true }; w.off(); return null; } // wood.ts: planks end the ride
-            drift = (p.x - x) * 10; aside = (along(p).t - along({ x, y, z }).t) * 10; x = p.x; z = p.z; y = p.y; speed = v; if (stage === "run" || stage === "told") winds(z > BEND); if (state === 1 && st !== 1) left = w.now(); st = state;
-            if (stage === "run" && z > LIP - 1 && st === 1) pull(true);
+            const lies = state === 0 || state === 2, wood = (stage === "run" || stage === "told") && lies && (woodAt(p) !== "" || beside(p)); if (wood) { planks ??= { x: p.x, y: Math.max(.05, p.y - RISE + .05), z: p.z, yaw: facing({ x, y, z }, p), here: true }; w.off(); return null; } // wood.ts: planks end the ride, and so does the snow beside the hut
+            x = p.x; z = p.z; y = p.y; speed = v; if (v > 1.5) movedAt = w.now(); st = state; if (stage === "told" && !quiet && z > GATE.z - 12) { quiet = true; w.hush(); } // the verdict is gone before the mouth
+            if (stage === "run" && z > LIP - 1 && st === 1 && x < MIDDLE + HALF) pull(true); else if (light && x > MIDDLE + HALF + .6 && z < 8) pull(false); // the long jump; the short one over to the terrace falls like anywhere else
             if (deaf && stage === "run" && z > LIP - MARKS - 4 && z < LIP) deaf = false;
-            if (stage === "run" && homing && z > LIP && st === 1 && left && w.now() - left > FLIES_HOME) { w.home(); return null; }
-            if ((stage !== "back" && stage !== "home") || legs.length < 2) return null;
+            if (stage !== "back" || legs.length < 2) return null;
             const l = legs[0]; if (Math.hypot(p.x - l.at.x, p.y - l.at.y, p.z - l.at.z) >= l.near) return null; legs.shift(); return start(); // near enough: on to the next bit without slowing down
         },
-        /** the way back to one's own place: in at the ice gate and up the tunnel, or quick, straight up through the rock */
-        way(quick = false): P { stage = "back"; fast = quick; wentIn = w.now(); rolling = sent = false; deaf = calm = false; legs = wayBack(PLACES[place], quick); hasted = 0; void w.ride("flow", 0); w.brake(); pull(false); turned = false; if (!quick) w.rest(`NEXT: ${lesson().name.toUpperCase()}`, onText(w.w)); return start(); },
-        /** the last flight: over the rail and down onto the terrace */
-        home(): P { stage = "home"; rolling = sent = false; legs = wayHome(place); hasted = 0; line(""); pull(false); void w.ride("flow", 0); return start(); },
+        /** B: back to one's own place, straight up through the rock */
+        way(): P { stage = "back"; tunnel = rolling = deaf = false; legs = wayBack(PLACES[place]); hasted = 0; void w.ride("flow", 0); pull(false); return start(); },
+        /** in at the tunnel's mouth. Nothing stands in front of the eyes from here on */
+        inside(loaded: boolean) { if (stage !== "run" && stage !== "told") return; if (stage === "run") told({ ok: false, line: "NO JUMP YET", sub: "Ride over the edge of the ramp" }); stage = "back"; tunnel = true; rolling = deaf = false; legs = []; wentIn = w.now(); w.hush(); pull(false); void w.ride("flow", 0); void w.ride("hold", 1); if (loaded) onward(); },
+        /** out of it, at the start: the lane one came out in is one's own now */
+        out() { if (stage !== "back" || !tunnel) return; tunnel = false; place = nearest(); tell(); w.there(); },
         /** pressed in the tunnel: no stop at the top. True: heard */
         onward,
-        rolls: () => rolling, quick: () => fast,
+        rolls: () => rolling,
         /** the button that brought them out of the tunnel is no jump until the blue marks */
         deaf(jump: boolean): boolean { if (!jump) deaf = false; return deaf; },
         /** there, or no longer on the board */
@@ -293,37 +270,30 @@ export function makePractice(w: Wiring) {
         shade: (on: boolean) => { if (stage === "off") dim(lent = on); },
         flying: () => legs.length > 1,
         /** on the ride up the tunnel, which the graph does by itself */
-        inTunnel: () => stage === "back" && !!legs[0]?.tunnel,
-        /** what the board does by itself. On the snow it keeps to its own lane, so nobody rides into a neighbour and the stick is only for the trick; it lets go before the blue marks, where a held stick would wind up a turn. After a landing it rolls on into the ice gate; whoever fell stays where they are */
-        drive(state = st): { turn?: number; moveY?: number } {
-            if (stage === "told") { if (!upright || z < BEND) return { turn: 0, moveY: -1 }; const { t } = along({ x, y, z }); return { turn: state === 0 ? Math.max(-1, Math.min(1, (gateAt(place) - t) * .2 - aside * .12)) : 0, moveY: 0 }; } if (stage !== "run" || state !== 0) return {};
-            return { turn: z > LIP - MARKS - 2 ? 0 : Math.max(-.5, Math.min(.5, -((x - PLACES[place].x - (homing ? Math.min(1.2, MIDDLE + HALF - 1.1 - PLACES[place].x) : 0)) * .22 + drift * .1))), moveY: 0 };
-        },
-        braking: () => stage === "told",
-        steered(way: Stick, gripped: boolean) {
-            if (stage === "run" && z > LINE + 5 && z < LIP - MARKS - 1) { if (way !== "right" || gripped) rightAt = 0; else rightAt ||= w.now(); if (!homing && rightAt && w.now() - rightAt > TO_TERRACE) { homing = true; w.sound("click"); w.pop("OVER TO THE TERRACE", `${push(w.w, "left")}: stay on the ramp`, 2.2, 6); } else if (homing && way === "left") { homing = false; w.sound("click"); w.pop("STAY ON THE RAMP", "", 1.2, 6); } }
-            if (stage !== "run" || st !== 1 || z < LIP - 2) return; if (gripped) t.gripped = true; if (way === "none") pushedAt = 0; else pushedAt ||= w.now(); },
+        inTunnel: () => stage === "back" && tunnel,
+        gripped() { if (stage === "run" && st === 1 && z >= LIP - 2) t.gripped = true; },
         jumped(charge: number) { if (stage === "run" && z > LIP - 40) { t.charge = charge; t.early = z < LIP - 9; } },
         rolled(deg: number) { t.roll = deg; },
         /** one special can be tried here whether it is earned or not */
         special(way: Stick): Special | null { const s = lesson().need.special; return stage === "run" && s?.way === way ? s : null; },
         landed(l: { spin: number; flip: number; air: number; quality: number; grabs: readonly string[]; did: readonly string[]; special: string; roll: number }) {
-            if (stage !== "run") return; if (z < LIP + 3) { if (t.early) t.charge = null; return; } // hops on the run-in
-            const { charge, early, gripped } = t; told(judge(lesson(), { ...l, grabs: [...l.grabs], did: [...l.did], charge: early ? null : charge, early, gripped: gripped || l.grabs.length > 0 }, hands()), l.quality >= 2, l.quality > 0);
+            if (stage !== "run") return; if (z < LIP + 3 || aside({ x, y, z }) || beside({ x, y, z })) { if (t.early) t.charge = null; return; } // hops on the run-in
+            const { charge, early, gripped } = t; told(judge(lesson(), { ...l, grabs: [...l.grabs], did: [...l.did], charge: early ? null : charge, early, gripped: gripped || l.grabs.length > 0 }, hands()), l.quality >= 2);
         },
-        fell() { if (stage === "run" && z > LIP + 3) told({ ok: false, line: "CRASH!", sub: "Keep the board straight and try again" }); },
+        fell() { if (stage === "run" && z > LIP + 3 && !aside({ x, y, z }) && !beside({ x, y, z })) told({ ok: false, line: "CRASH!", sub: "Keep the board straight and try again" }); },
         tick(loaded: boolean) {
-            const now = w.now(); if (dark && ((stage !== "back" && !lent) || now - dark > DARKEST)) dim(lent = false); if (now - swept > 1000) { swept = now; fresh(); } if (stage === "off") return; if (now - beat > BEAT) tell();
-            if (stage === "back" && loaded && !fast && now - wentIn < 500) onward(true, 0); // held since before the gate
+            const now = w.now(); if (dark && ((stage !== "back" && !lent) || now - dark > DARKEST)) dim(lent = false); if (now - swept > 1000) { swept = now; fresh(); } if (stage === "off") return; if (now - beat > BEAT) tell(); if (planks) return;
+            if (stage === "back" && tunnel && loaded && now - wentIn < 500) onward(); // held since before the gate
+            if (stage === "back" && tunnel && now - wentIn > LONGEST) w.back(); // nobody stays in there
             if (stage === "run") {
-                const beside = st === 0 && (z > LIP + 6 || (z < LIP - 1 && z > LINE + 4 && y < runAt(z) - 2.2)); // off its side, or past the edge without a landing being told
-                if (beside) told({ ok: false, line: "OFF THE RAMP", sub: "Steer for the middle of the run" });
+                const off = st === 0 && !aside({ x, y, z }) && (z > LIP + 6 || (z < LIP - 1 && z > LINE + 4 && y < runAt(z) - 2.2)); // off its side, or past the edge without a landing being told
+                if (off) told({ ok: false, line: "OFF THE RAMP", sub: "Steer for the middle of the run" });
                 else if (now - went > TIMEOUT || (now - went > 6000 && speed < 2 && st === 0)) told({ ok: false, line: "TOO SLOW", sub: "Don't brake: just let it run" });
-                else if (!homing) line(cue(lesson(), { z, speed, air: st === 1 && z > LIP - 1 ? (now - left) / 1000 : null, loaded, pushed: pushedAt ? (now - pushedAt) / 1000 : 0 }, hands()));
-            } else if (stage === "told" && (now - toldAt > (upright ? ROLL_ON : RESULT) || along({ x, y, z }).s > GATE.s - 7 - Math.min(9, Math.abs(along({ x, y, z }).t - gateAt(place))))) { stage = "back"; w.back(!upright && z < BEND); }
+                // nothing else is said on the way: the blue marks and the blue edge lie on the snow, the arrows under the board show how far the jump is loaded, and the board at the start explains both
+            } else if (stage === "told" && (now - movedAt > STANDS || now - toldAt > ASTRAY || z > GATE.z + 14)) w.back(); // came to a stand, went round it, or over the top of it
         },
         heard(uid: string, m: Record<string, unknown>, name = "") { const d = Number(m.did); if (m.did !== undefined && LESSONS[d]) { w.say("PracticeShow", showText(name || "A rider", LESSONS[d])); if (Number(m.clean) > 0) cheer(); } const p = Number(m.place); if (!Number.isInteger(p) || p < -1 || p >= PLACES.length) return; if (p < 0) taken.delete(uid); else { const slot = Number(m.slot); taken.set(uid, { place: p, at: w.now(), slot: Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : -1 }); } streaks(); },
-        leave() { dim(false); if (stage === "off") return; pull(false); winds(false); w.brake(); void w.ride("calm", 0); void w.ride("flow", 0); void w.ride("haste", 55); stage = "off"; last = ""; said = ""; ghost(false); draw(); tell(); },
+        leave() { dim(false); if (stage === "off") return; pull(false); void w.ride("calm", 0); void w.ride("flow", 0); void w.ride("haste", 55); stage = "off"; tunnel = false; last = ""; ghost(false); draw(); tell(); },
         draw, off() { dim(false); draw(); ghost(false); },
     };
 }
