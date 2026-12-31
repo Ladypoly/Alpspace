@@ -31,6 +31,8 @@ Texturen, nur Boden, Kurven und Kanten. Erst danach kommt das Aussehen.
 - Etwas vom Anfang kommt später verändert wieder. **[Ziel]**
 - Die Idee bestimmt die Fahrform. In einer gefrorenen See fährt man **in** den Wellen, nicht an ihnen vorbei. **[Muss]**
 - Eigene Berge, eigene Namen. Kein Streckenverlauf, kein Modell und keine Marke aus anderen Spielen. **[Muss]**
+- Einzelne Bauideen dürfen anregen: eine Art Kurve, eine Schienenkette, eine Engstelle, ein Verhältnis von Breite zu Höhe. Wir
+  modellieren sie immer selbst und setzen sie neu zusammen. Nie mehrere hintereinander in derselben Reihenfolge wie im Vorbild. **[Muss]**
 
 ## 3. Maße und Verlauf
 
@@ -66,19 +68,21 @@ Sie sind ein Hauptmerkmal, keine Verzierung: **eng, hoch und oben lohnend.**
 
 | Art | Radius | Höhe der Fahrwand | Steilste Stelle | Wozu |
 | --- | --- | --- | --- | --- |
-| Einstieg | 75 bis 100 m | 9 bis 12 m | 50 bis 55° | lernen, dass die Wand trägt |
-| Normal | 50 bis 75 m | 13 bis 17 m | 58 bis 64° | Fluss und Überholen |
-| Groß | 40 bis 50 m | 18 bis 23 m | 64 bis 68° | das Highlight |
+| Einstieg | 50 bis 60 m | 11 bis 13 m | 65 bis 70° | lernen, dass die Wand trägt |
+| Normal | 35 bis 45 m | 15 bis 18 m | 74 bis 80° | Fluss und Überholen |
+| Groß | 28 bis 35 m | 18 bis 23 m | 80 bis 86° | das Highlight |
 
-Radius: gemessen an der Mittellinie. Alle Werte dieser Tabelle sind **[Offen]**, bis die erste Wand im Spiel gefahren ist.
+Radius: gemessen an der Mittellinie. Mit dem echten Board an Testwänden gefahren: 28 bis 45 m Radius, bis 86°, ohne Boost (19 m/s) und
+mit Boost (32 m/s), ohne Abheben und ohne Sturz. Im Headset sind die Werte noch **[Offen]**.
 
 **Form**
 
-- Der Querschnitt ist ein durchgehender Bogen ohne Knick: flacher Boden, weicher Fuß, dann immer steiler. Bogenradius 26 bis 38 m. **[Muss]**
-- Der flache Boden in der Kurve ist nur 10 bis 16 m breit. Ist er breiter, fährt niemand hoch. **[Ziel]**
+- Der Querschnitt ist ein durchgehender Bogen ohne Knick: flacher Boden, runder Fuß mit etwa 14 m Radius bis 58°, darüber eine Fläche,
+  die auf 12 m bis zur steilsten Stelle weiter aufsteht. **[Muss]**
+- Der flache Boden in der Kurve ist nur 8 bis 12 m breit. Ist er breiter, fährt niemand hoch. **[Ziel]**
 - Ein- und Auslauf je 50 bis 70 m, in denen die Wand wächst und wieder verschwindet. Nie eine stumpfe Kante. **[Muss]**
-- **Höchstens 68° befahrbar.** Das Board tastet den Schnee mit vier Strahlen senkrecht nach unten ab. Gerechnet wird es ab etwa
-  70° unsicher, senkrechte Wände und Überhänge spürt es nicht. **[Muss, Wert Offen]**
+- **Höchstens 86° befahrbar.** Steiler ist nicht getestet, Überhänge spürt das Board nicht. **[Muss]**
+- Ohne Boost kommt man etwa 11 m hoch, mit Boost 14 bis 18 m. Danach richten sich Kisten und Lichter. **[Muss]**
 - Alles über der Fahrwand ist Krone: Welle, Eislippe, Fels, Dach. Sie neigt sich **nach innen**, damit niemand hinausfliegt. **[Muss]**
 - Zwischen Fahrlinie und Krone bleiben mindestens 4 m Luft über dem Kopf. **[Ziel]**
 
@@ -121,9 +125,17 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 - Die Hauptlinie ist meist 30 bis 40 m breit. Der Tiefschnee daneben bleibt befahrbar. **[Ziel]**
 - Mindestens 35 % der Strecke ist Rinne mit Schnee auf beiden Seiten, 5 bis 10 m hoch. Sie schwingt alle 60 bis 90 m zur Seite. **[Ziel]**
-- 4 bis 6 Engstellen, 12 bis 18 m breit und 15 bis 25 m lang, danach sofort weit. Wände aus Schnee, immer ein zweiter Weg
-  außen herum. **[Ziel]**
 - Kein leeres Feld: Wo es weit ist, gibt es Wellen, Rücken oder mehrere Wege. **[Muss]**
+
+**Engstellen** sind Pflicht, nicht Beiwerk. Unsere bisherigen Strecken sind mit 64 m im Schnitt und 27 m an der engsten Stelle zu weit.
+
+- 4 bis 6 echte Engstellen je Strecke, an der engsten Stelle **6 bis 12 m** breit und 20 bis 60 m lang. **[Ziel, Werte Offen]**
+- Davor läuft die Strecke über 40 bis 60 m wie ein Trichter zu, danach geht sie sofort weit auf. **[Ziel]**
+- Jede ist anders: Spalt im Eis, Gasse, Grat mit Abgrund, Tunnel. Sie gehört zur Geschichte der Strecke. **[Muss]**
+- Die Wände sind aus Schnee oder Eis und tragen. Wer seitlich hinkommt, fährt hoch, statt hart zu stoppen. **[Muss]**
+- Immer ein zweiter Weg außen herum. Durch die Enge ist es schneller und riskanter, dort liegen Boost oder Kisten. **[Muss]**
+- Man sieht die Öffnung mindestens 3 s vorher. In der Enge steht kein Hindernis, und dahinter liegt keine blinde Kante. **[Muss]**
+- Kein Rücksetzpunkt und kein Tor in der engsten Stelle. **[Muss]**
 
 ## 8. Wege und Gabelungen
 
@@ -241,7 +253,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - [ ] Neigung wechselt mindestens 10-mal je km
 - [ ] Mindestens 50° Richtungswechsel auf 100 m, eine Kehre ab 140°
 - [ ] Kurvenabstände ungleich, 200 m Abstand der Strecke zu sich selbst
-- [ ] Mindestens 35 % Rinne, 4 bis 6 Engstellen mit Umweg
+- [ ] Mindestens 35 % Rinne
+- [ ] 4 bis 6 Engstellen von 6 bis 12 m, jede anders, mit Trichter davor, Weite dahinter und Umweg
 
 **Steilwandkurven**
 - [ ] Mindestens 4, jede anders, eine davon groß
@@ -271,8 +284,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 Diese Werte sind gerechnet oder geschätzt. Der Umbau von Frozen Wave soll sie klären, danach werden sie hier ersetzt:
 
-- steilster Winkel, auf dem das Board sicher hält
-- Radius und Höhe je Art der Steilwand
+- ob 86° und 28 m Radius auch im Headset gut zu fahren sind
+- wie eng eine Engstelle mit vollem Boost und mehreren Fahrern sein darf
 - wie viel Boost eine Reihe Lichter gibt und wie viel Zeit die obere Linie spart
-- ob enge Kehren mit 45 m Radius in VR angenehm sind
+- ob enge Kehren in VR angenehm sind
 - was Steilwände auf der Quest 2 kosten

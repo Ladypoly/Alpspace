@@ -13,6 +13,16 @@ Instrumental is the safer choice for riding: voices fight with friends talking. 
 
 ---
 
+## Five short prompts for the first five songs
+
+Newly written on 31 December to fit the titles; the wording first used for these songs was not kept.
+
+1. **Meet Me on the Mountain:** `warm indie folk pop, acoustic guitar, handclaps, group chorus, cozy ski hut, happy, 104 bpm`
+2. **Fresh Snow, Good Friends:** `cheerful acoustic pop, ukulele, whistling, soft drums, sunny winter morning with friends, 112 bpm`
+3. **Ride Together:** `uplifting pop rock, bright guitars, big singalong chorus, riding down the mountain side by side, 128 bpm`
+4. **Fast on the Snow:** `fast pop punk, crunchy guitars, driving drums, shouted hooks, snowboarding at full speed, 170 bpm`
+5. **Race Downhill:** `high energy electro rock, distorted bass, breakbeat drums, countdown intro, downhill race, 150 bpm`
+
 ## 1. Village Run: `village-run.mp3`
 **Title:** First Chair
 **Style:** upbeat big beat breakbeat, 128 BPM, E major, funky slap bass, chopped brass stabs, vinyl scratches, bright rhythm guitar, live breakbeat drums, sunny winter morning, early 2000s extreme sports game energy, playful, instant hook in the first 4 seconds, no slow intro, punchy clean mix
