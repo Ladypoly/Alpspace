@@ -48,7 +48,7 @@ public static partial class RideBuild {
         var own = AlpBuild.Mat(C, "PaneSheet", "Alpspace/PaneSheet"); var path = C + "PaneSheet.asset"; var t = AssetDatabase.LoadAssetAtPath<CustomRenderTexture>(path);
         if (!t) { t = new CustomRenderTexture(2048, 192, RenderTextureFormat.RG16, RenderTextureReadWrite.Linear); AssetDatabase.CreateAsset(t, path); }
         t.name = "PaneSheet"; t.material = own; t.shaderPass = 0; t.doubleBuffered = true; t.updateMode = CustomRenderTextureUpdateMode.Realtime; t.updatePeriod = 0; t.initializationMode = CustomRenderTextureUpdateMode.OnLoad; t.initializationSource = CustomRenderTextureInitializationSource.TextureAndColor; t.initializationTexture = null; t.initializationColor = Color.clear;
-        t.useMipMap = false; t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear; t.anisoLevel = 0; EditorUtility.SetDirty(t);
+        if (t.useMipMap) { t.Release(); t.useMipMap = false; } t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear; t.anisoLevel = 0; EditorUtility.SetDirty(t);
         var m = AlpBuild.Mat(C, "Pane", "Alpspace/MistPane", ("_Clouds", C + "Noise.png")); m.SetTexture("_Lines", t); m.SetFloat("_Thick", .60f); EditorUtility.SetDirty(m); return m;
     }
     static MeshRenderer PaneShow(Transform p, string n, Mesh mesh) {
