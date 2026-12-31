@@ -3,7 +3,7 @@ import { ahead, GROUND, LAKE } from "./bare.ts";
 import { FIRE, makeFire } from "./fire.ts";
 import type { ControlIntents, Mounts, TravelVeil } from "altspacevr-kit/features";
 import type { DeviceStorage } from "altspacevr-kit/sdk";
-import { Astray, GATE_PENALTY, Headway, Run, Spot, type P, type Shove } from "./run.ts";
+import { Astray, GATE_BONUS, raced, Headway, Run, Spot, type P, type Shove } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { BOOST as ACT_BOOST, POINTS as ACT_POINTS, makeActs } from "./acts.ts";
 import { CRAWL, DEEP, SLOWED, SUNK, makeHazards, type Met, inward } from "./hazard.ts";
@@ -135,7 +135,7 @@ export function makeGame(w: Wiring) {
     function hut() {
         shelve();
         const mine = best(), r = raceMedal(mine.race || 1e9, slope.times), t = trickMedal(mine.trick);
-        best3 = [mine.race ? `Best ${clock(mine.race)}  ${MEDALS[r]}` : `Bronze: ${clock(slope.times[0]).slice(0, -3)}`,
+        best3 = [mine.race ? `Best ${clock(raced(mine.race, course.gates.length))}  ${MEDALS[r]}` : `Bronze: ${clock(raced(slope.times[0], course.gates.length)).slice(0, -3)}`,
             mine.trick ? `Best ${big(mine.trick)}  ${MEDALS[t]}` : `Bronze: ${big(TRICK_MEDALS[0])}`, `Cowbells ${mine.bells.length} / ${course.bells.length}`];
         signs();
         const next = nextUnlock(progress.career);
@@ -360,11 +360,11 @@ export function makeGame(w: Wiring) {
     async function ashore() { practice.leave(); heats.leave(); sleds.release(); sled = false; from = null; phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false); await homeward(); indoors(); hut(); tellMe("ALL BOARDS WERE TAKEN", "Please try again"); }
     // everything a fresh run starts from
     function line() {
-        stand = null; hazards = makeHazards(course); deep = 0; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); scorer.skis = sled || kindOf(progress.gear) === "skis"; wheel = 0; st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } seenAt = null; ground(0); topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
+        stand = null; bonusAt = -Infinity; hazards = makeHazards(course); deep = 0; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); scorer.skis = sled || kindOf(progress.gear) === "skis"; wheel = 0; st = 1; launched = 0; special = null; carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } seenAt = null; ground(0); topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
         phase = "count"; hud.wipe(); world.show("Hud", true); if (mode === 1) hud.top("0");
         if (bellsOn !== slope.id) { bellsOn = slope.id; course.bells.forEach((b, i) => { if (world.has(`Bell${i}`)) void world.place(`Bell${i}`, seen(b), 0); }); }
         for (let i = 0; i < 64 && world.has(`Bell${i}`); i++) world.show(`Bell${i}`, i < course.bells.length && !best().bells.includes(i));
-        world.show("Next", mode === 0);
+        world.show("Next", mode === 0); world.show("Flags", mode === 0); // gates are for races only, the finish flags always stand
         if (mode === 0) nextGate();
         ghosts(mode === 0 ? 1 : 0);
         goAt = slope.free ? Infinity : now() + ALONE; eased = yard = false; if (mode !== 2) heats.seated(); if (sled && from) sleds.drive(from, slot);
@@ -383,6 +383,7 @@ export function makeGame(w: Wiring) {
         hud.top(`${MODE_NAMES[mode]}  ${all.length} rider${all.length > 1 ? "s" : ""}`);
         hud.hold(all.length < 2 ? "WAITING FOR FRIENDS" : `WITH ${names(all).toUpperCase()}`, late.length ? `${names(late)} ${late.length > 1 ? "are" : "is"} on the way${late.some(r => r.load) ? `   ${Math.min(...late.map(r => r.load ?? 0))}%` : ""}` : me.ready ? (all.length > 1 ? `Ready: ${set} of ${all.length}` : "") : `${w.words.jump}: ${all.length > 1 ? "I am ready" : "start now"}`);
     }
+    let bonusAt = -Infinity; // when the last gate was hit: what it took off shows beside the clock
     function nextGate() {
         const g = course.gates[run.gate];
         if (g) void world.place("Next", seen(g.position), g.yaw + slope.bend.yaw(g.position)); else world.show("Next", false);
@@ -415,12 +416,12 @@ export function makeGame(w: Wiring) {
         phase = "done"; doneAt = now(); homeAt = doneAt + RESULT; askedAt = exitSince = 0; items.stop(); void w.maps.hut.load(); // back in place by the time anyone asks for it
         if (slope.free) setTimeout(() => { if (phase === "done") void toRide("hold", 1); }, 2600); else void toRide("hold", 1); // out onto the lake first
         void toRide("spspin", 0); void toRide("spflip", 0); special = null;
-        const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1000 + run.missed * GATE_PENALTY;
+        const before = progress.career, gear = openNow(), seconds = (now() - startAt) / 1000 + (mode === 0 ? GATE_BONUS * (course.gates.length - run.hits) : 0);
         scorer.settle(secs(), true); progress.career += scorer.score; feat(`down:${slope.id}`);
         let medal: Medal = 0, line = "", sub = "";
         if (mode === 0) {
             medal = raceMedal(seconds, slope.times); const mine = best(), record = !mine.race || seconds < mine.race; if (record) mine.race = seconds;
-            hud.top(clock(seconds)); line = medal ? `${MEDALS[medal]} MEDAL` : "FINISH"; sub = `${clock(seconds)}${run.missed ? `  (${run.missed} missed, +${run.missed * GATE_PENALTY} s)` : ""}${record ? "  NEW BEST" : ""}`;
+            const shown = clock(raced(seconds, course.gates.length)); hud.top(shown); line = medal ? `${MEDALS[medal]} MEDAL` : "FINISH"; sub = `${shown}  (${run.hits} of ${course.gates.length} gates, -${run.hits * GATE_BONUS} s)${record ? "  NEW BEST" : ""}`;
             if (medal < 3) sub += `    ${(seconds - slope.times[medal as 0 | 1 | 2]).toFixed(1)} s to ${MEDALS[medal + 1]}`; w.ranked("race", slope.index);
         } else if (mode === 1) {
             medal = trickMedal(scorer.score); const mine = best(), record = scorer.score > mine.trick; if (record) mine.trick = scorer.score;
@@ -453,7 +454,7 @@ export function makeGame(w: Wiring) {
     function results() {
         const all = mode === 2 ? [] : heats.group(), left = Math.max(0, Math.ceil((homeAt - now()) / 1000));
         const keys = `Back to the hut in ${left}    ${w.words.leave}: now`;
-        const row = (r: Rider, i: number) => `${r.uid === w.me() ? "<color=#FFD640>" : ""}${r.phase === "done" ? i + 1 : "-"}  ${short(r.name)}  ${r.phase === "done" ? (mode === 0 ? clock(r.time) : big(r.score)) : r.phase === "out" ? "left" : "riding"}${r.wins ? `  ${r.wins} ${r.wins > 1 ? "wins" : "win"}` : ""}${r.uid === w.me() ? "</color>" : ""}`;
+        const row = (r: Rider, i: number) => `${r.uid === w.me() ? "<color=#FFD640>" : ""}${r.phase === "done" ? i + 1 : "-"}  ${short(r.name)}  ${r.phase === "done" ? (mode === 0 ? clock(raced(r.time, course.gates.length)) : big(r.score)) : r.phase === "out" ? "left" : "riding"}${r.wins ? `  ${r.wins} ${r.wins > 1 ? "wins" : "win"}` : ""}${r.uid === w.me() ? "</color>" : ""}`;
         if (all.length > 1) hud.top(""); // the table has everybody's result, and needs the room
         const list = shortlist(all.length, all.findIndex(r => r.uid === w.me()));
         hud.count(`<size=${[30, 30, 24, 22, 21, 20, 19, 17][list.length] ?? 16}%>${all.length > 1 ? `\n\n${list.map(i => (i < 0 ? "..." : row(all[i], i))).join("\n")}\n` : ""}${keys}</size>`);
@@ -466,7 +467,7 @@ export function makeGame(w: Wiring) {
         if (n.kind === "joined") { if (phase === "count") world.sound("click"); return; }
         if (n.kind === "gone") { if (phase === "ride") hud.pop(`${n.name} is out`, "", 1.4, 1); return; }
         if (n.kind === "ahead" || n.kind === "behind") { if (phase !== "ride" || st === 1) return; hud.pop(n.kind === "ahead" ? `PASSED ${n.name.toUpperCase()}!` : `${n.name} passed you`, "", 1.4, 1); if (n.kind === "ahead") world.sound("trick1"); return; }
-        if (n.kind === "finished") { if (phase === "ride") hud.pop(`${n.name} is down`, n.time && mode === 0 ? clock(n.time) : big(n.score), 2, 1); else if (phase === "done") results(); return; }
+        if (n.kind === "finished") { if (phase === "ride") hud.pop(`${n.name} is down`, n.time && mode === 0 ? clock(raced(n.time, course.gates.length)) : big(n.score), 2, 1); else if (phase === "done") results(); return; }
         if (n.place === 1) { world.sound("medal"); earned(() => { progress.career += WIN_BONUS; feat("win"); }); }
         if (phase === "done") stand = { place: n.place, names: heats.group().filter(r => r.phase === "done").map(r => (r.uid === w.me() ? w.myName?.() ?? "" : r.name)) };
         if (phase === "done") {
@@ -622,7 +623,7 @@ export function makeGame(w: Wiring) {
                 hud.pop(all ? "ALL THE COWBELLS!" : "COWBELL!", all ? "+10 000 career points" : `${best().bells.length} of ${course.bells.length}`, 2.6, 4);
             } else if (mode === 0) {
                 nextGate(); if (pass.carried) continue; world.sound(pass.hit ? "gate" : "miss");
-                if (pass.hit) void toRide("boost", .015); else hud.pop("GATE MISSED", `+${GATE_PENALTY} seconds`, 1.6, 3);
+                if (pass.hit) { void toRide("boost", .015); bonusAt = now(); } else hud.pop("GATE MISSED", "No time off", 1.2, 1);
             }
         }
     }
@@ -720,7 +721,7 @@ export function makeGame(w: Wiring) {
         if (mode === 0) {
             const z = run.last?.z ?? 0; let ahead = 0;
             for (const time of slope.times) { const at = Math.min(slope.pace.z.length - 1, (s * slope.pace.seconds) / time), k = Math.floor(at); if (slope.pace.z[k] > z) ahead++; }
-            hud.time(s + run.missed * GATE_PENALTY, heats.group().length > 1 ? `${th(heats.place().place)} of ${heats.place().of}` : th(ahead + 1));
+            hud.time(s - run.hits * GATE_BONUS, now() - bonusAt < 1300 ? `<color=#7CFF6B>-${GATE_BONUS} s</color>` : heats.group().length > 1 ? `${th(heats.place().place)} of ${heats.place().of}` : th(ahead + 1));
         } else if (mode === 1) hud.top(big(scorer.score), scorer.mult ? `+${big(scorer.pot)} x${scorer.mult}` : "");
     }
     practice.off(); hut(); world.show("Hud", false); world.show("Next", false); world.show("DockLeave", false); world.show("DockArrow", false); void w.tell("Map:show", table);

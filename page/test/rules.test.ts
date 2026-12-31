@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, GEARS, kindOf, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
-import { Run, type Course } from "../src/run.ts";
+import { GATE_BONUS, raced, Run, type Course } from "../src/run.ts";
 import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
 
@@ -114,7 +114,7 @@ test("riding the middle of the course passes every gate and finishes", () => {
 test("far off the line misses gates, being carried misses too, and rescue goes on downhill", () => {
     const run = new Run(c);
     c.line.slice(0, 200).forEach(([x, y, z]) => run.move({ x: x + 60, y, z }));
-    assert.ok(run.missed > 0);
+    assert.ok(run.gate > 0 && run.hits < run.gate);
     assert.ok(run.rescue().position.z > run.last!.z);
     assert.ok(run.rescue(1).position.z > run.rescue().position.z + 25, "the second rescue in a row goes past the spot");
 });
@@ -141,4 +141,11 @@ test("the board's graph listens to every message the page sends it", () => {
     const sent = new Set([...at("src/game.ts").matchAll(/toRide\("([a-z]+)"/g)].map(m => m[1])), heard = at("../tools/RideGraph.cs").replace(/\/\/.*$/gm, ""); // what a comment swallowed is not heard
     assert.ok(sent.size > 15);
     for (const m of sent) assert.ok(heard.includes(`g.Hear(id + ":${m}"`), m);
+});
+test("every gate takes two seconds off, a missed one costs nothing on top, and the order of two runs stays what it was", () => {
+    const all = new Run(c), few = new Run(c), n = c.gates.length;
+    c.line.forEach(([x, y, z]) => all.move({ x, y, z })); c.line.forEach(([x, y, z], i) => few.move({ x: x + (i > 40 && i < 200 ? 60 : 0), y, z }));
+    assert.equal(all.hits, n); assert.ok(few.hits < n);
+    const saved = (seconds: number, hits: number) => seconds + GATE_BONUS * (n - hits), shown = (seconds: number, hits: number) => raced(saved(seconds, hits), n);
+    assert.equal(shown(200, n), 200 - 2 * n); assert.equal(shown(200, 0), 200); assert.ok(saved(200, n) < saved(200, few.hits));
 });

@@ -51,7 +51,7 @@ import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts"
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
 import { readBeacon } from "./heat.ts";
-import { readShove, SLOTS } from "./run.ts";
+import { GATE_BONUS, readShove, SLOTS } from "./run.ts";
 import { makeBoards } from "./boards.ts";
 import { TAG as SLEDGE } from "./sled.ts";
 import { START, makeJukebox } from "./jukebox.ts";
@@ -164,7 +164,7 @@ async function boot() {
     await Promise.all(gears.map(async (_, i) => { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }));
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
-    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, `${s.index ? `${s.id}.` : ""}${!s.free && s.course.finish > LONG ? "long." : ""}`, s.name, s.free)); // the long tracks have lists of their own
+    for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, `${s.index ? `${s.id}.` : ""}${!s.free && s.course.finish > LONG ? "long." : ""}`, s.name, s.free, GATE_BONUS * s.course.gates.length)); // the long tracks have lists of their own
 
     // --- hands on things ---
     DESIGNS.forEach((_, i) => world.get(`Gear${i}`).On("click", () => game.pickGear(i)));

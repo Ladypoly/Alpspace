@@ -18,7 +18,8 @@ export interface Course {
     sides?: [number, number][]; // from where to where across the hill the course goes, for each point of the line
 }
 export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean } | { kind: "bell"; index: number } | { kind: "finish" };
-export const GATE_PENALTY = 2;
+export const GATE_BONUS = 2; // seconds every gate takes off a race. Saved and shared times count each gate not hit as this much more instead, the same order, so medals and old records stay true: raced() is what people see
+export const raced = (seconds: number, gates: number) => seconds - GATE_BONUS * gates;
 // A race stays on its course: this many metres beside it are still fine, and so long in seconds may somebody be further out before they are taken back to where they left it.
 export const ROOM = 8, ASTRAY = 3, FAR = 45;
 // the course from side to side: the floor of the main line and seven strides round every way, whichever reaches further, carried on for twenty metres so a turn of the wall is no trap
@@ -99,7 +100,7 @@ export class Astray {
 
 export class Run {
     gate = 0;
-    missed = 0;
+    hits = 0;
     done = false;
     last: P | null = null;
     private bells: Set<number>;
@@ -120,7 +121,7 @@ export class Run {
             const t = a < 0 ? a / (a - b) : 0;
             const x = from.x + (at.x - from.x) * t - g.x, z = from.z + (at.z - from.z) * t - g.z;
             const hit = !carried && Math.abs(x * c - z * s) <= half + .6;
-            if (!hit && !carried) this.missed++; // being carried back costs time enough
+            if (hit) this.hits++;
             out.push({ kind: "gate", index: this.gate++, hit, carried });
         }
         if (!carried) for (const [index, b] of this.course.bells.entries())
