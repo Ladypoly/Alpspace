@@ -1,6 +1,6 @@
 // Every song of Alpspace, in one place: the jukebox plays them and the rides do too.
 // They are not part of the world: like the mountains they lie on the GitHub release and are streamed when they play, so the base game stays small.
-// A new one: tools/song.sh "<file.wav>" "<Title>" <name-in-small-letters>, upload the mp3 it makes to the release, add one line here.
+// A new one: tools/song.sh "<file.wav>" "<Title>" <name-in-small-letters>, upload the mp3 it makes and its cover <the same name>.jpg (512 x 512) to the release, add one line here.
 import bundles from "../../Assets/Alpspace/bundles.json" with { type: "json" };
 
 export interface Song {
@@ -18,10 +18,19 @@ export const SONGS: readonly Song[] = [
     { title: "Launchpad Nobody Asked About", file: "launchpad-nobody-asked-about.mp3", mode: 1 },
     { title: "In Love with the Slope", file: "in-love-with-the-slope.mp3", mode: 2 },
     { title: "Robots Don't Rust in the Snow", file: "robots-dont-rust-in-the-snow.mp3", mode: 0 },
+    { title: "Tricky Slope", file: "tricky-slope.mp3", mode: 1 },
+    { title: "Show!", file: "show.mp3", mode: 1 },
+    { title: "Showtime, Move!", file: "showtime-move.mp3", mode: 1 },
+    { title: "Full Speed, Full Tilt", file: "full-speed-full-tilt.mp3", mode: 0 },
+    { title: "Full Speed, Full Send", file: "full-speed-full-send.mp3", mode: 0 },
+    { title: "Down the Mountain", file: "down-the-mountain.mp3", mode: 2 },
+    { title: "Riding Down the Mountainside", file: "riding-down-the-mountainside.mp3", mode: 2 },
+    { title: "Best Kind of Winter", file: "best-kind-of-winter.mp3" },
     { title: "Hut Beat" },
 ];
 
 export const urlOf = (file: string) => bundles.host + file;
+export const coverOf = (song: Song) => (song.file ? urlOf(song.file.replace(/\.mp3$/, ".jpg")) : null); // null: the picture that is part of the world
 export const idOf = (song: Song) => song.file ?? "world";
 export const songOf = (id: unknown, songs: readonly Song[] = SONGS) => songs.find(s => idOf(s) === id) ?? null;
 export const after = (id: unknown, songs: readonly Song[] = SONGS) => songs[(songs.findIndex(s => idOf(s) === id) + 1) % songs.length]; // an unknown song leads to the first

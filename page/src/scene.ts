@@ -10,6 +10,7 @@ export type Scene = BS.Scene & Extra;
 type Words = { text: string };
 type Pinned = { Attach(uid: string): Promise<void> };
 type Chair = { Stand(): unknown };
+type Picture = { texture: string; On(event: string, run: () => void, options?: { once?: boolean }): void };
 type Loop = BS.AudioSource & { volume: number };
 
 export async function readScene(scene: Scene) {
@@ -47,6 +48,11 @@ export async function readScene(scene: Scene) {
         stand,
         async teleport(at: P, yaw: number) { stand(); return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
         async pinHands() { for (const h of ["HandL", "HandR", "HudNewsAt"]) if (all.has(h)) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
+        // the sleeve on the jukebox (tools/HutPlay.cs): resolves once the app says that the picture is there
+        async picture(url: string, patience = 6000) {
+            const m = all.has("Cover") ? part<Picture>("Cover", "Material") : null; if (!m) return false;
+            return new Promise<boolean>(done => { const there = () => done(true); m.On("loaded", there, { once: true }); setTimeout(() => done(false), patience); m.texture = url; });
+        },
         music(volume: number) { const m = part<Loop>("Music", "AudioSource"); if (m) m.volume = volume; },
         buzz(amp: number, seconds: number, hand?: number) {
             for (const h of hand === undefined ? [HAND.LEFT, HAND.RIGHT] : [hand]) void scene.SendHapticImpulse?.(amp, seconds, h);

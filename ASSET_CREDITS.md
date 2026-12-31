@@ -23,4 +23,4 @@ Apart from the entries above, models, sounds, music, shaders and the course are 
 
 ## Songs
 
-Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill; Grind It Down; Launchpad Nobody Asked About; In Love with the Slope; Robots Don't Rust in the Snow. Streamed from the release `world-files`.
+Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill; Grind It Down; Launchpad Nobody Asked About; In Love with the Slope; Robots Don't Rust in the Snow; Tricky Slope; Show!; Showtime, Move!; Full Speed, Full Tilt; Full Speed, Full Send; Down the Mountain; Riding Down the Mountainside; Best Kind of Winter. Their covers are generated with Z-Image Turbo (Apache 2.0) on our own PC. Streamed from the release `world-files`.

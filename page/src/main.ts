@@ -54,11 +54,12 @@ import { readBeacon } from "./heat.ts";
 import { GATE_BONUS, readShove, SLOTS } from "./run.ts";
 import { makeBoards } from "./boards.ts";
 import { TAG as SLEDGE } from "./sled.ts";
+import { makeCover, sees } from "./cover.ts";
 import { START, makeJukebox } from "./jukebox.ts";
 import { lesson, steering, view } from "./lesson.ts";
 import { makeMaps } from "./maps.ts";
 import { makePodium } from "./podium.ts";
-import { SONGS, urlOf } from "./songs.ts";
+import { SONGS, coverOf, urlOf } from "./songs.ts";
 import { wireToys } from "./toys.ts";
 import { cabinAt, makeTravel, type Car } from "./travel.ts";
 import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
@@ -246,7 +247,9 @@ async function boot() {
     // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
     const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: urlOf(s.file) }] : []));
+    const cover = makeCover({ sees, put: world.picture, home: on => world.show("CoverHome", on) });
     const jukebox = await makeJukebox({
+        cover: s => void cover.show(coverOf(s)),
         store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
     });

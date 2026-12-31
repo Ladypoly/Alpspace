@@ -10,6 +10,7 @@ export interface JukeboxWiring {
     store: Pick<Store, "share" | "watch" | "read">;
     riding?(): number | null; // the mode this player is riding in, null in the hut
     say(text: string): void;
+    cover?(song: Song): void; // the sleeve on the jukebox shows this song
     press(button: "Next" | "Louder" | "Quieter"): void; // the button goes in, with its click
     built(gain: number): void; // loudness of the song built into the world
     streams: Promise<MusicPlayer | null>; // null where the app cannot stream
@@ -25,7 +26,7 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
     let level = readLevel(w.storage.read("alpspace.loud"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
-    const draw = () => w.say(`${song.title}\n<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`);
+    const draw = () => (w.cover?.(song), w.say(`${song.title}\n<size=62%><color=#FFD640>${level ? `VOLUME ${level} / ${LOUD.length - 1}` : "MUTED FOR YOU"}</color></size>`));
     function apply() {
         const file = (ride ?? song).file;
         w.built(file && !stand && (streams || !settled) ? 0 : LOUD[level]); // never silent by accident, and no snatch of the built-in song while the first stream starts
