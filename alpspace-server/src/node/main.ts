@@ -1,0 +1,58 @@
+import { rulesProblem } from "../core/keeper.ts";
+import { usableSecret } from "../core/nonces.ts";
+import { exactOrigin } from "../core/origin.ts";
+import { REFUSALS } from "../core/refusals.ts";
+import { DEALS } from "../deals.ts";
+import { GAMES } from "../games.ts";
+import { LEDGER } from "../ledger.ts";
+import { sideQuestKeys, signatureVerifier } from "../roleKeys.ts";
+import { ACCESS } from "../world/access.ts";
+import { SAVES } from "../world/saves.ts";
+import { ownSecret } from "./secret.ts";
+import { hopsWarning, startServer } from "./server.ts";
+
+const DEFAULT_PORT = 3000;
+
+function stop(problem: string): never {
+  console.error(`Score server: ${problem}`);
+  process.exit(1);
+}
+
+function setting(name: string): string {
+  const value = process.env[name];
+  if (value) return value;
+  stop(
+    `${name} is not set. Set WORLD_ID (the world's id) and WORLD_ORIGIN (the world's page origin, https://<address>.<world host>) in the app's environment, then start it again.`,
+  );
+}
+
+const dataDir = process.env.DATA_DIR ?? "data";
+const nonceSecret = process.env.NONCE_SECRET || ownSecret(dataDir);
+if (!usableSecret(nonceSecret)) stop(REFUSALS["secret-unset"].detail);
+const trustedHops = Number(process.env.TRUSTED_HOPS ?? 1);
+if (!Number.isInteger(trustedHops) || trustedHops < 1)
+  stop(`TRUSTED_HOPS is "${process.env.TRUSTED_HOPS}"; set it to the number of proxies in front of the server (1 for one reverse proxy), or leave it unset.`);
+const trustProxy = process.env.TRUST_PROXY === "1";
+const hopsRisk = hopsWarning(trustProxy, trustedHops);
+if (hopsRisk) console.warn(`Score server: ${hopsRisk}`);
+const problem = rulesProblem({ games: GAMES, ledger: LEDGER, deals: DEALS, saves: SAVES, access: ACCESS });
+if (problem) stop(`${problem}. Fix src/games.ts, src/ledger.ts, src/deals.ts, src/world/saves.ts or src/world/access.ts, then start it again.`);
+
+const running = await startServer({
+  worldId: setting("WORLD_ID"),
+  worldOrigin: exactOrigin(setting("WORLD_ORIGIN")) ?? stop(REFUSALS["origin-unset"].detail),
+  nonceSecret,
+  games: GAMES,
+  ledger: LEDGER,
+  deals: DEALS,
+  saves: SAVES,
+  access: ACCESS,
+  accessAdminSecret: process.env.ACCESS_ADMIN_SECRET || undefined,
+  verifySignature: signatureVerifier(sideQuestKeys()),
+  dataDir,
+  port: Number(process.env.PORT ?? DEFAULT_PORT),
+  host: process.env.HOST || undefined,
+  trustProxy,
+  trustedHops,
+});
+console.log(`Score server: listening at ${running.url}`);

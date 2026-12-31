@@ -1,0 +1,16 @@
+{
+  "name": "alpspace-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keeps Alpspace progress on the player's SideQuest account. From the score server of altspacevr-kit v0.73.0 (MIT).",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node src/node/main.ts",
+    "build": "node ../page/node_modules/esbuild/bin/esbuild src/node/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.js",
+    "test": "node --test test/server.test.ts"
+  },
+  "dependencies": { "jose": "6.3.1" }
+}
