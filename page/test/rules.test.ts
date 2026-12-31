@@ -115,12 +115,12 @@ test("riding the middle of the course passes every gate and finishes", () => {
     assert.equal(seen.filter(p => p.kind === "gate" && p.hit).length, c.gates.length);
     assert.equal(seen.filter(p => p.kind === "finish").length, 1);
 });
-test("far off the line misses gates, being carried misses too, and rescue goes on downhill", () => {
+test("far off the line misses gates, being carried misses too, and rescue never wins a metre", () => {
     const run = new Run(c);
     c.line.slice(0, 200).forEach(([x, y, z]) => run.move({ x: x + 60, y, z }));
     assert.ok(run.gate > 0 && run.hits < run.gate);
-    assert.ok(run.rescue().position.z > run.last!.z);
-    assert.ok(run.rescue(1).position.z > run.rescue().position.z + 25, "the second rescue in a row goes past the spot");
+    const { z } = run.last!, at = [0, 1, 2, 3, 9].map(n => run.rescue(n).position.z); assert.ok(at.every(v => v <= z), "never further on, however often");
+    assert.ok(at[0] > z - 25 && at[1] < at[0] && at[3] > z - 80 && at[4] === at[3], "beside where they were, with a longer run-up when it happens again");
 });
 test("a finished rider stands in the finish area, and one who slides on over the edge of the snow is put there", () => {
     const run = new Run(c), end = c.line.at(-1)!, home = run.home().position;

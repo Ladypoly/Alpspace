@@ -7,6 +7,7 @@ import type { DeviceStorage } from "altspacevr-kit/sdk";
 import { Astray, GATE_BONUS, raced, Headway, Run, Spot, type P, type Shove } from "./run.ts";
 import type { Slope } from "./slopes.ts";
 import { BOOST as ACT_BOOST, POINTS as ACT_POINTS, makeActs } from "./acts.ts";
+import { makeYields, TAKES as GIVES, yieldsOf } from "./yields.ts";
 import { CRAWL, DEEP, SLOWED, SUNK, makeHazards, type Met, inward } from "./hazard.ts";
 import { button, LATE, late, party, sign } from "./start.ts";
 import { makeCoach } from "./coach.ts";
@@ -127,7 +128,7 @@ export function makeGame(w: Wiring) {
     let coach = teach(), hot = 0;
     const did = (skill: Parameters<typeof coach.did>[0]) => { if (practice.on()) return; if (phase === "ride" && mode !== 1 && coach.did(skill)) hud.pop("GOT IT!", "", 1, 2); else if (phase === "ride") coach.did(skill); };
     const acts = makeActs({ tell: w.tell, shout: w.shout, now: () => secs() });
-    let hazards = makeHazards(course), deep = 0; // until when this rider ploughs through deep snow
+    let yields = makeYields(course.line), hazards = makeHazards(course), deep = 0; // until when this rider ploughs through deep snow
     const toRide = (message: string, value: number) => w.tell(`Ride${slot}:${message}`, value);
     const th = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`; // 1st, 2nd …
     // a free ride from a place in the snow: where it starts, on a sled or not, and whether it had to be moved there. Every free ride stands still until its rider pushes forward; eased: the stick was let go of since sitting down
@@ -386,7 +387,7 @@ export function makeGame(w: Wiring) {
     async function ashore() { practice.leave(); heats.leave(); sleds.release(); sled = false; from = null; phase = "hut"; slot = -1; hud.wipe(); world.show("Hud", false); await homeward(); indoors(); hut(); tellMe("ALL BOARDS WERE TAKEN", "Please try again"); }
     // everything a fresh run starts from
     function line() {
-        stand = null; bonusAt = -Infinity; hazards = makeHazards(course); deep = 0; run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); scorer.fill = FILL[slope.id] ?? 1; scorer.skis = sled || kindOf(progress.gear) === "skis"; wheel = 0; st = 1; launched = 0; noSpecial(); specials.reset(); counted(); carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } seenAt = null; ground(0); topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
+        stand = null; bonusAt = -Infinity; hazards = makeHazards(course); deep = 0; { const mine = yields = makeYields(course.line); if (!slope.free) void yieldsOf(slope.id).then(mine.fill); } run = new Run(course, best().bells); hot = 0; scorer = new Scorer(); scorer.fill = FILL[slope.id] ?? 1; scorer.skis = sled || kindOf(progress.gear) === "skis"; wheel = 0; st = 1; launched = 0; noSpecial(); specials.reset(); counted(); carried = false; rolled = 0; leaned = "none"; if (icy) { icy = false; void toRide("ice", 0); } if (lifted) { lifted = 0; void toRide("lift", 0); } seenAt = null; ground(0); topSpeed = 0; void toRide("boost", -1); void toRide("boost", .15); grabs = []; grabbed = 0; grabHand = -1; countShown = -1;
         phase = "count"; hud.wipe(); world.show("Hud", true); if (mode === 1) hud.top("0");
         if (bellsOn !== slope.id) { bellsOn = slope.id; course.bells.forEach((b, i) => { if (world.has(`Bell${i}`)) void world.place(`Bell${i}`, seen(b), 0); }); }
         for (let i = 0; i < 64 && world.has(`Bell${i}`); i++) world.show(`Bell${i}`, i < course.bells.length && !best().bells.includes(i));
@@ -568,9 +569,9 @@ export function makeGame(w: Wiring) {
         if (phase === "ride" && !(quality === 0 && air < .3)) landed(result, quality, quality ? full : move);
     }
     let rescued = -99, rescues = 0;
-    function carryBack() {
+    function carryBack(past?: number) {
         rescues = secs() - rescued < 15 ? rescues + 1 : 0; rescued = secs();
-        const c = run.rescue(rescues, astray.from ?? undefined); astray.leave(secs()); beside = 0; headway.leave(c.position.z, secs() + 2); spot.leave(secs()); hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
+        const c = run.rescue(rescues, past ?? astray.from ?? undefined, past !== undefined); astray.leave(secs()); beside = 0; headway.leave(c.position.z, secs() + 2); spot.leave(secs()); hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
     }
     /** carried there, or up the trick ramp's tunnel to there */
     function put(c: { position: P; yaw: number }, tunnel = false) {
@@ -633,7 +634,7 @@ export function makeGame(w: Wiring) {
         const under = phase === "ride" || phase === "done" ? run.under(ahead(at, seenAt)) || (phase === "ride" && secs() < deep ? DEEP : 0) : 0; seenAt = at; if (under !== soft && (under || ++clear > 1)) ground(under); // rock, grass and water brake, and none of them takes a track
         if (phase !== "ride") { run.last = at; if (phase === "done" && !busy && !carried && run.over(at)) put(run.home()); return; } // finished high on the wall and slid on, off the end of the snow
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
-        if (!carried && slope.free && inCave(at)) { practice.shade(true); carryBack(); } // the trick ramp's tunnel leads nowhere else
+        if (!carried && slope.free && inCave(at)) { practice.shade(true); carryBack(at.z + 5); } // the trick ramp's tunnel leads nowhere else
         if (!carried && run.lost(at)) carryBack();
         if (mode === 0 && !carried) { // no way round the outside in a race
             const was = beside; beside = astray.out(at, run.beside(at), secs(), st === 1);
@@ -655,6 +656,7 @@ export function makeGame(w: Wiring) {
             const paid = scorer.act(act.word, ACT_POINTS, secs()); void toRide("boost", ACT_BOOST); world.sound(VOICE[act.word] ?? "special"); world.buzz(.6, .25);
             hud.pop(act.word, `${act.sub}   ${big(paid.points)}${paid.mult > 1 ? `  x${paid.mult}` : ""}`, 2.8, 4);
         }
+        const into = yields.met(at, secs(), speed, carried); if (into) { void toRide("px", 0); void toRide("pz", 0); void toRide("blow", GIVES[into]); world.sound("land"); world.buzz(into === 1 ? .6 : .25, .1); } // through a fence, a sign, branches
         const met = hazards.judge(acts.loose(slope.id), at, secs(), { speed, carried }); if (met && !(met.kind !== "close" && items.block())) meet(met, way, at);
         for (const pass of run.move(at, carried)) {
             if (pass.kind === "finish") { finish(); return; }

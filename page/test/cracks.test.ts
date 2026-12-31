@@ -13,9 +13,10 @@ test("a rider down in a crack is lost at once, one flying over it is not", () =>
     assert.equal(run.lost({ x: 80, y: -53, z: 110 }), false);
 });
 
-test("the rescue is past the crack, also for one who fell in before it", () => {
+test("the rescue is before the crack with room to get going, and past it only the third time in a row", () => {
     const run = new Run(course);
-    for (const z of [84, 101, 112]) { run.move({ x: 0, y: -40, z }); assert.ok(run.rescue().position.z >= 120, String(z)); }
+    for (const z of [84, 101, 112]) { run.move({ x: 0, y: -40, z }); for (const n of [0, 1]) { const to = run.rescue(n).position.z; assert.ok(to <= 60 && to > 20, `${z} ${to}`); } }
+    run.move({ x: 0, y: -60, z: 112 }); assert.ok(run.rescue(2).position.z >= 120);
 });
 
 test("the wind helps only over a crevasse and only whoever comes up short", () => {

@@ -30,7 +30,7 @@ test("a jump that flies straight on over a bend is not off the track, the snow b
     let r = 0; for (let t = 4; t < 4 + ASTRAY + .5; t += .1) r = Math.max(r, a.out(p(t * 30), 25, t)); assert.equal(r, 2);
 });
 test("the rescue brings back to where the course was left, not to where the short cut led", () => {
-    const run = new Run(readCourse(file("City"))); run.move({ x: 0, y: 0, z: 900 }); assert.ok(run.rescue(0, 500).position.z < 560); assert.ok(run.rescue().position.z > 900);
+    const run = new Run(readCourse(file("City"))); run.move({ x: 0, y: 0, z: 900 }); for (const [n, z] of [[0, 500], [1, 500]]) { const to = run.rescue(n, z).position.z; assert.ok(to <= z && to > z - 60, `${to}`); } const to = run.rescue().position.z; assert.ok(to <= 900 && to > 860, `${to}`);
 });
 test("who leaves twice comes back to where they left last", () => {
     const a = new Astray(), p = (z: number) => ({ x: 0, y: 0, z }); a.leave(0); let t = 0, z = 0, r = 0;

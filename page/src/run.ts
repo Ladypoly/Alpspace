@@ -21,6 +21,7 @@ export type Pass = { kind: "gate"; index: number; hit: boolean; carried: boolean
 export const GATE_BONUS = 2; // seconds every gate takes off a race. Saved and shared times count each gate not hit as this much more instead, the same order, so medals and old records stay true: raced() is what people see
 export const raced = (seconds: number, gates: number) => seconds - GATE_BONUS * gates;
 // A race stays on its course: this many metres beside it are still fine, and so long in seconds may somebody be further out before they are taken back to where they left it.
+const AGAIN = 15, RUN_UP = 40; // metres: how much further up each time in a row, and what a rescue leaves before a gap
 export const ROOM = 8, ASTRAY = 3, FAR = 45;
 // the course from side to side: the floor of the main line and seven strides round every way, whichever reaches further, carried on for twenty metres so a turn of the wall is no trap
 export function sidesOf(line: number[][], half?: number[], ways?: Record<string, number[][]>, bells?: number[][], floor?: number[][]): [number, number][] | undefined {
@@ -174,15 +175,16 @@ export class Run {
         const { line, finish } = this.course, [x, y, z] = line.find(p => p[2] >= finish + 20) ?? line.at(-1)!;
         return { position: { x, y, z }, yaw: 0 };
     }
-    // the race line a little further down, on snow that carries on: beside where the rider was, never back uphill.
-    // Whoever needs it again right away (again: how often) is put past the spot, not in front of it once more.
-    rescue(again = 0, z = this.last?.z ?? 0): { position: P; yaw: number } {
-        const { line } = this.course;
-        for (let i = line.findIndex(p => p[2] > z + 15 + 35 * Math.min(again, 3)); i >= 0 && i + 6 < line.length; i++) {
-            const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
-            if (this.within(this.course.cracks, { x, y, z: at })) continue; // past the gap, never into it again
-            if (y - y2 > 0 && y - y2 < (to - at) * 1.1) return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
-        }
-        return this.course.checkpoints.find(c => c.position.z > z + 5) ?? this.course.checkpoints.at(-1)!;
+    // the race line beside where the rider was, never further on: a rescue wins no metre. Whoever needs it again right away (again: how often) gets a longer run-up.
+    // Before a gap there is room to get going. Only who fell into the same one three times running is let past it: nobody has to stay up there. past: out of a place that leads nowhere, on down the hill.
+    rescue(again = 0, z = this.last?.z ?? 0, past = false): { position: P; yaw: number } {
+        const { line, cracks } = this.course, upTo = (v: number) => { const i = line.findIndex(p => p[2] > v); return i < 0 ? line.length - 1 : Math.max(0, i - 1); }, gap = (p: number[] | undefined) => !!p && this.within(cracks, { x: p[0], y: p[1], z: p[2] }), good = (i: number) => {
+            if (i < 0 || i + 6 >= line.length) return null; const [x, y, at] = line[i], [x2, y2, to] = line[i + 6];
+            return !gap(line[i]) && y - y2 > 0 && y - y2 < (to - at) * 1.1 ? { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI } : null;
+        };
+        const here = upTo(z);
+        if (past || (again > 1 && gap(line[here]))) for (let i = past ? here + 1 : here; i < line.length; i++) { const to = good(i); if (to) return to; }
+        for (let i = upTo(z - AGAIN * Math.min(again, 3)); i >= 0; i--) { const to = good(i); if (to && !line.some(p => p[2] > to.position.z && p[2] < to.position.z + RUN_UP && gap(p))) return to; }
+        const [x, y, at] = line[Math.min(here, line.length - 7)], [x2, , to] = line[Math.min(here, line.length - 7) + 6]; return { position: { x, y, z: at }, yaw: Math.atan2(x2 - x, to - at) * 180 / Math.PI };
     }
 }
