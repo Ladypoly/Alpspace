@@ -12,7 +12,8 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _STUNT_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -35,6 +36,7 @@ Material:
     - _Probe: 1
     - _Room: 0
     - _Spin: 0
+    - _Stunt: 1
     - _Turn: 0
     m_Colors: []
   m_BuildTextureStacks: []

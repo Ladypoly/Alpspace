@@ -11,7 +11,7 @@ export const hints = (w: Words) => [
     [w.keys ? "A and D: turn    W: faster    S: brake" : `${w.stick}: turn, tuck and brake`, `Tap ${w.jump}: small jump    Hold ${w.jump}, let go: big jump`],
     w.keys ? ["In the air: A and D spin, W and S flip", `Hold ${w.grip} as well: A and D roll`] : [`In the air: ${w.low} sideways to spin`, `Hold ${w.grip} as well: flips and rolls`],
     [`Let go of the ${w.low} and you land straight`, `${w.grip} alone grabs the board`],
-    [`Tricks fill your boost. ${w.boost} burns it`, `Full boost: ${w.grip} + ${w.boost} in the air = special`],
+    [`Tricks fill your boost. ${w.boost} burns it`, `Full boost: ${w.grip} + ${w.boost} in the air = special`], ["Three specials in one run", "Boost without end"],
     [`In the air tap ${w.boost}: the board flies off and comes back`, `${w.stick} and ${w.grip} pick which of eight ways`],
     [`Ride through a box with a glowing question mark`, `Tap ${w.use}: use what is in it`],
     ...(w === CONTROLLER ? [["Your arms can steer and jump", "Pick it on the board TRICK SCHOOL, beside the gondola"], ["In the air your arms make tricks", "Eagle, disco, penguin, or flap like a chicken"]] : []),
@@ -19,6 +19,6 @@ export const hints = (w: Words) => [
 export const tips = (w: Words) => [
     `Hold ${w.jump}, let go: the longer, the higher`, ...(w.keys ? ["In the air A and D spin you", "In the air W and S flip you", `Hold ${w.grip} and press A or D: a roll`] : [`In the air the ${w.low} spins you`, `Hold ${w.grip} and push the ${w.low} for flips and rolls`]),
     `Let go of the ${w.low} and you land straight`, `${w.grip} alone grabs the board`, `Tricks fill your boost. ${w.boost} burns it`,
-    `Full boost: ${w.grip} and ${w.boost} in the air`, `Hold ${w.leave} to go back to the hut`, `Pizza Toss: ${w.boost} in the air${w.keys ? " with A or D" : `, ${w.low} sideways`}`, `Helicopter: hold ${w.grip}, tap ${w.boost} in the air`, "Everybody in the gondola races", "Behind the others your boost fills faster",
+    `Full boost: hold ${w.grip}, tap ${w.boost} in the air`, "Three specials in one run: endless boost", `Hold ${w.leave} to go back to the hut`, `Pizza Toss: ${w.boost} in the air${w.keys ? " with A or D" : `, ${w.low} sideways`}`, `Helicopter: hold ${w.grip}, tap ${w.boost} in the air`, "Everybody in the gondola races", "Behind the others your boost fills faster",
     `Snowballs: tap ${w.use}, and jump when one comes for you`, "A snowball fight waits on the terrace of the hut", "Cowbells hide all over the mountain", `Rail beside you? Hold ${w.jump}, let go and land on it`, "Roof ridges grind like rails: jump up and land along them", "Lay a board, skis or a sled in the snow and click it: a free ride 4 km down to a lake", "Sitting down or one-handed, everything works",
 ];

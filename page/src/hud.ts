@@ -2,6 +2,7 @@
 // How much boost there is shines on the board and the skis (the ride's graph); the page only says when it is full. Messages take turns, the more important one first.
 import { clock } from "./tricks.ts";
 import type { World } from "./scene.ts";
+import { FULL } from "./uber.ts";
 
 const small = (text: string) => `  <size=65%><color=#FFD640>${text}</color></size>`;
 export function makeHud(world: World, special = "grip + trigger") {
@@ -21,7 +22,7 @@ export function makeHud(world: World, special = "grip + trigger") {
         top(text: string, extra = "") { world.say("HudTop", text + (extra ? small(extra) : "")); },
         time(s: number, extra = "") { this.top(clock(Math.max(0, s)).slice(0, -1), extra); },
         count(text: string) { world.say("HudCount", text); },
-        boost(level: number) { if (level >= .95 && !full) { full = true; this.pop("BOOST FULL", `special: ${special} in the air`, 2.2, 1); return true; } if (level < .8) full = false; return false; }, // said once each time it fills up
+        boost(level: number) { if (level >= FULL && !full) { full = true; this.pop("BOOST FULL", `special: ${special} in the air`, 2.2, 1); return true; } if (level < .8) full = false; return false; }, // said once each time it fills up
         wipe() { base = ["", ""]; clear(); until = 0; for (const n of ["HudTop", "HudCount"]) world.say(n, ""); full = false; },
     };
 }

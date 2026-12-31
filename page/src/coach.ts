@@ -1,5 +1,6 @@
 // Teaches one thing at a time while riding, at the moment it can be tried, until it has been done once. Never twice at once, never for ever.
 import type { P } from "./run.ts";
+import { FULL } from "./uber.ts";
 import type { Words } from "./words.ts";
 
 export const SKILLS = ["steer", "jump", "spin", "boost", "flip", "grab", "toy", "special"] as const;
@@ -18,7 +19,7 @@ export function makeCoach(lips: readonly P[], w: Words, learned: readonly string
         flip: ["NEXT JUMP: FLIP", w.keys ? "In the air hold W or S, then let go" : `In the air hold ${w.grip} and push the ${w.low} back`],
         grab: ["NEXT JUMP: GRAB", `In the air hold ${w.grip} and leave the ${w.low} alone`],
         toy: ["NEXT JUMP: LET THE BOARD GO", `In the air tap ${w.boost}, the ${w.low} pick${w.keys ? "" : "s"} the trick`],
-        special: ["NEXT JUMP: SPECIAL", `${w.grip} + ${w.boost} in the air`],
+        special: ["NEXT JUMP: SPECIAL", `In the air hold ${w.grip}, tap ${w.boost}`],
     };
     const learn = (s: Skill) => { known.add(s); save([...known]); };
     // seconds to the next edge worth jumping off
@@ -33,7 +34,7 @@ export function makeCoach(lips: readonly P[], w: Words, learned: readonly string
             const to = edge(m);
             if (!known.has("jump") && known.has("steer") && m.crouched && to < .3 && m.t - cued > 2) { cued = m.t; return { line: "LET GO!", sub: "", seconds: .7 }; }
             if (m.t - last < GAP) return null;
-            const fits = (s: Skill) => (s === "steer" ? true : s === "boost" ? m.boost > .25 : s === "jump" ? to > .7 && to < 2 : to > 1 && to < 4 && (s !== "special" || m.boost >= .95));
+            const fits = (s: Skill) => (s === "steer" ? true : s === "boost" ? m.boost > .25 : s === "jump" ? to > .7 && to < 2 : to > 1 && to < 4 && (s !== "special" || m.boost >= FULL));
             const next = SKILLS.filter(s => !known.has(s)).slice(0, known.has("steer") ? 3 : 1).find(fits);
             if (!next) return null;
             last = m.t; const n = (shown.get(next) ?? 0) + 1; shown.set(next, n); if (n >= SHOWN) learn(next); // it has been said often enough

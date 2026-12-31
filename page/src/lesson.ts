@@ -1,6 +1,7 @@
 // The board TRICK SCHOOL between the hut and the gondola: every trick and how it is done, in three columns, and under them the keys for how this player steers.
 // Names and points come from tricks.ts, so the board never says anything else than the game does. Places: tools/hub_lesson.py, objects: tools/RideBuild.cs.
-import { airName, big, COMBO_SECONDS, grabName, POSES, SPECIALS, STUNTS, TOP_COMBO, toyFor, WORD, type Stick } from "./tricks.ts";
+import { airName, big, COMBO_SECONDS, grabName, POSES, SLED_SPECIALS, SPECIALS, STUNTS, TOP_COMBO, toyFor, WORD, type Stick } from "./tricks.ts";
+import { NEED, RACE_ENDLESS } from "./uber.ts";
 import type { Words } from "./words.ts";
 
 type Way = Exclude<Stick, "none">;
@@ -46,11 +47,12 @@ export function lesson(w: Words): [string, string, string] {
     );
     const earned = SPECIALS.filter(q => q.unlock).map(q => `${q.name} ${big(q.unlock)}`);
     const show = column(
-        head("SPECIALS"), ICE(`Boost full: ${w.grip} + ${w.boost} in the air. The ${w.low} pick${keys ? "" : "s"} one.`),
+        row(head("SPECIALS"), [30, `${NEED} in one run: ${GOLD("endless boost")} (race: ${RACE_ENDLESS} s)`]), ICE(`Boost full: ${w.grip} + ${w.boost} in the air. The ${w.low} pick${keys ? "" : "s"} one.`),
         ...(["up", "right", "down", "left"] as Way[]).flatMap(s => SPECIALS.filter(q => q.way === s).map((q, i) => row(i ? "" : way(s), [17, GOLD(q.name)], [41, `<size=84%>${q.line}</size>`]))),
+        row("Sled", [17, SLED_SPECIALS.map(q => GOLD(q.name)).join(", ")]),
         ICE("Career points bring the others, the harder one takes over:"),
         ...[0, 3, 6].map(k => ICE(earned.slice(k, k + 3).join("   "))),
-        "", head("WITH YOUR ARMS"), ICE(keys ? "In a headset: hold it for a moment in the air." : "Hold it for a moment in the air."),
+        "", row(head("WITH YOUR ARMS"), [44, ICE(keys ? "In a headset: hold it in the air" : "Hold it for a moment in the air")]),
         ...Object.keys(POSES).map(Number).map(id => row(GOLD(POSES[id].name), [30, ARMS[id] ?? ""])),
     );
     return [riding, board, show];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, isGear, kindOf, SLED, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
+import { ALL_SPECIALS, airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, isGear, kindOf, SLED, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SLED_SPECIALS, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
 import { GATE_BONUS, raced, Run, type Course } from "../src/run.ts";
 import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
@@ -18,15 +18,15 @@ test("rolls have a name and pay, alone and with a flip", () => {
     assert.equal(airName(0, 360, ["Indy"], undefined, -720), "Frontflip + Double Barrel Roll + Indy");
     assert.ok(airPoints(0, 360, 2, 0, undefined, 360) > airPoints(0, 360, 2, 0));
 });
-test("boost comes in small helpings: one plain trick never fills more than a sixth of it, nothing more than a third or so", () => {
+test("boost comes in helpings: one plain trick never fills more than a quarter of it, and nothing as much as half", () => {
     const plain = new Scorer().air(360, 0, 1.5, 2, [], 0, 0), best = new Scorer().air(0, 1080, 4, 3, ["Indy"], 2, 0, SPECIALS[7]);
-    assert.ok(plain && plain !== "crash" && plain.boost < .17); assert.ok(best && best !== "crash" && best.boost < .36);
+    assert.ok(plain && plain !== "crash" && plain.boost > .1 && plain.boost < .25); assert.ok(best && best !== "crash" && best.boost > .4 && best.boost <= .45);
 });
 test("more rotation, longer grabs and specials pay more", () => {
     assert.equal(airPoints(0, 0, .8, 0), 0);
     assert.ok(airPoints(360, 0, 1.5, 0) > airPoints(180, 0, 1.5, 0));
     assert.ok(airPoints(180, 0, 1.5, 1) > airPoints(180, 0, 1.5, 0));
-    assert.ok(airPoints(0, 720, 3, 0, SPECIALS[0]) > airPoints(720, 720, 3, 0));
+    assert.ok(airPoints(0, 720, 3, 0, SPECIALS[0]) > airPoints(720, 360, 3, 0));
 });
 test("combos multiply and bank once, a crash keeps only the plain points, and the top combo banks at once", () => {
     const s = new Scorer();
@@ -58,8 +58,10 @@ test("eight specials spell the word", () => {
     assert.equal(word, WORD);
 });
 test("every special ends straight, and better ones replace the first", () => {
-    for (const s of SPECIALS) { assert.ok(Math.abs(s.spin * s.seconds % 180) < .01 || Math.abs(Math.abs(s.spin * s.seconds % 180) - 180) < .01); assert.ok(Math.abs(Math.round(s.flip * s.seconds / 360) * 360 - s.flip * s.seconds) < .01); }
-    assert.equal(specialFor(0, "left").name, "Yeti Roll");
+    for (const s of ALL_SPECIALS) for (const turn of [s.spin, s.flip, s.roll]) { assert.equal(Math.abs(turn % 360), 0); assert.ok(Math.abs(turn) / s.seconds < 520, `${s.name}: no faster than a view can follow`); }
+    assert.deepEqual(ALL_SPECIALS.map(s => s.id), ALL_SPECIALS.map((_, i) => i + 1));
+    assert.equal(specialFor(0, "left").name, "Yeti Roll"); const used = new Map<string, number>(), got: string[] = []; for (let i = 0; i < 5; i++) { const s = specialFor(120000, "none", used); got.push(s.name); used.set(s.name, (used.get(s.name) ?? 0) + 1); }
+    assert.deepEqual(got, ["Yeti Roll", "Cowbell Spin", "Fondue Flip", "Cable Car", "Yeti Roll"], "without a direction another one each time"); assert.deepEqual((["none", "left", "right", "up", "down"] as const).map(way => specialFor(2e6, way, used, true).name), ["Coffee Trip", "Coffee Trip", "Coffee Trip", "Family Flag", "Family Flag"]);
     assert.equal(specialFor(120000, "left").name, "Cable Car");
     assert.equal(specialFor(2e6, "left").name, "Summit Storm");
 });
@@ -150,4 +152,10 @@ test("every gate takes two seconds off, a missed one costs nothing on top, and t
     assert.equal(all.hits, n); assert.ok(few.hits < n);
     const saved = (seconds: number, hits: number) => seconds + GATE_BONUS * (n - hits), shown = (seconds: number, hits: number) => raced(saved(seconds, hits), n);
     assert.equal(shown(200, n), 200 - 2 * n); assert.equal(shown(200, 0), 200); assert.ok(saved(200, n) < saved(200, few.hits));
+});
+test("a special turns as far and takes as long in the ride's graph as it says here", () => {
+    const code = readFileSync(new URL("../../tools/RideGraph.cs", import.meta.url), "utf8"), line = /Ubers = \{(.*?)\};/.exec(code)![1], rows = [...line.matchAll(/new\((-?\d+), (-?\d+), (-?\d+)\), ([\d.]+)f/g)].map(m => m.slice(1).map(Number));
+    assert.equal(rows.length, SPECIALS.length + SLED_SPECIALS.length);
+    SPECIALS.forEach((s, i) => { assert.equal(rows[i][3], s.seconds, s.name); assert.deepEqual(rows[i].slice(0, 3), [s.spin, s.flip, s.roll ?? 0], s.name); });
+    SLED_SPECIALS.forEach((s, i) => { assert.equal(rows[8 + i][3], s.seconds, s.name); assert.deepEqual(rows[8 + i].slice(0, 3), [0, 0, 0]); });
 });

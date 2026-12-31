@@ -3,30 +3,43 @@ export type Stick = "none" | "up" | "right" | "down" | "left";
 export type Gear = "board" | "skis";
 
 export interface Special {
+    id: number; // the graph's number (RideGraph.Ubers), and what friends are told
     name: string;
     way: Exclude<Stick, "none">;
-    spin: number; // degrees a second; whole turns over its length, so it always ends straight
+    spin: number; // degrees altogether; whole turns, so it always ends straight
     flip: number;
+    roll: number;
     seconds: number;
     points: number;
     unlock: number; // career points
     line: string;
+    oops: string; // what a crash in the middle of it is called
 }
 
-// Two for each stick direction: the second replaces the first once it is unlocked.
+// Two for each stick direction: the second replaces the first once it is unlocked. How the body and the board move in them: tools/uber_moves.py, AlpUber.hlsl
 export const SPECIALS: readonly Special[] = [
-    { name: "Yeti Roll", way: "up", spin: 0, flip: 720 / 1.3, seconds: 1.3, points: 3000, unlock: 0, line: "Two front flips, hugging your knees" },
-    { name: "Cowbell Spin", way: "right", spin: 1080 / 1.4, flip: 0, seconds: 1.4, points: 3500, unlock: 10000, line: "Three flat turns, ding ding ding" },
-    { name: "Fondue Flip", way: "down", spin: 360 / 1.4, flip: -720 / 1.4, seconds: 1.4, points: 4500, unlock: 40000, line: "Two back flips, stirred once" },
-    { name: "Cable Car", way: "left", spin: -720 / 1.5, flip: 360 / 1.5, seconds: 1.5, points: 5000, unlock: 100000, line: "Two turns hanging upside down" },
-    { name: "Avalanche", way: "up", spin: 360 / 1.7, flip: 1080 / 1.7, seconds: 1.7, points: 7500, unlock: 220000, line: "Three front flips and nobody can stop it" },
-    { name: "Edelweiss", way: "right", spin: 1440 / 1.8, flip: 360 / 1.8, seconds: 1.8, points: 9000, unlock: 400000, line: "Four turns opening like a flower" },
-    { name: "Alphorn", way: "down", spin: 720 / 1.9, flip: -1080 / 1.9, seconds: 1.9, points: 11000, unlock: 700000, line: "Three back flips you hear in the next valley" },
-    { name: "Summit Storm", way: "left", spin: -1440 / 2.1, flip: 1080 / 2.1, seconds: 2.1, points: 15000, unlock: 1100000, line: "Everything at once" },
+    { id: 1, name: "Yeti Roll", way: "up", spin: 0, flip: 360, roll: 0, seconds: 1.1, points: 3000, unlock: 0, line: "A snowball with a board, once over", oops: "The snowball fell apart" },
+    { id: 2, name: "Cowbell Spin", way: "right", spin: 0, flip: 0, roll: 0, seconds: 1.1, points: 3500, unlock: 10000, line: "The board swings, ding ding ding", oops: "Ding. Dong. Ouch" },
+    { id: 3, name: "Fondue Flip", way: "down", spin: 0, flip: -360, roll: 0, seconds: 1.2, points: 4500, unlock: 40000, line: "Stir the pot, once back over", oops: "You lost your bread" },
+    { id: 4, name: "Cable Car", way: "left", spin: -360, flip: 0, roll: 0, seconds: 1.2, points: 5000, unlock: 100000, line: "Hanging under your own board", oops: "Out of service" },
+    { id: 5, name: "Avalanche", way: "up", spin: 0, flip: 360, roll: 0, seconds: 1.5, points: 7500, unlock: 220000, line: "Running on the rolling board", oops: "It caught up with you" },
+    { id: 6, name: "Edelweiss", way: "right", spin: 720, flip: 0, roll: 0, seconds: 1.5, points: 9000, unlock: 400000, line: "Your board blooms and flies", oops: "Picked too early" },
+    { id: 7, name: "Alphorn", way: "down", spin: 0, flip: -720, roll: 0, seconds: 1.6, points: 11000, unlock: 700000, line: "Lie back and toot, twice over", oops: "Wrong note" },
+    { id: 8, name: "Summit Storm", way: "left", spin: -720, flip: 0, roll: 360, seconds: 1.7, points: 15000, unlock: 1100000, line: "You are the twister", oops: "Gone with the wind" },
 ];
+// The sled has its own two, for everybody on it; whoever steers sets them off
+export const SLED_SPECIALS: readonly Special[] = [
+    { id: 9, name: "Coffee Trip", way: "right", spin: 360, flip: 0, roll: 0, seconds: 1.1, points: 3000, unlock: 0, line: "Twice round, not a drop spilled", oops: "Coffee everywhere" },
+    { id: 10, name: "Family Flag", way: "up", spin: 0, flip: 360, roll: 0, seconds: 1.4, points: 4500, unlock: 0, line: "One long scarf, once over", oops: "Man overboard" },
+];
+export const ALL_SPECIALS: readonly Special[] = [...SPECIALS, ...SLED_SPECIALS];
 export const unlocked = (career: number) => SPECIALS.filter(s => career >= s.unlock);
 export const nextUnlock = (career: number) => SPECIALS.find(s => career < s.unlock);
-export const specialFor = (career: number, way: Stick) => unlocked(career).filter(s => s.way === way).at(-1) ?? unlocked(career)[0];
+/** The one the stick picks. Without a direction, or where nothing is unlocked yet, the one done least in this run */
+export function specialFor(career: number, way: Stick, used: ReadonlyMap<string, number> = new Map(), sled = false): Special {
+    if (sled) return SLED_SPECIALS[way === "up" || way === "down" ? 1 : 0];
+    const mine = unlocked(career), times = (s: Special) => used.get(s.name) ?? 0; return mine.filter(s => s.way === way).at(-1) ?? [...mine].sort((a, b) => times(a) - times(b))[0];
+}
 
 // The first of each is what a still stick gives; reaching for the board with a real hand names it by where it lands.
 const GRABS: Record<Gear, Record<Stick, string>> = {
@@ -90,12 +103,18 @@ export const COMBO_SECONDS = 4.5;
 export const GRIND_BOOST = .12, grindPoints = (seconds: number) => Math.round((200 + 600 * seconds) / 10) * 10; // boost a second, while it lasts, and what one so long pays
 export const TOP_COMBO = 10;
 export const WORD = "ALPSPACE";
+/** how much of the boost a trick fills */
+export const fillOf = (pay: number, quality = 2) => Math.min(.45, (.08 + pay / 5000) * (quality === 3 ? 1.15 : 1));
+
+// mountains where three specials in one run come too hard fill quicker: 1.5 is half as much again. Nothing but this list has to change (tools/RideGraph.cs, RideTest.Ubers says how many a run gets)
+export const FILL: Readonly<Record<string, number>> = {};
 
 export interface Landed { name: string; points: number; quality: number; mult: number; boost: number; letter?: string; word?: boolean }
 
 // One run's score. A trick joins the open combo; the combo banks when its time runs out or at once at the top multiplier.
 // A crash loses the multiplier and keeps the plain points, so one fall never wipes out a whole run.
 export class Scorer {
+    fill = 1; // FILL of the mountain one rides
     skis = false; // a board stands sideways, so its turns have other names
     score = 0;
     pot = 0;
@@ -122,7 +141,7 @@ export class Scorer {
         this.pot += pay;
         this.until = now + COMBO_SECONDS;
         if (pay > this.best.points) this.best = { name, points: pay };
-        const landed: Landed = { name, points: pay, quality, mult: this.mult, boost: Math.min(.3, .03 + pay / 10000) * (quality === 3 ? 1.15 : 1) };
+        const landed: Landed = { name, points: pay, quality, mult: this.mult, boost: Math.min(.45, fillOf(pay, quality) * this.fill) };
         if (special && this.letters < WORD.length) {
             landed.letter = WORD[this.letters++];
             landed.word = this.letters === WORD.length;

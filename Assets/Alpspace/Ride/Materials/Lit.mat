@@ -35,6 +35,7 @@ Material:
     - _Probe: 0
     - _Room: 0
     - _Spin: 0
+    - _Stunt: 0
     - _Turn: 0
     m_Colors: []
   m_BuildTextureStacks: []

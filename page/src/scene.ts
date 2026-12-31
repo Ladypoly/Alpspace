@@ -3,7 +3,11 @@ import type { P } from "./run.ts";
 
 export const HUB: P = { x: 0, y: 2560, z: -1250 };
 export const HAND = { LEFT: 0, RIGHT: 1 } as const;
-export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 5, trick3: 6, special: 7, unlock: 8, medal: 9, beep: 10, go: 11, gate: 12, miss: 13, click: 14, cowbell: 15, splash: 16 } as const;
+export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 5, trick3: 6, special: 7, unlock: 8, medal: 9, beep: 10, go: 11, gate: 12, miss: 13, click: 14, cowbell: 15, splash: 16, toy: 24, boostEnd: 25, yeti: 26, alphorn: 27, edelweiss: 28, storm: 29, train: 30, dragon: 31 } as const;
+// more takes of the sounds heard most often, played in turn
+const TAKES: Partial<Record<keyof typeof SOUND, readonly number[]>> = { trick1: [4, 17, 18], trick2: [5, 19, 20], trick3: [6, 21, 22], special: [7, 23] };
+
+const BURN = .75; // how loud a boost burns
 
 type Extra = { SendHapticImpulse?(amp: number, seconds: number, side: unknown): Promise<void>; IsVR?(): Promise<boolean> };
 export type Scene = BS.Scene & Extra;
@@ -24,7 +28,7 @@ export async function readScene(scene: Scene) {
     // words half wiped off a board: every colour in them thins, too
     const thin = (text: string) => `<color=#FFF5DB1C>${text.replace(/<color=(#[0-9A-Fa-f]{6})>/g, "<color=$11C>")}</color>`;
     const write = (name: string, text: string) => { const words = all.has(name) ? part<Words>(name, "Text") : null; if (words) words.text = faint.has(name) && text ? thin(text) : text; };
-    const sounds = part<BS.AudioSource>("Sounds", "AudioSource");
+    const sounds = part<BS.AudioSource>("Sounds", "AudioSource"), flame = all.has("BoostFire") ? part<Loop>("BoostFire", "AudioSource") : null, turns = new Map<string, number>();
     const vec = (p: P) => new BS.Vector3(p.x, p.y, p.z);
     // the seats of the hut and the gondola (tools/SeatBuild.cs): the last one clicked on
     let sat: Chair | null = null; for (const [name, o] of all) if (/^Sit\d/.test(name)) o.On("click", () => { sat = part<Chair>(name, "Seat"); });
@@ -37,7 +41,9 @@ export async function readScene(scene: Scene) {
             for (const n of [name, `${name}Front`]) write(n, text); // some signs have the same words on both sides
         },
         faint(name: string, on: boolean) { if (on === faint.has(name)) return; if (on) faint.add(name); else faint.delete(name); write(name, said.get(name) ?? ""); },
-        sound(which: keyof typeof SOUND) { sounds?.PlayOneShot(SOUND[which]); },
+        sound(which: keyof typeof SOUND) { const takes = TAKES[which], n = turns.get(which) ?? 0; if (takes) turns.set(which, n + 1); sounds?.PlayOneShot(takes ? takes[n % takes.length] : SOUND[which]); },
+        // what a boost sounds like for as long as it burns
+        burn(on: boolean) { if (flame) flame.volume = on ? BURN : 0; },
         show(name: string, on: boolean) { void all.get(name)?.SetActive(on); },
         async place(name: string, at: P, yaw: number) {
             const o = get(name), h = yaw * Math.PI / 360;

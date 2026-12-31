@@ -190,8 +190,8 @@ export const SHOW = `${GOLD("TRICK SHOW")}\n<size=62%>Who flies next?</size>`;
 // --- what the ghost beside the board does: the graph's own numbers (tools/PracticeBuild.cs) ---
 export const GHOST = { ride: 0, grab: 1, tail: 2, eagle: 3 } as const;
 export function ghostOf({ need }: Lesson): { spin: number; flip: number; roll: number; pose: number; toy: number } {
-    const s = need.special, whole = (perSecond: number, seconds: number) => Math.round(perSecond * seconds / 180) * 180;
-    return { spin: s ? whole(s.spin, s.seconds) : need.spin ? (need.flip ? 360 : need.spin) : 0, flip: s ? whole(s.flip, s.seconds) : need.flip ?? 0, roll: need.roll ? 360 : 0, pose: need.grab === "none" ? GHOST.grab : need.grab ? GHOST.tail : need.pose ? GHOST.eagle : GHOST.ride, toy: need.toy ? 1 : 0 };
+    const s = need.special;
+    return { spin: s ? s.spin : need.spin ? (need.flip ? 360 : need.spin) : 0, flip: s ? s.flip : need.flip ?? 0, roll: s ? s.roll : need.roll ? 360 : 0, pose: need.grab === "none" ? GHOST.grab : need.grab ? GHOST.tail : need.pose ? GHOST.eagle : GHOST.ride, toy: need.toy ? 1 : 0 };
 }
 
 // --- a player's stay on the ramp ---

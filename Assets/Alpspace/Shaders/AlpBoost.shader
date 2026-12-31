@@ -1,12 +1,12 @@
 // The boost level: blocks that fill up one after the other, five big ones on the deck of a board, on skis and a sled, and ten of light on the snow right in front of it (_Lane), where a rider sees it
 // without looking down. Length and shape say it, never colour alone: empty blocks are hollow, the one being filled swells and snaps into place, a full gauge lights the bolt at its end.
 // The object's scale carries the numbers, and the shader takes them out again: x = 1 + how full (0 to .98) + 1 for every twentieth it burns; z = 1 + help for whoever is behind (0 to .98) + 1 for every ninth of what has just come in
-// + 10 for every ninth it is out (it slips back under the nose in the air, where there is no snow to shine on); y, on the snow only, = 1 + how hard it bends to the side, -.45 to .45.
+// + 10 for every ninth it is out (it slips back under the nose in the air, where there is no snow to shine on); y, on the snow = 1 + how hard it bends to the side, -.45 to .45, on the deck = 1 + how many specials this run has (0 to 3) + 4 while the boost never ends. An x near nothing: not there at all.
 // Mesh: uv x across (-1 to 1), y metres along it from the middle, z half its width there, w half its length.
 Shader "Alpspace/Boost" {
 Properties {
     _Low ("Colour, empty end", Color) = (0,.50,1,1) _High ("Colour, full end", Color) = (1,.45,0,1) _Help ("Colour, catching up", Color) = (.55,1,.25,1)
-    _Bar ("Blocks: first at, last at, half width, how far to each side", Vector) = (-.62,.44,.030,.10) _Bolt ("Bolt: at, half height, stretched by", Vector) = (.60,.085,1,0) _Blocks ("Blocks", Float) = 10 [Toggle] _Lane ("Light on the snow", Float) = 0 }
+    _Bar ("Blocks: first at, last at, half width, how far to each side", Vector) = (-.62,.44,.030,.10) _Bolt ("Bolt: at, half height, stretched by", Vector) = (.60,.085,1,0) _Blocks ("Blocks", Float) = 10 _Dots ("Dots for the specials: beside the middle, how far apart, radius", Vector) = (0,0,0,0) [Toggle] _Lane ("Light on the snow", Float) = 0 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-5" "DisableBatching"="True" }
     Pass {
@@ -16,14 +16,15 @@ SubShader {
         #pragma fragment frag
         #pragma multi_compile_instancing
         #include "Alp.hlsl"
-        CBUFFER_START(UnityPerMaterial) half4 _Low, _High, _Help; float4 _Bar, _Bolt; float _Lane, _Blocks; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) half4 _Low, _High, _Help; float4 _Bar, _Bolt, _Dots; float _Lane, _Blocks; CBUFFER_END
         static const float Nose = 1.0;
         struct A { float4 vertex : POSITION; float4 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-        struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 state : TEXCOORD1; float4 run : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+        struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; half4 state : TEXCOORD1; float4 run : TEXCOORD2; nointerpolation half2 marks : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float4x4 m = GetObjectToWorldMatrix(); float3 X = float3(m._m00, m._m10, m._m20), Y = float3(m._m01, m._m11, m._m21), Z = float3(m._m02, m._m12, m._m22);
-            float unit = _Lane > .5 ? 1 : max(length(Y), 1e-4), kx = max(length(X) / unit, .01), kz = max(length(Z) / unit, .01), a = max(kx - 1, 0), b = max(kz - 1, 0), bow = _Lane > .5 ? (length(Y) - 1) / .45 : 0;
+            float kx = max(length(X), .01), kz = max(length(Z), .01), marks = _Lane > .5 ? 0 : floor(length(Y) - .5);
+            float a = max(kx - 1, 0), b = max(kz - 1, 0), bow = _Lane > .5 ? (length(Y) - 1) / .45 : 0;
             float heat = floor(a + .005), whole = floor(b + .005), help = saturate((b - whole) / .98), out_ = floor(whole / 10 + .01), came = (whole - out_ * 10) / 9, full = saturate((a - heat) / .98); heat /= 20; out_ /= 9;
             float t = fmod(_Time.y, 600); float3 p = i.vertex.xyz;
             if (_Lane > .5) {
@@ -31,7 +32,7 @@ SubShader {
                 float k = bow * .36, turn = k * d; float2 mid = float2(k * d * d * .5, Nose + d - turn * turn * d / 6); // an arc, like the track the board is about to draw
                 float wide = p.x * (.80 + .20 * out_) * (1 + .10 * came + .07 * heat * sin(t * 47 + d * 5)); mid.x += heat * .014 * sin(t * 83 + d * 9);
                 p.xz = mid + float2(cos(turn), -sin(turn)) * wide; p.y += .08 + .17 * d - .10 * bow * wide * d; } // it rises ahead of the nose, towards the eye, and leans into the turn: flat on a steep slope it would lie below the edge of a headset's picture
-            float3 ws = float3(m._m03, m._m13, m._m23) + X / kx * p.x + (_Lane > .5 ? Y / max(length(Y), .01) : Y) * p.y + Z / kz * p.z;
+            float3 ws = float3(m._m03, m._m13, m._m23) + X / kx * p.x + Y / max(length(Y), .01) * p.y + Z / kz * p.z;
             o.pos = TransformWorldToHClip(ws);
             if (_Lane > .5) { // it lies over the bumps between the board and its light: its place is its own, only what may hide it stands a good metre further off
                 float4 q = TransformWorldToHClip(ws + normalize(_WorldSpaceCameraPos - ws) * min(1.1, distance(_WorldSpaceCameraPos, ws) * .5)); if (o.pos.w > .05 && q.w > .05) o.pos.z = q.z / q.w * o.pos.w; }
@@ -41,6 +42,7 @@ SubShader {
                 if (flat_ > 0) { float d = max(i.vertex.z - Nose, 0) * out_ * (1 + .16 * heat), deep = 1 / (1 + d * .34); float2 s = float2(at.x + bow * d * d * .062, -.97 + (1 - deep) * 1.02 + .02 * came);
                     float w = i.vertex.x * deep * .60 * (1 + .10 * came + .07 * heat * sin(t * 47 + d * 5)); s.x += (w + heat * .006 * sin(t * 83 + d * 9)) * abs(UNITY_MATRIX_P._m00) * .5; s.y -= w * bow * d * .16; o.pos.xy = lerp(o.pos.xy / max(o.pos.w, .01), float2(s.x, s.y * _ProjectionParams.x), flat_) * o.pos.w; if (o.pos.w < .2) o.pos.xyw = float3(lerp(at, float2(s.x, s.y * _ProjectionParams.x), flat_), 1); } }
             #endif
+            o.marks = half2(marks >= 4 ? marks - 4 : marks, marks >= 4); if (_Lane < .5 && kx < .5) o.pos = float4(2, 2, 2, 1);
             if (_Lane > .5 && out_ < .05) o.pos = float4(2, 2, 2, 1);
             o.uv = i.uv; o.state = half4(full, heat, came, help); o.run = float4(frac(t * .9), .5 + .5 * sin(t * 7.5), frac(t * 2.6), out_); return o;
         }
@@ -48,7 +50,7 @@ SubShader {
         float seg(float2 p, float2 a, float2 b) { float2 q = p - a, l = b - a; return length(q - l * saturate(dot(q, l) / dot(l, l))); }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            half full = i.state.x, heat = i.state.y, came = i.state.z, help = i.state.w, ready = step(.955, full) * (1 - heat); float beat = i.run.y;
+            half full = i.state.x, heat = i.state.y, came = i.state.z, help = i.state.w, ready = max(step(.955, full), i.marks.y) * (1 - heat); float beat = i.run.y;
             float x = i.uv.x * i.uv.z, z = i.uv.y, px = max(fwidth(z), fwidth(x)) + 1e-5, last = _Blocks - 1, pitch = (_Bar.y - _Bar.x) / last, gap = min(pitch * .17, _Bar.z * .22);
             float lean = _Lane > .5 ? abs(x) * .42 - _Bar.z * .21 : 0, zz = z + lean; // on the snow each block is an arrow head
             float n = clamp(round((zz - _Bar.x) / pitch), 0, last), step_ = full * _Blocks - n; float2 at = float2(abs(x) - _Bar.w, zz - _Bar.x - n * pitch);
@@ -70,6 +72,9 @@ SubShader {
             c = lerp(c, half3(.24, .36, .54) * (1 + _Lane * .5), max(ring * .8, boltOn * .55)); cover = max(cover, _Lane * ring * .8); half on = solid * lit;
             c = lerp(c, body, on); c += ring * lit * (.20 + .5 * wave + .35 * heat) * lerp(tint, half3(1, 1, 1), .5); c = lerp(c, lerp(_High.rgb, half3(1, .94, .62), .40 + .6 * beat), boltOn * max(ready, heat * .8));
             c = lerp(c, lerp(_Help.rgb, lerp(_High.rgb, half3(1, .85, .45), .35), hot), arrow); cover = max(cover, max(arrow * (.55 + .45 * max(help, hot * saturate(1.2 - (z - _Bar.x) / (_Bar.y - _Bar.x)))), max(on, boltOn * ready)));
+            // three dots beside the bolt, one for every special of this run. While the boost never ends all three are lit, and so is the bolt
+            if (_Dots.z > 0) { float slot = clamp(round((z - _Bolt.x) / _Dots.y), -1, 1), dot_ = length(float2(x - _Dots.x, z - _Bolt.x - slot * _Dots.y)) - _Dots.z; half got = step(slot + 1.5, max(i.marks.x, i.marks.y * 3)), inner = saturate(.5 - dot_ / px), hollow = saturate(.5 - (abs(dot_ + _Dots.z * .15) - _Dots.z * .15) / px);
+                cover = max(cover, saturate(.5 - (dot_ - _Dots.z * .35) / px) * .94); c = lerp(c, half3(.24, .36, .54), hollow); c = lerp(c, lerp(_High.rgb, half3(1, .94, .62), .35), inner * got); }
             // the light it throws on the snow round the lit blocks
             half halo = _Lane * lit * exp2(-max(block, 0) / (gap * (2.4 + 3 * heat))) * (1 - solid) * (.16 + .30 * heat + .30 * wave + .10 * ready * beat); halo *= smoothstep(0, .55, 1 - abs(i.uv.x)) * smoothstep(0, .16, i.uv.w - abs(z));
             half edge = saturate((1 - abs(i.uv.x)) * i.uv.z / px) * smoothstep(0, .12, i.run.w); return half4(c * cover + tint * halo, cover) * edge;
