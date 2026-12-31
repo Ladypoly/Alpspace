@@ -7,7 +7,7 @@ export type Yield = 1 | 2; // 1 gives way, 2 soft
 export interface YieldFile { gives: string; soft: string }
 export const TAKES: Record<Yield, number> = { 1: .32, 2: .15 }; // how much of the speed, over a third of a second (the graph gives most of it back a second later)
 export const REST = 1.4, SLOW = 8, KIND = 1.5; // seconds between two; m/s below which nothing is taken, so nobody is ever held; seconds of peace after being carried
-const DOWN = 1, UP = .6, FAR = 9, STEP = .5; // a rider is reported at the hip: how far below and above that they reach; metres between two reports that are a ride and no carry; how fine the way between is looked at
+const DOWN = .8, UP = .6, FAR = 9, STEP = .5; // a rider is reported at the hip: how far below and above that they reach; metres between two reports that are a ride and no carry; how fine the way between is looked at
 const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", GO_ON = 63, LOW = .55, HIGH = 1.1;
 
 type Columns = Map<number, [low: number, high: number][]>;
