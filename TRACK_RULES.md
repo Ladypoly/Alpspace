@@ -219,8 +219,11 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
   erscheint. **[Ziel]**
 - Dazu **ein besonderes Board je Strecke**, das zu ihrer Geschichte passt. Es erscheint erst, wenn man alle normalen Fundstellen dieser
   Strecke hat, dazu Gold im Rennen und Gold in Tricks. Es bekommt das spektakulärste Versteck der Strecke. **[Muss]**
-- First Thaw hat kein Rennen und keine Trickwertung. Dort erscheint das besondere Board, wenn alle drei Designs gefunden sind und jeder
-  der fünf Wege (Mitte, Sonnenseite, Schattenseite, Türme, Wald) einmal bis unten gefahren wurde. **[Muss]**
+- First Thaw hat kein Rennen und keine Trickwertung. Dort erscheint das besondere Board, wenn alle drei Designs gefunden sind und eine
+  saubere Abfahrt gelungen ist: von der Hütte bis zum See in einem Zug, ohne Sturz und ohne Zurücksetzen, mit mindestens fünf
+  gelandeten Sprüngen von Felsen. **[Muss]**
+- First Thaw ist eine wilde Tiefschneeabfahrt ohne Wege: keine Linien, keine Markierungen, keine angelegten Rinnen oder Sprungreihen.
+  Der ganze Hang ist fahrbar, Felsen stehen dort, wo der Berg sie hätte. **[Muss]**
 - Jede liegt an einem Ort, der zur Geschichte gehört und den man beim normalen Fahren übersieht, aber nicht zufällig finden muss: ein
   Lichtschein, eine Spur oder ein Loch im Zaun weist hin. **[Muss]**
 - Ohne Boost erreichbar, außer der Plan sagt es anders. Im Rennen kostet der Abstecher Zeit, bringt aber niemanden in eine Sackgasse. **[Muss]**
@@ -381,7 +384,7 @@ neues Licht schon erlaubt ist. **[Muss]**
 | Berg | Beachten |
 | --- | --- |
 | Village Run | Maßstab für die Medaillen: Das Schrittmachertempo hängt an ihnen |
-| First Thaw | Kein Rennen, keine Tore, keine Trigger, keine Häuser. Hängt mit Hütte und Trickrampe zusammen: nach einer Änderung beide ansehen |
+| First Thaw | Keine Wege, kein Rennen, keine Tore, keine Trigger, keine Häuser. Hängt mit Hütte und Trickrampe zusammen: nach einer Änderung beide ansehen |
 | Whiteout City | Schmaler Schneestreifen bei z 4280 und ein Klotz am Büro: bekannte Schwachstellen, beim nächsten Umbau mitnehmen |
 | Runaway Express | Nach `Place` immer `RailsBuild.Finish`. Aufholen ist hier am schwersten: nicht noch enger machen ohne Umweg |
 | Frozen Wave | Nach neuem Licht die Sonnenstreifen zwischen den Eissäulen im Schnee wieder glätten, sonst blitzt es beim Fahren. Graue Klippe bei z 2626 bis 2644 ist offen |
@@ -417,7 +420,7 @@ neues Licht schon erlaubt ist. **[Muss]**
 - [ ] Jedes Vorbild steht im Plan, mit mindestens drei Unterschieden
 - [ ] Nichts aus fremden Spieldateien im Projekt
 - [ ] Drei Fundstellen, in drei Abschnitten, ohne Boost erreichbar
-- [ ] Ein besonderes Board mit eigenem Versteck, erst mit allen Funden und zweimal Gold zu sehen (First Thaw: alle Funde und alle fünf Wege)
+- [ ] Ein besonderes Board mit eigenem Versteck, erst mit allen Funden und zweimal Gold zu sehen (First Thaw: alle Funde und eine saubere Abfahrt)
 
 **Nur bei Änderungen**
 - [ ] Bilder und Messwerte vorher und nachher
