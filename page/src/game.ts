@@ -10,6 +10,7 @@ import { CRAWL, DEEP, SLOWED, SUNK, makeHazards, type Met, inward } from "./haza
 import { button, LATE, late, party, sign } from "./start.ts";
 import { makeCoach } from "./coach.ts";
 import { makeCalls, type Call } from "./call.ts";
+import { makeStow } from "./stow.ts";
 import { type Beacon, type HeatMode, makeHeats, type News, type Rider, shortlist } from "./heat.ts";
 import { makeHud } from "./hud.ts";
 import { makeItems } from "./items.ts";
@@ -67,6 +68,7 @@ export const CUT = { closeMs: 60, holdMs: 40, openMs: 140 }, BLINK = { closeMs: 
 const SLIPS = 1.2; // seconds of ice under the board after a slippery patch
 const STILL: ControlIntents = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false }; // a stick at rest
 const HUT_GONE = 150; // how far down the crest has long hidden the hut
+const NEXT_CAR = 6700; // ms before the gondola is back at the hut: until then the one that left is still going up the rope
 const SAVE = "alpspace.progress.v1", ALONE = 3400, WIN_BONUS = 5000, ASK_AFTER = 700, ASKING = 5000, RESULT = 13_000, FRIENDS = 60_000, /* ms: how long B is held before it asks, how long the question stands, how long the result does, and how long at most it waits for friends still riding */ DOORS = 1500, FETCH = 30, NEAR = 1.5, STRAY = 90, /* tries for a board, metres from its place that are near enough, and metres nobody rides between two reports */ STROLL = 3500, AWAY = 16_000, START = 27; // START: where the graph has a board stop at the start (RideGraph.Line); // the gondola's doors, and how long until the next one stands there (tools/DockBuild.cs)
 const wait = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const stickOf = (x: number, y: number): Stick => (Math.max(Math.abs(x), Math.abs(y)) < .4 ? "none" : Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : y > 0 ? "up" : "down");
@@ -97,7 +99,13 @@ export function makeGame(w: Wiring) {
     const secs = () => now() / 1000;
     const save = () => w.storage.write(SAVE, progress);
     const calls = makeCalls({ me: w.me, now, say: c => w.shout(c) });
-    const heats = makeHeats({ me: w.me, now, say: b => w.shout(b), present: w.present, hold: aboard => calls.hold(aboard) });
+    const heats = makeHeats({ me: w.me, now, say: b => w.shout(b), present: w.present, hold: aboard => calls.hold(aboard), gear: () => progress.gear });
+    // the racks in the gondola (stow.ts): the gear of all who ride along, and one's own wherever one stands in a car. A car that has just left takes along what stood in it
+    const stow = makeStow((place, gear) => void w.tell("CarGear:put", place * 100 + gear + 1));
+    function rack() {
+        const all = heats.racked(), mine = w.travel.inside() || inCar; if (!all.length && !mine && phase === "hut" && now() < awayUntil - NEXT_CAR) return;
+        stow.show(mine && !all.some(r => r.uid === w.me()) ? [...all, { uid: w.me(), gear: progress.gear }] : all, w.me());
+    }
     const teach = () => makeCoach(course.lips ?? [], w.words, progress.learned, all => { progress.learned = all; save(); });
     let coach = teach(), hot = 0;
     const did = (skill: Parameters<typeof coach.did>[0]) => { if (practice.on()) return; if (phase === "ride" && mode !== 1 && coach.did(skill)) hud.pop("GOT IT!", "", 1, 2); else if (phase === "ride") coach.did(skill); };
@@ -683,7 +691,7 @@ export function makeGame(w: Wiring) {
 
     // ten times a second: clocks, countdown, combos, and a special that has run its turns
     function tick() {
-        const t = now(); if (newsEnds && (t > newsEnds || (phase !== "hut" && phase !== "boarding"))) { newsEnds = 0; world.say("HudNews", ""); } hud.tick(t); items.tick(); sledding(); if (phase === "boarding") { const place = w.maps[slope.id]; heats.loading(place.ready() ? 100 : Math.min(98, place.progress() * 100)); } roster();
+        const t = now(); if (newsEnds && (t > newsEnds || (phase !== "hut" && phase !== "boarding"))) { newsEnds = 0; world.say("HudNews", ""); } hud.tick(t); items.tick(); sledding(); if (phase === "boarding") { const place = w.maps[slope.id]; heats.loading(place.ready() ? 100 : Math.min(98, place.progress() * 100)); } roster(); rack();
         for (const n of heats.tick()) heard(n);
         if (phase === "hut") invite(); else if (phase === "done" && !busy && t - shown > 500) { shown = t; results(); }
         if (exitSince && t - exitSince > ASK_AFTER && !busy) question(); if (askedAt && (t - askedAt > ASKING || phase === "hut" || phase === "boarding")) askedAt = 0;

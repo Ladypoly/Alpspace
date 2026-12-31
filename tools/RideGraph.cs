@@ -765,6 +765,7 @@ public static class RideGraph {
         });
         return Keep(g, path);
     }
+    public static ScriptGraphAsset KeepAsset(FlowGraph g, string path) { var a = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !a; if (fresh) a = ScriptableObject.CreateInstance<ScriptGraphAsset>(); a.graph = g; if (fresh) AssetDatabase.CreateAsset(a, path); EditorUtility.SetDirty(a); AssetDatabase.SaveAssetIfDirty(a); return a; }
     static ScriptGraphAsset Keep(G g, string path) { var a = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !a; if (fresh) a = ScriptableObject.CreateInstance<ScriptGraphAsset>(); a.graph = g.g; if (fresh) AssetDatabase.CreateAsset(a, path); EditorUtility.SetDirty(a); AssetDatabase.SaveAssetIfDirty(a); return a; }
     public static ScriptGraphAsset SaveGhosts(string path, string hears = "Pace") {
         var g = new G(); var An = typeof(Animation); foreach (var n in new[] { "G0", "G1", "G2" }) { g.vars[n] = null; g.refs.Add(n); }
