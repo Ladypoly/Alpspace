@@ -54,5 +54,5 @@ export async function wireToys(w: ToyWiring) {
         });
         look(await w.store.read(path, "Hut toys"));
     }));
-    return { hear(message: Record<string, unknown>) { const i = Number(message.i); const k = Number(message.k ?? 1); if (Number.isInteger(i) && i >= 0 && i < PRESS.length) ring(i, i === DOG && (k === NOSE || k === FED) ? k : 1); }, TAG };
+    return { /** a snowball has hit it: every machine sees that for itself */ ring(name: string) { const i = (PRESS as readonly string[]).indexOf(name); if (i >= 0 && w.has(name)) ring(i); }, hear(message: Record<string, unknown>) { const i = Number(message.i); const k = Number(message.k ?? 1); if (Number.isInteger(i) && i >= 0 && i < PRESS.length) ring(i, i === DOG && (k === NOSE || k === FED) ? k : 1); }, TAG };
 }

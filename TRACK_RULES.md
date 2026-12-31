@@ -222,21 +222,55 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - Ohne Boost erreichbar, außer der Plan sagt es anders. Im Rennen kostet der Abstecher Zeit, bringt aber niemanden in eine Sackgasse. **[Muss]**
 - Der Fund ist aus der Fahrt heraus einzusammeln, ohne anzuhalten. **[Ziel]**
 
-## 12. Untergrund
+## 12. Untergrund und Hindernisse
 
 - Überwiegend Schnee. Eis nur stellenweise, höchstens etwa 10 % der Hauptlinie. **[Ziel]**
 - Fels, Holz und Metall bremsen und sprühen Funken. Auf der Hauptlinie liegen sie nur, wenn es Absicht ist. **[Muss]**
 - Bodenlose Spalten haben Schnee dazwischen, damit auch Langsame hinüberkommen. **[Muss]**
+
+### Hindernisse: Durch nichts fährt man einfach hindurch
+
+Was fest aussieht, ist auch fest. Alles, was ein Board erreichen kann, hat einen Collider und kostet Tempo. **[Muss]**
+
+| Art | Beispiele | Was beim Dagegenfahren passiert |
+| --- | --- | --- |
+| **Fest** | Felsen, Baumstämme, Häuser, Masten, Fahrzeuge, dicke Eiszapfen | Streifen lenkt ab und bremst etwas. Frontal ist es ein Sturz. |
+| **Gibt nach** | Zäune, Netze, Schilder, Kisten, Fässer, Schneemänner, dünne Bäume | Fällt um oder bricht. Man fährt weiter, verliert aber etwa 20 bis 40 % Tempo. [Offen] |
+| **Weich** | Schneehaufen, Büsche, Äste, Planen, Strohballen | Staubt oder raschelt und bremst etwa 10 bis 20 %. [Offen] |
+
+- Jeder Treffer ist zu merken: Ton, Vibration und etwas Schnee oder Splitter. **[Muss]**
+- Ohne Collider bleiben nur flache Zeichen im Schnee, Licht, Nebel, Tore, Sammelsachen und alles, was höher hängt als der höchste
+  Sprung an dieser Stelle reicht. **[Muss]**
+- Der Collider folgt der sichtbaren Form, höchstens 0,3 m daneben: keine unsichtbaren Wände, keine zu dicken Kästen. **[Muss]**
+- Bäume haben einen Collider am Stamm. Die Äste bremsen nur. **[Muss]**
+- Auch was erst später erscheint oder sich bewegt, ist fest: Lawinenbrocken, Züge, umgestürzte Bäume. **[Muss]**
+- Einfache Körper statt genauer Netze: Kapsel für Stämme und Masten, wenige Kästen für Häuser und Fahrzeuge. **[Ziel]**
+- Ein Treffer hält niemanden fest. Nach spätestens 2 s rollt man wieder. **[Muss]**
 
 ## 13. Fairness und mehrere Fahrer
 
 - Niemand bleibt stecken: Anfänger, sehr langsame Fahrer und zufällig abgesetzte Testfahrer kommen alle ins Ziel. **[Muss]**
 - Kein unvermeidbarer Sturz, kein Hindernis hinter einer Kuppe. **[Muss]**
 - Sechs Fahrer passen überall nebeneinander, auch durch Engstellen mit ihrem Umweg. Es gibt aber keine Obergrenze für Mitfahrer. **[Muss]**
-- Im Rennen lässt sich nicht über die Seiten abkürzen. **[Muss]**
 - 14 bis 26 Tore. Jedes getroffene Tor bringt 2 Sekunden. Sie stehen dort, wo alle Wege zusammenkommen. In Tricks und Freeride sind
   sie unsichtbar. **[Muss]**
 - Etwa alle 130 m ein Rücksetzpunkt, nie in einer Steilwand, in der Luft oder vor einem Hindernis. **[Muss]**
+
+### Abkürzungen und Schummeln
+
+Eine **Abkürzung** ist geplant: Sie ist schwer, für alle offen und steht im Plan. Alles andere ist **Schummeln** und wird verhindert.
+
+- Geplante Abkürzungen sparen höchstens 2 s je Stelle und 5 s je Lauf. Wer dort einen Fehler macht, verliert mehr, als er
+  gewonnen hätte. **[Ziel, Werte Offen]**
+- Im Rennen lässt sich nicht über die Seiten abkürzen. **[Muss]**
+- **Zuerst hält die Form:** Hohe Wände, Fels, Wald oder Abgrund stehen dort, wo sich Schneiden lohnt, vor allem auf der Innenseite von
+  Kurven und zwischen den Armen einer Kehre. Zurücksetzen ist nur das letzte Mittel. **[Muss]**
+- Wer länger als 3 s neben der Strecke fährt, kommt dorthin zurück, wo er sie verlassen hat. Nie weiter vorn. **[Muss]**
+- Zurücksetzen bringt nie Zeit, Tempo oder Boost. **[Muss]**
+- Auch mit gehaltenem Sprung, vollem Boost und von jeder Rampe kommt niemand über eine Wand auf einen späteren Teil. **[Muss]**
+- Auf jedem Weg liegen die Tore so, dass kein Tor mit einem Umweg mehrfach zählt oder ganz ausgelassen schneller ist. **[Muss]**
+- Geprüft wird mit Absicht: Ein Testfahrer versucht an jeder Kurve, innen zu schneiden, über den Rand zu springen und durch jede
+  Lücke zu kommen. Keine Fahrt neben der Linie ist schneller als die beste erlaubte Linie. **[Muss]**
 
 ## 14. Orientierung
 
@@ -391,7 +425,15 @@ neues Licht schon erlaubt ist. **[Muss]**
 - [ ] Sechs nebeneinander ohne Rempler gegen Wände
 - [ ] Mindestens 7 Sprünge je km, Landungen unter 17 und 28 m/s
 - [ ] Jede Schiene ist erreichbar und endet sicher
-- [ ] Keine Abkürzung über die Seiten, niemand hängt fest
+- [ ] Niemand hängt fest
+
+**Hindernisse und Schummeln**
+- [ ] Liste aller Dinge ohne Collider, die ein Board erreichen kann: leer
+- [ ] Jede Art einmal angefahren, streifend und frontal: jeder Treffer kostet Tempo und ist zu hören
+- [ ] Keine unsichtbare Wand, kein Collider mehr als 0,3 m neben dem Bild
+- [ ] An jeder Kurve innen geschnitten, über jeden Rand gesprungen: nie schneller
+- [ ] Zurücksetzen bringt weder Zeit noch Tempo noch Boost
+- [ ] Jede geplante Abkürzung steht im Plan, mit gemessener Ersparnis
 
 **Aussehen und Technik**
 - [ ] Keine doppelten Flächen, Lücken oder schwebenden Teile
@@ -409,4 +451,6 @@ Diese Werte sind gerechnet oder geschätzt. Der Umbau von Frozen Wave soll sie k
 - wie viel Boost eine Reihe Lichter gibt und wie viel Zeit die obere Linie spart
 - ob enge Kehren in VR angenehm sind
 - was Steilwände auf der Quest 2 kosten
+- wie viel Tempo nachgebende und weiche Dinge kosten sollen
+- wie viel eine geplante Abkürzung sparen darf
 - ob zwei lange Sprünge je Drittel für drei Über-Tricks reichen

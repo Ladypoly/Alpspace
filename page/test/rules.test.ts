@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, GEARS, kindOf, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
+import { airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, isGear, kindOf, SLED, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
 import { GATE_BONUS, raced, Run, type Course } from "../src/run.ts";
 import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
@@ -83,7 +83,9 @@ test("one plain skin to start with, every other one is earned, by a way of its o
 });
 test("skin numbers: old saves keep their board, the rack shows each one once, an earned one stays", () => {
     assert.deepEqual([0, 3, 4, 7, 8, 15, 16, 23].map(g => [kindOf(g), designOf(g)]), [["board", 0], ["board", 3], ["skis", 0], ["skis", 3], ["board", 4], ["board", 11], ["skis", 4], ["skis", 11]]);
-    const all = DESIGNS.flatMap((_, d) => [gearAt("board", d), gearAt("skis", d)]); assert.equal(new Set(all).size, GEARS); for (const g of all) assert.equal(gearAt(kindOf(g), designOf(g)), g);
+    const all = DESIGNS.flatMap((_, d) => [gearAt("board", d), gearAt("skis", d)]); assert.equal(new Set(all).size, DESIGNS.length * 2);
+    assert.equal(SLED, 24, "saved and sent as this number"); for (let d = 0; d < 60; d++) for (const k of ["board", "skis"] as const) { const g = gearAt(k, d); assert.deepEqual([kindOf(g), designOf(g)], [k, d]); assert.ok(isGear(g, 60) && g !== SLED); } assert.deepEqual([24, 27, 31, 32, -1, 1.5, NaN].map(g => isGear(g, 12)), Array(7).fill(false)); assert.ok(isGear(33, 13) && !isGear(34, 13));
+    for (const g of all) assert.equal(gearAt(kindOf(g), designOf(g)), g);
     const p = readProgress({ gear: 21, skins: [9, 99, "x"] }); assert.equal(p.gear, 21); assert.deepEqual(p.skins, [0, 9]); assert.equal(readProgress({ gear: 20 }).gear, 0); assert.equal(earnedSet(p), 1 + 2 ** 9); assert.equal(earnedSet(FRESH), 1);
 });
 test("a track with a new shape starts afresh, what was earned stays", () => {

@@ -42,7 +42,7 @@ for (const [name, words] of [["controllers", CONTROLLER], ["keys", KEYS]] as con
         for (const w of ways) for (const t of [grabName("board", w), grabName("skis", w), toyFor(w, false).name, toyFor(w, true).name]) assert.ok(all.includes(t), t);
         for (const [id, p] of Object.entries(POSES)) { assert.ok(all.includes(p.name), p.name); assert.ok(ARMS[Number(id)], `how to do ${p.name}`); }
         for (const [spin, flip, roll] of [[360, 0, 0], [-360, 0, 0], [0, 360, 0], [0, -360, 0], [0, 0, 360], [360, 360, 0], [360, -360, 0], [720, 360, 0], [720, -360, 0]]) assert.ok(all.includes(airName(spin, flip, [], undefined, roll)));
-        for (const w of [words.stick, words.jump, words.boost, words.grip, words.leave]) assert.ok(all.includes(w), w); assert.doesNotMatch(all, /undefined|NaN/);
+        for (const w of [...(words.keys ? Object.values(words.way) : [words.stick]), words.jump, words.boost, words.grip, words.leave]) assert.ok(all.includes(w), w); assert.doesNotMatch(all, /undefined|NaN/);
     });
     test(`the words fit the board, with ${name}, and can be read from two and a half metres`, () => {
         lesson(words).forEach((t, i) => fits(t, columns[i], places[`text${i}`], `column ${i}`));

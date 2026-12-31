@@ -1,3 +1,4 @@
+import { linkOf, makeAccount } from "./account.ts";
 import { GROUND, readGround } from "./bare.ts";
 import { FIRE, readFire } from "./fire.ts";
 import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents, type Mounts } from "altspacevr-kit/features";
@@ -20,6 +21,7 @@ import stations from "../../Assets/Alpspace/Ride/stations.json" with { type: "js
 import homes from "../../Assets/Alpspace/Ride/homes.json" with { type: "json" };
 import itemPlans from "../../Assets/Alpspace/Ride/items.json" with { type: "json" };
 import fightPlan from "../../Assets/Alpspace/Hub/snowfight.json" with { type: "json" };
+import fightMore from "../../Assets/Alpspace/Snow/fightmore.json" with { type: "json" };
 import bareFile from "../../Assets/Alpspace/Ride/bare.json" with { type: "json" };
 import thawCourse from "../../Assets/Alpspace/Thaw/course.json" with { type: "json" };
 import paceFile from "../../Assets/Alpspace/Ride/pace.json" with { type: "json" };
@@ -42,6 +44,7 @@ import { wireBoard } from "./board.ts";
 import { SEND_EVERY, TAG as CHALK, wireChalk } from "./chalk.ts";
 import { chalkSheet } from "./chalkpaint.ts";
 import { wireCurling } from "./curlplay.ts";
+import { REST, makeKeys, type KeyIntents, type Keys } from "./keys.ts";
 import { TAG as SNOW, makeFight } from "./fight.ts";
 import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
@@ -66,14 +69,12 @@ import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { wireTable } from "./table.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, GEARS, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
-// one stick, any jump button: the right stick is added below, so either hand alone can ride
-const SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ button: "PRIMARY" }] } });
-// the ride gets everything from this page, so that a start line, a finish and a slip of the thumb can be told apart
-const none = { less: [], more: [] }, SILENT = rebindControls(SCHEME, { keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
+// one stick, any jump button: the right stick is added below, so either hand alone can ride. Keyboard and mouse have a layer of their own (keys.ts), which winds the steering in softly
+const none = { less: [], more: [] }, SCHEME = rebindControls(CONTROL_SCHEMES.steer, { buttons: { jump: [{ button: "PRIMARY" }] }, keyAxes: { moveX: none, moveY: none, turn: none }, keyButtons: { jump: [], action: [], exit: [] } });
 const nameOf = (name: string) => name.replace(/[<>]/g, "").slice(0, 16) || "A rider";
 const slopes: Slope[] = [
     { id: "village", index: 0, name: "VILLAGE RUN", at: placeOf(courseFile), course: readCourse(courseFile, bareFile.village), bend: makeBend(villageBend), pace: paceFile, times: RACE_MEDALS, homes: homes.village, ghosts: "Pace" },
@@ -123,7 +124,7 @@ async function boot() {
     // The fifty boards share one graph for riding (boards.ts), and the mounts speak to it through this. A method of the scene has to be called on the scene itself
     let rideOf: Mounts | null = null, slotOf = () => -1; const boardsOn = makeBoards({ tell: (m, v) => scene.SendToVisualScripting(m, v), now: Date.now, rider: i => rideOf?.view(i).rider ?? null, own: () => slotOf() });
     const spoken = new Proxy(scene, { get(it, key) { if (key === "SendToVisualScripting") return async (m: string, v: number) => { await boardsOn.kit(m, v); }; const own = Reflect.get(it, key, it) as unknown; return typeof own === "function" ? (own as (...a: unknown[]) => unknown).bind(it) : own; } });
-    const mounts = rideOf = await wireMounts(spoken, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, scheme: SILENT, sendsPerSecond: 20 });
+    const mounts = rideOf = await wireMounts(spoken, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, scheme: SCHEME, sendsPerSecond: 20 });
     const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
     const maps = makeMaps(), words = await scene.IsVR?.().catch(() => true) === false ? KEYS : CONTROLLER;
@@ -143,7 +144,7 @@ async function boot() {
     const gearPath = (i: number) => `alp.gear.${i}`;
     // a board is seen only under a rider: none lies about in front of the hut
     const gears: number[] = Array(SLOTS).fill(0), worn: number[] = Array(SLOTS).fill(-2);
-    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && Number.isInteger(g) && g >= 0 && g < GEARS + 1) gears[i] = g; };
+    const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && (g === SLED || isGear(g))) gears[i] = g; };
     const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
     // the table with the mountains shows one choice to everyone, and only who stands in front of it changes it: table.ts
     const last = readProgress(storage.read("alpspace.progress.v1")).slope, table = await wireTable({ store, storage, courses: slopes, first: { mode: 0, course: slopes[last]?.free ? 0 : last, items: settings.items !== false }, isHost: room.isHost });
@@ -151,6 +152,7 @@ async function boot() {
     const boards: Awaited<ReturnType<typeof wireBoard>>[] = [];
     // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
+    let keysOf: Keys | null = null, account: ReturnType<typeof makeAccount> | null = null;
     const game = makeGame({
         world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
@@ -159,8 +161,11 @@ async function boot() {
         setGear: (i, g) => { gears[i] = g; void store.share(gearPath(i), g, "Boards"); },
         ranked: (kind, slope) => boards[slope]?.offer(kind),
         picked: slope => boards[slope]?.draw(),
-        first: table.now(), atTable: () => atTable || !spot, chosen: change => table.choose(change),
+        first: table.now(), atTable: () => atTable || !spot, chosen: change => table.choose(change), saved: () => account?.changed(), flown: () => keysOf?.spent(),
     });
+    // the same progress on every headset: account.ts
+    account = makeAccount({ link: linkOf(scene), storage, uid: () => me()?.uid, playing: () => game.progress, take: game.join, finishes: Object.fromEntries(slopes.filter(s => !s.free).map(s => [s.id, s.course.finish])) });
+    void account.start().catch(e => console.error("Alpspace: the account's progress did not come", e));
     slotOf = () => game.slot();
     await Promise.all(gears.map(async (_, i) => { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }));
     // one list of the best for each mountain; the board on the wall shows the chosen one's
@@ -205,13 +210,14 @@ async function boot() {
     // --- controls: the kit's intents plus the other stick ---
     const other = { x: 0, y: 0 }; let kit: ControlIntents = NEUTRAL_INTENTS;
     const calm = (v: number) => (Math.abs(v) < .15 ? 0 : Math.round(v * 10) / 10);
-    const push = () => game.intents({ ...kit, turn: Math.max(-1, Math.min(1, kit.turn + other.x)), moveY: Math.max(-1, Math.min(1, kit.moveY + other.y)) });
+    let typed: KeyIntents = REST; const push = () => game.intents({ ...kit, turn: Math.max(-1, Math.min(1, kit.turn + other.x + typed.turn)), moveY: Math.max(-1, Math.min(1, kit.moveY + other.y + typed.moveY)), jump: kit.jump || typed.jump, action: kit.action || typed.action, exit: kit.exit || typed.exit });
     watchControls(scene, { scheme: SCHEME, onChange: i => { kit = i; push(); } });
     scene.On("controller-axis-update", ({ detail }) => { if (detail.hand !== HAND.RIGHT) return; const x = calm(detail.x), y = calm(detail.y); if (x === other.x && y === other.y) return; other.x = x; other.y = y; push(); });
+    const MOUSE_HAND = HAND.RIGHT, keys = keysOf = makeKeys({ now: () => performance.now(), codes: BS.KeyCode as unknown as Record<string, number>, riding: () => game.slot() >= 0 || game.phase() === "guest", air: () => game.inAir(), push: i => { typed = i; push(); }, grip: down => game.grip(down, MOUSE_HAND), flip: on => game.flip(on), use: () => void game.use() });
     const isGrab = (b: number) => b === (BS.ButtonType as unknown as { GRAB_ACTION: number }).GRAB_ACTION;
-    scene.On("button-pressed", ({ detail }) => { if (isGrab(detail.button)) game.grip(true, Number(detail.side)); });
+    scene.On("button-pressed", ({ detail }) => { if (isGrab(detail.button) && !keys.ownGrab()) game.grip(true, Number(detail.side)); });
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
-    const KEY_E = (BS.KeyCode as unknown as Record<string, number> | undefined)?.E ?? 101; scene.On("key-press", ({ detail }) => { if (Number(detail.key) === KEY_E) game.use(); }); // what the rider carries: B or Y in VR, a tap on E here
+    scene.On("key-press", ({ detail }) => keys.press(Number(detail.key))); scene.On("key-release", ({ detail }) => keys.release(Number(detail.key))); setInterval(() => keys.tick(), 50);
 
     // --- friends ---
     let switched = () => {}, toys: Awaited<ReturnType<typeof wireToys>> | null = null, chalk: ReturnType<typeof wireChalk> | null = null, fight: ReturnType<typeof makeFight> | null = null, cards: Awaited<ReturnType<typeof wireCards>> | null = null, panes: ReturnType<typeof wirePanes> | null = null;
@@ -250,7 +256,7 @@ async function boot() {
     const cover = makeCover({ sees, put: world.picture, home: on => world.show("CoverHome", on) });
     const jukebox = await makeJukebox({
         cover: s => void cover.show(coverOf(s)),
-        store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, say: text => world.say("RadioText", text), press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: step => void tell("Juke:loud", step), press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: .32 })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);
@@ -316,7 +322,7 @@ async function boot() {
     if (world.has("Snow")) {
         const vr = words !== KEYS, MOUSE = 323;
         const f = fight = makeFight({
-            plan: fightPlan, tell: (m, v) => scene.SendToVisualScripting(m, v as number), shout: m => void scene.OneShot?.(m), me: () => me()?.uid ?? "local", name: uid => nameOf(room.nameOf(uid)), now: () => performance.now() / 1000,
+            plan: { heaps: [...fightPlan.heaps, ...fightMore.balls], targets: [...fightPlan.targets, ...fightMore.targets] }, ring: toy => toys?.ring(toy), cheer: name => { world.say("FightHit", `HIT!\n<size=55%><color=#FFFFFF>${name}</color></size>`); world.sound("trick1"); }, tell: (m, v) => scene.SendToVisualScripting(m, v as number), shout: m => void scene.OneShot?.(m), me: () => me()?.uid ?? "local", name: uid => nameOf(room.nameOf(uid)), now: () => performance.now() / 1000,
             others: () => Object.values(scene.users).flatMap(u => (u?.uid && u.uid !== me()?.uid ? [u.uid] : [])), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(), on: () => settings.items !== false, say: text => world.say("FightSign", text), buzz: (amp, s, side) => world.buzz(amp, s, side), took: () => { if (chalk?.pen()?.real === null) chalk.drop(); }, vr: () => vr,
         });
         world.get("Snow").On("browser-message", e => { const text = String(e.detail); f.hear(text); game.items.hear(text); });

@@ -30,7 +30,7 @@ def build():
     """name -> (parts, places [(x, y, z, turn in degrees)], outdoors). Pieces that look alike share one mesh and stand in several places."""
     T = {}
     for i, (n, c, r) in enumerate((('Gold', (1.32, .92, .30), RED), ('Silver', (1.20, 1.24, 1.30), NAVY), ('Bronze', (1.05, .56, .30), (.14, .34, .24)))): T[f'HutToyMedal{n}'] = (medal(c, r), [(-.32 + .32 * i, -14.385, 1.455, 180)], False)
-    tx, ty = Y.TROUGH; T['HutToySnowball'] = (snowball(), [(tx + a, ty + b, .58 + c, 70 * i) for i, (a, b, c) in enumerate(((-.05, -.50, .012), (.06, -.30, .012), (-.03, .10, .018), (.07, .42, .010)))], True)
+    tx, ty = Y.TROUGH; T['HutToySnowball'] = (snowball(), [], True)      # the ones in the trough are real and are thrown (tools/SnowBuild.cs)
     bx_, by = L.BOWL
     q = K.pol(1.62, 88, 0, (bx_, by)); T['HutToyLog'] = (log(0), [(q.x, q.y + d, z, 4 * i - 3 + 180 * (i == 1)) for i, (d, z) in enumerate(((-.075, .062), (.065, .056), (-.005, .165)))], True)
     return T

@@ -29,6 +29,8 @@ public static partial class RideBuild {
         Grips["sled"] = Edge(.200f, .262f, -.17f, -.022f, .074f, -.15f, V4(-.30f, 0, 0, -1), V4(.45f, .10f, .03f), V4(.45f, .10f, .03f), V4(.45f, 0, 0), V4(.40f, .05f, .02f));
     }
 
+    // Frozen, never kinematic: in the app the owner's copy is made dynamic again every frame (PacketPartySynchronizedTransform), and what is only kinematic falls through the snow and is taken away
+    static void Still(G g, bool on) => g.Put(g.V("Body"), BodT, "constraints", new X((object)(on ? RigidbodyConstraints.FreezeAll : RigidbodyConstraints.None)));
     static X LaySays(G g, string what) => g.Text(what + ":{0}:{1}:{2}", g.Int(g.V("Id")), g.Int(g.V("Kind")), g.Int(g.V("Design")));
     // On the one that stays and on every copy. All that can be chosen stand in the show frame together; only the one this player has chosen (always one they have earned) can be taken there. A copy only by whoever took it first
     static void GearGraph(G g) {
@@ -38,7 +40,7 @@ public static partial class RideBuild {
         g.Hear("Rack:take", v => { g.Set("Open", g.F(typeof(Mathf), "Repeat", new[] { FloT, FloT }, g.F(typeof(Mathf), "Floor", new[] { FloT }, v / g.V("Bit")), 2f)); Fit(); }); g.Hear("Rack:kind", v => { g.Set("Shown", v); Fit(); });
         Taken(g, side => {
             g.If(g.V("Id") < .5f, () => g.Set("Id", Whole(g, g.F(typeof(UnityEngine.Random), "Range", new[] { FloT, FloT }, 1f, 900000f)))); g.Set("Mine", 1f); Active(g, g.V("Down"), false);
-            g.Put(g.V("Col"), ColT, "enabled", new X((object)true)); g.Put(g.V("Col"), ColT, "isTrigger", new X((object)true)); g.Put(g.V("Body"), BodT, "isKinematic", new X((object)false)); TellAt(g, g.V("Page"), LaySays(g, "took"));
+            g.Put(g.V("Col"), ColT, "enabled", new X((object)true)); g.Put(g.V("Col"), ColT, "isTrigger", new X((object)true)); Still(g, false); TellAt(g, g.V("Page"), LaySays(g, "took"));
         });
         Left(g, () => {
             var at = g.Let(g.VSub(At(g, g.V("Me")), new X((object)Hub)));
@@ -58,7 +60,7 @@ public static partial class RideBuild {
             g.Set("Air", g.V("Air") + Delta(g)); var from = g.Let(At(g, g.V("Me"))); var (seen, spot) = Ray(g, g.VAdd(from, new X((object)(Vector3.up * .8f))), new X((object)Vector3.down), 1.5f, RideGraph.Ground); var up = g.Let(g.Get(spot, RayT, "normal"));
             g.If(seen & (g.Get(up, VecT, "y") > .8f), () => {
                 g.Set("From", from); g.Set("FromR", g.Get(g.V("Me"), TraT, "rotation")); g.Set("To", g.VAdd(g.Get(spot, RayT, "point"), g.VMul(up, .01f))); g.Set("ToR", g.F(QuaT, "LookRotation", new[] { VecT, VecT }, g.Flat(to, up), up));
-                g.Put(g.V("Body"), BodT, "isKinematic", new X((object)true)); g.Set("T", 0f);
+                Still(g, true); g.Set("T", 0f);
             }, () => g.If(g.V("Air") > 3f, () => { g.Put(g.V("Col"), ColT, "isTrigger", new X((object)false)); TellAt(g, g.V("Page"), LaySays(g, "fell")); Active(g, g.V("Self"), false); }));
         }, () => {
             g.Set("T", g.Clamp(g.V("T") + Delta(g) * 3f, 0f, 1f)); var t = g.Let(g.F(typeof(Mathf), "SmoothStep", new[] { FloT, FloT, FloT }, 0f, 1f, g.V("T")));

@@ -204,11 +204,13 @@ export const DESIGNS: readonly Design[] = [
 ];
 const downs = (p: Progress) => Number(p.feats.includes("down:thaw")) + TRACKS.filter(({ id }) => p.feats.includes(`down:${id}`) || bestOn(p, id).race > 0 || bestOn(p, id).trick > 0).length;
 const golds = (p: Progress) => both(medals(p).race, 3) + both(medals(p).trick, 3);
-export const SLED = DESIGNS.length * 2; // what the graph calls the sled for two
-export const GEARS = DESIGNS.length * 2; // every design as a board and as skis
-export const kindOf = (gear: number): Gear => (gear > 15 || (gear > 3 && gear < 8) ? "skis" : "board");
-export const designOf = (gear: number) => (gear < 8 ? gear % 4 : 4 + gear % 8);
-export const gearAt = (kind: Gear, design: number) => (design < 4 ? design : design + 4) + (kind === "board" ? 0 : design < 4 ? 4 : 8);
+// What a design is called as a board and as skis, in the graphs and in everybody's saved progress: these numbers never move. 0 to 23 are the first twelve designs, sheet by sheet;
+// 24 is the sled; from 32 on every further design has two, the board first.
+export const SLED = 24, FIRST_SHEETS = 12, LATER_ON = 32;
+export const isGear = (gear: number, designs = DESIGNS.length) => Number.isInteger(gear) && gear >= 0 && (gear < SLED ? designOf(gear) < designs : gear >= LATER_ON && designOf(gear) < designs);
+export const kindOf = (gear: number): Gear => ((gear >= LATER_ON ? gear % 2 === 1 : gear > 15 || (gear > 3 && gear < 8)) ? "skis" : "board");
+export const designOf = (gear: number) => (gear >= LATER_ON ? FIRST_SHEETS + ((gear - LATER_ON) >> 1) : gear < 8 ? gear % 4 : 4 + gear % 8);
+export const gearAt = (kind: Gear, design: number) => (design >= FIRST_SHEETS ? LATER_ON + (design - FIRST_SHEETS) * 2 + (kind === "board" ? 0 : 1) : (design < 4 ? design : design + 4) + (kind === "board" ? 0 : design < 4 ? 4 : 8));
 /** the designs earned, one bit each: what the wall in the hut is told */
 export const earnedSet = (p: Progress) => DESIGNS.reduce((set, _, i) => set + (skinOpen(p, i) ? 2 ** i : 0), 0);
 export const skinOpen = (p: Progress, design: number) => p.skins.includes(design) || DESIGNS[design].open(p);
@@ -219,7 +221,7 @@ export function readProgress(raw: unknown): Progress {
     const n = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(hi, v) : 0);
     const best = (o: Record<string, unknown>): Best => ({ race: n(o.race, 3600), trick: n(o.trick, 1e9), bells: Array.isArray(o.bells) ? [...new Set(o.bells.filter((b): b is number => Number.isInteger(b) && b >= 0 && b < 64))] : [] });
     const other = (o: unknown) => best((typeof o === "object" && o ? o : {}) as Record<string, unknown>);
-    const p: Progress = { career: n(r.career, 1e9), ...best(r), ...perMountain(id => other(r[id])), slope: Math.floor(n(r.slope, LATER.length)), gear: Math.floor(n(r.gear, GEARS - 1)), feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], ran: {}, past: {}, learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
+    const p: Progress = { career: n(r.career, 1e9), ...best(r), ...perMountain(id => other(r[id])), slope: Math.floor(n(r.slope, LATER.length)), gear: isGear(Number(r.gear)) ? Number(r.gear) : 0, feats: Array.isArray(r.feats) ? FEATS.filter(f => (r.feats as unknown[]).includes(f)) : [], skins: Array.isArray(r.skins) ? r.skins.filter((s): s is number => Number.isInteger(s) && s >= 0 && s < DESIGNS.length) : [], ran: {}, past: {}, learned: Array.isArray(r.learned) ? r.learned.filter((s): s is string => typeof s === "string").slice(0, 16) : [] };
     p.ran = Object.fromEntries(Object.entries(typeof r.ran === "object" && r.ran ? r.ran : {}).filter(([id, v]) => (id === "village" || LATER.includes(id as Later)) && n(v, 1e5) > 0)) as Record<string, number>;
     p.past = Object.fromEntries(Object.entries(typeof r.past === "object" && r.past ? r.past : {}).filter(([id]) => id === "village" || LATER.includes(id as Later)).map(([id, o]) => { const { race, bells } = other(o); return [id, { race, bells }]; }));
     p.skins = DESIGNS.flatMap((_, i) => (skinOpen(p, i) ? [i] : []));

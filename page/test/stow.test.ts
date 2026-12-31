@@ -26,5 +26,5 @@ test("the gondola's group knows what everyone rides until they are on it", () =>
 });
 test("a page of an older version says nothing about its gear and leaves the place empty", () => {
     const b = readBeacon({ tag: "alp:heat", id: "g.x", mode: 0, course: 0, phase: "dock", left: 4000, most: 9000, here: false, ready: false, z: 0, time: 0, score: 0, wins: 0 })!; assert.equal(b.gear, undefined);
-    const h = makeHeats({ me: () => "me", now: () => 0, say() {} }); h.hear("old", "Old", b); assert.deepEqual(h.racked(), []); assert.equal(readBeacon({ ...b, gear: 99 })!.gear, 23);
+    const h = makeHeats({ me: () => "me", now: () => 0, say() {} }); h.hear("old", "Old", b); assert.deepEqual(h.racked(), []); assert.equal(readBeacon({ ...b, gear: 999 })!.gear, 0, "a board this page does not know yet stands there as the first one");
 });

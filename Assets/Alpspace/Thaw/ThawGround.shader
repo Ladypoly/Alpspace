@@ -32,11 +32,13 @@ SubShader {
             } else {
                 y = Ground(xz); if (c > 20) k = 0;
                 if (k > 0 && odd.x + odd.y > 0) y = lerp(y, (Ground(xz + odd) + Ground(xz - odd)) * .5, k);
+                if (c > 5 && FieldOpen(xz)) y -= 14; // far off, where a tunnel goes in: out of its mouth, and nobody sees the rest
             }
             float e = max(c, 8);
             o.n = normalize(half3(Ground(xz - float2(e, 0)) - Ground(xz + float2(e, 0)), 2 * e, Ground(xz - float2(0, e)) - Ground(xz + float2(0, e))));
             o.p = float3(xz.x, y, xz.y); float3 ws = o.p + at - float3(0, low + (y > -90 ? PeakRoom(xz) * (12 + .45 * max(y, 0)) : 0), 0);
             o.pos = TransformWorldToHClip(ThawReach(ws)); o.fog = ThawFog(ws); o.v.xyz = _WorldSpaceCameraPos - ws;
+            if (_Still < .5 && c < 5 && FieldOpen(xz)) o.pos = asfloat(-1).xxxx; // no number at all: whatever touches this point is not drawn
             float2 edge = min(xz - FIELD, FIELD + FIELD_SIZE - xz); o.v.w = saturate(min(edge.x, edge.y) / 220); // 0: far land only
             return o;
         }

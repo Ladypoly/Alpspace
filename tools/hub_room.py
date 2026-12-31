@@ -619,7 +619,7 @@ def jukebox():
         f, sd = solid2d(o if isinstance(o[0], list) else [o], y0, y1, b); (face and put(to(f.mv(0, 0, z).x(M), reg, 'window', s, ang=20, ld=.8, **k).tint(*T, a=a))); put(to(sd.mv(0, 0, z).x(M), reg, 'window', s, ang=35, ld=.8, **k).tint(*T, a=a))
     S2(arch(.43, 1.50, 20), -.42, -.0, .03, (.80, .10, .09), 1, .04, k=80, a=.8); E(bx(.80, .40, .05).mv(0, -.20, 0).x(M), BLK, 1)
     ring = [arch(.385, 1.42, 20), [(a, b + .10) for a, b in arch(.30, 1.30, 20)[::-1]]]; S2(ring, -.450, -.415, .012, (1.05, .96, .80), 2, .06, k=80, a=.8)
-    r, hh = .345, 1.40; pts = [(-r, -.452, .20)] + [(-r * math.cos(math.pi * i / 18), -.452, .06 + hh - r + r * math.sin(math.pi * i / 18)) for i in range(19)] + [(r, -.452, .20)]; put(to(tube(pts, .015, 5.0).x(M), 'bulb', 'window', 1, ang=80).tint(1.0, .72, .42), 'Bulbs', 'All')
+    # the lamp tube round the arch is the volume meter, a toy of its own (tools/hub_juketube.py)
     # window: sun rays lit from behind, record with real grooves and a printed label, tone arm
     o = arch(.285, .46, 20); n = len(o); o = [(a, b + .985) for a, b in o]; cz = 1.20; c = V(0, -.424, cz)
     for k in (0, 1):
@@ -636,10 +636,7 @@ def jukebox():
     for q in (f, sd): put(to(q.rot('Z', 90).x(M), 'enamel', 'window', 2, k=80, ang=25, ld=1.1).tint(1.05, .96, .80, a=.8))
     for s in (-1, 1): I(tube([(s * .333, a, b) for a, b in ((-.655, .735), (-.70, .765), (-.70, .800), (-.46, .975))], .007, 4).x(M), 3, 1.15, reg='metal', ld=.6)
     I(tube([(-.333, -.703, .800), (.333, -.703, .800)], .009, 5).x(M), 4, 1.15, reg='metal')
-    for i, x0 in enumerate(JBX): I(lathe([(.078, 0), (.078, .006), (.073, .011), (.0655, .011), (.0655, -.002)], 20).x(M @ jb_desk(x0, .095)), i, 1.1, reg='brass'); q = M @ jb_desk(x0, .222); j = (0, 2, 1)[i]; pic([q @ V(a, b, .0015) for a, b in ((-.080, -.040), (.080, -.040), (.080, .040), (-.080, .040))], 'song', (.01, (2 - j) / 3 + .01, .99, (3 - j) / 3 - .01), a=.3, ld=2)
-    # the board over it names the song: the words come from the page
-    bx_, bz = x - .061, 1.80; put(to(rbox(.030, .98, .32, .008).mv(bx_, y, bz - .16), 'plank', 'window', 7, k=1).tint(.55, .50, .46, a=.4)); E(quad([(bx_ + .0165, y - .455, bz - .125), (bx_ + .0165, y + .455, bz - .125), (bx_ + .0165, y + .455, bz + .125), (bx_ + .0165, y - .455, bz + .125)]), (.045, .05, .06), 1, .3)
-    for s in (-1, 1): H([(bx_ + .018, y - .49, bz + s * .143), (bx_ + .018, y + .49, bz + s * .143)], .036, .036, ('jt', s), tint=1.1, wane=(.004, .008)); H([(bx_ + .018, y + s * .473, bz - .126), (bx_ + .018, y + s * .473, bz + .126)], .036, .034, ('ju', s), tint=1.1, up=(0, 1, 0), wane=(.004, .008))
+    for i, x0 in enumerate(JBX): I(lathe([(.078, 0), (.078, .006), (.073, .011), (.0655, .011), (.0655, -.002)], 20).x(M @ jb_desk(x0, .095)), i, 1.1, reg='brass')
     # speaker cloth behind bars, name plate
     f, _ = solid2d([[(.28, 0), (.28, .52), (-.28, .52), (-.28, 0)]], -.425, -.42, 0); put(to(f.mv(0, 0, .20).x(M), 'tweed', 'window', 5, ang=5).tint(.75, .62, .42))
     for i in range(5): I(bx(.018, .02, .52).mv(-.22 + .11 * i, -.436, .20).x(M), i, 1.15, reg='metal')

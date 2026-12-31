@@ -1,4 +1,5 @@
 // One player's run: pick a mode, be carried to a board, count down, ride, land tricks, see the result, and back to the hut.
+import { SAVE } from "./account.ts";
 import { ahead, GROUND, LAKE } from "./bare.ts";
 import { FIRE, makeFire } from "./fire.ts";
 import type { ControlIntents, Mounts, TravelVeil } from "altspacevr-kit/features";
@@ -15,6 +16,8 @@ import { type Beacon, type HeatMode, makeHeats, type News, type Rider, shortlist
 import { makeHud } from "./hud.ts";
 import { makeItems } from "./items.ts";
 import { EDGE, makeLay, PADS, readLay, startOf, type Thing } from "./lay.ts";
+import { inCave } from "./cave.ts";
+import { facing, woodAt } from "./wood.ts";
 import { makeSleds, readSled } from "./sled.ts";
 import type { Maps } from "./maps.ts";
 import { exitAt, FADE, makePractice } from "./practice.ts";
@@ -22,10 +25,10 @@ import { HUB, type World } from "./scene.ts";
 import type { Choice } from "./table.ts";
 import { BOARD_DOOR, BOARD_YAW, boardAt, cabOf, DOCK_STOP, gateAt, getOff, stationAt, type Travel } from "./travel.ts";
 import {
-    big, clock, designOf, DESIGNS, earnedSet, freshTracks, type Gear, gearAt, skinOpen, grabName, kindOf, MEDALS, nextUnlock, QUALITY, raceMedal, reachedGrab, readProgress,
+    big, clock, designOf, DESIGNS, earnedSet, freshTracks, type Gear, type Progress, gearAt, skinOpen, grabName, kindOf, MEDALS, nextUnlock, QUALITY, raceMedal, reachedGrab, readProgress,
     FLAP, POSES, SLED, STUNTS, WHEELIE_FROM, wheeliePoints, Scorer, TOY_SECONDS, toyFor, type Toy, specialFor, SPECIALS, TOP_COMBO, TRICK_MEDALS, trickMedal, unlocked, WORD, type Feat, type Landed, type Medal, GRIND_BOOST, grindPoints, type Special, type Stick,
 } from "./tricks.ts";
-import { hints, KEYS, type Words } from "./words.ts";
+import { hints, type Words } from "./words.ts";
 
 export type Mode = 0 | 1 | 2;
 export const MODE_NAMES = ["RACE", "TRICKS", "FREERIDE"] as const;
@@ -60,6 +63,8 @@ export interface Wiring {
     picked?(slope: number): void; // another mountain was chosen
     first?: Pick<Choice, "mode" | "course">; // what the table shows on arrival (table.ts)
     atTable?(): boolean; // in front of the table: only who stands there works it
+    flown?(): void; // the board has left the feet: the key that picked the trick is no flip any more (keys.ts)
+    saved?(): void; // progress was written down on this device: the account wants to hear of it (account.ts)
     chosen?(change: Partial<Choice>): void; // this player pressed a key on it
     podium?: { spot(place: number): (P & { yaw: number }) | null; show(names: string[]): void }; // where a race with others ends
 }
@@ -69,13 +74,13 @@ const SLIPS = 1.2; // seconds of ice under the board after a slippery patch
 const STILL: ControlIntents = { moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false }; // a stick at rest
 const HUT_GONE = 150; // how far down the crest has long hidden the hut
 const NEXT_CAR = 6700; // ms before the gondola is back at the hut: until then the one that left is still going up the rope
-const SAVE = "alpspace.progress.v1", ALONE = 3400, WIN_BONUS = 5000, ASK_AFTER = 700, ASKING = 5000, RESULT = 13_000, FRIENDS = 60_000, /* ms: how long B is held before it asks, how long the question stands, how long the result does, and how long at most it waits for friends still riding */ DOORS = 1500, FETCH = 30, NEAR = 1.5, STRAY = 90, /* tries for a board, metres from its place that are near enough, and metres nobody rides between two reports */ STROLL = 3500, AWAY = 16_000, START = 27; // START: where the graph has a board stop at the start (RideGraph.Line); // the gondola's doors, and how long until the next one stands there (tools/DockBuild.cs)
+const ALONE = 3400, WIN_BONUS = 5000, ASK_AFTER = 700, ASKING = 5000, RESULT = 13_000, FRIENDS = 60_000, /* ms: how long B is held before it asks, how long the question stands, how long the result does, and how long at most it waits for friends still riding */ DOORS = 1500, FETCH = 30, NEAR = 1.5, STRAY = 90, /* tries for a board, metres from its place that are near enough, and metres nobody rides between two reports */ STROLL = 3500, AWAY = 16_000, START = 27; // START: where the graph has a board stop at the start (RideGraph.Line); // the gondola's doors, and how long until the next one stands there (tools/DockBuild.cs)
 const wait = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const stickOf = (x: number, y: number): Stick => (Math.max(Math.abs(x), Math.abs(y)) < .4 ? "none" : Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : y > 0 ? "up" : "down");
 
 export function makeGame(w: Wiring) {
     const { world, mounts } = w;
-    const HINTS = hints(w.words), hud = makeHud(world, `${w.words.grip} + ${w.words.boost}`);
+    const HINTS = hints(w.words), hud = makeHud(world, `${w.words.keys ? "Mouse" : w.words.grip} + ${w.words.boost}`);
     const progress = freshTracks(readProgress(w.storage.read(SAVE)), Object.fromEntries(w.slopes.filter(s => !s.free).map(s => [s.id, s.course.finish])));
     let stand: { place: number; names: string[] } | null = null; // the step on the podium the last race earned
     let table = w.first?.course ?? (w.slopes[progress.slope]?.free ? 0 : w.slopes[progress.slope] ? progress.slope : 0); // the mountain on the table; the free ride has no place there: it is where you get to by just walking out
@@ -97,7 +102,8 @@ export function makeGame(w: Wiring) {
 
     const now = () => performance.now();
     const secs = () => now() / 1000;
-    const save = () => w.storage.write(SAVE, progress);
+    const save = () => { w.storage.write(SAVE, progress); w.saved?.(); };
+    let handed: { next: (now: Progress) => Progress; news: boolean } | null = null; // what the account knows, until its rider stands at the hut
     const calls = makeCalls({ me: w.me, now, say: c => w.shout(c) });
     const heats = makeHeats({ me: w.me, now, say: b => w.shout(b), present: w.present, hold: aboard => calls.hold(aboard), gear: () => progress.gear });
     // the racks in the gondola (stow.ts): the gear of all who ride along, and one's own wherever one stands in a car. A car that has just left takes along what stood in it
@@ -115,6 +121,7 @@ export function makeGame(w: Wiring) {
     const th = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`; // 1st, 2nd …
     // a free ride from a place in the snow: where it starts, on a sled or not, and whether it had to be moved there. Every free ride stands still until its rider pushes forward; eased: the stick was let go of since sitting down
     let from: P | null = null, sled = false, shifted = false, eased = false, yard = false; // yard: riding about in front of the hut, the run has not begun
+    let planks: number | null = null; // came onto wood on the free ride and gets off right there, looking this way
     const lay = makeLay({ now, tell: (m, v) => void w.tell(m, v), sign(i, at, kind) {
         const pad = `LayPad${i || ""}`, text = `LayText${i || ""}`; if (!world.has(pad)) return; world.show(pad, !!at); world.show(text, !!at); if (!at) return;
         void world.place(pad, { ...at, y: at.y + .45 }, 0); void world.place(text, { x: at.x, y: at.y + 1.05, z: at.z + .2 }, 0); world.say(text, `<b>CLICK IT AND RIDE</b>${kind === 2 ? "\n<size=62%>Two friends can ride along</size>" : ""}`);
@@ -126,7 +133,7 @@ export function makeGame(w: Wiring) {
     const practice = makePractice({
         w: w.words, flat: Boolean(w.flat), body: () => Number(w.settings().body) || 0, gear: () => kindOf(progress.gear), storage: w.storage, now, say: world.say, show: world.show, ghost: w.tell, ride: toRide, pop: hud.pop, rest: hud.rest, sound: world.sound, shout: w.shout, me: w.me, slot: () => slot, present: uid => w.present?.(uid) ?? true,
         mark(at) { world.show("PracticeLit", !!at); if (at && world.has("PracticeLit")) void world.place("PracticeLit", at, at.yaw); }, board(at, teacher) { if (world.has("PracticeBoard")) { void world.place("PracticeBoard", at, at.yaw); void world.place("PracticeTeacher", teacher, teacher.yaw); } },
-        brake() { steer(held ?? STILL); }, back: quick => void backUp(quick), home: () => void overHome(),
+        brake() { steer(held ?? STILL); }, back: quick => void backUp(quick), home: () => void overHome(), off: () => mounts.dismount(),
     });
     // what is picked up on the way, and the snowballs that riders throw
     const items = makeItems({
@@ -298,16 +305,16 @@ export function makeGame(w: Wiring) {
         phase = "count"; goAt = Infinity; void toRide("hold", 1); put({ position: practice.home(), yaw: 0 }); for (let i = 0; i < 90 && (carried || practice.flying()) && mounts.riding() === was; i++) await wait(100);
         void toRide("ease", 0); switching = busy = false; if (mounts.riding() === was) { await wait(250); mounts.dismount(); } else await jumpedOff(); // the board on the floor first, then off
     }
-    // in at the ice gate and up inside the mountain (practice.ts way), or quick from anywhere; the next try begins at the start, or already rolling
+    // in at the ice gate and up the tunnel (practice.ts way), or quick from anywhere; the next try begins at the start, or already rolling
     async function backUp(quick = false) {
         if (busy || phase !== "ride") return; busy = switching = true; const was = slot; void toRide("spspin", 0); void toRide("spflip", 0); special = null; toy = null; endGrab();
-        const to = practice.way(quick); phase = "count"; goAt = Infinity; void toRide("hold", 1); if (quick) await wait(FADE); // the ice closes first, then off
-        if (mounts.riding() === was) { put({ position: to, yaw: 0 }); for (let i = 0; i < 120 && (carried || practice.flying()) && mounts.riding() === was; i++) await wait(i > 20 && !practice.flying() ? 40 : 100); }
+        const to = practice.way(quick); phase = "count"; goAt = Infinity; void toRide("hold", 1); if (quick) await wait(FADE); // dim first, then off
+        if (mounts.riding() === was) { put({ position: to, yaw: 0 }, practice.inTunnel()); for (let most = now() + 25_000; now() < most && (carried || practice.flying()) && mounts.riding() === was;) await wait(practice.flying() ? 100 : 40); }
         practice.bright(); const on = mounts.riding() === was; if (on) { hud.wipe(); launched = 0; practice.ready(); }
         switching = busy = false; if (on && practice.rolls()) go(); await jumpedOff();
     }
     // the leave button on the trick ramp: under way it is the short way to the top, at the top it asks as everywhere
-    function leaveRamp() { const at = practice.stage(); if (at === "pad") { question(); return; } if (at === "back") { if (practice.flying() && carried && !practice.quick()) put({ position: practice.way(true), yaw: 0 }); return; } if (phase === "ride" && !busy) { world.sound("click"); void backUp(true); } }
+    function leaveRamp() { const at = practice.stage(); if (at === "pad") { question(); return; } if (at === "back") { if (practice.inTunnel() && carried) put({ position: practice.way(true), yaw: 0 }); return; } if (phase === "ride" && !busy) { world.sound("click"); void backUp(true); } }
     function wears(t: Thing) { if (t.kind === 2) return; look = skinOpen(progress, t.design) ? t.design : 0; kind = t.kind ? "skis" : "board"; progress.gear = gearAt(kind, look); save(); shelve(); }
     // a click on what this player laid into the snow: up on it, and off when they push forward
     function mountUp(pad = 0) {
@@ -450,7 +457,7 @@ export function makeGame(w: Wiring) {
         if (phase === "guest") { await getOff_(); return; }
         if (switching || phase === "hut" || phase === "boarding") return;
         const school = practice.on() ? practice.exit() : null; if (phase === "ride" && !school) bank(); practice.leave(); items.stop();
-        const won = school ? null : stand, step = school ? school : won ? w.podium?.spot(won.place) : yard && run.last ? { ...seen(run.last), y: seen(run.last).y - .8, yaw: 0 } : undefined; stand = null; yard = false; // whoever gets off in the yard stands where they stopped
+        const won = school ? null : stand, step = school ? school : won ? w.podium?.spot(won.place) : (yard || planks !== null) && run.last ? { ...seen(run.last), y: seen(run.last).y - .8, yaw: planks ?? 0 } : undefined; stand = null; yard = false; planks = null; // whoever gets off in the yard stands where they stopped
         sleds.release(); sled = false; from = null; heats.leave(); phase = "hut"; busy = true; const was = slot; hud.wipe();
         ghosts(0); world.show("Next", false);
         await homeward(async () => { world.show("Hud", false); const h = w.park?.[was]; if (h) await world.place(`Home${was}`, { x: h[0], y: h[1], z: h[2] }, 0); const next = was < 0 || mounts.view(was); if (next === true || (next.rider !== null && !next.mine)) return; /* a friend has it already */ void w.tell(`Ride${was}:home`, 1); }, step || undefined);
@@ -517,7 +524,7 @@ export function makeGame(w: Wiring) {
     function antic(name: string, points: number, line = "") { if (antics.includes(name)) return; antics.push(name); wild += points; world.sound("trick1"); world.buzz(.4, .1); hud.pop(name.toUpperCase(), line || (practice.on() ? "" : `+${big(points)}`), 1.1, 2); }
     function tryToy() {
         if (!inAir() || special || toy || secs() - launched < .12) return false;
-        const is = sled ? STUNTS.find(s => !antics.includes(s.name)) : toyFor(stickOf(stick.x, stick.y), grips.size > 0); if (!is) return false; toy = { is, until: now() + TOY_SECONDS * 1000 }; if (sled) stunt(is.id); else void toRide("toy", is.id); world.sound("jump"); world.buzz(.5, .1); hud.pop(is.name.toUpperCase(), is.line, 1.1, 2); did("toy"); return true;
+        const is = sled ? STUNTS.find(s => !antics.includes(s.name)) : toyFor(stickOf(stick.x, stick.y), grips.size > 0); if (!is) return false; toy = { is, until: now() + TOY_SECONDS * 1000 }; if (sled) stunt(is.id); else void toRide("toy", is.id); w.flown?.(); world.sound("jump"); world.buzz(.5, .1); hud.pop(is.name.toUpperCase(), is.line, 1.1, 2); did("toy"); return true;
     }
     const stunt = (n: number) => { void toRide("act", n); sleds.act(n); }; // all three do it
     // a sled pulled up on its tails: a grip held and the stick back on the snow. It pays by how long it stood
@@ -548,10 +555,11 @@ export function makeGame(w: Wiring) {
         rescues = secs() - rescued < 15 ? rescues + 1 : 0; rescued = secs();
         const c = run.rescue(rescues, astray.from ?? undefined); astray.leave(secs()); beside = 0; headway.leave(c.position.z, secs() + 2); spot.leave(secs()); hud.pop("BACK ON TRACK", "", 1.5, 3); put(c);
     }
-    function put(c: { position: P; yaw: number }) {
+    /** carried there, or up the trick ramp's tunnel to there */
+    function put(c: { position: P; yaw: number }, tunnel = false) {
         carried = true; lifted = 0;
         const to = seen(c.position), way = slope.bend.yaw(c.position); hill = way;
-        for (const [k, v] of [["hill", way], ["yaw", c.yaw + way], ["x", to.x + HUB.x], ["y", to.y + HUB.y + 1.6], ["z", to.z + HUB.z], ["goto", 1]] as const) void toRide(k, v);
+        for (const [k, v] of [["hill", way], ["yaw", c.yaw + way], ["x", to.x + HUB.x], ["y", to.y + HUB.y + 1.6], ["z", to.z + HUB.z], [tunnel ? "tunnel" : "goto", 1]] as const) void toRide(k, v);
     }
     const fire = makeFire(on => w.shout({ tag: FIRE, slot, on }));
     function hear(text: string) {
@@ -575,7 +583,7 @@ export function makeGame(w: Wiring) {
         else if (what === "shove" && phase === "ride") w.shout({ tag: "alp:shove", to: n[0], by: slot, x: n[1] / 100, z: n[2] / 100 }); // the other half of the bump
         else if (what === "bump") { world.buzz(Math.min(1, .3 + n[0] / 120), .12); }
         else if (what === "stuck" && phase === "ride" && !practice.on() && stick.y > -.4 && !roams()) carryBack(); // who brakes to a stop means it
-        else if (what === "there") carried = false;
+        else if (what === "there") { carried = false; practice.shade(false); }
         else if (what === "hand" && asked) {
             const [x, y, z] = n.map(v => v / 100), near = Math.abs(x) < .5 && Math.abs(z) < 1.1 && y > -1.15 && y < -.45;
             grab(near ? reachedGrab(kindOf(progress.gear), x, z) : grabName(kindOf(progress.gear), leaned), asked.hand);
@@ -596,11 +604,14 @@ export function makeGame(w: Wiring) {
     }
     function moved(at: P) {
         if (practice.on()) { run.last = at; const next = practice.moved(at, speed, st); if (next) put({ position: next, yaw: 0 }); return; }
+        // whoever turns round and rides back to the hut gets off as soon as the board touches wood: the porch, the terrace, the podium, the gondola's steps
+        if (slope.free && !busy && !carried && (yard || phase === "ride") && (st === 0 || st === 2) && woodAt(at)) { planks = facing(run.last, at); run.last = at; world.sound("land"); world.buzz(.3, .1); mounts.dismount(); return; }
         // which way down the hill is, a third of a second further on: the board swings back to that by itself
         const way = slope.bend.yaw({ ...at, z: at.z + speed * .35 }); if (Math.abs(way - hill) > 3) { hill = way; void toRide("hill", way); }
         const under = phase === "ride" || phase === "done" ? run.under(ahead(at, seenAt)) || (phase === "ride" && secs() < deep ? DEEP : 0) : 0; seenAt = at; if (under !== soft && (under || ++clear > 1)) ground(under); // rock, grass and water brake, and none of them takes a track
         if (phase !== "ride") { run.last = at; if (phase === "done" && !busy && !carried && run.over(at)) put(run.home()); return; } // finished high on the wall and slid on, off the end of the snow
         if (at.z > HUT_GONE && w.maps.hut.ready()) w.maps.hut.drop();
+        if (!carried && slope.free && inCave(at)) { practice.shade(true); carryBack(); } // the trick ramp's tunnel leads nowhere else
         if (!carried && run.lost(at)) carryBack();
         if (mode === 0 && !carried) { // no way round the outside in a race
             const was = beside; beside = astray.out(at, run.beside(at), secs(), st === 1);
@@ -656,9 +667,12 @@ export function makeGame(w: Wiring) {
         void toRide("spspin", move.spin); void toRide("spflip", move.flip); void toRide("boost", -1);
         world.sound("special"); world.buzz(1, .4); hud.pop(move.name.toUpperCase(), move.line, 2.4, 4); did("special");
     }
+    let over = false, sentGrip = false; // a key that turns the rider over does so without a hand on the board
+    function thrown() { const on = over || grips.size > 0; if (slot < 0) { sentGrip = false; return; } if (on !== sentGrip) { sentGrip = on; void toRide("grip", on ? 1 : 0); } }
+    function flip(on: boolean) { over = on; thrown(); }
     function grip(down: boolean, hand: number) {
         const was = grips.size; if (down) grips.add(hand); else grips.delete(hand);
-        if (slot >= 0 && !was !== !grips.size) void toRide("grip", grips.size ? 1 : 0); // held, the stick throws the whole body: flips and rolls
+        if (!was !== !grips.size) thrown(); // held, the stick throws the whole body: flips and rolls
         if (!down) { if (hand === grabHand || asked?.hand === hand) endGrab(); return; }
         stillAt = now(); if (inAir()) trySpecial();
     }
@@ -672,7 +686,7 @@ export function makeGame(w: Wiring) {
         if (askedAt) { stay(); return; }
         if (phase === "done") { if (now() - doneAt > 1500) homeAt = 0; return; }
         if (practice.on()) { leaveRamp(); return; }
-        exitSince = now(); if (w.words !== KEYS) use(); // on the keyboard E does that
+        exitSince = now(); if (!w.words.keys) use(); // on the keyboard E does that
     }
     function question() { exitSince = 0; askedAt = now(); world.sound("click"); world.buzz(.3, .1); hud.pop(phase === "guest" ? "GET OFF THE SLED?" : "BACK TO THE HUT?", `${w.words.jump}: yes    ${w.words.leave}: no`, ASKING / 1000, 8); }
     function stay() { askedAt = 0; world.sound("click"); hud.pop("RIDE ON!", "", .8, 8); }
@@ -689,8 +703,16 @@ export function makeGame(w: Wiring) {
         if (acted) { trySpecial(); if (!tryToy() && phase === "ride" && !special && boost > .05) { world.sound("boost"); world.buzz(.5, .12); did("boost"); } }
     }
 
+    /** The account's own save has come: nothing moves under a rider on the way down, so it waits until they are at the hut. */
+    function takeOver() {
+        const { next, news } = handed!; handed = null; const gear = progress.gear; Object.assign(progress, next(progress)); w.storage.write(SAVE, progress);
+        if (progress.gear !== gear) { look = designOf(progress.gear); kind = kindOf(progress.gear); }
+        hut(); for (const s of w.slopes) for (const k of ["race", "trick"] as const) w.ranked?.(k, s.index);
+        if (news) tellMe("WELCOME BACK", "Your boards and records are here", 5);
+    }
     // ten times a second: clocks, countdown, combos, and a special that has run its turns
     function tick() {
+        if (handed && phase === "hut" && !busy) takeOver();
         const t = now(); if (newsEnds && (t > newsEnds || (phase !== "hut" && phase !== "boarding"))) { newsEnds = 0; world.say("HudNews", ""); } hud.tick(t); items.tick(); sledding(); if (phase === "boarding") { const place = w.maps[slope.id]; heats.loading(place.ready() ? 100 : Math.min(98, place.progress() * 100)); } roster(); rack();
         for (const n of heats.tick()) heard(n);
         if (phase === "hut") invite(); else if (phase === "done" && !busy && t - shown > 500) { shown = t; results(); }
@@ -704,7 +726,7 @@ export function makeGame(w: Wiring) {
         } else if (grabHand >= 0 || asked) endGrab();
         if (asked && t - asked.at > 300) grab(grabName(kindOf(progress.gear), leaned), asked.hand);
         lay.away(phase !== "hut"); lay.tick();
-        practice.steered(stickOf(stick.x, stick.y), grips.size > 0); practice.tick(Boolean(held?.jump)); if (practice.on() && phase === "ride") steer(held ?? STILL); // the hands are only heard when they move, the lane is kept all the time
+        practice.steered(stickOf(stick.x, stick.y), over || grips.size > 0); practice.tick(Boolean(held?.jump)); if (practice.on() && phase === "ride") steer(held ?? STILL); // the hands are only heard when they move, the lane is kept all the time
         if (phase === "count" && practice.on()) { if (!busy && practice.steer(stick.x, stick.y, t >= goAt)) go(); }
         else if (phase === "count" && slope.free) { if (stick.y < .3) eased = true; else if (eased && stick.y > .4) goAt = Math.min(goAt, t); setOut(t); }
         else if (phase === "count") {
@@ -734,10 +756,10 @@ export function makeGame(w: Wiring) {
     }
     practice.off(); hut(); world.show("Hud", false); world.show("Next", false); world.show("DockLeave", false); world.show("DockArrow", false); void w.tell("Map:show", table);
     return {
-        pickMode, ride, boarded, steppedOut, stepIn, goNow, offCar: (walked: boolean) => offCar(walked), aboard: () => aboard, pickGear, pickKind, pickSlope: (i: number) => pickSlope(i), wander, shows, idle, touch, nextSlope: (by: number) => { let i = table; do i = (i + by + w.slopes.length) % w.slopes.length; while (w.slopes[i].free); pickSlope(i); }, slope: () => slope.index, hear, grip, use, intents, tick, left, hut,
-        phase: () => phase, mode: () => mode, progress,
+        grip, flip, inAir, pickMode, ride, boarded, steppedOut, stepIn, goNow, offCar: (walked: boolean) => offCar(walked), aboard: () => aboard, pickGear, pickKind, pickSlope: (i: number) => pickSlope(i), wander, shows, idle, touch, nextSlope: (by: number) => { let i = table; do i = (i + by + w.slopes.length) % w.slopes.length; while (w.slopes[i].free); pickSlope(i); }, slope: () => slope.index, hear, use, intents, tick, left, hut,
+        phase: () => phase, mode: () => mode, progress, join(next: (now: Progress) => Progress, news: boolean) { handed = { next, news }; },
         slot: () => slot,
-        practise, practice: { choose: practice.choose, heard: practice.heard, on: practice.on, stage: practice.stage },
+        practise, practice: { choose: practice.choose, heard: practice.heard, on: practice.on, stage: practice.stage, inTunnel: practice.inTunnel },
         mountUp, behindFriend, laid(text: string) { const s = readLay(text, DESIGNS.length); if (!s) return; lay.hear(s); if (s.what === "lay" && phase === "hut") world.sound("land"); },
         sled(uid: string, m: Record<string, unknown>) { const s = readSled(m), place = s && sleds.hear(uid, s); if (place && phase === "count") { world.sound("gate"); hud.pop("ALL ABOARD!", `${w.nameOf?.(uid) ?? "A rider"} ${place === 1 ? "sits behind you" : "stands at the back"}. Push forward to go`, 4, 4); } },
         friend(uid: string, name: string, b: Beacon) { heats.hear(uid, name, b); },

@@ -15,42 +15,42 @@ const head = (t: string) => `<size=125%>${GOLD(t)}</size>`, row = (...cells: [st
 const column = (...lines: string[]) => `<line-height=78%>${lines.join("\n")}`;
 
 export function lesson(w: Words): [string, string, string] {
-    const stick = w.stick, sticks = stick.endsWith("s"), arrows = stick !== "Stick", way = (s: Stick) => ({ none: "At rest", up: arrows ? "Up" : "Forward", right: "Right", down: arrows ? "Down" : "Back", left: "Left" })[s];
-    const both = (a: string, b: string) => `${a}, ${b.toLowerCase()}`, sides = both(way("left"), way("right")), along = both(way("up"), way("down"));
+    const stick = w.stick, keys = w.keys, way = (s: Stick) => (s === "none" ? "At rest" : w.way[s]), low = (s: Stick) => (keys ? way(s) : way(s).toLowerCase()), over = (s: Stick) => (keys ? `In the air ${way(s)}` : `Hold ${w.grip}, ${stick} ${low(s)}`);
+    const sides = `${low("left")}, ${low("right")}`, along = `${low("up")}, ${low("down")}`, at = keys ? "" : `${stick}: `, air = keys ? "In the air " : `${stick} `;
     const how = (name: string, text: string) => row(name, [37, text]);
     const riding = column(
         head("RIDING"),
-        how("Steer", `${stick}: ${sides.toLowerCase()}`), how("Faster, brake", `${stick}: ${along.toLowerCase()}`),
+        how("Steer", `${at}${sides}`), how("Faster, brake", `${at}${along}`),
         how("Jump", `Hold ${w.jump}, let go at the edge`), how("Boost", `Hold ${w.boost}. Tricks fill it up`),
         how("Grind", "Land on a rail or a roof ridge"), how("Snowball", `Pick them up, tap ${w.use} to throw`),
         how("Back to the hut", `Hold ${w.leave}, then ${w.jump}`),
         how("Free ride", "Lay it in the snow, then click it"), how("Sled in the air", `Tap ${w.boost}: ${STUNTS[0].name}, ${STUNTS[1].name}`),
-        how("Sled wheelie", `On snow: ${w.grip}, ${stick} ${way("down").toLowerCase()}`),
+        how("Sled wheelie", `On snow: ${w.grip}, ${keys ? "" : `${stick} `}${low("down")}`),
         head("TURNS IN THE AIR"),
-        how(airName(360, 0, []), `${stick} ${way("right").toLowerCase()}. Skis: ${airName(360, 0, [], undefined, 0, true)}`), how(airName(-360, 0, []), `${stick} ${way("left").toLowerCase()}. Skis: ${airName(-360, 0, [], undefined, 0, true)}`),
-        how(airName(0, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()}`), how(airName(0, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()}`),
-        how(airName(0, 0, [], undefined, 360), `Hold ${w.grip}, ${stick} ${sides.toLowerCase()}`),
-        how(airName(360, 360, []), `Hold ${w.grip}, ${stick} ${way("up").toLowerCase()} + side`), how(airName(360, -360, []), `Hold ${w.grip}, ${stick} ${way("down").toLowerCase()} + side`),
+        how(airName(360, 0, []), `${air}${low("right")}. Skis: ${airName(360, 0, [], undefined, 0, true)}`), how(airName(-360, 0, []), `${air}${low("left")}. Skis: ${airName(-360, 0, [], undefined, 0, true)}`),
+        how(airName(0, 360, []), over("up")), how(airName(0, -360, []), over("down")),
+        how(airName(0, 0, [], undefined, 360), `Hold ${w.grip}, ${keys ? "A or D" : `${stick} ${sides}`}`),
+        how(airName(360, 360, []), keys ? "In the air W with A or D" : `${over("up")} + side`), how(airName(360, -360, []), keys ? "In the air S with A or D" : `${over("down")} + side`),
         how(airName(720, 360, []), `${airName(720, -360, [])}: two turns or more`),
-        "", ICE(`Let go of the ${stick.toLowerCase()} and you land straight.`), ICE(`Hold ${w.jump} with the ${stick.toLowerCase()} to a side: a faster spin.`),
+        "", ICE(`Let go of the ${w.low} and you land straight.`), ICE(`Hold ${w.jump} with ${keys ? "A or D" : `the ${w.low} to a side`}: a faster spin.`),
     );
     // both sides do the same with the board, so they share a line
-    const toys = WAYS.filter(s => s !== "left" || toyFor("left", false).id !== toyFor("right", false).id), side = (s: Stick) => (s === "right" && toys.length < WAYS.length ? "To a side" : way(s));
+    const toys = WAYS.filter(s => s !== "left" || toyFor("left", false).id !== toyFor("right", false).id), side = (s: Stick) => (s === "right" && toys.length < WAYS.length ? (keys ? "A or D" : "To a side") : way(s));
     const board = column(
-        head("GRABS"), ICE(`In the air hold ${w.grip} with the ${stick.toLowerCase()} at rest.`),
-        ICE(arrows ? `Another grab: tap an arrow first, let go, then ${w.grip}.` : "Another grab: push the stick there first, or"), ...(arrows ? [] : [ICE("reach for that side of the board with your hand.")]),
+        head("GRABS"), ICE(`In the air hold ${w.grip} with the ${w.low} at rest.`),
+        ICE(keys ? `Another grab: tap its key first, then hold ${w.grip}.` : "Another grab: push the stick there first, or"), ...(keys ? [] : [ICE("reach for that side of the board with your hand.")]),
         row("", [30, GOLD("Board")], [62, GOLD("Skis")]), ...WAYS.map(s => row(way(s), [30, grabName("board", s)], [62, grabName("skis", s)])),
         "", head("THE BOARD FLIES OFF"), ICE(`In the air tap ${w.boost}. It comes back by itself.`),
-        row(stick, [30, GOLD(`Tap ${w.boost}`)], [62, GOLD(`${w.grip} held as well`)]), ...toys.map(s => row(side(s), [30, toyFor(s, false).name], [62, toyFor(s, true).name])),
+        row(keys ? "Key" : stick, [30, GOLD(`Tap ${w.boost}`)], [62, GOLD(w.keys ? `With ${w.grip.toLowerCase()}` : `${w.grip} held as well`)]), ...toys.map(s => row(side(s), [30, toyFor(s, false).name], [62, toyFor(s, true).name])),
         "", head("POINTS"), how("Combo", `Next trick within ${COMBO_SECONDS} s: up to x${TOP_COMBO}`), how("Something new", "The same trick again pays less"), how(WORD, `${WORD.length} specials in one run`),
     );
     const earned = SPECIALS.filter(q => q.unlock).map(q => `${q.name} ${big(q.unlock)}`);
     const show = column(
-        head("SPECIALS"), ICE(`Boost full: ${w.grip} + ${w.boost} in the air. The ${stick.toLowerCase()} pick${sticks ? "" : "s"} one.`),
+        head("SPECIALS"), ICE(`Boost full: ${w.grip} + ${w.boost} in the air. The ${w.low} pick${keys ? "" : "s"} one.`),
         ...(["up", "right", "down", "left"] as Way[]).flatMap(s => SPECIALS.filter(q => q.way === s).map((q, i) => row(i ? "" : way(s), [17, GOLD(q.name)], [41, `<size=84%>${q.line}</size>`]))),
         ICE("Career points bring the others, the harder one takes over:"),
         ...[0, 3, 6].map(k => ICE(earned.slice(k, k + 3).join("   "))),
-        "", head("WITH YOUR ARMS"), ICE(arrows ? "In a headset: hold it for a moment in the air." : "Hold it for a moment in the air."),
+        "", head("WITH YOUR ARMS"), ICE(keys ? "In a headset: hold it for a moment in the air." : "Hold it for a moment in the air."),
         ...Object.keys(POSES).map(Number).map(id => row(GOLD(POSES[id].name), [30, ARMS[id] ?? ""])),
     );
     return [riding, board, show];
@@ -58,7 +58,7 @@ export function lesson(w: Words): [string, string, string] {
 // the keys under the lessons: how this player steers, and whether the view stays level. Each one keeps their own
 export const BODY = ["STICK", "LEAN", "ARMS"] as const;
 export function steering(w: Words, body: number, flat: boolean): string {
-    const keys = `${w.stick} steer${w.stick.endsWith("s") ? "" : "s"}, ${w.jump} jumps`;
+    const keys = `${w.stick} steers, ${w.jump} jumps`;
     const [name, ...how] = [["STICK", keys, "Works sitting down and with one hand"], ["LEAN", "Lean to a side to steer", "Crouch: faster. Spring up: jump"], ["ARMS", "Your lower hand is the way you go", "Hands together in front: faster", "Throw both hands up: jump"]][body] ?? ["STICK", keys];
     return `<size=125%>${GOLD(name)}</size>\n${flat && body > 0 ? `Only in a headset. Here:\n${keys}` : how.join("\n")}`;
 }

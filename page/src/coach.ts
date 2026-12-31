@@ -8,16 +8,16 @@ export interface Moment { t: number; grounded: boolean; at: P; speed: number; bo
 const GAP = 13, SHOWN = 4, REACH = 45; // seconds between tips; then it is let go; how far to the side a jump still counts as ahead
 
 export function makeCoach(lips: readonly P[], w: Words, learned: readonly string[], save: (all: string[]) => void) {
-    const known = new Set(learned.filter(s => (SKILLS as readonly string[]).includes(s))), shown = new Map<Skill, number>(), stick = w.stick.toLowerCase();
+    const known = new Set(learned.filter(s => (SKILLS as readonly string[]).includes(s))), shown = new Map<Skill, number>();
     let last = -99, begun = -1, cued = -1;
     const words: Record<Skill, [string, string]> = {
-        steer: [`${w.stick.toUpperCase()}: STEER`, "Forward is faster, back brakes"],
+        steer: [`${w.stick.toUpperCase()}: STEER`, w.keys ? "W is faster, S brakes" : "Forward is faster, back brakes"],
         jump: [`HOLD ${w.jump.toUpperCase()} NOW`, "Let go at the edge"],
-        spin: ["NEXT JUMP: SPIN", `In the air push the ${stick} sideways, then let go`],
+        spin: ["NEXT JUMP: SPIN", w.keys ? "In the air hold A or D, then let go" : `In the air push the ${w.low} sideways, then let go`],
         boost: [`${w.boost.toUpperCase()}: BOOST`, "Hold it to go faster"],
-        flip: ["NEXT JUMP: FLIP", `In the air hold ${w.grip} and push the ${stick} back`],
-        grab: ["NEXT JUMP: GRAB", `In the air hold ${w.grip} and leave the ${stick} alone`],
-        toy: ["NEXT JUMP: LET THE BOARD GO", `In the air tap ${w.boost}, the ${stick} picks the trick`],
+        flip: ["NEXT JUMP: FLIP", w.keys ? "In the air hold W or S, then let go" : `In the air hold ${w.grip} and push the ${w.low} back`],
+        grab: ["NEXT JUMP: GRAB", `In the air hold ${w.grip} and leave the ${w.low} alone`],
+        toy: ["NEXT JUMP: LET THE BOARD GO", `In the air tap ${w.boost}, the ${w.low} pick${w.keys ? "" : "s"} the trick`],
         special: ["NEXT JUMP: SPECIAL", `${w.grip} + ${w.boost} in the air`],
     };
     const learn = (s: Skill) => { known.add(s); save([...known]); };

@@ -1,0 +1,19 @@
+#include <stdosl.h>
+// AlpCabin.shader's room, for tools/straps_look.py. All in the room's own axes (x right, y up, z ahead)
+vector uni(vector q) { return vector(-q[0], q[2], -q[1]); }
+vector lerp3(vector a, vector b, float t) { return a + (b - a) * t; }
+shader cabin(color tint_tex = 1, color light_tex = .5, color slope = .5, float nx = .5, vector Nm = 0, vector eye = 0, float uvy = 0, float shift = 0, float slide = 0, float white = 0, output closure color Out = 0) {
+    vector at = uni((vector)P), g = normalize(uni((vector)N)), n = normalize(uni(Nm)), vw = normalize(eye - at); vector c = (vector)tint_tex, l = (vector)light_tex * (vector)light_tex * 4; float rough = slope[0], metal = slope[2];
+    vector i = -vw, r = i - 2 * dot(i, n) * n; float nv = clamp(dot(n, vw), 0, 1), bright = (l[0] + l[1] + l[2]) / 3;
+    vector from = normalize(vector(-at[0] * .7, 1.9 - at[1] * .8, -at[2] * .25)); l *= clamp((dot(n, from) + 1.25) / (dot(g, from) + 1.25), .4, 1.7);
+    float kx = ((r[0] < 0 ? -1.5 : 1.5) - at[0]) / ((r[0] < 0 ? -1 : 1) * max(abs(r[0]), 1e-3)), kz = ((r[2] < 0 ? -2.25 : 2.25) - at[2]) / ((r[2] < 0 ? -1 : 1) * max(abs(r[2]), 1e-3)), t = max(min(kx, kz), 0), y = at[1] + r[1] * t, z = at[2] + r[2] * t, soft = rough * rough * (.25 + t * .5);
+    float pane = smoothstep(.86 - soft, .90 + soft, y) * (1 - smoothstep(2.01 - soft, 2.05 + soft, y)); float q = z / 1.133 + .5, bar = abs(q - floor(q) - .5) * 1.133; if (kz >= kx) pane *= smoothstep(.05 - soft, .09 + soft, bar);
+    vector room = lerp3(vector(.11, .065, .038), vector(.46, .33, .21), smoothstep(2.0, 2.6, y)), mirror = lerp3(room, vector(.60, .68, .80), pane);
+    vector f0 = lerp3(vector(.04, .04, .04), c, metal), o = c * l * (1 - metal);
+    float r4x = -rough + 1, r4y = -.0275 * rough + .0425, r4z = -.572 * rough + 1.04, r4w = .022 * rough - .04, a_ = min(r4x * r4x, pow(2, -9.28 * nv)) * r4x + r4y; vector am = f0 * (-1.04 * a_ + r4z) + vector(1, 1, 1) * (1.04 * a_ + r4w);
+    o += mirror * am * clamp(bright * 1.6 + .2, 0, 1);
+    float lz = slide > 0 ? clamp(at[2] * slide, -.75, .75) : (at[2] > 0 ? .75 : -.75); vector a = vector(0, 2.36, lz) - at, ln = normalize(a), h = normalize(vw + ln); float ro = max(rough, .22), aa = max(ro * ro, .012), nh = clamp(dot(n, h), 0, 1), d = nh * nh * (aa * aa - 1) + 1, lh = max(dot(ln, h), .1), gl = min(aa * aa / (d * d * lh * lh * (ro * 4 + 2)), 40);
+    o += f0 * vector(1, .70, .40) * gl * clamp(dot(n, ln), 0, 1) * clamp(1.3 - length(a) * .4, 0, 1) * clamp(bright, 0, 1) * .8;
+    if (uvy > .9883) o = c * vector(1.9, 1.75, 1.5) * (.55 + .55 * nv);
+    Out = (color)o * emission();
+}

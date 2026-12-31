@@ -139,45 +139,6 @@
    ]
   },
   {
-   "name": "HutToySnowball",
-   "material": "HutPropsToyOut",
-   "cullDistance": 14,
-   "places": [
-    {
-     "position": [
-      -2.95,
-      0.592,
-      4.8
-     ],
-     "rotY": 0
-    },
-    {
-     "position": [
-      -2.84,
-      0.592,
-      5.0
-     ],
-     "rotY": -70
-    },
-    {
-     "position": [
-      -2.93,
-      0.598,
-      5.4
-     ],
-     "rotY": -140
-    },
-    {
-     "position": [
-      -2.83,
-      0.59,
-      5.72
-     ],
-     "rotY": -210
-    }
-   ]
-  },
-  {
    "name": "HutToyLog",
    "material": "HutTimberToyOut",
    "cullDistance": 14,

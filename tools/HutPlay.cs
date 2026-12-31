@@ -82,7 +82,19 @@ public static partial class RideBuild {
         cover.gameObject.AddComponent<MeshFilter>().sharedMesh = shapes["Face"].Item1; var r = cover.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = home; r.shadowCastingMode = ShadowCastingMode.Off; var m = cover.gameObject.AddComponent<BSMaterial>(); Set(m, ("shaderName", "Unlit/Diffuse"), ("color", new Vector4(lamp.r, lamp.g, lamp.b, 1)), ("generateMipMaps", true));
         var front = G(box, "AL_CoverHome", new Vector3(0, 0, -.0008f)); Id(front); Shape(front, "Look", "Face", home, Vector3.zero); return box.GetComponentsInChildren<MeshRenderer>(true);
     }
-    static void JukeGraph(G g) { foreach (var n in new[] { "Next", "Louder", "Quieter" }) g.Hear("Juke:" + n, v => { Again(g, g.V(n)); Sound(g, g.V("Out"), g.V("Click"), .8f); }); }
+    // the lamp tube round its arch is the volume meter (tools/hub_juketube.py): one mesh, one material, filled by its shader
+    static MeshRenderer Tube(Transform j) {
+        AssetDatabase.ImportAsset(HP + "JukeTube.fbx", ImportAssetOptions.ForceSynchronousImport); AlpBuild.Model(HP + "JukeTube.fbx", false); var src = AssetDatabase.LoadAssetAtPath<GameObject>(HP + "JukeTube.fbx"); foreach (var f in src.GetComponentsInChildren<MeshFilter>()) shapes[f.sharedMesh.name] = (f.sharedMesh, src.transform.worldToLocalMatrix * f.transform.localToWorldMatrix);
+        var m = AlpBuild.Mat(HP, "JukeTube", "Alpspace/JukeTube"); m.SetTexture("_Cube", AssetDatabase.LoadAssetAtPath<Cubemap>(HP + "PlayCube.exr")); EditorUtility.SetDirty(m);
+        var t = Shape(j, "Volume", "JukeTube", m, new Vector3(-7.63f, 0, P(Piece("PlayButtonQuieter")["places"][0]["position"]).z)); t.localRotation = Quaternion.LookRotation(Vector3.left); return t.GetComponentInChildren<MeshRenderer>(true);
+    }
+    // the page sends "Juke:loud" 0 to 5; the shader climbs from the last level to this one
+    static void JukeGraph(G g) {
+        foreach (var n in new[] { "Next", "Louder", "Quieter" }) g.Hear("Juke:" + n, v => { Again(g, g.V(n)); Sound(g, g.V("Out"), g.V("Click"), .8f); });
+        void Level(X from, X to, X when) => g.Call(null, typeof(Shader), "SetGlobalVector", new[] { StrT, typeof(Vector4) }, new X((object)"_AlpJuke"), g.F(typeof(Vector4), ".ctor", new[] { FloT, FloT, FloT, FloT }, from, to, when, 0f));
+        g.Each<UV.Start>(() => Level(g.V("Loud"), g.V("Loud"), 0f));
+        g.Hear("Juke:loud", v => { var to = g.Let(g.Clamp(v, 0f, 5f)); Level(g.V("Loud"), to, Now(g)); g.Set("Loud", to); });
+    }
     // the kit's deck envelope (make-sounds skill): the page asks for a loudness and a time, this ramps it and says when it is there
     static void DeckGraph(G g) {
         void Loud() { var v = g.Let(g.V("Gain") * g.V("Volume")); g.Put(g.V("Left"), AudT, "volume", v); g.Put(g.V("Right"), AudT, "volume", v); }
@@ -256,8 +268,8 @@ public static partial class RideBuild {
               var t = G(j, "AL_Juke" + n, P(Piece("PlayButton" + n)["places"][0]["position"]), 5); t.localRotation = turn; Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = new Vector3(0, .02f, 0); c.size = new Vector3(.18f, .09f, .19f);
               var look = Shape(t, "Look", "PlayButton" + n, inside, Vector3.zero); look.localRotation = Quaternion.Inverse(turn); var down = new AnimationCurve(new Keyframe(0, 0), new Keyframe(.06f, -.015f), new Keyframe(.14f, -.015f), new Keyframe(.30f, 0)); links.Add((n, Moves(t.gameObject, "Press", ("Look", "localPosition.y", down)))); keys.AddRange(look.GetComponentsInChildren<MeshRenderer>(true));
           }
-          links.Add(("Out", Voice(j, "Out", P(Piece("PlayButtonQuieter")["places"][0]["position"]), 8, .7f))); links.Add(("Click", Clip("Click"))); Run(j.gameObject, "Jukebox", JukeGraph, links.ToArray());
-          var song = Words(j, "AL_RadioText", P(play["points"]["song"][0]) + Vector3.right * .006f, .92f, ink, new Vector2(.88f, .24f)); song.localRotation = Quaternion.LookRotation(Vector3.left); keys.AddRange(Sleeve(j, inside)); AlpBuild.DetailIn(j.gameObject, P(Piece("PlayButtonQuieter")["places"][0]["position"]), 11, keys.Append(song.GetComponentInChildren<MeshRenderer>(true)).ToArray(), null); // nobody reads or presses it from the other end of the room
+          links.Add(("Out", Voice(j, "Out", P(Piece("PlayButtonQuieter")["places"][0]["position"]), 8, .7f))); links.Add(("Click", Clip("Click"))); links.Add(("Loud", 0f)); Run(j.gameObject, "Jukebox", JukeGraph, links.ToArray());
+          keys.AddRange(Sleeve(j, inside)); Tube(j); AlpBuild.DetailIn(j.gameObject, P(Piece("PlayButtonQuieter")["places"][0]["position"]), 11, keys.ToArray(), null); // nobody reads or presses it from the other end of the room
           var d = G(root, "AL_Deck", Vector3.zero); Id(d); var pair = new[] { -1f, 1f }.Select(p => { var a = G(d, p < 0 ? "Left" : "Right", Vector3.zero).gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 0; a.panStereo = p; a.volume = 0; return a; }).ToArray(); // the mp3 songs; everywhere the same, so they go on while riding
           var st = d.gameObject.AddComponent<BSAudioStream>(); { var so = new SerializedObject(st); so.FindProperty("playOnEnable").boolValue = false; var ch = so.FindProperty("channels"); for (int i = 0; i < ch.arraySize; i++) { var e = ch.GetArrayElementAtIndex(i); int role = e.FindPropertyRelative("role").intValue; if (role < 2) e.FindPropertyRelative("source").objectReferenceValue = pair[role]; } so.ApplyModifiedPropertiesWithoutUndo(); }
           Run(d.gameObject, "Deck", DeckGraph, ("Left", pair[0]), ("Right", pair[1]), ("Gain", 0f), ("Volume", 1f), ("From", 0f), ("Target", 0f), ("Began", 0f), ("Seconds", 0f), ("Serial", ""), ("Busy", 0f)); }

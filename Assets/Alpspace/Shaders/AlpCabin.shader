@@ -29,11 +29,11 @@ SubShader {
             half3 c = s.color * i.col, n = s.n; half3 v = normalize(i.eye - i.at); float3 r = reflect(-v, n); half nv = saturate(dot(n, v)), bright = dot(l, .3333);
             // the picture holds the light, not where it comes from: mostly from the lamps and windows above the middle of the room
             half3 from = normalize(half3(-i.at.x * .7, 1.9 - i.at.y * .8, -i.at.z * .25)); l *= clamp((dot(n, from) + 1.25) / (dot(g, from) + 1.25), .4, 1.7);
-            float2 k = (sign(r.xz) * float2(1.5, 2.25) - i.at.xz) / (abs(r.xz) > 1e-3 ? r.xz : 1e-3); float t = max(min(k.x, k.y), 0), y = i.at.y + r.y * t, z = i.at.z + r.z * t; half soft = s.rough * s.rough * (.25 + t * .5);
+            float2 way = r.xz < 0 ? -1 : 1, k = (way * float2(1.5, 2.25) - i.at.xz) / (way * max(abs(r.xz), 1e-3)); float t = max(min(k.x, k.y), 0), y = i.at.y + r.y * t, z = i.at.z + r.z * t; half soft = s.rough * s.rough * (.25 + t * .5);
             half pane = smoothstep(.86 - soft, .90 + soft, y) * smoothstep(2.05 + soft, 2.01 - soft, y); half bar = abs(frac(z / 1.133 + .5) - .5) * 1.133; pane *= lerp(1, smoothstep(.05 - soft, .09 + soft, bar), step(k.x, k.y)); // the posts between the side windows
             half3 room = lerp(half3(.11, .065, .038), half3(.46, .33, .21), smoothstep(2.0, 2.6, y)), mirror = lerp(room, i.out_.rgb, pane);
             half3 f0 = lerp(.04, c, s.metal), o = c * l * (1 - s.metal) + mirror * AlpMirror(f0, s.rough, nv) * saturate(bright * 1.6 + .2);
-            half3 a = half3(0, 2.36, i.at.z > 0 ? .75 : -.75) - i.at; o += f0 * half3(1, .70, .40) * AlpGlint(n, v, normalize(a), max(s.rough, .22)) * saturate(dot(n, normalize(a))) * saturate(1.3 - length(a) * .4) * saturate(bright) * .8; // the nearer lamp
+            half3 a = half3(0, 2.36, clamp(i.at.z * 1.2, -.75, .75)) - i.at; o += f0 * half3(1, .70, .40) * AlpGlint(n, v, normalize(a), max(s.rough, .22)) * saturate(dot(n, normalize(a))) * saturate(1.3 - length(a) * .4) * saturate(bright) * .8; // the nearer lamp; between the two it glides across: a change at one line showed as a break in the red band
             half glow = step(ALP_GLOW, i.uv.y); o = lerp(o, s.color * i.col * half3(1.9, 1.75, 1.5) * (.55 + .55 * nv), glow);
             return half4(o, 1);
         }

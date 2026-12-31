@@ -2,6 +2,7 @@
 // others a few seconds more, and it stays in the car until everyone has loaded the mountain, then the doors open for all at once, and at the top ("gather") the start waits until all stand on a board. A rematch gathers at the top at once. No app calls in here, so the tests can play fifty riders against each other.
 // Every rider says twice a second how things stand with them. Nobody hosts: the rider with the lowest id in a waiting group keeps its
 // countdown, and when that one leaves the next takes over with the same time. A lost message is made good by the next one.
+import { isGear } from "./tricks.ts";
 export type HeatMode = 0 | 1 | 2; // race, tricks, just riding: that group shares the gondola and parts at the top
 type Phase = "dock" | "gather" | "ride" | "done" | "out";
 export interface Beacon { tag: "alp:heat"; id: string; mode: HeatMode; course: number; phase: Phase; left: number; most: number; here: boolean; ready: boolean; z: number; time: number; score: number; wins: number; load?: number; /* how much of the mountain is here, in percent */ gear?: number; /* what they ride: it stands in the gondola's rack until they are on it */ was?: [string, number, number] }
@@ -21,7 +22,7 @@ const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "n
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
     if (typeof m.id !== "string" || !m.id || m.id.length > 40 || (m.mode !== 0 && m.mode !== 1 && m.mode !== 2) || !["dock", "gather", "ride", "done", "out"].includes(m.phase as string)) return null;
     const w = m.was, was = Array.isArray(w) && typeof w[0] === "string" && w[0].length <= 40 ? [w[0], num(w[1], 0, 3600, 0), num(w[2], 0, 1e9, 0)] as [string, number, number] : undefined;
-    return { tag: "alp:heat", id: m.id, mode: m.mode, course: Math.floor(num(m.course, 0, 31, 0)), phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), most: num(m.most, 0, BOARDING_MOST, 0), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), load: num(m.load, 0, 100, 0), ...(typeof m.gear === "number" ? { gear: Math.floor(num(m.gear, 0, 23, 0)) } : {}), was };
+    return { tag: "alp:heat", id: m.id, mode: m.mode, course: Math.floor(num(m.course, 0, 31, 0)), phase: m.phase as Phase, left: num(m.left, 0, LONGEST, GATHER), most: num(m.most, 0, BOARDING_MOST, 0), here: m.here === true, ready: m.ready === true, z: num(m.z, -200, 1e5, 0), time: num(m.time, 0, 3600, 0), score: num(m.score, 0, 1e9, 0), wins: num(m.wins, 0, 999, 0), load: num(m.load, 0, 100, 0), ...(typeof m.gear === "number" ? { gear: isGear(Number(m.gear)) ? Number(m.gear) : 0 } : {}), was };
 }
 // the best first: results, then who is furthest down (or has most points), and whoever left comes last
 export function standings(mode: HeatMode, riders: Iterable<Rider>): Rider[] {

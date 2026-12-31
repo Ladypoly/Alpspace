@@ -1,0 +1,9 @@
+{
+ "note": "what the snowball fight has besides snowfight.json (which tools/hub_fort.py writes): balls lying loose that can be thrown, and things of the hut that answer a snowball. toy: its name in page/src/toys.ts",
+ "balls": [[-2.95, 0.592, 4.8], [-2.84, 0.592, 5.0], [-2.93, 0.598, 5.4], [-2.83, 0.59, 5.72]],
+ "targets": [
+  { "name": "bell", "toy": "Bell", "at": [9.15, 2.005, 9.3], "middle": [9.15, 1.74, 9.3], "r": 0.32 },
+  { "name": "biggong", "toy": "Gong", "at": [-2.75, 1.905, 9.3], "middle": [-2.75, 1.485, 9.3], "r": 0.44 },
+  { "name": "campfire", "toy": "Log", "at": [-6.9, 0.62, 3.0], "middle": [-6.9, 0.85, 3.0], "r": 0.42 }
+ ]
+}

@@ -24,7 +24,9 @@ float3 ThawHead() {
     return _WorldSpaceCameraPos;
 #endif
 }
-float FieldAt(int2 p) { return _Height.Load(int3(clamp(p, 0, FIELD_N - 1), 0)).r; }
+// a point written 4000 m too low is open: a tunnel goes in there (tools/ThawBuild.cs Dug). Everybody still gets its real height
+float FieldAt(int2 p) { float y = _Height.Load(int3(clamp(p, 0, FIELD_N - 1), 0)).r; return y < -3000 ? y + 4000 : y; }
+bool FieldOpen(float2 xz) { return _Height.Load(int3(clamp((int2)round((xz - FIELD) / 4), 0, FIELD_N - 1), 0)).r < -3000; }
 // the ground exactly as its collider has it
 float Field(float2 xz) {
     float2 u = (xz - FIELD) / 4; int2 i = floor(u); float2 f = u - i;
