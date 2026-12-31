@@ -1,7 +1,10 @@
 # Regelwerk für neue Strecken
 
-Gilt für jede neue Strecke und für jeden größeren Umbau. Wer eine Strecke baut, Mensch oder Agent, liest das hier zuerst und
-arbeitet am Ende die Prüfliste ab.
+Gilt für jede neue Strecke und für jede Änderung an einer bestehenden. Wer eine Strecke baut, Mensch oder Agent, liest das hier
+zuerst und arbeitet am Ende die Prüfliste ab. Wer nur etwas ändert, beginnt bei [Abschnitt 19](#19-bestehende-strecken-ändern).
+
+Die Zeichnungen sind maßstäblich, wo es dransteht oder Maße eingetragen sind. Sie entstehen aus den Zahlen hier mit
+`tools/track_rules_draw.py`: Wer eine Zahl ändert, ändert sie auch dort und zeichnet neu.
 
 Jede Regel trägt eines von drei Zeichen:
 
@@ -30,9 +33,26 @@ Texturen, nur Boden, Kurven und Kanten. Erst danach kommt das Aussehen.
   wiederholt einen anderen, auch nicht von einem anderen Berg. **[Muss]**
 - Etwas vom Anfang kommt später verändert wieder. **[Ziel]**
 - Die Idee bestimmt die Fahrform. In einer gefrorenen See fährt man **in** den Wellen, nicht an ihnen vorbei. **[Muss]**
-- Eigene Berge, eigene Namen. Kein Streckenverlauf, kein Modell und keine Marke aus anderen Spielen. **[Muss]**
-- Einzelne Bauideen dürfen anregen: eine Art Kurve, eine Schienenkette, eine Engstelle, ein Verhältnis von Breite zu Höhe. Wir
-  modellieren sie immer selbst und setzen sie neu zusammen. Nie mehrere hintereinander in derselben Reihenfolge wie im Vorbild. **[Muss]**
+- Eigene Berge, eigene Namen. **[Muss]**
+
+**Vorbilder**
+
+Die Strecken der SSX-Reihe sind ausdrücklich als Inspiration erlaubt: anschauen, verstehen, warum eine Stelle Spaß macht, und
+daraus etwas Eigenes bauen.
+
+| Erlaubt | Nicht erlaubt |
+| --- | --- |
+| Tempo, Rhythmus und Aufbau einer Strecke studieren und daraus lernen | einen ganzen Streckenverlauf nachbauen |
+| Ein kurzes Stück als Vorlage nehmen: eine Kurve, eine Schienenkette, eine Engstelle, einen Sprung mit Landung | mehrere Stücke in derselben Reihenfolge wie im Vorbild |
+| Verhältnisse übernehmen, etwa Breite zu Höhe oder wie lang ein Trichter ist | Modelle, Texturen, Geländedaten oder Koordinaten aus Spieldateien übernehmen oder nachzeichnen |
+| Die Grundidee eines Ortes neu denken, etwa „Rennen durch eine Stadt“ | Namen, Marken, Schilder, Figuren, Musik |
+
+- Ein kurzes Stück heißt: ein einzelnes Element, höchstens etwa 150 m oder 5 s Fahrt. **[Ziel]**
+- Wir bauen es immer selbst, mit eigenen Maßen, eigener Umgebung und einer neuen Aufgabe in unserer Geschichte. Danach muss es in
+  mindestens drei Dingen anders sein, etwa Radius, Gefälle, Ausgang, Belohnung oder Umgebung. **[Muss]**
+- Höchstens zwei solche Stücke je Strecke, nie direkt hintereinander. **[Ziel]**
+- Der Plan nennt jedes Vorbild und was wir daran ändern. **[Muss]**
+- Dateien und Bilder aus den Spielen kommen nie ins Projekt, ins Git oder in einen Upload. **[Muss]**
 
 ## 3. Maße und Verlauf
 
@@ -53,6 +73,8 @@ Texturen, nur Boden, Kurven und Kanten. Erst danach kommt das Aussehen.
 
 ## 4. Kurven
 
+![Zwei Strecken von oben: oben zu gerade, darunter mit Kehren und schnellem Links-rechts](docs/track_rules/umriss.png)
+
 - Etwa 6 bis 8 Kurven je km, in ungleichen Abständen zwischen 120 und 600 m. Kein Abstand kommt zweimal hintereinander vor. **[Ziel]**
 - Starke und schwache Kurven wechseln sich ab. Nicht jede hat 100°. **[Ziel]**
 - Jede Strecke hat mindestens eine Kehre ab 140° und ein schnelles Links-rechts. **[Ziel]**
@@ -72,10 +94,14 @@ Sie sind ein Hauptmerkmal, keine Verzierung: **eng, hoch und oben lohnend.**
 | Normal | 35 bis 45 m | 15 bis 18 m | 74 bis 80° | Fluss und Überholen |
 | Groß | 28 bis 35 m | 18 bis 23 m | 80 bis 86° | das Highlight |
 
+![Drei Steilwandkurven von oben im gleichen Maßstab](docs/track_rules/steilwand_radien.png)
+
 Radius: gemessen an der Mittellinie. Mit dem echten Board an Testwänden gefahren: 28 bis 45 m Radius, bis 86°, ohne Boost (19 m/s) und
 mit Boost (32 m/s), ohne Abheben und ohne Sturz. Im Headset sind die Werte noch **[Offen]**.
 
 **Form**
+
+![Querschnitt einer Steilwandkurve mit den drei Zonen](docs/track_rules/steilwand_querschnitt.png)
 
 - Der Querschnitt ist ein durchgehender Bogen ohne Knick: flacher Boden, runder Fuß mit etwa 14 m Radius bis 58°, darüber eine Fläche,
   die auf 12 m bis zur steilsten Stelle weiter aufsteht. **[Muss]**
@@ -116,6 +142,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 ## 6. Neigung
 
+![Gefälle in Stufen von der Seite](docs/track_rules/neigung_stufen.png)
+
 - In Stufen, nicht gleichmäßig: 80 bis 150 m mit 10 bis 14°, dann 40 bis 80 m mit 30 bis 38°. **[Ziel]**
 - Die Übergänge sind runde Kuppen aus Schnee. Man sieht die Kante und dahinter Luft. **[Ziel]**
 - Nirgends länger als 150 m unter 9°. Langsam sein ist langweilig. **[Muss]**
@@ -126,6 +154,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - Die Hauptlinie ist meist 30 bis 40 m breit. Der Tiefschnee daneben bleibt befahrbar. **[Ziel]**
 - Mindestens 35 % der Strecke ist Rinne mit Schnee auf beiden Seiten, 5 bis 10 m hoch. Sie schwingt alle 60 bis 90 m zur Seite. **[Ziel]**
 - Kein leeres Feld: Wo es weit ist, gibt es Wellen, Rücken oder mehrere Wege. **[Muss]**
+
+![Engstelle von oben mit Trichter, Enge, Weite und Umweg](docs/track_rules/engstelle.png)
 
 **Engstellen** sind Pflicht, nicht Beiwerk. Unsere bisherigen Strecken sind mit 64 m im Schnitt und 27 m an der engsten Stelle zu weit.
 
@@ -139,6 +169,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 ## 8. Wege und Gabelungen
 
+![Drei Wege mit eigenem Charakter zwischen zwei Toren](docs/track_rules/wege.png)
+
 - Überall zwei bis drei Wege. Jeder erreicht das Ziel. Keine Sackgasse. **[Muss]**
 - Jeder Weg hat einen Charakter: sicher, schnell oder trickreich. Farbe **und** Form zeigen ihn. **[Muss]**
 - Alle Abzweige sieht man mindestens 2,5 s vorher. **[Muss]**
@@ -148,6 +180,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 
 ## 9. Sprünge
 
+![Sprung mit Landehang entlang der Flugbahn](docs/track_rules/sprung.png)
+
 - Mindestens 7 Sprünge je km, meist unter 1,3 s in der Luft. Nie mehr als 400 m ohne Sprung. **[Ziel]**
 - Rampen und Schanzen werfen nicht höher und nicht weiter als auf den heutigen Strecken. Höher kommt man nur mit einem gehaltenen Sprung
   von glattem Schnee. **[Muss]**
@@ -156,6 +190,8 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - Wo man landet, steht nichts Hartes, auch nicht 25 m daneben. **[Muss]**
 - Die Landung ist zu sehen, oder zwei hohe Lichter zeigen sie an. **[Muss]**
 - Kein Sprung führt direkt in eine Steilwand, außer er landet sauber auf ihr. **[Muss]**
+- **Platz für Über-Tricks:** Sie dauern 1,1 bis 1,7 s. Auf jedes Drittel der Strecke kommen darum mindestens zwei Sprünge ab 1,5 s, die
+  jeder erreicht und die weich landen, innerhalb der Weiten von heute. **[Offen]**
 
 ## 10. Schienen
 
@@ -176,6 +212,15 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - 3 bis 5 Action Trigger je Strecke. Sie verändern die Fahrt für alle und behindern auch, sind aber immer fair zu umfahren. **[Ziel]**
 - Effekte bleiben klein: Pulverschnee und kleine Funken. Kein Blitzen, kein Schnee über den ganzen Bildschirm. **[Muss]**
 - First Thaw bleibt ohne Trigger. **[Muss]**
+
+**Verstecke für Designs**
+
+- Drei Fundstellen je Strecke, in drei verschiedenen Abschnitten: eine leichte, eine schwere, eine, die erst nach den ersten beiden
+  erscheint. **[Ziel]**
+- Jede liegt an einem Ort, der zur Geschichte gehört und den man beim normalen Fahren übersieht, aber nicht zufällig finden muss: ein
+  Lichtschein, eine Spur oder ein Loch im Zaun weist hin. **[Muss]**
+- Ohne Boost erreichbar, außer der Plan sagt es anders. Im Rennen kostet der Abstecher Zeit, bringt aber niemanden in eine Sackgasse. **[Muss]**
+- Der Fund ist aus der Fahrt heraus einzusammeln, ohne anzuhalten. **[Ziel]**
 
 ## 12. Untergrund
 
@@ -244,7 +289,71 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 7. **Kursdaten:** Tore, Rücksetzpunkte, Glocken, Kisten, Schienen, Trigger, Medaillen, rote Linie auf dem Tisch.
 8. **Prüfliste unten abarbeiten**, Bilder zeigen, dann hochladen.
 
-## 19. Prüfliste
+## 19. Bestehende Strecken ändern
+
+**Grundsatz:** Erst feststellen, was die Änderung mitzieht, dann ändern. Alles in einem Durchgang, danach einmal prüfen. Was schon
+gut ist, bleibt stehen: ändern, nicht neu erzeugen.
+
+### Wie groß ist die Änderung?
+
+| Stufe | Beispiel | Ja des Auftraggebers | Neues Licht |
+| --- | --- | --- | --- |
+| Klein | Kiste, Tor, Schild oder Glocke versetzen, Fehler im Schnee schließen | nein | nein |
+| Mittel | Kante, Schiene oder Weg dazu, eine Wand steiler, ein Haus versetzen | Bilder vorher und nachher zeigen | meist ja, an dieser Stelle fällt es sonst auf |
+| Groß | anderer Verlauf, andere Länge, neue Steilwandkurven, neuer Abschnitt | **vorher**, mit Skizze | immer |
+
+Jedes neue Licht braucht ein eigenes Ja. Bis zum endgültigen Licht nur Entwurfsqualität. **[Muss]**
+
+### Was zieht was mit?
+
+| Geändert | Muss mit geprüft oder neu gemacht werden |
+| --- | --- |
+| Nur Aussehen | doppelte Flächen, Lücken, Budget, Bilder aus Fahrersicht |
+| Form des Schnees | Kollision, Zeichen und Spuren im Schnee, Kanten zum Grinden, Schienenanfänge, Höhe von Kisten und Toren, schneefreie Stellen (`Ride/bare.json`), Testfahrer auf allen Wegen |
+| Verlauf oder Biegung (`bend.json`) | alles aus der Zeile darüber, dazu Glocken, Lampen (`lamps.json`), Schilder (`signs.json`), Bewegtes (`movers.json`), Action Trigger (`acts.json`), Steilwände, rote Linie auf dem Tisch, Licht |
+| Länge oder Tempo | Rücksetzpunkte, Schrittmacher (`Ride/pace_*.json`), Medaillenzeiten (`page/src/tricks.ts`), Abstand der Kisten, Aufholhilfe |
+| Start | Startplätze (`Ride/homes.json`), Ausstieg der Gondel, erste Kistenreihe |
+| Kisten | `Ride/items.json`: Sicht aus 60 m, nichts verdeckt sie, nicht im Boden |
+| Tore | Alle Wege führen hindurch, Fahnen in Tricks und Freeride unsichtbar, Medaillenzeiten |
+| Sprung | Landung für langsam, schnell und Boost, 25 m Freiraum, Fundstellen in der Nähe |
+| Fundstellen | noch erreichbar, Bild in der Sammlung stimmt noch |
+
+### Ablauf
+
+1. **Vorher festhalten:** Bilder aus Fahrersicht an der Stelle, Fahrzeit und Sprungweiten, Dreiecke und Aufrufe. Alte Dateien beiseitelegen.
+2. **In der geraden Strecke ändern**, nicht in der gebogenen Fassung. Gebogen wird am Ende, und nichts zweimal. **[Muss]**
+3. **Prüfen:** Testfahrer auf allen Wegen ab 300 m vor der Stelle bis 300 m dahinter, bei großen Änderungen die ganze Strecke.
+4. **Kursdaten neu:** nur diesen Berg, `RideBuild.One` mit seinem Namen. Alle anderen bleiben unberührt.
+5. **Licht**, falls nötig und erlaubt, erst wenn sich nichts mehr bewegt.
+6. **Vergleichen:** gleiche Bilder, gleiche Messwerte. Fahrzeit mehr als 3 s anders heißt neue Medaillenzeiten. **[Ziel]**
+7. **Packen und hochladen:** erst das Paket des Berges, dann Szene und Seite zusammen. **[Muss]**
+
+### Was sich beim Ändern nicht verschlechtern darf
+
+- Kein Sprung über eine Rampe oder Schanze geht höher oder weiter als vorher. **[Muss]**
+- Keine Abkürzung entsteht, kein Weg wird zur Sackgasse, niemand hängt fest. **[Muss]**
+- Die Strecke wird nicht gerader und nicht leerer. **[Muss]**
+- Die Stelle bleibt einzigartig und passt weiter zur Geschichte. **[Muss]**
+
+### Besonderheiten der Berge
+
+`Place` setzt einen Berg neu zusammen und verwirft dabei sein gebackenes Licht. Auf allen Bergen außer First Thaw darum nur, wenn ein
+neues Licht schon erlaubt ist. **[Muss]**
+
+| Berg | Beachten |
+| --- | --- |
+| Village Run | Maßstab für die Medaillen: Das Schrittmachertempo hängt an ihnen |
+| First Thaw | Kein Rennen, keine Tore, keine Trigger, keine Häuser. Hängt mit Hütte und Trickrampe zusammen: nach einer Änderung beide ansehen |
+| Whiteout City | Schmaler Schneestreifen bei z 4280 und ein Klotz am Büro: bekannte Schwachstellen, beim nächsten Umbau mitnehmen |
+| Runaway Express | Nach `Place` immer `RailsBuild.Finish`. Aufholen ist hier am schwersten: nicht noch enger machen ohne Umweg |
+| Frozen Wave | Nach neuem Licht die Sonnenstreifen zwischen den Eissäulen im Schnee wieder glätten, sonst blitzt es beim Fahren. Graue Klippe bei z 2626 bis 2644 ist offen |
+| Midnight Fair | Nach `Place` zweimal `FairBuild.Heaps`. Bei z 1845 und z 4420 offene Stellen |
+| Dragon's Rest | Vor neuem Licht mit `DRAGON_BAKE=1` bauen. Kantenlauf nicht wiederholen. Der Körper des Drachen hat vereinfachte Kollision |
+| Moon Drop | `tuck_under.py` nie noch einmal laufen lassen. Felsdecken bei z 2690 bis 2900 offen. Kein Blitzen im Himmel |
+| Black Abyss | Bodenlose Spalten behalten ihre Schneebrücken |
+| Ember Bowl | Zwischen z 3139 und 3973 fehlen Kisten |
+
+## 20. Prüfliste
 
 **Form**
 - [ ] Idee in einem Satz, Geschichte in drei bis sechs Sätzen
@@ -266,6 +375,17 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - [ ] Mit vollem Boost fliegt niemand hinaus
 - [ ] Die ganze Wand zählt zur Strecke, die Tore passen zur hohen Linie
 
+**Vorbilder und Fundstellen**
+- [ ] Jedes Vorbild steht im Plan, mit mindestens drei Unterschieden
+- [ ] Nichts aus fremden Spieldateien im Projekt
+- [ ] Drei Fundstellen, in drei Abschnitten, ohne Boost erreichbar
+
+**Nur bei Änderungen**
+- [ ] Bilder und Messwerte vorher und nachher
+- [ ] Alles aus „Was zieht was mit?“ erledigt
+- [ ] Besonderheiten des Berges gelesen
+- [ ] Kein Sprung höher oder weiter, keine neue Abkürzung
+
 **Fahren**
 - [ ] Alle Wege, langsam, normal, schnell und mit Boost: jeder kommt an
 - [ ] Sechs nebeneinander ohne Rempler gegen Wände
@@ -280,7 +400,7 @@ der Kurve sind so breit, dass die hohe Linie hindurchgeht. **[Muss]**
 - [ ] Keine Blitze, keine Hell-dunkel-Streifen, Effekte klein
 - [ ] Auf einer Quest 2 gefahren, sonst steht im Bericht: nicht getestet
 
-## 20. Was noch offen ist
+## 21. Was noch offen ist
 
 Diese Werte sind gerechnet oder geschätzt. Der Umbau von Frozen Wave soll sie klären, danach werden sie hier ersetzt:
 
@@ -289,3 +409,4 @@ Diese Werte sind gerechnet oder geschätzt. Der Umbau von Frozen Wave soll sie k
 - wie viel Boost eine Reihe Lichter gibt und wie viel Zeit die obere Linie spart
 - ob enge Kehren in VR angenehm sind
 - was Steilwände auf der Quest 2 kosten
+- ob zwei lange Sprünge je Drittel für drei Über-Tricks reichen
