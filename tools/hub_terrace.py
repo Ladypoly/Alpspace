@@ -39,12 +39,12 @@ def floor():
 def solids():
     b = L.box; s = []; p = railing()
     for (x0, z0), (x1, z1) in [q for a, b in zip(p, p[1:]) for q in ([(a, (DIVE[0], a[1])), ((DIVE[1], a[1]), b)] if a[1] == b[1] and a[1] > 5 else [(a, b)])]: s.append(b((x0 + x1) / 2, (z0 + z1) / 2, math.hypot(x1 - x0, z1 - z0) + .10, .16, 0, 1.05, -math.degrees(math.atan2(z1 - z0, x1 - x0)), 'terrace_rail'))
-    s += [b(-9.9, (-1.1 + OPEN[0]) / 2, .16, OPEN[0] + 1.1, 0, 1.05, 0, 'rail'), b(-9.9, (OPEN[1] + 11) / 2, .16, 11 - OPEN[1], 0, 1.05, 0, 'rail'), b(-9.75, 5.2, .2, .2, 0, 3.0, 0, 'string_post')]
-    s += [b(x, z, .2, .2, 0, 3.0, 0, 'string_post') for x, z in strings_at()]
+    s += [b(-9.9, (-1.1 + OPEN[0]) / 2, .16, OPEN[0] + 1.1, 0, 1.05, 0, 'rail'), b(-9.9, (OPEN[1] + 11) / 2, .16, 11 - OPEN[1], 0, 1.05, 0, 'rail'), b(-9.75, 5.2, .2, .2, 0, 1.05, 0, 'string_post')]      # as high as the rail: what is thin above it gives way, riders come down here from the trick ramp
+    s += [b(x, z, .2, .2, 0, 1.05, 0, 'string_post') for x, z in strings_at()]
     for (x, z), a in LOUNGE: c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); s += [b(x - .28 * c, z - .28 * q, 1.42, .68, 0, .40, -a, 'lounger'), b(x + .70 * c, z + .70 * q, .60, .68, 0, .86, -a, 'lounger')]
     s += [b((BENCH[0] + BENCH[1]) / 2, BENCH[2] + .073, BENCH[0] - BENCH[1], .60, 0, .46, 0, 'terrace_bench'), b(*TABLE, 2.1, .78, 0, .74, 0, 'terrace_table')] + [b(x + (.06 if k == 2 else 0), z + (.06 if k == 2 else 0), WIDE, WIDE, 0, h, 0, 'stump') for k, (x, z, h) in enumerate(STUMPS)]
     s += [b(*SCOPE, .42, .42, 0, 1.18, 45, 'telescope'), b(-11.55, 10.62, 1.3, .30, 0, 1.05, 0, 'skis')] + [b(x, z, .54, .54, 0, .46, a, 'planter') for x, z, a in PLANT]
-    for x, z in INNS: s += [b(x, z, .80, 1.80, 0, .75, 0, 'inn_table'), b(x, z, .09, .09, .75, 2.65, 0, 'parasol')] + [b(x + q * .7485, z, .60, 1.70, 0, .46, 0, 'inn_bench') for q in (-1, 1)]
+    for x, z in INNS: s += [b(x, z, .80, 1.80, 0, .75, 0, 'inn_table')] + [b(x + q * .7485, z, .60, 1.70, 0, .46, 0, 'inn_bench') for q in (-1, 1)]
     x, z = FIRE; s += [b(x, z, .84, .84, 0, .42, a, 'fire_dish') for a in (0, 45)] + [b(x, z + q * 1.1325, 1.40, .605, 0, .43, 0, 'fire_bench') for q in (-1, 1)] + [b(x + q * .96, z, WIDE, WIDE, 0, .44, 0, 'fire_stool') for q in (-1, 1)]
     return s
 def strings_at(): p = railing(); return [p[2], p[3], p[4], p[9]]      # the four corners with a tall post

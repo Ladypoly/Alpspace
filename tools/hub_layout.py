@@ -110,9 +110,9 @@ def solids():
     s += [box(*FL.at(k), sx, sz, 0, y1, FL.MOVES[k][2], n) for k, sx, sz, y1, n in (('trough', .6, 1.7, .64, 'snow_trough'), ('bell', 1.1, .3, 2.1, 'bell_frame'), ('gong', 1.2, .3, 2.0, 'gong_frame'))]
     f = fence_path()
     for a, b in zip(f, f[1:]):
-        if a[0] + b[0] < -20 and a[1] > -20 or a[1] > 17 and a[0] < 0: continue      # over the cliff the way is free: whoever jumps lands on a board (AL_PadOut)
+        if a[0] + b[0] < -20 and a[1] > -20 or a[1] > 17 and a[0] < 0: continue      # over the cliff the way is free: whoever jumps lands on a board (AL_PadOut). Under the trick ramp's flight the wall is only half as high
         L = math.dist(a, b); m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); y = snow_y(*m)
-        s.append(box(*m, .12, L, y - .8, y + 30, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])), 'rim_fence'))
+        s.append(box(*m, .12, L, y - .8, y + (15 if m[0] < -5 and m[1] < -18 else 30), math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])), 'rim_fence'))
     return s
 
 # riding gear on the rack: (name, height of centre, z, width, length, spacing). Twelve designs, each turns on its own upright rod between ledge and shelf

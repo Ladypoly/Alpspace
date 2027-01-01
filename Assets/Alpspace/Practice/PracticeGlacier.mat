@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: PracticeGlacier
+  m_Shader: {fileID: 4800000, guid: 32241ab500bbf1c40b7d081ea827d90a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 2800000, guid: 6a46e67867c72754cbc655589ab30a1e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Ice:
+        m_Texture: {fileID: 2800000, guid: 4d18a91793cd4ea428d2c779c7e47d4f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskSkin:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Skin:
+        m_Texture: {fileID: 2800000, guid: 906f3de492d84d5439ae37382a0d975a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Things:
+        m_Texture: {fileID: 2800000, guid: 5598648d2962df64199ed47d0f0fa540, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Clear: 0
+    - _Clock: 0
+    - _Much: 1
+    - _Slot: -1
+    - _Wave: 0
+    m_Colors:
+    - _Arrows: {r: 286, g: 396, b: 12, a: 1}
+    - _At0: {r: 0, g: 0, b: 0, a: 0}
+    - _Comes: {r: 97, g: 0.3, b: 30, a: 1}
+    - _Far: {r: 45, g: 75, b: 0, a: 0}
+    - _Lamp: {r: -0.902, g: 0.168, b: 0.05, a: 1}
+    - _Look: {r: 0, g: 0, b: 0, a: 0}
+    - _MaskST: {r: 0.0052083, g: 0.015625, b: -1.2864583, a: 0.09375}
+    - _Right0: {r: 1, g: 0, b: 0, a: 0}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _Up0: {r: 0, g: 1, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -36,6 +36,10 @@ Every third-party source used in Alpspace. Licences checked on 2026-12-24.
 
 Apart from the entries above, models, sounds, music, shaders and the course are made for this project by the scripts in `tools/`.
 
+## Pictures in the ice
+
+Made for Alpspace by its creator with GPT image: the lost gondola cabin, the giant foot with the ship, the deep-sea fish with the toilet, the dragon skeleton, the jaws, the eye and the rare one with their saucers, the rex and the fish, the lifeboat with its penguin captain, and the torn hull of the Gale. Cut out and packed by `tools/glacier_tex.py`.
+
 ## Songs
 
 Made for Alpspace by its creator with Suno: Meet Me on the Mountain; Fresh Snow, Good Friends; Ride Together; Fast on the Snow; Race Downhill; Grind It Down; Launchpad Nobody Asked About; In Love with the Slope; Robots Don't Rust in the Snow; Tricky Slope; Show!; Showtime, Move!; Full Speed, Full Tilt; Full Speed, Full Send; Down the Mountain; Riding Down the Mountainside; Best Kind of Winter. Their covers are generated with Z-Image Turbo (Apache 2.0) on our own PC. Streamed from the release `world-files`.

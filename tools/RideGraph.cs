@@ -108,7 +108,7 @@ public static class RideGraph {
         // a special (page/src/uber.ts): which, how far in seconds of how many, its turns, whether they still go on (UOn). UP how much of it is drawn, 1 when none is; UA: board and body point the same way, so the pose may begin;
         // UK how far the board stands turned under the body meanwhile, 0 or 180; ULoose: the grip was let go, so nothing turns over any more; UStick: the stick has not been let go since
         ["Uber"] = 0f, ["UT"] = 0f, ["UL"] = 1.5f, ["UTurn"] = Vector3.zero, ["UOn"] = 0f, ["UP"] = 1f, ["UA"] = 0f, ["UK"] = 0f, ["ULoose"] = 0f, ["UStick"] = 0f, ["UbB"] = null, ["UbS"] = null, ["Count"] = 0f, ["Endless"] = 0f,
-        ["Acc"] = 0f, ["Lift"] = 0f, ["Scan"] = 0f, ["Near"] = -1f, ["NearP"] = Vector3.zero, ["NearV"] = Vector3.zero, ["NearD"] = 99f, ["NearT"] = 0f, ["Bumped"] = 0f, ["PushX"] = 0f, ["PushZ"] = 0f, ["Pushed"] = 0f, ["Slow"] = 0f, ["Safe"] = 0f, ["Owed"] = 0f, ["Knock"] = Vector3.zero, ["Took"] = 0f, ["Keep"] = 0f, ["Stuck"] = 0f, ["Pad"] = 0f, ["Calm"] = 0f, ["Haste"] = 55f, ["Flow"] = 0f, ["Ease"] = 0f, ["Body2"] = 0f, ["Cal"] = 0f, ["HeadX"] = 0f, ["HeadY"] = .7f, ["HeadWas"] = .7f, ["Rise"] = 0f, ["Nv"] = 0f, ["StickS"] = 0f, ["Pose"] = Quaternion.identity, ["PFlip"] = 0f, ["PBank"] = 0f, ["PSpin"] = 0f, ["HeadS"] = 0f, ["HeadU"] = 0f, ["BSteer"] = 0f, ["BLean"] = 0f, ["BJump"] = 0f, ["ASteer"] = 0f, ["ATuck"] = 0f, ["AFlip"] = 0f, ["ArmT"] = 0f, ["Armed"] = 0f, ["HVel"] = 0f, ["HWas"] = 0f, ["HLow"] = 0f, ["Flaps"] = 0f, ["FDir"] = 0f, ["PoseN"] = 0f, ["Toy"] = 0f, ["ToyT"] = 0f, ["ToyM"] = Vector3.zero, ["ToyR"] = Vector3.zero, ["ToyO"] = Vector3.zero, ["ToX"] = 0f, ["ToY"] = 0f, ["ToZ"] = 0f, ["To"] = Vector3.zero, ["ToW"] = Vector3.forward, ["Fwd"] = 1f,
+        ["Acc"] = 0f, ["Half"] = Vector3.zero, ["Halved"] = 0f, ["Lift"] = 0f, ["Scan"] = 0f, ["Near"] = -1f, ["NearP"] = Vector3.zero, ["NearV"] = Vector3.zero, ["NearD"] = 99f, ["NearT"] = 0f, ["Bumped"] = 0f, ["PushX"] = 0f, ["PushZ"] = 0f, ["Pushed"] = 0f, ["Slow"] = 0f, ["Safe"] = 0f, ["Owed"] = 0f, ["Knock"] = Vector3.zero, ["Took"] = 0f, ["Keep"] = 0f, ["Stuck"] = 0f, ["Pad"] = 0f, ["Calm"] = 0f, ["Haste"] = 55f, ["Flow"] = 0f, ["Ease"] = 0f, ["Body2"] = 0f, ["Cal"] = 0f, ["HeadX"] = 0f, ["HeadY"] = .7f, ["HeadWas"] = .7f, ["Rise"] = 0f, ["Nv"] = 0f, ["StickS"] = 0f, ["Pose"] = Quaternion.identity, ["PFlip"] = 0f, ["PBank"] = 0f, ["PSpin"] = 0f, ["HeadS"] = 0f, ["HeadU"] = 0f, ["BSteer"] = 0f, ["BLean"] = 0f, ["BJump"] = 0f, ["ASteer"] = 0f, ["ATuck"] = 0f, ["AFlip"] = 0f, ["ArmT"] = 0f, ["Armed"] = 0f, ["HVel"] = 0f, ["HWas"] = 0f, ["HLow"] = 0f, ["Flaps"] = 0f, ["FDir"] = 0f, ["PoseN"] = 0f, ["Toy"] = 0f, ["ToyT"] = 0f, ["ToyM"] = Vector3.zero, ["ToyR"] = Vector3.zero, ["ToyO"] = Vector3.zero, ["ToX"] = 0f, ["ToY"] = 0f, ["ToZ"] = 0f, ["To"] = Vector3.zero, ["ToW"] = Vector3.forward, ["Fwd"] = 1f,
         // up through the ice tunnel (InTunnel): how far along, which way it goes there, which way is up for whoever is pressed into a bend, how fast the wind blows, and how hard the board is pressed on the ice
         ["Tun"] = 0f, ["WayS"] = 0f, ["WayT"] = Vector3.forward, ["HillWas"] = Vector3.forward, ["WayE"] = Vector3.up, ["WayW"] = 0f, ["Press"] = 9.8f, ["Way"] = null,
         ["Body"] = null, ["Sync"] = null, ["Seat"] = null, ["SeatT"] = null, ["Rig"] = null, ["RigA"] = null, ["RigB"] = null, ["Home"] = null, ["Burst"] = null, ["Wind"] = null, ["Carve"] = null, ["Grind"] = null, ["Skis"] = 0f, ["Hud"] = null, ["HudBar"] = null, ["HudLane"] = null, ["Rush"] = null, ["HandL"] = null, ["HandR"] = null, ["Fx"] = null, ["SeatB"] = null, ["SeatBT"] = null, ["SeatS"] = null, ["SeatST"] = null, ["SeatD"] = null, ["SeatDT"] = null, ["SeatP"] = null, ["SeatPT"] = null, ["SeatQ"] = null, ["SeatQT"] = null, ["ActD"] = null, ["ActP"] = null, ["ActQ"] = null, ["ActS"] = null, ["Twin"] = null, ["TwinSync"] = null,
@@ -331,7 +331,7 @@ public static class RideGraph {
             var dt = g.Let(V("Acc")); g.Set("Acc", 0f); dtNow = () => dt;
             var pos = g.Let(g.Get(body, RB, "position"));
             var was = g.Let(V("Vel"));
-            g.Set("Vel", g.VSub(g.Get(body, RB, "linearVelocity"), V("Corr"))); g.Set("Corr", Vector3.zero);
+            g.If(V("Halved") > .5f, () => { g.Set("Halved", 0f); g.Put(body, RB, "linearVelocity", g.VAdd(g.Get(body, RB, "linearVelocity"), V("Half"))); }); /* the app's steps follow the headset's frame rate, so after a slow frame this one may come before the other half did */ g.Set("Vel", g.VSub(g.Get(body, RB, "linearVelocity"), V("Corr"))); g.Set("Corr", Vector3.zero);
             g.Set("NoGround", V("NoGround") - dt); g.Set("RailCool", V("RailCool") - dt); g.Set("Down", V("Down") - dt);
             g.If(V("St") > 2.5f, () => {
                 var way = g.Let(g.VSub(V("To"), pos)); var far = g.Let(g.Len(way));
@@ -432,9 +432,9 @@ public static class RideGraph {
                         var f2 = g.Pick((s0 > 2.5f) & !tun, g.Turn(f1, g.Norm(v0), g.Pick(V("Down") > 0f, 6f, (1f - g.Abs(steer)) * 1.8f) * dt), f1);
                         // down the hill: the board may cross it, but swings back down by itself, so nobody lands sideways and rides up the hill. Braking switches that off
                         var alongIt = g.Let(g.Norm(g.Flat(V("WayT"), hn))); var f2a = g.Let(f2); var f2b = g.Let(g.Turn(f2a, alongIt, g.Clamp((.9f - g.Dot(g.Norm(f2a), alongIt)) * 3f, 0f, 1f) * 5f * dt)); var low = g.Let(g.Norm(g.VAdd(g.VMul(alongIt, g.F(typeof(Mathf), "Max", new[] { F1, F1 }, s0, 8f)), g.VMul(g.Flat(V("WayE"), hn), -12f))));
-                        var f3 = g.Let(g.Pick(tun, g.Turn(f2b, low, (3f * g.Clamp(1f - g.Abs(steer) * 4f, 0f, 1f) + 4f * g.Clamp((.3f - lies) * 2.5f, 0f, 1f)) * dt), f2a)); var yard = g.Let(g.Pick(V("Hold") > 1.5f, 1f, 0f)); /* in front of the hut, before the run: no hill pulls, only a stick pushed forward moves the board, at a walk */ var homing = (1f - yard) * g.Clamp((.34f - g.Dot(f3, V("Hill"))) * 2.4f, 0f, 1f) * (1f - brake) * g.Pick(tun, 0f, 3.4f);
+                        var f3 = g.Let(g.Pick(tun, g.Turn(f2b, low, (3f * g.Clamp(1f - g.Abs(steer) * 4f, 0f, 1f) + 4f * g.Clamp((.3f - lies) * 2.5f, 0f, 1f)) * dt), f2a)); var yard = g.Let(g.Pick(V("Hold") > 1.5f, 1f, 0f)); /* in front of the hut, before the run: no hill pulls, only a stick pushed forward moves the board, at a walk */ var rolled = g.Let((V("Pad") > .5f) & (V("Hold") > .5f) & !tun); /* up from the tunnel to the trick ramp's line: uphill every small angle grows, so with the stick let go the nose settles. Standing on the line it stays where the player turns it */ var homing = (1f - yard) * g.Pick(rolled, (1f - g.Abs(steer)) * g.Clamp(s0 * 2f - 1f, 0f, 1f), g.Clamp((.34f - g.Dot(f3, V("Hill"))) * 2.4f, 0f, 1f)) * (1f - brake) * g.Pick(tun, 0f, 3.4f);
                         // slow on a wall: the nose falls off towards the bottom before the board stands still
-                        var fall = g.Norm(g.VAdd(g.VMul(g.Flat(Vector3.down, hn), 2f), g.VMul(V("Hill"), .5f))); var stall = g.Clamp((9f - s0) * .25f, 0f, 1f) * g.Clamp(g.Get(f3, V3, "y") * 6f, 0f, 1f) * (1f - brake) * 3.4f;
+                        var fall = g.Norm(g.VAdd(g.VMul(g.Flat(Vector3.down, hn), 2f), g.VMul(V("Hill"), .5f))); var stall = g.Clamp((9f - s0) * .25f, 0f, 1f) * g.Clamp(g.Get(f3, V3, "y") * 6f, 0f, 1f) * (1f - brake) * g.Pick(rolled, 0f, 3.4f);
                         g.Set("F", g.Norm(g.Flat(g.Turn(g.Turn(f3, V("Hill"), homing * dt), fall, stall * dt), hn)));
                         g.Set("Slip", g.F(V3, "Angle", new[] { V3, V3 }, v0, V("F")));
                         var v1 = g.VAdd(g.Turn(g.VMul(g.Norm(v0), V("Keep")), g.VMul(V("F"), V("Keep") + .01f), g.Lerp(5.4f, 1.5f, V("Ice")) * dt), g.VMul(g.Flat(g.VMul(Vector3.up, V("Pull") * -1f), hn), dt)); var v2 = g.Let(v1); var s1 = g.Let(g.Len(v2));
@@ -497,7 +497,9 @@ public static class RideGraph {
                 });
             });
             // the one push of this step, then the pose everyone sees
-            g.Put(body, RB, "linearVelocity", g.VAdd(V("Vel"), V("Corr")));
+            // where the app's physics runs faster than this graph, every other step had all of the push and the next one none: in the bends of the ice tunnel, at five times one's own weight, that shakes whatever hangs on springs, the hands first.
+            // There (and only there, the mountains ride as ever) each of the two steps gets half of it
+            var goal = g.Let(g.VAdd(V("Vel"), V("Corr"))); g.If((V("Pad") > .5f) & (g.Get(null, typeof(Time), "fixedDeltaTime") < .0175f), () => { var half = g.Let(g.VMul(g.VSub(goal, g.Get(body, RB, "linearVelocity")), .5f)); g.Set("Half", half); g.Set("Halved", 1f); g.Put(body, RB, "linearVelocity", g.VSub(goal, half)); }, () => g.Put(body, RB, "linearVelocity", goal));
             var speed = g.Let(g.Len(V("Vel")));
             Layers(g, V, speed, dt);
             g.If((speed < 3f) & (V("Hold") < .5f) & (V("St") < 2.5f) & (V("Pad") < .5f), () => { g.Set("Stuck", V("Stuck") + dt); g.If(V("Stuck") > 1.8f, () => { g.Set("Stuck", 0f); g.Tell(new X((object)"stuck:1")); }); }, () => g.Set("Stuck", 0f)); // wedged: the page has it carried on
@@ -507,7 +509,7 @@ public static class RideGraph {
                 g.Tell(g.Text("p:{0}:{1}:{2}", g.Int(g.Get(pos, V3, "x") * 10f), g.Int(g.Get(pos, V3, "y") * 10f), g.Int(g.Get(pos, V3, "z") * 10f)));
                 g.Tell(g.Text("s:{0}:{1}:{2}", g.Int(speed * 10f), g.Int(V("Boost") * 100f), g.Int(V("St") + V("Fire") * 10f)));
             });
-            });
+            }, () => g.If(V("Halved") > .5f, () => { g.Set("Halved", 0f); g.Put(V("Body"), RB, "linearVelocity", g.VAdd(g.Get(V("Body"), RB, "linearVelocity"), V("Half"))); }));
         }));
 
         // what everybody's copy of a board can't know: whether it is on a rail, and how hard it burns. And this object goes along, as the page asks it where the ride is

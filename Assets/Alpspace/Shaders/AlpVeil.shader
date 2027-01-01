@@ -16,7 +16,7 @@ SubShader {
         V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.pos = TransformObjectToHClip(i.vertex.xyz); return o; }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            half t = _Tint.a, shut = saturate(t / .4) * saturate((1 - t) / .38); return half4(.035, .045, .07, shut * shut * (3 - 2 * shut));
+            half t = _Tint.a, shut = saturate(t / .4) * saturate((1 - t) / .38); return half4(half3(.035, .045, .07) * saturate(_Tint.r + _Tint.g + _Tint.b) /* black for a black tint */, shut * shut * (3 - 2 * shut));
         }
         ENDHLSL
     }
