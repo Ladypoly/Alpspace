@@ -51,8 +51,8 @@ import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
 import { COLUMNS, ROWS, TAG as SCHOOL } from "./practice.ts";
-import { LABEL, makeRadio, spotOf } from "./radio.ts";
-import { radialMenu } from "altspacevr-kit/ui";
+import { makeRadio, spotOf } from "./radio.ts";
+import { makeSchool, rampLesson } from "./school.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
@@ -62,7 +62,6 @@ import { makeBoards } from "./boards.ts";
 import { TAG as SLEDGE } from "./sled.ts";
 import { makeCover, sees } from "./cover.ts";
 import { LOUD, START, makeJukebox } from "./jukebox.ts";
-import { lesson, steering, view } from "./lesson.ts";
 import { makeMaps, specialPlaces } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS, coverOf, urlOf } from "./songs.ts";
@@ -261,11 +260,6 @@ async function boot() {
         const wiped = readTagged(detail.data, PANE); if (wiped) panes?.hear(wiped, from.uid);
     });
 
-    // --- the board TRICK SCHOOL: every trick, and this player's own way to steer, kept on their device (lesson.ts, tools/RideBuild.cs) ---
-    const school = () => lesson(words).forEach((text, i) => world.say(`Lesson${i}`, text)); school(); renamed.push(() => { school(); ways(); });
-    const ways = () => { world.say("LessonHow", steering(words, settings.body, words.keys)); world.say("LessonView", view(settings.steady)); for (const i of [0, 1, 2]) world.show(`BodyLit${i}`, settings.body === i); world.show("SteadyLit", settings.steady); }; ways();
-    const own = (name: string, change: () => void) => { if (world.has(name)) world.get(name).On("click", () => { change(); keep(); game.settings(); world.sound("click"); ways(); }); };
-    for (const i of [0, 1, 2]) own(`Body${i}`, () => { settings.body = i; }); own("Steady", () => { settings.steady = !settings.steady; }); // the view stays upright through flips
 
     // --- the hut: jukebox, curling table, things to pick up (scene parts: tools/HutPlay.cs) ---
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
@@ -354,9 +348,15 @@ async function boot() {
     void world.pinHands();
     // --- the mountain radio: radio.ts, tools/RadioBuild.cs ---
     const radio = world.has("Radio") ? makeRadio({ tell, storage, say: (a, b) => game.news(a, b, 6, true), warn: text => console.warn(text) }) : null; let onAir: number | null = null;
-    if (radio) radialMenu(Promise.resolve(false)).add({ label: LABEL, press: () => { radio.set(!radio.wanted()); world.sound("click"); } });
+    // --- the board TRICK SCHOOL: every trick, and this player's own way to steer, kept on their device (school.ts, tools/SchoolBuild.cs). Nobody else sees what they press ---
+    const board = world.has("SchoolName") ? makeSchool({
+        say: world.say, show: world.show, tell: (what, v) => tell(`School:${what}`, v), now: Date.now, me: () => ({ career: game.progress.career, landed: game.progress.landed, body: settings.body, steady: settings.steady, radio: !!radio?.wanted() }),
+        steer(body) { settings.body = body; keep(); game.settings(); }, steady(on) { settings.steady = on; keep(); game.settings(); } /* the view stays upright through flips */, radio: on => radio?.set(on),
+    }, words) : null;
+    if (board) for (const name of world.names(/^School(Tab|Key|Tile|Body|Steady|Radio)\d*(_\d+)?$/)) world.get(name).On("click", () => { if (!board.press(name)) return; world.sound("click"); const lesson = board.at().page ? rampLesson(board.trick().id) : null; if (lesson) game.practice.take(lesson); }); // the trick ramp begins with the trick picked here
+    if (board) renamed.push(() => board.words(words));
     let schoolUp = true; setInterval(() => {
-        game.tick(); dress(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
+        game.tick(); dress(); board?.tick(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
         const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }
     }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);

@@ -23,6 +23,7 @@ import { facing, woodAt } from "./wood.ts";
 import { makeSleds, readSled } from "./sled.ts";
 import type { Maps } from "./maps.ts";
 import { exitAt, makePractice } from "./practice.ts";
+import { landedIn, type Landing, withLanded } from "./school.ts";
 import { HUB, type World } from "./scene.ts";
 import type { Choice } from "./table.ts";
 import { BOARD_DOOR, BOARD_YAW, boardAt, cabOf, DOCK_STOP, gateAt, getOff, stationAt, type Travel } from "./travel.ts";
@@ -189,6 +190,8 @@ export function makeGame(w: Wiring) {
         kind = to; if (kindOf(progress.gear) !== to) { progress.gear = gearAt(to, designOf(progress.gear)); save(); }
         world.sound("click"); shelve();
     }
+    // every trick landed, on a mountain or the ramp, gets its mark on the board TRICK SCHOOL
+    const marked = (l: Landing) => { const next = withLanded(progress.landed, landedIn(l, sled ? "sled" : kindOf(progress.gear))); if (next !== progress.landed) { progress.landed = [...next]; save(); } };
     const feat = (f: Feat) => { if (!progress.feats.includes(f)) progress.feats.push(f); };
     // the keys on the table set what this player wants to ride, RIDE calls the gondola: it is theirs for ten seconds (call.ts). Its sign says where it goes, who is in it and when it leaves
     let best3 = ["", "", ""], want: Mode = w.first?.mode ?? 0, aboard = false, awayUntil = 0;
@@ -574,7 +577,7 @@ export function makeGame(w: Wiring) {
     function wheelie() {
         const up = sled && phase === "ride" && st === 0 && !carried && speed > 4 && grips.size > 0 && stick.y < -.3;
         if (up) { wheel ||= secs(); const s = secs() - wheel; if (s >= WHEELIE_FROM) { hud.pop("WHEELIE!", `+${big(wheeliePoints(s))}`, .4, 2); world.buzz(.15, .05); } return; }
-        if (!wheel) return; const s = secs() - wheel; wheel = 0; if (s >= WHEELIE_FROM && phase === "ride" && !carried) landed(scorer.act("Wheelie", wheeliePoints(s), secs()), 2);
+        if (!wheel) return; const s = secs() - wheel; wheel = 0; if (s >= WHEELIE_FROM && phase === "ride" && !carried) marked({ spin: 0, flip: 0, roll: 0, quality: 2, grabs: [], did: ["Wheelie"], special: "" }); if (s >= WHEELIE_FROM && phase === "ride" && !carried) landed(scorer.act("Wheelie", wheeliePoints(s), secs()), 2);
     }
     function antix(t: number, landing = false) {
         if (toy && t >= toy.until - (landing ? 160 : 0)) { const { is } = toy; toy = null; if (sled) stunt(0); antic(is.name, is.points); }
@@ -587,9 +590,10 @@ export function makeGame(w: Wiring) {
         const move = special?.move, far = done(), full = move && far >= ENOUGH ? move : undefined; if (move && far < WHOLE) quality = Math.min(quality, 1); special = null; if (!move) turned(spin, flip, quality);
         if (move && !full && air < move.seconds + .2 && phase === "ride") void toRide("boost", 1 - far); // the hop was too short for it from the start: what it did not use comes back
         if (practice.on()) {
-            const got = { spin, flip, air, quality, grabs: [...grabs], did: [...antics], special: full?.name ?? "", roll: rolled }; antics = []; wild = 0; pose = 0; grabs = []; grabbed = 0; launched = 0; rolled = 0; leaned = "none";
+            const got = { spin, flip, air, quality, grabs: [...grabs], did: [...antics], special: full?.name ?? "", roll: rolled }; if (phase === "ride") marked(got); antics = []; wild = 0; pose = 0; grabs = []; grabbed = 0; launched = 0; rolled = 0; leaned = "none";
             if (phase === "ride") { world.sound(quality ? "land" : "crash"); world.buzz(quality === 3 ? .3 : .6, .1); practice.landed(got); } return;
         }
+        if (phase === "ride") marked({ spin, flip, roll: rolled, quality, grabs: [...grabs], did: [...antics], special: full?.name ?? "" });
         const result = phase === "ride" ? scorer.air(spin, flip, air, quality, [...grabs, ...antics.slice(-3)], grabbed, secs(), full, rolled, wild) : null;
         antics = []; wild = 0; pose = 0; grabs = []; grabbed = 0; launched = 0; rolled = 0; leaned = "none";
         if (phase === "ride" && !(quality === 0 && air < .3)) landed(result, quality, quality ? full : move);
@@ -864,7 +868,7 @@ export function makeGame(w: Wiring) {
         cabin(on: boolean) { cabin = on; }, respawned: () => w.travel.respawned(), // the travelling cabin's own trigger, and the app's Respawn
         phase: () => phase, mode: () => mode, news: tellMe, progress, join(next: (now: Progress) => Progress, news: boolean) { handed = { next, news }; },
         slot: () => slot, sat: (i: number) => sleds.sat(i), device() { HINTS = hints(w.words); hint = 0; coach = teach(); if (slot >= 0) void views(slot, w.settings().steady); items.relabel(); practice.device(); signs(); }, // w.words say other keys now
-        practise, practice: { choose: practice.choose, heard: practice.heard, on: practice.on, stage: practice.stage, inTunnel: practice.inTunnel },
+        practise, practice: { choose: practice.choose, take: practice.take, heard: practice.heard, on: practice.on, stage: practice.stage, inTunnel: practice.inTunnel },
         mountUp, behindFriend, laid(text: string) { const seen = /^"?look:(\d+)"?$/.exec(text); if (seen) { void w.specials?.want(Number(seen[1])); return; } /* somebody carries a special about */ const s = readLay(text, DESIGNS.length); if (!s) return; lay.hear(s); if (s.what === "lay" && phase === "hut") world.sound("land"); },
         sled(uid: string, m: Record<string, unknown>) { const s = readSled(m), place = s && sleds.hear(uid, s); if (place && phase === "count") { world.sound("gate"); hud.pop("ALL ABOARD!", `${w.nameOf?.(uid) ?? "A rider"} ${place === 1 ? "sits behind you" : "stands at the back"}. Push forward to go`, 4, 4); } },
         friend(uid: string, name: string, b: Beacon) { heats.hear(uid, name, b); },

@@ -396,7 +396,7 @@ public static partial class RideBuild {
         // small things nobody can make out from far away stop drawing there
         if (!keep) foreach (var r in gates.GetComponentsInChildren<MeshRenderer>(true)) AlpBuild.Detail(r.gameObject, Vector3.zero, 280, new Renderer[] { r }, null);
         foreach (Transform t in root) { if (t.name.StartsWith("AL_Bell")) AlpBuild.Detail(t.gameObject, Vector3.zero, 280, t.GetComponentsInChildren<MeshRenderer>(true), null); if (t.name.StartsWith("AL_Ride")) { var parts = t.GetComponentsInChildren<MeshRenderer>(true); if (parts.Length > 0) AlpBuild.Detail(t.gameObject, Vector3.zero, 200, parts, null); } }
-        { var t = root.Find("Hut"); AlpBuild.Detail(t.gameObject, new Vector3(0, 1, -4), 70, t.GetComponentsInChildren<MeshRenderer>(true), null); }
+        HutFar(root.Find("Hut"));
         for (int i = 0; i < Slots; i++) root.Find("AL_Ride" + i).gameObject.SetActive(false); // nobody sends or draws a board without a rider (page/src/boards.ts)
         First(root); AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s, ScenePath);
         return "ride built: " + root.GetComponentsInChildren<BSObjectId>(true).Length + " page objects, " + root.GetComponentsInChildren<MeshRenderer>(false).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles shown";
@@ -417,18 +417,6 @@ public static partial class RideBuild {
         { var here = G(spot, "AL_TableSpot", Vector3.zero); Page<BSColliderEvents>(here); var c = here.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = new Vector3(0, 1f, -1.85f); c.size = new Vector3(2.8f, 2.8f, 1.5f); }
         world.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.SaveWorld(R + "Graphs/World.asset"));
     }
-    // The board TRICK SCHOOL (model and places: tools/hub_lesson.py): three columns of words and the keys for how one steers. What it says: page/src/lesson.ts
-    static void School(Transform h) {
-        var at = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/lesson.json")); var ink = new Color(1, .96f, .86f); Quaternion Turn(string k) => Quaternion.Euler(0, (float)at[k]["yaw"], 0);
-        void Lesson(string n, string k, float size, int align, int valign, string text = "") { var q = at[k]; var t = Words(h, n, P(q["at"]), size, ink, new Vector2((float)q["w"], (float)q["h"]), text, align, valign); t.localRotation = Turn(k); }
-        for (int i = 0; i < 3; i++) Lesson("AL_Lesson" + i, "text" + i, i < 2 ? .44f : .39f, 0, 0);
-        Lesson("LessonSteer", "steer", .62f, 1, 1, "STEER\nWITH"); Lesson("AL_LessonHow", "how", .42f, 0, 1); Lesson("AL_LessonView", "view", .34f, 0, 1);
-        void Key(string n, string k, string name, string lamp) {
-            var q = at[k]; var t = G(h, n, P(q["at"]), 5); t.localRotation = Turn(k); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3((float)q["w"] + .03f, (float)q["h"] + .04f, .1f);
-            Lesson(n.Substring(3) + "Name", k, .62f, 1, 1, name); var l = Show(h, lamp, "KeyLit", lit, P(q["at"])); l.localRotation = Turn(k); Id(l);
-        }
-        var names = new[] { "STICK", "LEAN", "ARMS" }; for (int i = 0; i < 3; i++) Key("AL_Body" + i, "body" + i, names[i], "AL_BodyLit" + i); Key("AL_Steady", "steady", "STEADY\nVIEW", "AL_SteadyLit");
-    }
     // the glowing frame round the chosen key: half a round bar bent along the key's edge, in the lamp colour of the gear sheet
     static Mesh KeyLit() {
         const string p = R + "KeyLit.asset"; const float W = .153f, H = .143f, Round = .040f, Bar = .0085f; const int Corner = 6, Side = 5; var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(); int ring = 4 * (Corner + 1);
@@ -439,6 +427,8 @@ public static partial class RideBuild {
     }
     // the model and the sheet of a skin's number: 0-3 boards, 4-7 skis on the first sheet, 8-15 boards, 16-23 skis on the two later ones
     static (string, int) Look(int n) { var names = new[] { "Free", "Trick", "Gold", "Race" }; bool skis = n > 15 || (n > 3 && n < 8); return ((skis ? "Skis_" : "Board_") + names[n % 4], n < 8 ? 0 : 1 + (n - 8) / 4 % 2); }
+    // all of it is drawn up to 70 m; the board TRICK SCHOOL, seen from the terrace, has steps of its own (SchoolBuild.cs)
+    static void HutFar(Transform h) { var old = h.GetComponent<LODGroup>(); if (old) UnityEngine.Object.DestroyImmediate(old); var school = h.Find("School"); AlpBuild.Detail(h.gameObject, new Vector3(0, 1, -4), 70, h.GetComponentsInChildren<MeshRenderer>(true).Where(r => !school || !r.transform.IsChildOf(school)).ToArray(), null); }
     // what the player touches in the hut: gear on the racks, mode gates, boards of words
     static void Hut(Transform root) {
         var h = G(root, "Hut", Vector3.zero); var ink = new Color(1, .96f, .86f);
@@ -449,6 +439,6 @@ public static partial class RideBuild {
         foreach (var (at, size) in new[] { (new Vector3(-45, -32, 20), new Vector3(62, 54, 120)), (new Vector3(-31, -2, -3), new Vector3(10, 14, 60)), (new Vector3(55, -34, 58), new Vector3(70, 52, 80)), /* over the cliff: a board catches whoever jumps */ (new Vector3(30, -4, -3), new Vector3(10, 16, 44)), (new Vector3(0, -4, -32), new Vector3(70, 16, 10)), (new Vector3(0, -17, -5), new Vector3(90, 8, 70)) }) { var c = outside.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = at; c.size = size; }
         var lb = hubj["leaderboard"]; var sp = hubj["specialsBoard"]; var back = Quaternion.Euler(0, 180, 0);
         foreach (var (n, o, w) in new[] { ("AL_Leaders", P(lb["position"]), (float)lb["width"]), ("AL_Specials", P(sp["position"]), (float)sp["width"]) }) { var slate = JObject.Parse(File.ReadAllText("Assets/Alpspace/HutPlay/chalk.json"))["boards"].First(q => "AL_" + (string)q["words"] == n); var t = Words(h, n, new Vector3((float)slate["x"], (float)slate["y"], (float)slate["z"] + .006f), .85f, ink, new Vector2(w - .25f, 1.5f), "", 0, 1); t.localRotation = back; } // written on the slate itself
-        Pick(h); School(h);
+        Pick(h); School(h); /* tools/SchoolBuild.cs */
     }
 }

@@ -247,6 +247,8 @@ export function makePractice(w: Wiring) {
         ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; w.board(boardOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); },
         /** keys instead of controllers, or the other way round: other words, and the tricks for the arms only in a headset */
         device() { listed(); last = ""; draw(); },
+        /** the board TRICK SCHOOL at the hut: what is picked there is what the ramp begins with. Nobody's lesson changes while they are out there */
+        take(id: string) { if (stage !== "off") return; listed(); const i = all.findIndex(l => l.id === id); if (i < 0 || i === at) return; at = i; keep(); },
         choose, step(by: number) { choose((at + by + all.length) % all.length); },
         /** the stick at the start: sideways picks, forward goes. True: off now */
         steer(sx: number, sy: number, jump: boolean): boolean {

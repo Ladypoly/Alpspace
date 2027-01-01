@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { existsSync, readFileSync } from "node:fs";
 import { makeGame, type Wiring } from "../src/game.ts";
 import * as P from "../src/practice.ts";
+import { hasLanded } from "../src/school.ts";
 import { STRAIGHT } from "../src/bend.ts";
 import { HUB } from "../src/scene.ts";
 import { placeOf, readCourse } from "../src/slopes.ts";
@@ -131,6 +132,10 @@ test("a stay on the ramp: pick, go, one good and one bad try, back at the top ea
 async function up(r: Awaited<ReturnType<typeof make>>) { void r.game.practise(); await r.until(() => r.game.phase() === "ride", 45_000); Object.assign(r.board, P.dropAt(0)); r.board.down = true; await r.until(() => r.game.practice.stage() === "pad", 45_000); await r.until(() => r.board.z > P.LINE - 1); await r.run(1500); r.dims.length = 0; r.out.length = 0; }
 /** nothing stands in front of the eyes all the way up */
 async function quiet(r: Awaited<ReturnType<typeof make>>, ok: () => boolean) { await r.run(100); for (let k = 0; k < 200 && !ok(); k++) { for (const n of ["HudTrick", "HudSub", "HudCount", "HudTop"]) assert.equal(r.text.get(n) ?? "", "", `${n}: ${r.text.get(n)}`); await r.run(100); } assert.ok(ok()); }
+test("the board TRICK SCHOOL: what is picked at the hut is what the ramp begins with, nothing changes out there, and what is landed gets its mark", { timeout: 60_000 }, () => ramp(async r => {
+    r.game.practice.take("backflip"); r.game.practice.take("no such trick"); await up(r); assert.match(plain(r.text.get("PracticeHow")!), /BACKFLIP/); r.game.practice.take("roll"); assert.match(plain(r.text.get("PracticeHow")!), /BACKFLIP/);
+    r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); const was = r.game.progress.landed; await r.down("0:-360:4103"); await r.run(200); assert.ok(hasLanded(r.game.progress.landed, "backflip")); assert.ok(!hasLanded(was, "backflip")); assert.equal(r.game.progress.career, 0);
+}));
 test("a fall in the air: a word, and the next try", { timeout: 60_000 }, () => ramp(async r => {
     await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.down("0:200:4100"); await r.until(() => r.game.practice.stage() === "pad" && r.board.z > P.LINE - 1, 25_000); assert.ok(r.dims.length === 0 || !r.dims.at(-1)!.on); assert.match(plain(r.text.get("PracticeHow")!), /Last try/);
 }));

@@ -2,8 +2,8 @@
 // This player's app goes by the boxes on this machine alone: only while the box is on here are far riders heard here and is the own voice carried to them. So it is on for riders and for whoever
 // watches them, and never at the hut. A moderator's "off", mutes, blocks and the app's own megaphone button stand above it: nothing here asks for them or changes them, and where the world keeps
 // the megaphone to moderators a box does nothing at all.
-export const SAVED = "alpspace.radio.v1", TELL = "Radio:on", NONE = -1, LABEL = "Radio on or off";
-export const ON = ["RADIO ON", "Riders on this mountain hear you.  Off: your radial menu"] as const;
+export const SAVED = "alpspace.radio.v1", TELL = "Radio:on", NONE = -1;
+export const ON = ["RADIO ON", "Riders on this mountain hear you.  Off: the trick board at the hut"] as const;
 export const OFF = ["RADIO OFF", "You hear only who is near, and only they hear you"] as const;
 export const LATER = ["RADIO ON", "From your next run, riders on your mountain hear you"] as const;
 

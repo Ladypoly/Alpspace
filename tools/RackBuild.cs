@@ -33,7 +33,7 @@ public static partial class RideBuild {
         mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json")); Lit();
         var h = s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).First(t => t.name == "Hut" && t.parent && t.GetComponentInChildren<BSObjectId>(true));
         foreach (var t in h.Cast<Transform>().Where(t => t.name.StartsWith("AL_Gear") || t.name.StartsWith("AL_Kind") || t.name.StartsWith("AL_RackPage") || t.name == "Rack" || t.name == "Hero" || t.name == "Plate").ToArray()) if (t && (t.name != "Plate" || t.localPosition.x > 8)) UnityEngine.Object.DestroyImmediate(t.gameObject);
-        Rack(h); var lod = h.GetComponent<LODGroup>(); if (lod) { var l = lod.GetLODs(); l[0].renderers = h.GetComponentsInChildren<MeshRenderer>(true); lod.SetLODs(l); }
+        Rack(h); HutFar(h);
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); return "wall built, saved " + EditorSceneManager.SaveScene(s) + (hubj["gearShow"] == null ? " (frame's place guessed)" : "");
     }
 }

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeCoach } from "../src/coach.ts";
 import { LATER, makeDevice, readVr, SOON, SURE } from "../src/device.ts";
-import { lesson, steering } from "../src/lesson.ts";
 import { footText, lessonsFor, steps } from "../src/practice.ts";
 import { CONTROLLER, hints, KEYS, tips, type Words } from "../src/words.ts";
 
@@ -27,7 +26,7 @@ test("what the player presses: a key turns the words at once, a stick back; one 
 });
 test("whoever has keys never reads of a stick, a trigger, a grip or B, and whoever has controllers never of a key", () => {
     const learned = (w: Words) => { const c = makeCoach([{ x: 0, y: 0, z: 60 }], w, [], () => {}), out: string[] = []; for (let t = 0; t < 900; t += 1) { const m = c.tip({ t, grounded: true, at: { x: 0, y: 0, z: t % 2 ? 0 : 30 }, speed: 20, boost: 1, crouched: false }); if (m) out.push(m.line, m.sub); } assert.ok(out.length > 12); return out; };
-    const all = (w: Words, bodies: (0 | 1 | 2)[]) => [...hints(w).flat(), ...tips(w), ...lesson(w), ...bodies.map(b => steering(w, b, w.keys)), ...learned(w), footText(w), ...bodies.flatMap(body => lessonsFor(w.keys).flatMap(l => steps(l, { w, body, gear: "board" })))].map(t => t.replace(/<[^>]*>/g, ""));
+    const all = (w: Words, bodies: (0 | 1 | 2)[]) => [...hints(w).flat(), ...tips(w), ...learned(w), footText(w), ...bodies.flatMap(body => lessonsFor(w.keys).flatMap(l => steps(l, { w, body, gear: "board" })))].map(t => t.replace(/<[^>]*>/g, ""));
     for (const t of all(KEYS, [0])) assert.doesNotMatch(t, /\b([Ss]ticks?|[Tt]rigger|TRIGGER|[Gg]rip|GRIP|[Cc]ontrollers?|B)\b/, t);
     for (const t of all(CONTROLLER, [0, 1, 2])) assert.doesNotMatch(t, /WASD|\b(Space|SPACE|Backspace|Shift|SHIFT|[Mm]ouse|[Kk]eys?|W|S|D)\b/, t);
 });

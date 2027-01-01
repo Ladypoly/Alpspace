@@ -10,6 +10,7 @@ export const RETRIES = [2000, 5000, 15e3, 6e4], AFTER = 3000; // ms: a sleeping 
 const FINAL = new Set(["play-mode", "token-wrong-world", "origin-unset"]);
 
 const union = <T>(a: readonly T[], b: readonly T[]) => [...new Set([...a, ...b])];
+const either = (a: readonly number[], b: readonly number[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (a[i] ?? 0) | (b[i] ?? 0)); // every check mark of both
 const quicker = (a: number, b: number) => (a && b ? Math.min(a, b) : a || b); // 0 is none yet
 const best = (a: Best, b: Best): Best => ({ race: quicker(a.race, b.race), trick: Math.max(a.trick, b.trick), bells: union(a.bells, b.bells) });
 /** Both must have been through freshTracks, so that their records are of the same tracks. What only one can be (the mountain last looked at, the gear worn) is mine. */
@@ -17,7 +18,7 @@ export function joined(mine: Progress, other: Progress): Progress {
     const past = { ...other.past };
     for (const [id, p] of Object.entries(mine.past)) past[id] = past[id] ? { race: quicker(p.race, past[id].race), bells: union(p.bells, past[id].bells) } : p;
     const mountains = Object.fromEntries(LATER.map(id => [id, best(mine[id], other[id])])) as Pick<Progress, typeof LATER[number]>;
-    return { ...mine, ...best(mine, other), ...mountains, career: Math.max(mine.career, other.career), feats: union(mine.feats, other.feats), skins: union(mine.skins, other.skins), learned: union(mine.learned, other.learned), past };
+    return { ...mine, ...best(mine, other), ...mountains, career: Math.max(mine.career, other.career), feats: union(mine.feats, other.feats), skins: union(mine.skins, other.skins), learned: union(mine.learned, other.learned), past, landed: either(mine.landed, other.landed) };
 }
 /** Whoever has never ridden on this device: then the gear worn elsewhere comes along too. */
 export const untouched = (p: Progress) => p.career === 0 && p.skins.length < 2 && p.gear === 0;
