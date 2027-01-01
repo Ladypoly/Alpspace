@@ -739,9 +739,27 @@ def cut(cap):
 CUT_X, CUT_Z = (-64, 40), (-130, 150)      # ThawBuild.Cap has the same
 SKIN_AT = np.arange(-50, -4, .5), np.arange(-130, 0, .5)
 
+def apron(far):
+    """towards the yard and the free ride the snow over the steep side ended as an open edge up to .8 m over the ground, and one saw through under it: it runs out into the ground"""
+    i = [j for j, o in enumerate(out) if o[0] == 'Flank' + far * '_Far'][0]; name, p, n, c, u, f = out[i]; key = np.unique(np.round(p, 3), axis=0, return_inverse=True)[1].ravel(); first = np.full(key.max() + 1, -1); first[key[::-1]] = np.arange(len(p))[::-1]; g = key[f]
+    e = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]]); _, back, count = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True); e = first[e[count[back.ravel()] == 1]]      # each open edge once, as its triangle runs
+    floor = lambda q: np.where(np.isnan(low(q[:, 0], q[:, 2])) | (q[:, 2] < GZ[0]), ground(q[:, 0], q[:, 2]), low(q[:, 0], q[:, 2])); over = p[:, 1] - floor(p); a, b = p[e[:, 0]], p[e[:, 1]]; d = b - a; side = np.stack([-d[:, 2], d[:, 0]], 1); side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+    mid = (a + b) / 2; here = (mid[:, 0] > -12.6) & (mid[:, 2] > 12) & (mid[:, 2] < 89) & (over[e].max(1) > -.15) & (over[e].max(1) < 2.5); t_ = np.maximum.reduce([over[e[:, 0]], over[e[:, 1]]])
+    probe = mid[:, [0, 2]] + side * .3; inside = above(p, f, probe[:, 0], probe[:, 1]) > -900; side = np.where(inside[:, None], -side, side); e, side = e[here], side[here]; use = np.unique(e); at = {v: k for k, v in enumerate(use)}; way = np.zeros((len(use), 2))
+    for (v, w), s in zip(e, side): way[at[v]] += s; way[at[w]] += s
+    way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); rings = [p[use]]; rise = np.maximum(over[use], 0)
+    for k, (far_out, left) in enumerate([(.45, .62), (1., .25), (1.7, 0.)]): q = p[use].copy(); q[:, [0, 2]] += way * (.5 + rise * 1.9)[:, None] * far_out; q[:, 1] = floor(q) + rise * left - (.28 if k == 2 else .02); rings.append(q)
+    m = len(use); q = np.concatenate(rings); t = []
+    for v, w in e:
+        for k in range(3): x, y = at[v] + k * m, at[w] + k * m; t += [(y, x, x + m), (y, x + m, y + m)]
+    t = np.array(t); up_ = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); t[up_[:, 1] < 0] = t[up_[:, 1] < 0][:, ::-1]; up_ = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); nn = np.zeros(q.shape)
+    for k in range(3): np.add.at(nn, t[:, k], up_)
+    nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); nn[:m] = n[use]; cc = np.c_[snow_light(q[:, 0], q[:, 2]) / 1.25, np.zeros(len(q))]; cc[:m] = c[use]; cc[m:2 * m, :3] = (cc[m:2 * m, :3] + c[use][:, :3]) / 2
+    out[i] = (name, np.r_[p, q], np.r_[n, nn], np.r_[c, cc], np.r_[u, np.tile([[9., 60.]], (len(q), 1))], np.r_[f, t + len(p)]); print('apron', name, 'edges', len(e), 'triangles', len(t), 'from x %.1f..%.1f z %.1f..%.1f, highest %.2f' % (*np.sort(p[use][:, 0])[[0, -1]], *np.sort(p[use][:, 2])[[0, -1]], rise.max()))
+
 if __name__ == '__main__':
     cap = opening()
-    for far in (False, True): run(far); nose(far); landing(far); mouth(far); flank(far); scarp(far); glacier(far); tucked(far); rooted(far)
+    for far in (False, True): run(far); nose(far); landing(far); mouth(far); flank(far); scarp(far); glacier(far); tucked(far); rooted(far); apron(far)
     tunnel(); cut(cap); board(); signs(); import practice_arc; RAIL = practice_arc.add(sys.modules['__main__'])      # the grind rail, last: what it draws from rng changes nothing else
     with open(OUT + 'shape.bin', 'wb') as o:
         o.write(struct.pack('<i', len(out)))
