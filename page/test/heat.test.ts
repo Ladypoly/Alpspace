@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOARDING, BOARDING_MOST, GATHER, GROUP, LOADING, LONGEST, makeHeats, QUICK, readBeacon, type Beacon, type Heats, type News } from "../src/heat.ts";
+import { BOARDING, BOARDING_MOST, GATHER, GROUP, LOADING, LONGEST, makeHeats, QUICK, readBeacon, ROLL, type Beacon, type Heats, type News } from "../src/heat.ts";
 
 // a room of players with delay and loss, on clocks that disagree
 function room(n: number, { lag = 80, loss = 0, seed = 7 } = {}) {
@@ -13,8 +13,8 @@ function room(n: number, { lag = 80, loss = 0, seed = 7 } = {}) {
 const spread = (g: number[]) => Math.max(...g) - Math.min(...g);
 
 test("alone in the room nobody waits", () => {
-    const r = room(1); r.all[0].enter(0, 0); r.run(500); r.all[0].seated(); const t = r.now(); r.run(5000);
-    assert.ok(r.goes[0] - t <= QUICK + 200);
+    const r = room(1); r.all[0].enter(0, 0); r.run(500); r.all[0].seated(); const t = r.now(); r.run(ROLL + 1000);
+    assert.ok(r.goes[0] - t <= ROLL + 200);
 });
 for (const loss of [0, .25]) test(`fifty riders who come one after the other start together (${loss * 100} % of messages lost)`, () => {
     const r = room(GROUP, { loss });
@@ -28,12 +28,12 @@ test("fifty riders through the gate in the same moment become one group", () => 
     assert.equal(r.goes.filter(Boolean).length, GROUP); assert.ok(spread(r.goes) < 500); for (const h of r.all) assert.equal(h.group().length, GROUP);
 });
 test("when all are ready the wait is over", () => {
-    const r = room(3); r.all.forEach(h => h.enter(0, 2)); r.run(1500); r.all.forEach(h => h.seated()); r.run(1000); r.all.forEach(h => h.ready()); const t = r.now(); r.run(5000);
+    const r = room(3); r.all.forEach(h => h.enter(0, 2)); r.run(1500); r.all.forEach(h => h.seated()); r.run(1000); r.all.forEach(h => h.ready()); const t = r.now(); r.run(QUICK + 1500);
     assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(Math.max(...r.goes) - t < QUICK + 900);
 });
 test("a friend whose slope is still loading is waited for, but not for ever", () => {
     const r = room(2); r.all.forEach(h => h.enter(0, 1)); r.run(500); r.all[0].seated(); r.run(25000); assert.ok(!r.goes[0]);
-    r.all[1].seated(); r.run(7000); assert.ok(r.goes[0] && r.goes[1] && spread(r.goes) < 300);
+    r.all[1].seated(); r.run(QUICK + 2000); assert.ok(r.goes[0] && r.goes[1] && spread(r.goes) < 300);
     const q = room(2); q.all.forEach(h => h.enter(0, 1)); q.run(500); q.all[0].seated(); q.run(LONGEST - 10_000); assert.ok(!q.goes[0], "a slow line is no reason to go without them"); q.run(30_000); assert.ok(q.goes[0]);
     const s = room(2); s.all.forEach(h => h.enter(0, 1)); s.run(500); s.all[0].seated(); s.here[1] = false; s.run(LOADING - 5000); assert.ok(!s.goes[0], "an app that unpacks says nothing for a while"); s.run(20_000); assert.ok(s.goes[0], "but one that is gone is not waited for");
 });
@@ -88,7 +88,7 @@ for (const loss of [0, .25]) test(`the gondola waits five seconds more for each 
     const r = room(3, { loss }); r.all[0].dock(0, 2); r.run(4000); r.all[1].dock(1, 5); r.run(4000); r.all[2].dock(0, 0); const t = r.now(); r.run(3000); assert.equal(r.left.filter(Boolean).length, 0);
     for (const h of r.all) assert.deepEqual([h.docked()!.riders, h.docked()!.mode, h.docked()!.course], [3, 0, 2], "the first one said where it goes"); r.run(5000);
     assert.equal(r.left.filter(Boolean).length, 3); assert.ok(spread(r.left) < 900, `${spread(r.left)} ms apart`); assert.ok(Math.min(...r.left) - t >= BOARDING - 900);
-    r.all.forEach(h => h.seated()); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 900);
+    r.all.forEach(h => h.seated()); r.run(QUICK + 1500); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 900);
 });
 test("it never waits longer than three quarters of a minute, and with fifty in it it leaves at once", () => {
     const r = room(12); const t = r.now(); for (const h of r.all.slice(0, 11)) { h.dock(0); r.run(4300); } r.run(1500); assert.ok(r.left[0] - t <= BOARDING_MOST + 300, `${r.left[0] - t}`);
@@ -116,7 +116,7 @@ test("the one who keeps the countdown arrives last and is silent for long: nobod
 });
 test("at the top a slow loader is waited for, also when all who are there are ready", () => {
     const r = room(3); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].seated(); r.all[1].seated(); r.run(15_000); assert.equal(r.goes.filter(Boolean).length, 0);
-    r.all[0].ready(); r.all[1].ready(); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 0); r.all[2].seated(); r.run(7000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 500);
+    r.all[0].ready(); r.all[1].ready(); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 0); r.all[2].seated(); r.run(QUICK + 2000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 500);
 });
 test("who gives up while the others wait for them says so more than once: one lost message holds nobody in the gondola", () => {
     const r = room(2); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].loading(100); r.run(1000); assert.equal(r.all[0].missing().length, 1); r.here[1] = false; r.all[1].leave(); r.run(100); r.here[1] = true; r.run(3000); assert.equal(r.all[0].missing().length, 0);
