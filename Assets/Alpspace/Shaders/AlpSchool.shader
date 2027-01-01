@@ -8,7 +8,7 @@ SubShader {
     #pragma multi_compile_instancing
     #include "AlpSchool.hlsl"
     struct A { float4 vertex : POSITION; float3 normal : NORMAL; half4 color : COLOR; float4 uv : TEXCOORD0; float4 q : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
-    struct O { float3 p; half3 c; float2 uv; half dim; bool on; };
+    struct O { float3 p; float3 c; float2 uv; float dim; bool on; }; // all float: with half in here the Quest (Vulkan) compiler breaks, tools/AlpVulkan.cs
     #define TILE 1
     #define TAB 2
     #define KEY 3
@@ -32,7 +32,7 @@ SubShader {
             float4 b = Tab(page.x * 10 + id, 0); float sel = abs(id - _SchoolPick) < .5, shut = Bit(_SchoolShut, id); o.p.z -= .014 * sel;
             if (kind == TILE) {
                 float low = cards ? size.y : size.z; bool under = q.y < 0 && abs(i.vertex.z + .034) < .0005 && (q.z > 1.5 && q.z < 2.5 || q.z > .5 && q.z < 1.5 && abs(i.vertex.y) > .0265);
-                o.p.xy += b.xy + q.xy * b.zw * .5; if (under) o.p.y += low - size.z; if (q.z > .5 && q.z < 1.5) o.c = sel ? GOLD : INK;
+                o.p.xy += b.xy + q.xy * b.zw * .5; if (under) o.p.y += low - size.z; if (q.z > .5 && q.z < 1.5) o.c = lerp(INK, GOLD, sel);
                 if (q.z > 1.5 && q.z < 2.5) { float2 lo = b.xy - b.zw * .5 + float2(size.y, low), hi = b.xy + b.zw * .5 - size.y; o.uv = In(Tab(id, 2 + _SchoolPage), (o.p.xy - lo) / (hi - lo)); o.dim = shut; }
             } else {
                 float way = cards ? 0 : Tab(16 + id, 2 + _SchoolPage).x; o.on = q.x < .5 ? Bit(_SchoolDone, id) > .5 : q.x < 1.5 ? shut > .5 : way > .5;
@@ -41,7 +41,7 @@ SubShader {
         } else if (kind == TAB || kind == POINT) {
             float t = kind == TAB ? id : _SchoolPage; float4 b = Tab(keys * 8 + t - 1, 1); if (t < .5 || b.z < .01) { o.on = false; return o; }
             if (kind == POINT) { o.p.xy += float2(b.x, b.y - b.w * .5 + .004); return o; }
-            float sel = abs(t - _SchoolPage) < .5; o.p.xy += b.xy + q.xy * b.zw * .5; o.p.z -= .012 * sel; if (q.z > .5 && q.z < 1.5) o.c = sel ? GOLD : INK;
+            float sel = abs(t - _SchoolPage) < .5; o.p.xy += b.xy + q.xy * b.zw * .5; o.p.z -= .012 * sel; if (q.z > .5 && q.z < 1.5) o.c = lerp(INK, GOLD, sel);
             if (q.z > 1.5 && q.z < 2.5) { float lo = b.y - b.w * .5 + .082, hi = b.y + b.w * .5 - .008; o.uv = In(Tab(t, 11), float2(.5 + (o.p.x - b.x) / size.x, (o.p.y - lo) / (hi - lo))); }
         } else if (kind == STEP) {
             if (id > 8.5) { o.on = _SchoolMine > .5; return o; }
@@ -50,7 +50,7 @@ SubShader {
         } else if (kind == CARDICON) {
             float4 b = Tab(keys * 8 + id, 15); o.on = cards > .5 && b.w > .5; o.p.xy = b.xy + q.xy * b.z; o.p.z -= .014 * (abs(floor(id * .5) - _SchoolPick) < .5); o.uv = In(Tab(keys * 8 + id, 14), q.xy * .5 + .5);
         } else if (kind == KEY) {
-            float sel = id < 2.5 ? abs(id - _SchoolSteer) < .5 : id < 3.5 ? _SchoolSteady > .5 : _SchoolRadio > .5; o.on = (id > 2.5 || keys < .5) && (q.z < 8.5 || sel > .5); if (q.z > .5 && q.z < 1.5) o.c = sel ? GOLD : INK; if (q.z > 1.5 && q.z < 2.5 && id > 3.5) o.dim = .75 * (1 - sel);
+            float sel = id < 2.5 ? abs(id - _SchoolSteer) < .5 : id < 3.5 ? _SchoolSteady > .5 : _SchoolRadio > .5; o.on = (id > 2.5 || keys < .5) && (q.z < 8.5 || sel > .5); if (q.z > .5 && q.z < 1.5) o.c = lerp(INK, GOLD, sel); if (q.z > 1.5 && q.z < 2.5 && id > 3.5) o.dim = .75 * (1 - sel);
         } else if (kind == INFO) o.on = keys > .5;
         else if (kind == ARROW) { o.on = abs(id - _SchoolArrow) < .5; o.c *= 1 + .55 * step(_SchoolAt, 2) * smoothstep(.72, 1, 1 - abs(frac(_SchoolAt * 2) * 1.7 - .25 - q.x)); }
         else if (kind == BAR || kind == KNOB) {
