@@ -118,3 +118,7 @@ test("at the top a slow loader is waited for, also when all who are there are re
     const r = room(3); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].seated(); r.all[1].seated(); r.run(15_000); assert.equal(r.goes.filter(Boolean).length, 0);
     r.all[0].ready(); r.all[1].ready(); r.run(5000); assert.equal(r.goes.filter(Boolean).length, 0); r.all[2].seated(); r.run(7000); assert.equal(r.goes.filter(Boolean).length, 3); assert.ok(spread(r.goes) < 500);
 });
+test("who gives up while the others wait for them says so more than once: one lost message holds nobody in the gondola", () => {
+    const r = room(2); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].loading(100); r.run(1000); assert.equal(r.all[0].missing().length, 1); r.here[1] = false; r.all[1].leave(); r.run(100); r.here[1] = true; r.run(3000); assert.equal(r.all[0].missing().length, 0);
+    const q = room(2); q.all.forEach(h => { h.dock(0); q.run(200); }); q.all[1].leave(); q.run(200); q.all[1].dock(0); q.run(4000); assert.equal(q.all[0].docked()?.riders, 2, "out and in again at once: still in it");
+});

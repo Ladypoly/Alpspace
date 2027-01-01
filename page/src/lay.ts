@@ -2,7 +2,8 @@
 // (tools/LayBuild.cs); their graph says what was taken, what fell down indoors and what lies where. Here is what of it is this player's. No app calls in here.
 import type { P } from "./run.ts";
 
-export const KEEP = 880_000; // the app takes away what nobody holds after a quarter of an hour (Back in tools/LayBuild.cs): the place to click goes just before
+export const KEEP = 10_000, FALLS = 2_000; // ms: what was let go of and is not touched goes again, counted from when it lies; indoors only the letting go is heard, so a moment to fall comes on top
+export const BACK = 20_000; // the app itself takes it away then, should this page say nothing (Back in tools/LayBuild.cs)
 export const FLOOR = 2; // so many of them lie about indoors, where they were let go of
 export const PADS = 3; // so many of a player's things lie in the snow at once, each with its own place to click
 export const EDGE = 29; // the yard ends here and the mountain begins: the run starts when somebody rides over it
@@ -35,16 +36,16 @@ export function startOf(at: P): { at: P; moved: boolean } {
     return { at: { x, y: (moved ? line : at.y) + RISE, z }, moved };
 }
 
-// what is thrown into the snow stays there until it is ridden or taken up again; only when there are more than PADS of them does the oldest go
+// what is thrown into the snow lies there for ten seconds, to be ridden or taken up again. "Lay:gone": away at once, for it turns into what is ridden or there are too many; "Lay:sink": softly, for everybody
 export function makeLay(w: { now(): number; tell(message: string, value: number): void; sign(pad: number, at: P | null, kind: Kind): void }) {
-    const hands = new Map<number, Thing>(), pads: (Laid | null)[] = Array(PADS).fill(null); let floor: number[] = [], out = false; // out: this player is off riding, nothing there can be clicked
+    const hands = new Map<number, Thing>(), pads: (Laid | null)[] = Array(PADS).fill(null); let floor: { id: number; since: number }[] = [], out = false; // out: this player is off riding, nothing there can be clicked
     const gone = (id: number) => w.tell("Lay:gone", id);
     const lift = (id: number) => { const i = pads.findIndex(p => p?.id === id); if (i >= 0) { pads[i] = null; w.sign(i, null, 0); } return i; };
     return {
         hear(s: Said) {
-            const { id, kind, design } = s, was = lift(id); floor = floor.filter(f => f !== id);
+            const { id, kind, design } = s, was = lift(id); floor = floor.filter(f => f.id !== id);
             if (s.what === "took") { if (out) gone(id); else hands.set(id, { id, kind, design }); return; }
-            hands.delete(id); if (s.what === "fell") { floor.push(id); if (floor.length > FLOOR) gone(floor.shift()!); return; }
+            hands.delete(id); if (s.what === "fell") { floor.push({ id, since: w.now() + FALLS }); if (floor.length > FLOOR) gone(floor.shift()!.id); return; }
             let i = was >= 0 ? was : pads.indexOf(null);
             if (i < 0) { const old = pads.reduce((a, b) => (b!.since < a!.since ? b : a))!; gone(old.id); i = lift(old.id); }
             pads[i] = { id, kind, design, at: s.at, since: w.now() }; if (!out) w.sign(i, s.at, kind);
@@ -55,6 +56,10 @@ export function makeLay(w: { now(): number; tell(message: string, value: number)
         ridden(id: number) { gone(id); lift(id); },
         // off somewhere, and back: what is in the hand goes, what lies in the snow stays
         away(on: boolean) { if (on === out) return; out = on; if (on) { for (const id of hands.keys()) gone(id); hands.clear(); } pads.forEach((p, i) => p && w.sign(i, on ? null : p.at, p.kind)); },
-        tick() { for (const p of pads) if (p && w.now() - p.since > KEEP) { gone(p.id); lift(p.id); } },
+        tick() {
+            const old = (p: { since: number } | null) => p !== null && w.now() - p.since > KEEP, sink = (id: number) => w.tell("Lay:sink", id);
+            for (const p of pads) if (p && old(p)) { sink(p.id); lift(p.id); }
+            if (floor.some(old)) { for (const f of floor) if (old(f)) sink(f.id); floor = floor.filter(f => !old(f)); }
+        },
     };
 }

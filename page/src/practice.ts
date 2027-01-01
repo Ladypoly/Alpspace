@@ -91,14 +91,6 @@ export function steps(l: Lesson, h: Hands): [string, string, string] {
     if (need.grab) return [jump, w.keys ? `In the air just tap ${to(w, need.grab)}` : `In the air tap ${to(w, need.grab)}, let go of it`, `Then hold ${w.grip}: your hand goes there`];
     return [jump, "In the air do nothing at all", "You land straight by yourself"];
 }
-/** what the ghost beside the board has written under it: only the keys */
-export function keys(l: Lesson, { w, body }: Hands): string {
-    const { need } = l, way = (s: Way) => (w.keys ? w.way[s] : `STICK ${{ up: "FORWARD", down: "BACK", left: "LEFT", right: "RIGHT" }[s]}`), grip = w.grip.toUpperCase(), boost = w.boost.toUpperCase();
-    if (need.special) return `${grip} + ${way(need.special.way)} + ${boost}`; if (need.toy) return `${way(need.toy)} + ${boost}`; if (need.pose) return "ARMS OUT";
-    if (need.spin && need.flip) return w.keys ? "S + D" : `${grip} + STICK BACK + RIGHT`; if (need.spin && need.grab) return `${way(side(need.spin))}, THEN ${grip}`;
-    if (need.spin) return body === 2 ? `${need.spin > 0 ? "RIGHT" : "LEFT"} HAND LOW` : way(side(need.spin)); if (need.flip) return body === 2 ? (need.flip > 0 ? "ARMS AHEAD" : "ARMS BACK") : `${w.keys ? "" : `${grip} + `}${way(need.flip > 0 ? "up" : "down")}`;
-    if (need.roll) return `${grip} + ${way("right")}`; if (need.grab === "none") return grip; if (need.grab) return `${way(need.grab)}, THEN ${grip}`; return body === 2 ? "HANDS UP" : body === 1 ? "SPRING UP" : w.jump.toUpperCase();
-}
 
 // --- one try ---
 export interface Try {
@@ -156,44 +148,33 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
 
 // --- the words on the board at the start ---
 const GOLD = (t: string) => `<color=#FFD640>${t}</color>`, ICE = (t: string) => `<color=#BFE2FF>${t}</color>`, PALE = (t: string) => `<color=#FFFFFFA0>${t}</color>`;
-export const COLUMNS = 4, ROWS = 5;
+export const COLUMNS = 3, ROWS = 7;
 /** the lesson board, a slab of ice in the snow beside one's own lane, never in the view down the run (tools/practice_shape.py). Everybody has their own and sees no other. yaw: the way one looks at it */
 export const BOARDS: readonly (P & { yaw: number })[] = PLACES.map((p, i) => { const e = i ? 1 : -1; return { x: +(p.x + e * 2.6).toFixed(2), y: 53.95, z: -92.32, yaw: e * 45 }; });
 export const boardOf = (place: number) => BOARDS[place];
-/** where the figure shows the trick: ahead of the start on the other side */
-export const teacherOf = (place: number): P & { yaw: number } => ({ x: PLACES[place].x - 1.8, y: 51.1, z: -87.6, yaw: -14 });
-const UNIT = .3, ROW = .66, TOP = .78; // tools/PracticeSigns.cs
+const UNIT = .3, WIDE = 8, ROW = .68, TOP = -2.05; // tools/PracticeSigns.cs: how wide the writing is, how high a line of the list, where the list begins
 /** where a line of the list is, for the lit frame round it */
-export function cellAt(i: number, b = BOARDS[0]): P & { yaw: number } { const u = (-3.8 + (Math.floor(i / ROWS) + .5) * 1.9) * UNIT, a = b.yaw * Math.PI / 180; return { x: b.x + u * Math.cos(a) + .006 * Math.sin(a), y: b.y + (TOP - (i % ROWS + .5) * ROW) * UNIT, z: b.z - u * Math.sin(a) + .006 * Math.cos(a), yaw: b.yaw }; }
+export function cellAt(i: number, b = BOARDS[0]): P & { yaw: number } { const u = WIDE * ((Math.floor(i / ROWS) + .5) / COLUMNS - .5) * UNIT, a = b.yaw * Math.PI / 180; return { x: b.x + u * Math.cos(a) + .006 * Math.sin(a), y: b.y + (TOP - (i % ROWS + .5) * ROW) * UNIT, z: b.z - u * Math.sin(a) + .006 * Math.cos(a), yaw: b.yaw }; }
 /** the lessons in columns, the done ones marked with a word and not only with a colour */
 export function listText(all: readonly Lesson[], done: ReadonlySet<string>, at: number): string {
-    return Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLUMNS }, (_, c) => { const i = c * ROWS + r, l = all[i]; if (!l) return ""; const no = done.has(l.id) ? GOLD("OK") : PALE(`${i + 1}`), name = i === at ? GOLD(l.name) : l.name; return `<pos=${c * 100 / COLUMNS + 1.2}%>${no}<pos=${c * 100 / COLUMNS + 5.4}%>${name}`; }).join("")).join("\n").replace(/^/, "<line-height=173.25%>"); // the rows of the keys behind it
+    return Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLUMNS }, (_, c) => { const i = c * ROWS + r, l = all[i]; if (!l) return ""; const no = done.has(l.id) ? GOLD("OK") : PALE(`${i + 1}`), name = i === at ? GOLD(l.name) : l.name; return `<pos=${(c * 100 / COLUMNS + 1.3).toFixed(1)}%>${no}<pos=${(c * 100 / COLUMNS + 7).toFixed(1)}%>${name}`; }).join("")).join("\n").replace(/^/, "<line-height=125.4%>"); // the rows of the keys behind it
 }
+/** a step too long for the board goes on in a second line, under its own beginning */
+const FITS = 45, wrapped = (s: string, fits = FITS) => { if (s.replace(/<[^>]*>/g, "").length <= fits) return s; const comma = s.lastIndexOf(", ", fits), at = comma > s.length * .35 ? comma + 1 : s.lastIndexOf(" ", Math.min(fits, Math.ceil(s.length * .62))); return `${s.slice(0, at)}\n<pos=4%>${s.slice(at + 1)}`; };
 export function howText(l: Lesson, no: number, h: Hands, done: boolean, last: string): string {
-    return [`<size=140%>${GOLD(`${no}  ${l.name.toUpperCase()}`)}</size>${done ? `   ${GOLD("OK")}` : ""}${l.need.special ? `<pos=42%><size=88%>${ICE(l.need.special.line)}</size>` : ""}`, ...(last ? [`<size=80%>${last}</size>`] : []), ...steps(l, h).map((s, i) => `${ICE(`${i + 1}`)}  ${s}`)].join("\n");
+    return [`<size=140%>${GOLD(`${no}  ${l.name.toUpperCase()}`)}</size>${done ? `   ${GOLD("OK")}` : ""}`, ...(last || l.need.special ? [`<size=65%>${last ? wrapped(last, 68) : ICE(l.need.special!.line)}</size>`] : []), ...steps(l, h).map((s, i) => `${ICE(`${i + 1}`)}<pos=4%>${wrapped(s)}`)].join("\n");
 }
-export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"}: another trick    ${w.way.up}: go\nIn the tunnel ${w.jump}: ride on    ${w.leave}: start, twice: hut    To the right: terrace`;
-
-export const showText = (name: string, l: Lesson) => `${GOLD(l.name.toUpperCase())}\n<size=62%>${name.length > 18 ? `${name.slice(0, 17)}…` : name}</size>`;
-/** before anybody did anything */
-export const SHOW = `${GOLD("TRICK SHOW")}\n<size=62%>Who flies next?</size>`;
-
-// --- what the ghost beside the board does: the graph's own numbers (tools/PracticeBuild.cs) ---
-export const GHOST = { ride: 0, grab: 1, tail: 2, eagle: 3 } as const;
-export function ghostOf({ need }: Lesson): { spin: number; flip: number; roll: number; pose: number; toy: number } {
-    const s = need.special;
-    return { spin: s ? s.spin : need.spin ? (need.flip ? 360 : need.spin) : 0, flip: s ? s.flip : need.flip ?? 0, roll: s ? s.roll : need.roll ? 360 : 0, pose: need.grab === "none" ? GHOST.grab : need.grab ? GHOST.tail : need.pose ? GHOST.eagle : GHOST.ride, toy: need.toy ? 1 : 0 };
-}
+export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"}: another trick    ${w.way.up}: go\n${w.leave}: back to the start    ${w.leave} twice: hut\nIn the tunnel ${w.jump}: ride on    To the right: terrace`;
 
 // --- a player's stay on the ramp ---
 export interface Wiring {
-    w: Words; flat: boolean; body(): number; gear(): Gear;
+    w: Words; readonly flat: boolean /* may change while they play */; body(): number; gear(): Gear;
     storage: { read(key: string): unknown; write(key: string, value: unknown): unknown };
     now(): number; // ms
     say(name: string, text: string): void; show(name: string, on: boolean): void; mark(at: (P & { yaw: number }) | null): void; // the lit frame round the chosen trick
-    board(at: P & { yaw: number }, teacher: P & { yaw: number }): void; // this player's board and figure stand here now
+    board(at: P & { yaw: number }): void; // this player's board stands here now
     rest(line: string, sub: string): void; slot(): number; // which board this player rides
-    ghost(message: string, value: number): unknown; // to the ghost's graph
+    ghost(message: string, value: number): unknown; // to the ramp's own graph: streaks, cheer, dim
     ride(message: string, value: number): unknown; // to the board under this player
     pop(line: string, sub: string, seconds: number, importance: number): void; sound(which: "click" | "trick2" | "miss" | "unlock"): void;
     shout(message: object): void; me(): string; present(uid: string): boolean;
@@ -210,7 +191,7 @@ export function readSaved(raw: unknown): Saved {
 }
 type Stage = "off" | "pad" | "run" | "told" | "back" | "away" /* ridden off, out of the surroundings */;
 export function makePractice(w: Wiring) {
-    const all = lessonsFor(w.flat), kept = readSaved(w.storage.read(SAVE)), done = new Set(kept.done), taken = new Map<string, { place: number; at: number; slot: number }>(), seen = Array(PLACES.length).fill(0) as number[];
+    let all = lessonsFor(w.flat); const kept = readSaved(w.storage.read(SAVE)), done = new Set(kept.done), taken = new Map<string, { place: number; at: number; slot: number }>(), seen = Array(PLACES.length).fill(0) as number[];
     let stage: Stage = "off", at = Math.max(0, all.findIndex(l => l.id === kept.at)), place = 0, last = "", beat = -1e9;
     let t = blank(), z = LINE, y = PAD_Y, speed = 0, st = 1, went = 0, x = 0, still = false, weight = WEIGHT, flew = 0, off: P = { x, y, z: 0 }, rolling = false, deaf = false, tunnel = false, wentIn = 0, dropping = false, quiet = false, lostAt = 0;
     const hands = (): Hands => ({ w: w.w, body: (w.flat ? 0 : Math.max(0, Math.min(2, w.body()))) as Body, gear: w.gear() }), lesson = () => all[at], keep = () => { w.storage.write(SAVE, { done: [...done], at: lesson().id }); };
@@ -218,9 +199,8 @@ export function makePractice(w: Wiring) {
     function draw() {
         w.say("PracticeList", listText(all, done, stage === "off" ? -1 : at));
         w.show("PracticeBoard", stage !== "off"); w.say("PracticeHow", stage === "off" ? "" : howText(lesson(), at + 1, hands(), done.has(lesson().id), last)); w.say("PracticeFoot", footText(w.w));
-        w.say("PracticeKeys", stage === "off" ? "" : keys(lesson(), hands())); w.mark(stage === "off" ? null : cellAt(at, boardOf(place)));
+        w.mark(stage === "off" ? null : cellAt(at, boardOf(place)));
     }
-    function ghost(on: boolean) { if (on) for (const [k, v] of Object.entries(ghostOf(lesson()))) void w.ghost(`Practice:${k}`, v); void w.ghost("Practice:on", on ? 1 : 0); w.show("PracticeKeys", on); }
     // whose board draws a streak in which lane, on this screen. One's own never does: nothing in front of the eyes
     const streaks = () => { for (let i = 0; i < seen.length; i++) { const who = [...taken.values()].filter(q => q.place === i).sort((a, b) => b.at - a.at)[0], v = who && who.slot >= 0 && !(stage !== "off" && who.slot === w.slot()) ? who.slot + 1 : 0; if (v !== seen[i]) void w.ghost(`Practice:lane${i}`, seen[i] = v); } };
     let planks: (P & { yaw: number; here: boolean }) | null = null; // the wood that ended it
@@ -229,7 +209,7 @@ export function makePractice(w: Wiring) {
     const tell = () => { beat = w.now(); w.shout({ tag: TAG, place: stage === "off" ? -1 : place, slot: w.slot() }); };
     // the picture dims for whoever is brought out of the tunnel on the free ride (PracticeDim.shader, cave.ts)
     let dark = 0; const dim = (on: boolean) => { if (on === dark > 0) return; dark = on ? w.now() : 0; void w.ghost("Practice:dim", on ? 1 : 0); };
-    function choose(i: number) { if (stage !== "pad" || !all[i] || i === at) return; at = i; last = ""; keep(); w.sound("click"); draw(); ghost(true); }
+    function choose(i: number) { if (stage !== "pad" || !all[i] || i === at) return; at = i; last = ""; keep(); w.sound("click"); draw(); }
     function told(v: Verdict, clean = false) {
         const doing = lesson(), { name } = doing, first = v.ok && !done.has(lesson().id); if (v.ok) { done.add(lesson().id); keep(); }
         stage = "told"; quiet = z > GATE.z - 30; pull(9.8); const next = all.findIndex((l, i) => i > at && !done.has(l.id)), then = next >= 0 ? next : all.findIndex(l => !done.has(l.id));
@@ -247,7 +227,9 @@ export function makePractice(w: Wiring) {
         /** just jumped in from the terrace: down the landing and into the tunnel */
         slide() { dropping = false; },
         /** on the board at the start, for the first time or again */
-        ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; w.board(boardOf(place), teacherOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); ghost(!dropping); },
+        ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; w.board(boardOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); },
+        /** keys instead of controllers, or the other way round: other words, and the tricks for the arms only in a headset */
+        device() { const id = lesson().id; all = lessonsFor(w.flat); at = Math.max(0, all.findIndex(l => l.id === id)); last = ""; draw(); },
         choose, step(by: number) { choose((at + by + all.length) % all.length); },
         /** the stick at the start: sideways picks, forward goes. True: off now */
         steer(sx: number, sy: number, jump: boolean): boolean {
@@ -255,7 +237,7 @@ export function makePractice(w: Wiring) {
             if (!still) return jump; if (Math.abs(sx) > .6 && Math.abs(sx) > Math.abs(sy)) { still = false; choose((at + (sx > 0 ? 1 : -1) + all.length) % all.length); return false; }
             if (sy > .4) { still = false; return true; } return jump;
         },
-        go() { if (stage !== "pad") return; stage = "run"; lostAt = 0; t = blank(); went = w.now(); ghost(false); void w.ride("boost", lesson().need.special ? 1 : -1); },
+        go() { if (stage !== "pad") return; stage = "run"; lostAt = 0; t = blank(); went = w.now(); void w.ride("boost", lesson().need.special ? 1 : -1); },
         /** ten times a second from the board's own graph */
         moved(p: P, v: number, state: number): void {
             const lies = state === 0 || state === 2, wood = (stage === "run" || stage === "told") && lies && (woodAt(p) !== "" || beside(p)); if (wood) { planks ??= { x: p.x, y: Math.max(.05, p.y - RISE + .05), z: p.z, yaw: facing({ x, y, z }, p), here: true }; w.off(); return; } // wood.ts: planks end the ride, and so does the snow beside the hut
@@ -307,9 +289,9 @@ export function makePractice(w: Wiring) {
                 // nothing else is said on the way: the blue marks and the blue edge lie on the snow, the arrows under the board show how far the jump is loaded, and the board at the start explains both
             } else if (stage === "told" && lostAt && now - lostAt > SHORT) { lostAt = now; w.back(); } // out of the crevasse nobody gets by themselves. Everywhere else one stands or rides as long as one likes
         },
-        heard(uid: string, m: Record<string, unknown>, name = "") { const d = Number(m.did); if (m.did !== undefined && LESSONS[d]) { w.say("PracticeShow", showText(name || "A rider", LESSONS[d])); if (Number(m.clean) > 0) cheer(); } const p = Number(m.place); if (!Number.isInteger(p) || p < -1 || p >= PLACES.length) return; if (p < 0) taken.delete(uid); else { const slot = Number(m.slot); taken.set(uid, { place: p, at: w.now(), slot: Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : -1 }); } streaks(); },
-        leave() { dim(false); if (stage === "off") return; pull(9.8); void w.ride("calm", 0); void w.ride("flow", 0); stage = "off"; tunnel = false; last = ""; ghost(false); draw(); tell(); },
-        draw, off() { dim(false); draw(); ghost(false); },
+        heard(uid: string, m: Record<string, unknown>, _name = "") { const d = Number(m.did); if (m.did !== undefined && LESSONS[d]) { if (Number(m.clean) > 0) cheer(); } const p = Number(m.place); if (!Number.isInteger(p) || p < -1 || p >= PLACES.length) return; if (p < 0) taken.delete(uid); else { const slot = Number(m.slot); taken.set(uid, { place: p, at: w.now(), slot: Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : -1 }); } streaks(); },
+        leave() { dim(false); if (stage === "off") return; pull(9.8); void w.ride("calm", 0); void w.ride("flow", 0); stage = "off"; tunnel = false; last = ""; draw(); tell(); },
+        draw, off() { dim(false); draw(); },
     };
 }
 export type Practice = ReturnType<typeof makePractice>;

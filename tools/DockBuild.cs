@@ -5,26 +5,31 @@ using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine; using U
 // one comes down. Same meshes and materials as the travelling cabin (CabinBuild.cs), so it costs the base world hardly anything. Its walls and floor to
 // stand on are in the hut's ground (tools/hub_layout.py, hub_collision.py); while it is away a wall stands in the doorway. Who sits in it: page/src/heat.ts.
 public static partial class RideBuild {
+    const float ShutMost = 12; // seconds the doors stay shut when "open" never comes: nobody is locked in by a page that stopped
     public const float DockAway = 16; // seconds from "go" until the next one's doors are open; AWAY in page/src/game.ts
     const float DockTop = 78.4f, RopeAt = 4.72f, RopeEnd = 56.9f; // metres to the tower on the ridge, the rope's height here and there (tools/hub_bowl.py)
     const float OutAt = -5.2f, OutDeep = 1.6f; // where one steps off the platform and onto the board (gateAt in page/src/travel.ts)
     static ScriptGraphAsset SaveDock(string path, string name = "Dock") {
-        var g = new G(); foreach (var n in new[] { "Car", "Left", "Right", "Shut" }) { g.vars[n] = null; g.refs.Add(n); } g.vars["T"] = -1f; g.g.variables.Set("T", -1f);
+        var g = new G(); foreach (var n in new[] { "Car", "Left", "Right", "Shut" }) { g.vars[n] = null; g.refs.Add(n); } foreach (var n in new[] { "T", "S" }) { g.vars[n] = -1f; g.g.variables.Set(n, -1f); } // T: seconds since it left; S: how long the doors may still stay shut
         Type F1 = typeof(float), V3 = typeof(Vector3), T3 = typeof(Transform), M = typeof(Mathf);
         X One(X v) => g.Clamp(v, 0f, 1f); X At(X x, X y, X z) => g.F(V3, ".ctor", new[] { F1, F1, F1 }, x, y, z);
         void Bar(bool on) => g.Call(g.V("Shut"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, new X((object)on));
         // somebody arrives in it: it stands there with its doors shut, and opens them when the fog has gone
-        g.Hear(name + ":shut", v => { g.Set("T", -1f); g.Put(g.V("Car"), T3, "localPosition", At(0f, 0f, 0f)); g.Put(g.V("Right"), T3, "localPosition", At(0f, 0f, 0f)); g.Put(g.V("Left"), T3, "localPosition", At(0f, 0f, 0f)); Bar(true); });
-        g.Hear(name + ":open", v => g.Set("T", DockAway - 1f));
-        g.Hear(name + ":go", v => g.If(g.V("T") < 0f, () => { g.Set("T", 0f); g.Call(g.V("Shut"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, new X((object)true)); }));
-        g.Each<Update>(() => g.If(g.V("T") > -.5f, () => {
+        g.Hear(name + ":shut", v => { g.Set("T", -1f); g.Set("S", ShutMost); g.Put(g.V("Car"), T3, "localPosition", At(0f, 0f, 0f)); g.Put(g.V("Right"), T3, "localPosition", At(0f, 0f, 0f)); g.Put(g.V("Left"), T3, "localPosition", At(0f, 0f, 0f)); Bar(true); });
+        g.Hear(name + ":open", v => { g.Set("S", -1f); g.Set("T", DockAway - 1f); });
+        // is this player in it, as the app has them now? Car stands still at its place as long as T is below 0
+        X Inside(X frame) { var h = g.Let(g.Fn(frame, T3, "InverseTransformPoint", new[] { V3 }, new X(g.Add(new BS.VisualScripting.GetLocalUserState()).userPosition))); return (g.Abs(g.Get(h, V3, "x")) < 1.5f) & (g.Abs(g.Get(h, V3, "z")) < 2.3f) & (g.Abs(g.Get(h, V3, "y")) < 3.5f); }
+        void Leave() { g.Set("S", -1f); g.Set("T", 0f); Bar(true); }
+        g.Hear(name + ":go", v => g.If(g.V("T") < 0f, Leave));
+        if (name == "Dock") g.Hear("Dock:away", v => g.If((g.V("T") < 0f) & (g.V("S") < 0f), () => g.If(Inside(g.V("Car")), () => { }, Leave))); // others leave in it: it stays for whoever stands in it or is just arriving, and never flies off around them
+        g.Each<Update>(() => g.If(g.V("S") > 0f, () => { g.Set("S", g.V("S") - g.Get(null, typeof(Time), "deltaTime")); g.If(g.V("S") < .001f, () => { g.Set("S", -1f); g.Set("T", DockAway - 1f); }); }, () => g.If(g.V("T") > -.5f, () => {
             g.Set("T", g.V("T") + g.Get(null, typeof(Time), "deltaTime")); var t = g.Let(g.V("T"));
             var d = g.Let(One(t / 1.2f) * (1f - One((t - (DockAway - 1f)) / 1f))); var open = g.Let((1f - d * d * (3f - d * 2f)) * .86f); // the doors, soft at both ends
             g.Put(g.V("Right"), T3, "localPosition", At(open, 0f, 0f)); g.Put(g.V("Left"), T3, "localPosition", At(-open, 0f, 0f));
             var a = g.Let(One(g.Pick(t < 9.25f, (t - 3.5f) / 5.5f, 1f - (t - 9.5f) / 5.5f))); var w = g.Let(a * a * (2f - a) * 1.1f); var k = g.Let(One(w)); // up over the ridge, and the next one down again. It waits with shut doors until who rides in it has been taken over into the travelling one (TripBuild.cs)
             g.Put(g.V("Car"), T3, "localPosition", At(0f, k * (RopeEnd - RopeAt) - k * (1f - k) * 8.8f - (w - k) * 30f, w * DockTop));
             g.If(t > DockAway, () => { g.Set("T", -1f); g.Call(g.V("Shut"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, new X((object)false)); });
-        }));
+        })));
         var x = AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(path); bool fresh = !x; if (fresh) x = ScriptableObject.CreateInstance<ScriptGraphAsset>(); x.graph = g.g; if (fresh) AssetDatabase.CreateAsset(x, path); EditorUtility.SetDirty(x); AssetDatabase.SaveAssetIfDirty(x); return x;
     }
     // one gondola of its own for all mountains: the page stands it behind the start of the chosen one. Its doors look down the course

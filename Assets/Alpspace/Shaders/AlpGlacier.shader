@@ -1,12 +1,12 @@
-// A glacier's steep wall: deep ice with cracks, air and old dust in it, and things frozen in that come out of the dark now and then. What it looks like: AlpGlacier.hlsl. Opaque, one pass, no depth or colour picture, no march.
+// A glacier's steep wall: deep ice with cracks, air and old dust in it, and things frozen in that come out of the dark now and then. What it looks like: AlpGlacier.hlsl. Opaque, one pass, no depth or colour picture; a short march only through the body of the one thing that shows.
 // The mesh: uv metres along and up; corner colour r thickness (0 snow, 1 deep clear ice), g shade, b sun through thin ice, a 1 on the side riders see; TEXCOORD1 rgb the light of its place, as the ramp's other meshes have it in their corners (with _WAVE: the lightmap's uv).
 // The hidden things stand on planes in the mesh's own metres, so nothing may merge it with other meshes (no static batching).
 Shader "Alpspace/Glacier" {
 Properties {
-    [NoScaleOffset] _Ice ("Inside, 8 m: cracks R and A, bubbles G, milk B", 2D) = "gray" {} [NoScaleOffset] _Skin ("Face, 4 m: hollows RG, frost B, hair cracks A", 2D) = "gray" {} [NoScaleOffset] _Things ("Hidden: light R, warm G, near B, cut-out A", 2D) = "black" {}
+    [NoScaleOffset] _Ice ("Inside, 8 m: cracks R and A, bubbles G, milk B", 2D) = "gray" {} [NoScaleOffset] _Skin ("Face, 4 m: hollows RG, frost B, hair cracks A", 2D) = "gray" {} [NoScaleOffset] _Things ("Hidden: light R, warm G, how far out B, cut-out A", 2D) = "black" {}
     [NoScaleOffset] _Detail ("Snow R, ice G, glint A", 2D) = "gray" {} _Tint ("Colour of the ice", Color) = (1, 1, 1, 1)
     _Far ("Simple from, to (metres)", Vector) = (45, 75, 0, 0) _Slot ("For pictures: this thing stays, below 0 the clock", Float) = -1 _Much ("and shows so much", Range(0, 1)) = 1 _Clock ("Seconds the hidden things' clock is ahead", Float) = 0
-    [Header(Frozen Wave only)] _Look ("Hidden thing: middle u, v, halves", Vector) = (0, 0, 0, 0) _At0 ("middle", Vector) = (0, 0, 0, 0) _Right0 ("right / half width", Vector) = (1, 0, 0, 0) _Up0 ("up / half height", Vector) = (0, 1, 0, 0) _Comes ("every, starts at (0 to 1), seen for (seconds), always (0 or 1)", Vector) = (97, .3, 30, 1) _Lamp ("Its lamp: where in halves (x, y), 1 / reach squared, how bright", Vector) = (-.902, .168, .05, 1) [Toggle(_WAVE)] _Wave ("Wave", Float) = 0 [NoScaleOffset] _Mask ("Snow R, streaks G, dark B, frost A", 2D) = "red" {} [NoScaleOffset] _MaskSkin ("Normal RG, height B", 2D) = "gray" {} _MaskST ("uv to picture: scale, offset", Vector) = (.0052083, .015625, -1.2864583, .09375) _Arrows ("Arrows: from u, to u, middle v, strength", Vector) = (286, 396, 12, 1) _Clear ("Window in the frost round what is hidden", Range(0, 1)) = 0
+    [Header(Frozen Wave only)] _Look ("Hidden thing: middle u, v, halves", Vector) = (0, 0, 0, 0) _At0 ("middle; metres from its foremost point to its back", Vector) = (0, 0, 0, 0) _Right0 ("right / half width; how deep its lamp sits", Vector) = (1, 0, 0, 0) _Up0 ("up / half height", Vector) = (0, 1, 0, 0) _Comes ("every, starts at (0 to 1), seen for (seconds), always (0 or 1)", Vector) = (97, .3, 30, 1) _Lamp ("Its lamp: where in halves (x, y), 1 / reach squared, how bright", Vector) = (-.902, .168, .05, 1) [Toggle(_WAVE)] _Wave ("Wave", Float) = 0 [NoScaleOffset] _Mask ("Snow R, streaks G, dark B, frost A", 2D) = "red" {} [NoScaleOffset] _MaskSkin ("Normal RG, height B", 2D) = "gray" {} _MaskST ("uv to picture: scale, offset", Vector) = (.0052083, .015625, -1.2864583, .09375) _Arrows ("Arrows: from u, to u, middle v, strength", Vector) = (286, 396, 12, 1) _Clear ("Window in the frost round what is hidden", Range(0, 1)) = 0
 }
 SubShader {
     Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
@@ -20,6 +20,7 @@ SubShader {
     CBUFFER_START(UnityPerMaterial)
     float4 _Look, _At0, _Right0, _Up0, _Comes, _Lamp, _Far, _MaskST, _Arrows; half4 _Tint; float _Slot, _Much, _Clear, _Clock;
     CBUFFER_END
+    float4 _AlpRoomTime; // the same for everybody in the room, set once: x seconds within the cycle, y Unity's Time.time at that moment. Never set (0, 0): everybody's own time. output/glacier/clock.md
     ENDHLSL
     Pass {
         HLSLPROGRAM
@@ -31,6 +32,12 @@ SubShader {
         TEXTURE2D(_Ice); SAMPLER(sampler_Ice); TEXTURE2D(_Skin); SAMPLER(sampler_Skin); TEXTURE2D(_Things); SAMPLER(sampler_Things); TEXTURE2D(_Detail); SAMPLER(sampler_Detail);
         #define ICE(u, a, b) SAMPLE_TEXTURE2D_GRAD(_Ice, sampler_Ice, u, a, b)
         #define THING(u, a, b) SAMPLE_TEXTURE2D_GRAD(_Things, sampler_Things, u, a, b)
+        #define THING_B(u, l) SAMPLE_TEXTURE2D_LOD(_Things, sampler_Things, u, l).b
+        #ifdef _WAVE
+        #define THING_SIZE float2(1024, 512)
+        #else
+        #define THING_SIZE float2(2048, 1024)
+        #endif
         #define GRAIN(u, k) SAMPLE_TEXTURE2D_GRAD(_Detail, sampler_Detail, u, gx * (k), gy * (k)) // gx, gy: taken before any branch
         #ifdef _WAVE
         #define ICE_LAMP
@@ -45,6 +52,11 @@ SubShader {
         #include "AlpGlacier.hlsl"
         #ifndef _WAVE
         #include "AlpGlacierThings.hlsl" // places and pictures of the hut wall's hidden things, written by output/glacier/place.py
+        #endif
+        #ifdef _WAVE
+        #define ICE_CYCLE 9700. // a hundred turns
+        #else
+        #define ICE_CYCLE (THING_TURN * THING_RARE * (THINGS - 1.)) // 10500: then the same things come in the same order again
         #endif
         struct A { float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; half4 color : COLOR; float2 uv : TEXCOORD0; float4 light : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; float3 p : TEXCOORD1; half3 n : TEXCOORD2; half4 t : TEXCOORD3; half4 c : TEXCOORD4; half4 lit : TEXCOORD5; half4 fog : TEXCOORD6; half3 sky : TEXCOORD7; float3 eye : TEXCOORD8; nointerpolation half4 on : TEXCOORD9; half3 sun : TEXCOORD10; UNITY_VERTEX_OUTPUT_STEREO };
@@ -61,12 +73,12 @@ SubShader {
         #else
             o.uv = float4(i.uv, 0, 0); o.lit = half4(i.light.rgb * 1.25, 0); o.fog = AlpFog(ws); o.sky = AlpSky(normalize(r));
         #endif
-            o.sun = TransformWorldToObjectDir(SUNAT); o.eye = TransformWorldToObject(_WorldSpaceCameraPos); float y = _Time.y;
+            o.sun = TransformWorldToObjectDir(SUNAT); o.eye = TransformWorldToObject(_WorldSpaceCameraPos); float y = fmod(_AlpRoomTime.x + (_Time.y - _AlpRoomTime.y) + _Clock + 2 * ICE_CYCLE, ICE_CYCLE); // everything that lives in the ice hangs on this one number, and it stays small
             // a slow clock, and never two things at once: each has its turn. Twelve seconds to come, as long to sink back. o.on: how much, lantern's flicker, slow heart, whose turn
         #ifdef _WAVE
             float t = frac(y / _Comes.x + _Comes.y) * _Comes.x; o.on = half4(max(saturate(t / 12) * saturate((_Comes.z - t) / 12), _Comes.w), 1, 1, 0);
         #else
-            float at = y + _Clock, turn = floor(at / THING_TURN), t = at - turn * THING_TURN; uint nr = (uint)turn; int n = _Slot >= 0 ? (int)_Slot : nr % THING_RARE == 13 ? THINGS - 1 : (int)((nr - (nr + 6) / THING_RARE) % (THINGS - 1)); o.on = half4(_Slot < 0 ? saturate((t - 4) / 12) * saturate((gPlay[n].x + 4 - t) / 12) : _Much, 1 + .07 * sin(y * 9.1) * sin(y * 5.3 + 1) + .05 * sin(y * 2.3), .72 + .28 * sin(y * 1.25), n);
+            float turn = floor(y / THING_TURN), t = y - turn * THING_TURN; uint nr = (uint)turn; int n = _Slot >= 0 ? (int)_Slot : nr % THING_RARE == 13 ? THINGS - 1 : (int)((nr - (nr + 6) / THING_RARE) % (THINGS - 1)); o.on = half4(_Slot < 0 ? saturate((t - 4) / 12) * saturate((gPlay[n].x + 4 - t) / 12) : _Much, 1 + .07 * sin(y * 9.1) * sin(y * 5.3 + 1) + .05 * sin(y * 2.3), .72 + .28 * sin(y * 1.25), n);
         #endif
             return o;
         }
@@ -77,9 +89,9 @@ SubShader {
             k.v = float3(dot(w, t), dot(w, b), max(dot(w, n), .02)); k.sun = float3(dot(sun, t), dot(sun, b), dot(sun, n)); k.far = smoothstep(_Far.x, _Far.y, dist); k.sky = i.sky; k.sunny = i.c.b; k.shade = i.c.g; k.glow = 0; k.thick = i.c.r;
             k.p = i.p; k.eye = i.eye.xyz; half frost, window_; k.on = i.on.x * step(.5, i.c.a);
         #ifdef _WAVE
-            k.kind = 0; k.look = _Look; k.at = _At0.xyz; k.right = _Right0.xyz; k.up = _Up0.xyz; k.cell = float4(.5, .5, .497, .497); k.lamp = _Lamp; k.hue = half3(1, .40, .07);
+            k.kind = 0; k.look = _Look; k.at = _At0.xyz; k.right = _Right0.xyz; k.up = _Up0.xyz; k.cell = float4(.5, .5, .497, .497); k.lamp = _Lamp; k.hue = half3(1, .40, .07); k.body = half3(max(_At0.w, .02), max(_At0.w, .02), _Right0.w);
         #else
-            int j = (int)(i.on.w + .5); k.look = gLook[j]; k.at = gAt[j].xyz; k.right = gRight[j].xyz; k.up = gUp[j].xyz; k.cell = gCell[j]; k.kind = gPlay[j].y; k.lamp = float4(gLamp[j].xyz, gPlay[j].z < .5 ? 1 : gPlay[j].z < 1.5 ? i.on.y : i.on.z); k.hue = gHue[j].rgb;
+            int j = (int)(i.on.w + .5); k.look = gLook[j]; k.at = gAt[j].xyz; k.right = gRight[j].xyz; k.up = gUp[j].xyz; k.cell = gCell[j]; k.kind = gPlay[j].y; k.lamp = float4(gLamp[j].xyz, gPlay[j].z < .5 ? 1 : gPlay[j].z < 1.5 ? i.on.y : i.on.z); k.hue = gHue[j].rgb; k.body = half3(gPlay[j].w, gPlay[j].w * (gPlay[j].y == 1 ? 1 : .955 + .045 * i.on.z), gHue[j].w); // it breathes
         #endif
             half3 c = 0;
         #ifdef _WAVE

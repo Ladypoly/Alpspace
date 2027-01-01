@@ -1,4 +1,5 @@
 """The pictures of Shaders/AlpGlacier.shader, all made here: GlacierIce (what lies inside), GlacierSkin (the face of the ice), GlacierThings (what is frozen in; raw pictures from output/glacier/eggs.sh).
+Every hidden thing has a body: how far each of its points comes out is in B, made from a depth map of its own picture (output/glacier/motifs/depth, 16 bit, near = 0; Depth Anything 3 on this PC), its metres from things.py ('thick').
 glacier_tex.py <out folder> [ice] [skin] [things] [boat]   boat: the Frozen Wave's lifeboat, a picture of its own (WaveThing)"""
 import sys, numpy as np
 from PIL import Image
@@ -39,16 +40,35 @@ if 'things' in WHAT:      # what is frozen in: the creator's own pictures on bla
     BOX = dict(cabin=(220, 1076, 22, 1210), dragon=(24, 2140, 22, 698), claw=(84, 1156, 40, 1240), rexfish=(4, 1240, 88, 1154), toiletfish=(70, 1186, 50, 1190), ufoeye=(14, 1240, 66, 1148), ufoteeth=(100, 1152, 16, 1224), ufobutt=(12, 1240, 60, 1252))      # cut out of the pictures: x, x, y, y
     CELL = dict(dragon=(0, 332, 0, 1024), ufoeye=(336, 972, 464, 1024), ufoteeth=(976, 1464, 464, 1024), claw=(1468, 2048, 464, 1024), rexfish=(336, 840, 0, 460), ufobutt=(844, 1300, 0, 460), toiletfish=(1304, 1712, 0, 460), cabin=(1716, 2048, 0, 460))      # in the atlas, y from below; most room for the small jokes
     def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+    WARM = GREEN = COOL = LAMP = ICY = 0; MADE = {t['pic']: dict(thick=t['thick'], high=t['high']) for t in eval(open('R:/UNITY/Altspace/Alpspace/output/glacier/things.py').read())}; MADE['claw']['ox'] = 183; MADE['dragon']['round_'] = 6; MADE['dragon']['fade'] = 4; MADE['rexfish']['fade'] = 22; MADE['claw']['fade'] = MADE['ufobutt']['fade'] = 18; MADE['cabin'].update(round_=16, fade=14)
+    def ball(h):      # the eye: the ball stands out of its lids, and its pupil is a hole one looks into
+        y, x = np.mgrid[:h.shape[0], :h.shape[1]].astype(float); ex, ey = (x - 627) / 613, (607 - y) / 541; white = smooth(.408 - .62 * ex * ex - ey, -.015, .05) * smooth(ey + .345 - .70 * ex * ex, -.015, .05); r2 = (ex / .95) ** 2 + ((ey - .03) / .62) ** 2; hole = 1 - smooth(np.hypot((ex - .212) / .150, (ey - .102) / .178), .55, 1.05)
+        return h * (1 - white) + white * (np.clip(.50 + .42 * np.sqrt(np.clip(1 - r2, 0, 1)) + (h - G(h, 30)) * 1.2, 0, 1) - .42 * hole)
+    MADE['ufoeye']['shape'] = ball
+    def jaws(h):      # the small ship between the fangs: one thing of its own at one depth, its edges clean however slanting one looks; the throat behind it deep
+        x0, x1, y0, y1 = BOX['ufoteeth']; y, x = np.mgrid[:h.shape[0], :h.shape[1]].astype(float); q = np.hypot((x - x0 - .5 * (x1 - x0)) / (.100 * (x1 - x0)), (y - y0 - .556 * (y1 - y0)) / (.052 * (y1 - y0))); k = 1 - smooth(q, .92, 1.06); return h * (1 - k) + k * .80
+    MADE['ufoteeth']['shape'] = jaws
     def put(name, L, glow, near, cut, soft):
         """what lies deeper loses its sharpness and its edge: three blurs, mixed by nearness"""
+        body = {k: v for k, v in MADE[name].items()}; L, glow, near, cut = rise(name, L, glow, cut, rows=BOX[name][3] - BOX[name][2], **body)
         x0, x1, y0, y1 = BOX[name]; X0, X1, Y0, Y1 = CELL[name]; pad = 5; W, H = X1 - X0 - 2 * pad, Y1 - Y0 - 2 * pad; turn = name == 'dragon'; yy_, xx_ = np.mgrid[:cut.shape[0], :cut.shape[1]]; cut = cut * smooth(np.minimum(np.minimum(xx_ - x0, x1 - xx_), np.minimum(yy_ - y0, y1 - yy_)), 0, 34); q = [a[y0:y1, x0:x1] for a in (L, glow, near, cut)]
         if turn: q = [np.rot90(a, 1) for a in q]      # lies on its side in the atlas: its back to the left, its head below
         h, w = q[0].shape; k = min(W / w, H / h); W2, H2 = int(w * k), int(h * k); L, glow, near, cut = q; far = 1 - near; o = []
         for a, pre in ((L, True), (glow, False), (near, False), (cut, False)):
             v = []
             for s in (.45 / k, soft * .5 / k, soft / k): b = G(a * cut if pre else a, s); v.append(b / np.maximum(G(cut, s), .02) if pre else b)
-            f = np.clip(far * 2, 0, 2); o.append(np.where(f < 1, v[0] * (1 - f) + v[1] * f, v[1] * (2 - f) + v[2] * (f - 1)))
+            f = np.clip(far * 1.1, 0, 2); o.append(np.where(f < 1, v[0] * (1 - f) + v[1] * f, v[1] * (2 - f) + v[2] * (f - 1)))
         o = np.stack(o, -1); im = np.stack([np.asarray(Image.fromarray(o[..., i].astype(np.float32)).resize((W2, H2), Image.LANCZOS)) for i in range(4)], -1)[::-1]; cx, cy = (X0 + X1) // 2, (Y0 + Y1) // 2; a, b = cy - H2 // 2, cx - W2 // 2; A_[a:a + H2, b:b + W2] = np.clip(im, 0, 1); PUT[name] = dict(cell=[(b + W2 / 2) / AW, (a + H2 / 2) / 1024, W2 / 2 / AW, H2 / 2048], wide=w / h); print(name, PUT[name])
+    def rise(name, L, glow, cut, ox=0, thick=3., high=5., rows=1200, shape=None, round_=26, fade=34, bent=1., tilt=0.):
+        """the body: 1 as far out as it comes, 0 the back. What turns away from the light (which falls in through the face, so from whoever looks) goes dark, hollows get no light, and the outline goes round into the dark instead of ending"""
+        z = 1 - np.asarray(Image.open(SRC + 'depth/' + name + '.png')).astype(float) / 65535
+        if ox: o = np.pad(z, ((0, max(0, cut.shape[0] - z.shape[0])), (ox, cut.shape[1] - z.shape[1] - ox)), mode='edge'); z = o[:cut.shape[0]]
+        m = cut > .25; lo, hi = np.percentile(z[m], [1.5, 99.6]); h = np.clip((z - lo) / (hi - lo), 0, 1) ** bent; px = high / rows
+        if shape: h = np.clip(shape(h), 0, 1)
+        e = EDT(np.pad(m, 1))[1:-1, 1:-1]; t = np.clip(e / round_, 0, 1); body = .10 + .90 * h; h = body * np.sqrt(1 - (1 - t) ** 2) * m; H_ = G(h, 2.2) * thick; gy, gx = np.gradient(G(h * thick, 4.) / px); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); ny = -gy * nz      # -gy: picture rows run down
+        hollow = sum(np.clip(G(H_, s_) - H_, 0, None) / (s_ * px) * w for s_, w in ((10, .55), (34, .9), (100, 1.1))); light = (.10 + .90 * smooth(nz, .10, .66)) * np.exp(-1.5 * hollow) * (1 + .22 * np.clip(-ny, -1, 1) * 1.) * (1 + .20 * smooth(h, .5, 1.))
+        return np.clip(L * light, 0, 1), glow * np.exp(-.6 * hollow), np.clip(G(h, 1.4), 0, 1), cut * smooth(e, 2, fade) * np.maximum(smooth(nz, .03, .22), smooth(e, fade * .7, fade * 1.6))      # inside, a steep side is dark and hides the ice behind it; only at the outline it dissolves
+        
     def source(name, dark, keep=(), close=0):
         a = np.asarray(Image.open(SRC + name + '.png').convert('RGB')).astype(float) / 255; v = a.max(-1); l, n = label(v < dark); e = np.unique(np.r_[l[0], l[-1], l[:, 0], l[:, -1]]); m = ~np.isin(l, e[e > 0])
         if close: m = binary_fill_holes(binary_closing(np.pad(m, 60), iterations=close))[60:-60, 60:-60]
@@ -100,27 +120,16 @@ if 'things' in WHAT:      # what is frozen in: the creator's own pictures on bla
     def oval(x, y, cx, cy, rx, ry, turn=0, edge=.35): c, s_ = np.cos(np.radians(turn)), np.sin(np.radians(turn)); u, w = x - cx, y - cy; return 1 - smooth(np.hypot((u * c + w * s_) / rx, (w * c - u * s_) / ry), 1 - edge, 1 + edge)
     teal = lambda a, k, t: np.clip((a[..., 1] - a[..., 0]) * k - t, 0, 1)
     def stand():
-        """the giant's foot: what it stands on is the real snow in front of the wall, which hides the claws' tips. Its leg goes up into the dark and is gone before the crown. Where the claws went in, the ice is cracked. The ship stands free between them"""
-        rg = np.random.default_rng(7); W, H, ox = 1620, 1330, 183; Y, X = np.mgrid[:H, :W].astype(float); a, L, m, x, y, d = joke('claw'); im = Image.new('L', (1254, 1254), 0); ImageDraw.Draw(im).polygon([(484, 1026), (552, 968), (598, 878), (632, 810), (704, 872), (750, 1030), (742, 1142), (536, 1142)], fill=255); ship = G(np.asarray(im, float) / 255, 4); hide = oval(x, y, 612, 960, 210, 230, 0, .4) - ship * smooth(L, .20, .38)
+        """the giant's foot: what it stands on is the real snow in front of the wall, which hides the claws' tips. Its leg goes up into the dark and is gone before the crown.  The ship stands free between them"""
+        W, H, ox = 1620, 1330, 183; Y, X = np.mgrid[:H, :W].astype(float); a, L, m, x, y, d = joke('claw'); im = Image.new('L', (1254, 1254), 0); ImageDraw.Draw(im).polygon([(484, 1026), (552, 968), (598, 878), (632, 810), (704, 872), (750, 1030), (742, 1142), (536, 1142)], fill=255); ship = G(np.asarray(im, float) / 255, 4); hide = oval(x, y, 612, 960, 210, 230, 0, .4) - ship * smooth(L, .20, .38)
         e = np.clip(even(L, m, 120, .42) * (1.75 + 1.0 * ship) * (1 - .62 * np.clip(hide, 0, 1)), 0, 1) ** 1.35; rim = np.exp(-((d - 9) / 6.) ** 2) * m * (1 - ship)
         def at(q): o = np.zeros((H, W)); o[:1254, ox:ox + 1254] = q; return o
         up = smooth(Y, 120, 800); M, S, B = np.clip(at(m), 0, 1), at(ship), at(rim); R = at(e) * (.30 + .70 * up) + B * .14 * up; M = M * smooth(Y, 190, 640); near = np.clip(.38 + .62 * smooth(Y, 120, 860), 0, 1)
-        im = Image.new('L', (W * 2, H * 2), 0); dr = ImageDraw.Draw(im)
-        def crack(x0, y0, ang, long_, w, kid=0):
-            q = [(x0, y0)]; go = 0; a0 = ang
-            while go < long_:
-                st = rg.uniform(26, 74); go += st; ang = a0 + .6 * (ang - a0) + rg.normal(0, .34); q.append((q[-1][0] + st * np.cos(ang), q[-1][1] + st * np.sin(ang))); dr.line([tuple(2 * v for v in p_) for p_ in q[-2:]], fill=int(255 * (1 - .75 * go / long_) if go < long_ else 50), width=max(1, round(2 * w * (1 - .85 * min(go / long_, 1)))))
-                if kid < 2 and rg.random() < .42: crack(*q[-1], ang + rg.choice([-1, 1]) * rg.uniform(.45, 1.05), (long_ - go) * .6 + 40, w * .55, kid + 1)
-        for u, v, angs in ((215, 1150, (-2.95, -2.55, 2.95, 2.4, -2.2)), (1056, 1150, (-.15, -.6, .2, .75, -1.0)), (330, 1215, (1.9, .6)), (930, 1215, (1.2, 2.5))):
-            for g_ in angs: crack(u + ox, v, g_ + rg.normal(0, .12), rg.uniform(200, 460), 5.)
-        cr = G(np.asarray(im.resize((W, H), Image.BOX), float) / 255, .7); wide = 1 - smooth(np.abs(X - W / 2) / (W / 2), .72, .99); cr = np.clip(cr * 1.5, 0, 1) * wide * (1 - smooth(Y, H - 130, H - 20)); halo = G(cr, 9) * 1.6      # silver sheets in the ice, a pale breath round each
-        foot = np.clip(G(M * (Y > 1000), (30, 60)) * 1.5, 0, 1) * smooth(Y, 1040, 1180) * (1 - smooth(Y, 1230, H - 15)) * wide      # dark under it
-        Mb = np.clip(np.maximum(np.maximum(cr * .85, halo * .30), foot * .85), 0, 1); Rb = np.clip(cr * .62 + halo * .10, 0, 1) / np.maximum(Mb, .08); Ms = np.clip(M, 0, 1); BOX['claw'] = (0, W, 0, H)
-        R = np.clip(R * Ms + Rb * Mb * (1 - Ms), 0, 1); put('claw', R / np.maximum(Ms + Mb * (1 - Ms), .05) * (Ms + Mb * (1 - Ms) > .02), np.clip(B * Ms * .10 * (1 - up) * smooth(Y, 60, 400) + S * at(e) * .12 * Ms + cr * .10 * (1 - Ms), 0, 1), near * Ms + .9 * (1 - Ms), np.clip(Ms + Mb * (1 - Ms), 0, 1), 7)
+        BOX['claw'] = (150, 1470, 150, H); put('claw', R, np.clip(B * M * .10 * (1 - up) * smooth(Y, 60, 400) + S * at(e) * .12 * M, 0, 1), near, M, 7)
     stand()
     a, L, m, x, y, d = joke('rexfish'); near = .95 - .55 * smooth(y, 480, 1100); put('rexfish', np.clip(even(L, m, 90, .45) * 2.1, 0, 1) ** 1.25, 0 * L, near, m, 6)
     a, L, m, x, y, d = joke('toiletfish', solid=[(627, 650, 340, 330)], fade=(.03, .15)); pot = oval(x, y, 625, 850, 78, 158, 0, .10) * smooth(L, .10, .30); near = .97 - .70 * smooth(np.hypot(x - 627, (y - 640) * .95), 330, 600); near = np.maximum(near, pot)
-    fish = np.clip(even(L, m, 110, .5) * 1.5, 0, 1) ** 1.3; put('toiletfish', fish * (1 - pot) + pot * np.clip(L * 1.15, 0, 1) ** 1.15 * .58, 0 * L, near, m, 8)
+    fish = np.clip(even(L, m, 110, .5) * 1.5, 0, 1) ** 1.3; put('toiletfish', fish * (1 - pot) + pot * np.clip(L * 1.15, 0, 1) ** .95 * 1.25, 0 * L, near, m, 8)
     a, L, m, x, y, d = joke('ufoeye', solid=[(627, 600, 520, 220)]); hull = oval(x, y, 573, 562, 92, 34, -24, .16) * smooth(L, .30, .50); ex, ey = (x - 627) / 613, (607 - y) / 541; white = smooth(.408 - .62 * ex * ex - ey, -.02, .03) * smooth(ey + .345 - .70 * ex * ex, -.02, .03); iris = oval(x, y, 612, 590, 355, 300, 0, .06) * white
     near = np.maximum(white, 1 - .8 * smooth(np.hypot(ex, ey), .55, 1.)); put('ufoeye', np.clip(even(L, m, 130, .4) * (1.45 + .35 * iris), 0, 1) ** 1.15, np.clip(hull * (.10 + .75 * L) + iris * np.clip(L - .12, 0, 1) * .34, 0, 1), near, m * (1 - smooth(np.hypot(ex, ey * 1.01), .84, 1.)), 9)
     a, L, m, x, y, d = joke('ufoteeth', solid=[(627, 760, 330, 300), (480, 330, 250, 170), (780, 330, 250, 170)], fade=(.012, .075)); hull = oval(x, y, 627, 692, 108, 52, 0, .12); near = .97 - .75 * smooth(np.hypot((x - 627) * 1.15, y - 620), 330, 620); put('ufoteeth', np.clip(even(L, m, 120, .45) * 1.5, 0, 1) ** 1.25, np.clip(hull * (teal(a, 2.6, .12) + .55 * smooth(L, .25, .7)), 0, 1), np.maximum(near, hull), m, 8)
@@ -135,6 +144,9 @@ if 'boat' in WHAT:      # the lifeboat with its captain: the creator's own pictu
     lum = a @ [.3, .55, .15]; inner = binary_erosion(m, iterations=2); i = EDT(~inner, return_distances=False, return_indices=True); L = np.where(m, np.where(inner, lum, lum[tuple(i)] * .8), 0); M_ = m.astype(float); warm = np.clip((a[..., 0] - a[..., 2]) * 2.0 - .22, 0, 1); lx, ly = W_ - 1 - 1424., 440.; d = np.hypot(x - lx, (y - ly) * .8)
     glow = np.clip(smooth(G(a[..., 0], 1.5), .75, .98) * (1 - smooth(d, 34, 52)) + .42 * warm * L * (1 - smooth(d, 260, 520)) * (d > 40), 0, 1)
     sx = W_ - 1 - x; oars = smooth(.335 * sx + 400 - y, -6, 6) * (sx < 1075) * (sx > 290) * (y < 535); rope = (sx < 385) * (y < 655) * (1 - smooth(y, 600, 655) * (sx < 330)); far = np.maximum(oars, rope) * .62; near = np.clip(1 - np.maximum(far, .30 * (1 - smooth(sx, 220, 620))), 0, 1); near = G(near, 5)
+    # its body, as with the things under the hut: how far out from the depth map, rounded at the outline, its own shade baked in
+    dz = 1 - np.asarray(Image.open('R:/UNITY/Altspace/Alpspace/output/glacier/motifs/depth/boat.png')).astype(float)[:, ::-1] / 65535; lo, hi = np.percentile(dz[m], [1.5, 99.6]); h = np.clip((dz - lo) / (hi - lo), 0, 1); en = EDT(np.pad(m, 1))[1:-1, 1:-1]; h = (.10 + .90 * h) * np.sqrt(1 - (1 - np.clip(en / 9, 0, 1)) ** 2) * m; px = 12.4 / 1460; HG = G(h, 2.2) * 1.6; gy, gx = np.gradient(G(h * 1.6, 4) / px); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); hollow = sum(np.clip(G(HG, s_) - HG, 0, None) / (s_ * px) * w_ for s_, w_ in ((10, .55), (34, .9), (100, 1.1)))
+    L = L * (.25 + .75 * smooth(nz, .10, .66)) * np.exp(-.7 * hollow) * (1 + .35 * (1 - h)); M_ = M_ * smooth(en, 0, 5) * np.maximum(smooth(nz, .03, .2), .55); near = np.clip(G(h, 1.4), 0, 1)
     out = []
-    for q, pre in ((np.clip(L * 1.75, 0, 1) ** 1.05, True), (glow, False), (near, False), (M_, False)): A1, B1 = [(G(q * M_, s_) / np.maximum(G(M_, s_), .02) if pre else G(q, s_)) for s_ in (.8, 4.2)]; f = np.clip((1 - near) * 1.3, 0, 1); out.append(A1 * (1 - f) + B1 * f)
+    for q, pre in ((np.clip(L * 1.75, 0, 1) ** 1.05, True), (glow, False), (near, False), (M_, False)): A1, B1 = [(G(q * M_, s_) / np.maximum(G(M_, s_), .02) if pre else G(q, s_)) for s_ in (.8, 4.2)]; f = np.clip((1 - near) * .8, 0, 1); out.append(A1 * (1 - f) + B1 * f)
     o = np.stack(out, -1)[104:916, 50:1510]; im = np.stack([np.asarray(Image.fromarray(o[..., k].astype(np.float32)).resize((1008, 500), Image.LANCZOS)) for k in range(4)], -1); A_ = np.zeros((512, 1024, 4)); A_[..., 2] = .5; A_[6:506, 8:1016] = np.clip(im, 0, 1); save(A_[::-1], 'WaveThing.png'); print('lantern at', ((lx - 50) / 1460 * 1008 + 8) / 512 - 1, 1 - ((ly - 104) / 812 * 500 + 6) / 256, 'wide to high', 1460 / 812 * (1024 / 1008) / (512 / 500))

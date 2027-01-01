@@ -50,7 +50,7 @@ import { TAG as SNOW, makeFight } from "./fight.ts";
 import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
-import { COLUMNS, ROWS, SHOW, TAG as SCHOOL } from "./practice.ts";
+import { COLUMNS, ROWS, TAG as SCHOOL } from "./practice.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
@@ -72,7 +72,8 @@ import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { makeSpecials, PER_PAGE } from "./special.ts";
 import { wireTable } from "./table.ts";
 import { ABYSS_MEDALS, CITY_MEDALS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
-import { CONTROLLER, KEYS, tips } from "./words.ts";
+import { makeDevice, readVr } from "./device.ts";
+import { CONTROLLER, KEYS, tips, type Words } from "./words.ts";
 
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
 // one stick, any jump button: the right stick is added below, so either hand alone can ride. Keyboard and mouse have a layer of their own (keys.ts), which winds the steering in softly
@@ -124,12 +125,17 @@ async function boot() {
         setInterval(() => { if (room.isHost()) link.beat({ id: "open", elapsedSeconds: 0 }); }, 2000);
     }
     // The fifty boards share one graph for riding (boards.ts), and the mounts speak to it through this. A method of the scene has to be called on the scene itself
-    let rideOf: Mounts | null = null, slotOf = () => -1; const boardsOn = makeBoards({ tell: (m, v) => scene.SendToVisualScripting(m, v), now: Date.now, rider: i => rideOf?.view(i).rider ?? null, own: () => slotOf() });
+    let rideOf: Mounts | null = null, slotOf = () => -1, satOn = (_slot: number) => false; const boardsOn = makeBoards({ tell: (m, v) => scene.SendToVisualScripting(m, v), now: Date.now, rider: i => rideOf?.view(i).rider ?? null, own: () => slotOf(), sat: i => satOn(i) });
     const spoken = new Proxy(scene, { get(it, key) { if (key === "SendToVisualScripting") return async (m: string, v: number) => { await boardsOn.kit(m, v); }; const own = Reflect.get(it, key, it) as unknown; return typeof own === "function" ? (own as (...a: unknown[]) => unknown).bind(it) : own; } });
     const mounts = rideOf = await wireMounts(spoken, store, room, { path: "alp.rides", tag: "alp-rides", graphs: GRAPHS, scheme: SCHEME, sendsPerSecond: 20 });
     const veilTiming = { closeMs: 1, holdMs: 1, openMs: 900, stepMs: 33 };
     const veil = await travelVeil(world.get("Veil"), { timing: veilTiming });
-    const maps = makeMaps(), words = await scene.IsVR?.().catch(() => true) === false ? KEYS : CONTROLLER;
+    // what the controls are called: always the same object, filled anew when the player turns out to hold keys or controllers (device.ts); renamed writes again what names one
+    const maps = makeMaps(), words: Words = { ...CONTROLLER }, said = [...tips(words)], renamed: (() => void)[] = [];
+    const device = makeDevice({ now: () => performance.now(), ask: async () => readVr(await (scene as unknown as { DeviceInfo?(): Promise<unknown> }).DeviceInfo?.()), changed: on => {
+        Object.assign(words, on ? KEYS : CONTROLLER); said.splice(0, said.length, ...tips(words)); for (const again of renamed) again();
+    } });
+    await Promise.race([device.ask(), new Promise(go => setTimeout(go, 1500))]); setInterval(() => device.tick(), 500);
     // in Play mode the page load puts the player back at the origin after the spawn has fired; in the app it doesn't
     const tell = async (message: string, value: number) => { await boardsOn.tell(message, value); };
     // a mountain that is not here has none; one that has only just come shows all of itself
@@ -137,9 +143,10 @@ async function boot() {
     // everyone arrives in the cable car, which is part of the small base world, and gets off at the hut; the slope follows quietly
     let cabinNo = 0; // which cabin this player sits in: each group has one of its own
     // from one gondola into the same place in the next, while the snowstorm covers the windows: the graph of tools/TripBuild.cs does it and says whether it worked
-    const CARS: Car[] = ["Dock", "Cabin", "Station"]; let swapped = (_ok: boolean) => {}; if (world.has("Ropeway")) world.get("Ropeway").On("browser-message", e => { const m = /^swap:([01])$/.exec(String(e.detail)); if (m) swapped(m[1] === "1"); });
+    const CARS: Car[] = ["Dock", "Cabin", "Station"]; let swapped = (_ok: boolean) => {}; if (world.has("Ropeway")) world.get("Ropeway").On("browser-message", e => { const m = /^swap:([01])$/.exec(String(e.detail)); if (m) { swapped(m[1] === "1"); if (m[1] === "1") inCabin(false); } });
+    let inCabin = (_on: boolean) => {}; // the app does not always say that a player has left a place they were taken out of
     const swapCar = (from: Car, to: Car) => new Promise<boolean>(done => { if (!world.has("Ropeway")) { done(false); return; } world.stand(); swapped = done; setTimeout(() => done(false), 900); void tell("Swap:go", CARS.indexOf(from) * 10 + CARS.indexOf(to)); });
-    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: tips(words), cabin: at => { cabinNo = Math.round(at.x / cabinAt(1).x); return world.has("Cabin") ? world.place("Cabin", at, 0) : undefined; }, station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: world.teleport, swap: swapCar, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
+    const travel = makeTravel({ maps, tell, distant, say: world.say, tips: said, cabin: at => { cabinNo = Math.round(at.x / cabinAt(1).x); return world.has("Cabin") ? world.place("Cabin", at, 0) : undefined; }, station: at => (world.has("Station") ? world.place("Station", at, 180) : undefined), teleport: async (at, yaw) => { await world.teleport(at, yaw); inCabin(false); }, swap: swapCar, wait: ms => new Promise(done => setTimeout(done, ms)), carry: move => { Object.assign(veilTiming, CARRY); return veil.carry(LOOK, move); } });
     const myTurn = () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? ""));
     void travel.home(myTurn());
 
@@ -149,7 +156,7 @@ async function boot() {
     // a board is seen only under a rider: none lies about in front of the hut
     const gears: number[] = Array(SLOTS).fill(0), worn: number[] = Array(SLOTS).fill(-2);
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && (g === SLED || isGear(g))) gears[i] = g; };
-    const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) specials.wantGear(g); if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
+    const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null && !satOn(i) ? -1 : gears[i]; if (g !== worn[i]) specials.wantGear(g); if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
     // the table with the mountains shows one choice to everyone, and only who stands in front of it changes it: table.ts
     const last = readProgress(storage.read("alpspace.progress.v1")).slope, table = await wireTable({ store, storage, courses: slopes, first: { mode: 0, course: slopes[last]?.free ? 0 : last, items: settings.items !== false }, isHost: room.isHost });
     settings.items = table.now().items; let atTable = false; const spot = world.has("TableSpot") ? watchLocalPresence(world.get("TableSpot"), on => { atTable = on; }) : null;
@@ -160,7 +167,7 @@ async function boot() {
     const game = makeGame({
         world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, specials, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
-        words, flat: words === KEYS, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
+        words, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn, present: uid => room.room().has(uid), alone: () => room.room().size < 2,
         setGear: (i, g) => { gears[i] = g; void store.share(gearPath(i), g, "Boards"); },
         ranked: (kind, slope) => boards[slope]?.offer(kind),
@@ -170,7 +177,7 @@ async function boot() {
     // the same progress on every headset: account.ts
     account = makeAccount({ link: linkOf(scene), storage, uid: () => me()?.uid, playing: () => game.progress, take: game.join, finishes: Object.fromEntries(slopes.filter(s => !s.free).map(s => [s.id, s.course.finish])) });
     void account.start().catch(e => console.error("Alpspace: the account's progress did not come", e));
-    slotOf = () => game.slot();
+    slotOf = () => game.slot(); satOn = game.sat; inCabin = game.cabin;
     await Promise.all(gears.map(async (_, i) => { store.watch(gearPath(i), v => wear(i, v)); wear(i, await store.read(gearPath(i), "Boards")); }));
     // one list of the best for each mountain; the board on the wall shows the chosen one's
     const mine = () => { const u = me(); return u?.uid ? { uid: u.uid, name: u.name, best: 0 } : null; };
@@ -193,7 +200,7 @@ async function boot() {
     }
     // the trick ramp: practice.ts, tools/PracticeSigns.cs
     if (world.has("Practice")) {
-        world.say("PracticeShow", SHOW); let fell = false; const jumpIn = () => { if (fell && game.phase() === "hut") void game.practise(); if (game.phase() !== "hut") fell = false; };
+        let fell = false; const jumpIn = () => { if (fell && game.phase() === "hut") void game.practise(); if (game.phase() !== "hut") fell = false; };
         world.get("PracticeIn").On("trigger-enter", e => { if (isMe(e) && game.phase() === "hut") { fell = true; jumpIn(); } }); world.get("PracticeIn").On("trigger-exit", e => { if (isMe(e)) fell = false; }); setInterval(jumpIn, 1000); // again while something else is just going on: nobody is left standing down there
         for (let i = 0; i < COLUMNS * ROWS; i++) world.get(`PracticeRow${i}`).On("click", () => game.practice.choose(i));
     }
@@ -204,10 +211,9 @@ async function boot() {
     }
     if (world.has("StationOut")) { world.get("StationOut").On("trigger-enter", e => { if (isMe(e)) game.offCar(true); }); world.get("StationGo").On("click", () => game.offCar(false)); }
     if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { if (isMe(e)) void game.wander(); });
-    // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on
-    if (world.has("CabinIn")) world.get("CabinIn").On("trigger-enter", e => {
-        if (!isMe(e)) return; if (game.phase() === "guest" && !travel.busy()) { void game.left(); return; } setTimeout(() => { if (!travel.busy() && game.phase() === "hut") void travel.home(myTurn()); }, 900);
-    });
+    // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on; on the way somewhere, back to the place they had (game.ts, net)
+    if (world.has("CabinIn")) { world.get("CabinIn").On("trigger-enter", e => { if (isMe(e)) game.cabin(true); }); world.get("CabinIn").On("trigger-exit", e => { if (isMe(e)) game.cabin(false); }); }
+    scene.On("player-teleported", ({ detail }) => { if (detail.isSpawn) game.respawned(); });
     world.get("Ride").On("browser-message", e => { if (game.slot() >= 0) game.hear(String(e.detail)); });
     mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });
 
@@ -221,6 +227,10 @@ async function boot() {
     const isGrab = (b: number) => b === (BS.ButtonType as unknown as { GRAB_ACTION: number }).GRAB_ACTION;
     scene.On("button-pressed", ({ detail }) => { if (isGrab(detail.button) && !keys.ownGrab()) game.grip(true, Number(detail.side)); });
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
+    // who presses what: only the left and right hand's sticks and the buttons A, B, X and Y prove a controller, for the mouse sends "grab" as well
+    const pushed = ({ detail }: { detail: { x: number; y: number } }) => { if (Math.hypot(detail.x, detail.y) > .5) device.stick(); }; scene.On("controller-axis-update", pushed);
+    scene.On("button-pressed", ({ detail }) => { const b = BS.ButtonType as unknown as Record<string, number>; if (Number(detail.button) === b.PRIMARY || Number(detail.button) === b.SECONDARY) device.stick(); });
+    scene.On("key-press", ({ detail }) => { if (Number(detail.key) < 323) device.key(); }); renamed.push(() => game.device());
     scene.On("key-press", ({ detail }) => keys.press(Number(detail.key))); scene.On("key-release", ({ detail }) => keys.release(Number(detail.key))); setInterval(() => keys.tick(), 50);
 
     // --- friends ---
@@ -250,8 +260,8 @@ async function boot() {
     });
 
     // --- the board TRICK SCHOOL: every trick, and this player's own way to steer, kept on their device (lesson.ts, tools/RideBuild.cs) ---
-    lesson(words).forEach((text, i) => world.say(`Lesson${i}`, text));
-    const ways = () => { world.say("LessonHow", steering(words, settings.body, words === KEYS)); world.say("LessonView", view(settings.steady)); for (const i of [0, 1, 2]) world.show(`BodyLit${i}`, settings.body === i); world.show("SteadyLit", settings.steady); }; ways();
+    const school = () => lesson(words).forEach((text, i) => world.say(`Lesson${i}`, text)); school(); renamed.push(() => { school(); ways(); });
+    const ways = () => { world.say("LessonHow", steering(words, settings.body, words.keys)); world.say("LessonView", view(settings.steady)); for (const i of [0, 1, 2]) world.show(`BodyLit${i}`, settings.body === i); world.show("SteadyLit", settings.steady); }; ways();
     const own = (name: string, change: () => void) => { if (world.has(name)) world.get(name).On("click", () => { change(); keep(); game.settings(); world.sound("click"); ways(); }); };
     for (const i of [0, 1, 2]) own(`Body${i}`, () => { settings.body = i; }); own("Steady", () => { settings.steady = !settings.steady; }); // the view stays upright through flips
 
@@ -272,14 +282,14 @@ async function boot() {
         });
         world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
     }
-    toys = await wireToys({ store, tell, origin: HUB, buzz: side => { if (words !== KEYS) world.buzz(.16, .05, side); }, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
+    toys = await wireToys({ store, tell, origin: HUB, buzz: side => { if (!words.keys) world.buzz(.16, .05, side); }, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
 
     // --- cards at the round table: hahplay.ts and tools/CardBuild.cs ---
     if (world.has("CardBox")) {
         const c = cards = await wireCards({
             store, me: () => me()?.uid ?? "local", isHost: room.isHost, nameOf: uid => nameOf(room.nameOf(uid)), here: uid => room.room().has(uid), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(),
-            shout: m => void scene.OneShot?.(m), say: world.say, show: world.show, place: (n, at, yaw) => world.place(n, at, yaw), sound: which => world.sound(which), buzz: () => { if (words !== KEYS) world.buzz(.15, .04); },
-            hold: text => void scene.SendToVisualScripting("Hand:lay", text), hint: words !== KEYS ? "Grab the handle to move your cards" : "Point at the handle and press E to move your cards",
+            shout: m => void scene.OneShot?.(m), say: world.say, show: world.show, place: (n, at, yaw) => world.place(n, at, yaw), sound: which => world.sound(which), buzz: () => { if (!words.keys) world.buzz(.15, .04); },
+            hold: text => void scene.SendToVisualScripting("Hand:lay", text), get hint() { return !words.keys ? "Grab the handle to move your cards" : "Point at the handle and press E to move your cards"; },
         });
         world.get("CardConfirm").On("click", c.confirm); world.get("CardHolder").On("browser-message", e => { if (String(e.detail).includes("moved")) c.moved(); });
         world.names(/^Sit\d+_Round$/).slice(0, STUMPS).forEach((n, seat) => world.get(n).On("click", () => c.sit(seat)));
@@ -290,23 +300,23 @@ async function boot() {
 
     // --- the misted panes of the travelling cabin, drawn on with a finger: window.ts and tools/MistBuild.cs ---
     if (world.has("Panes")) {
-        const vr = words !== KEYS, { TRIGGER_ACTION } = BS.ButtonType as unknown as Record<string, number>, MOUSE = 323;
-        const p = panes = wirePanes({ shout: m => void scene.OneShot?.(m), tell: (m, v) => scene.SendToVisualScripting(m, v as number), buzz: side => { if (vr) world.buzz(.10, .02, side); } });
+        const { TRIGGER_ACTION } = BS.ButtonType as unknown as Record<string, number>, MOUSE = 323;
+        const p = panes = wirePanes({ shout: m => void scene.OneShot?.(m), tell: (m, v) => scene.SendToVisualScripting(m, v as number), buzz: side => { if (!words.keys) world.buzz(.10, .02, side); } });
         const press = (on: boolean) => (e: { detail: { button: number; side: number } }) => { if (Number(e.detail.button) === TRIGGER_ACTION) p.press(Number(e.detail.side), on); };
-        world.get("Panes").On("browser-message", e => p.said(String(e.detail))); void tell("Pane:vr", vr ? 1 : 0);
+        world.get("Panes").On("browser-message", e => p.said(String(e.detail))); const hands = () => void tell("Pane:vr", words.keys ? 0 : 1); hands(); renamed.push(hands);
         scene.On("button-pressed", press(true) as never); scene.On("button-released", press(false) as never);
         scene.On("key-press", e => { if (Number(e.detail.key) === MOUSE) p.press(HAND.RIGHT, true); }); scene.On("key-release", e => { if (Number(e.detail.key) === MOUSE) p.press(HAND.RIGHT, false); });
         setInterval(() => p.tick(travel.inside() ? cabinNo : null), PANE_EVERY);
     }
     // --- chalk on both boards: chalk.ts; the drawings are this page's own picture (tools/ChalkBuild.cs) ---
     if (world.has("Chalk0")) {
-        const { sheet, boards: slates } = chalkPlan, vr = words !== KEYS, local = (p: { x: number; y: number }) => ({ x: p.x - HUB.x, y: p.y - HUB.y }), sheetOf = chalkSheet(scene, sheet, slates.map(s => s.rect), slates);
-        const hold = vr ? "Write on the board, or hold the trigger" : "Hold the mouse button and draw";
+        const { sheet, boards: slates } = chalkPlan, local = (p: { x: number; y: number }) => ({ x: p.x - HUB.x, y: p.y - HUB.y }), sheetOf = chalkSheet(scene, sheet, slates.map(s => s.rect), slates);
+        const hold = () => !words.keys ? "Write on the board, or hold the trigger" : "Hold the mouse button and draw";
         chalk = wireChalk({
             boards: slates, me: `${(me()?.uid ?? "local").replace(/[^\w-]/g, "").slice(0, 8)}${Math.random().toString(36).slice(2, 6)}`, isHost: room.isHost, ...sheetOf,
             shout: m => void scene.OneShot?.(m), tell, open: (b, on) => { world.show(`ChalkFace${b}`, on); world.faint(slates[b].words, on); },
-            hint: (b, pen) => world.say(`ChalkHint${b}`, pen === null ? "Take a stick and draw" : pen === 4 ? "Rub, or press the ledge to wipe all" : hold),
-            buzz: side => { if (vr) world.buzz(.12, .02, side); },
+            hint: (b, pen) => world.say(`ChalkHint${b}`, pen === null ? "Take a stick and draw" : pen === 4 ? "Rub, or press the ledge to wipe all" : hold()),
+            buzz: side => { if (!words.keys) world.buzz(.12, .02, side); },
         });
         const c = chalk;
         slates.forEach((_, b) => {
@@ -325,10 +335,10 @@ async function boot() {
 
     // --- snowballs: on the terrace fight.ts, on the way down items.ts; both fly in the graph of AL_Snow (tools/SnowBuild.cs) ---
     if (world.has("Snow")) {
-        const vr = words !== KEYS, MOUSE = 323;
+        const MOUSE = 323;
         const f = fight = makeFight({
             plan: { heaps: [...fightPlan.heaps, ...fightMore.balls], targets: [...fightPlan.targets, ...fightMore.targets] }, ring: toy => toys?.ring(toy), cheer: name => { world.say("FightHit", `HIT!\n<size=55%><color=#FFFFFF>${name}</color></size>`); world.sound("trick1"); }, tell: (m, v) => scene.SendToVisualScripting(m, v as number), shout: m => void scene.OneShot?.(m), me: () => me()?.uid ?? "local", name: uid => nameOf(room.nameOf(uid)), now: () => performance.now() / 1000,
-            others: () => Object.values(scene.users).flatMap(u => (u?.uid && u.uid !== me()?.uid ? [u.uid] : [])), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(), on: () => settings.items !== false, say: text => world.say("FightSign", text), buzz: (amp, s, side) => world.buzz(amp, s, side), took: () => { if (chalk?.pen()?.real === null) chalk.drop(); }, vr: () => vr,
+            others: () => Object.values(scene.users).flatMap(u => (u?.uid && u.uid !== me()?.uid ? [u.uid] : [])), free: () => game.phase() === "hut" && !game.aboard() && !travel.busy(), on: () => settings.items !== false, say: text => world.say("FightSign", text), buzz: (amp, s, side) => world.buzz(amp, s, side), took: () => { if (chalk?.pen()?.real === null) chalk.drop(); }, vr: () => !words.keys,
         });
         world.get("Snow").On("browser-message", e => { const text = String(e.detail); f.hear(text); game.items.hear(text); });
         for (const i of [0, 1]) if (world.has(`ChalkTray${i}`)) world.get(`ChalkTray${i}`).On("click", () => f.drop());

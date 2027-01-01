@@ -40,6 +40,7 @@ export function shortlist(n: number, me: number, most = 8): number[] {
 const meets = (r: { phase: Phase }) => r.phase === "gather" || r.phase === "dock", byGondola = (h: { id: string }) => h.id.startsWith("g.");
 export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string; present?(uid: string): boolean /* still in the room */; hold?(aboard: string[]): number /* how long the gondola stands for the one who called it, while they are not in it */; gear?(): number }) {
     const heats = new Map<string, Heat>();
+    let bye: { b: Beacon; more: number; at: number } | null = null; // given up while others may wait for this one in the gondola: said a few times, as one lost message would hold them for a minute
     let mine: Heat | null = null, goAt = 0, latest = 0, opened = 0, said = -1e9, wins = 0, was: Beacon["was"], passed = new Map<string, boolean>(), told = new Map<string, number>(), count = 0, alone = true, news: News[] = [];
     const heat = (id: string, mode: HeatMode, course: number) => { let h = heats.get(id); if (!h) { h = { id, mode, course, riders: new Map(), firstDone: 0, settled: false, told: new Set() }; heats.set(id, h); } return h; };
     const own = () => mine?.riders.get(w.me());
@@ -56,10 +57,10 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
 
     function speak(b?: Partial<Beacon>) {
         const r = own(); if (!mine || !r) return;
-        said = w.now();
-        w.say({ tag: "alp:heat", id: mine.id, mode: mine.mode, course: mine.course, phase: r.phase, left: Math.round(left()), most: r.phase === "dock" ? Math.round(Math.max(0, latest - w.now())) : 0, here: r.here, ready: r.ready, z: Math.round(r.z), time: r.time, score: r.score, wins, ...(meets(r) && !r.here ? { load: r.load ?? 0, ...(w.gear ? { gear: w.gear() } : {}) } : {}), ...(was ? { was } : {}), ...b });
+        said = w.now(); const out: Beacon = { tag: "alp:heat", id: mine.id, mode: mine.mode, course: mine.course, phase: r.phase, left: Math.round(left()), most: r.phase === "dock" ? Math.round(Math.max(0, latest - w.now())) : 0, here: r.here, ready: r.ready, z: Math.round(r.z), time: r.time, score: r.score, wins, ...(meets(r) && !r.here ? { load: r.load ?? 0, ...(w.gear ? { gear: w.gear() } : {}) } : {}), ...(was ? { was } : {}), ...b };
+        w.say(out); if (out.phase === "out") bye = { b: out, more: 3, at: said };
     }
-    function join(h: Heat, r: Rider, to: number) { mine?.riders.delete(w.me()); mine = h; h.riders.set(w.me(), r); goAt = to; opened = w.now(); passed = new Map(); }
+    function join(h: Heat, r: Rider, to: number) { if (bye?.b.id === h.id) bye = null; mine?.riders.delete(w.me()); mine = h; h.riders.set(w.me(), r); goAt = to; opened = w.now(); passed = new Map(); }
     const stay = () => Math.max(BOARDING, w.hold?.([...mine?.riders.keys() ?? []]) ?? 0);
     // into the gondola: with whoever sits there already, wherever they are going
     function dock(mode: HeatMode, course = 0) {
@@ -159,6 +160,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
             settle(h, now);
             if (h !== mine && (!h.riders.size || [...h.riders.values()].every(r => now - r.heard > WAIT_FOR_LAST * 2))) heats.delete(h.id);
         }
+        if (bye && now - bye.at >= SAY) { bye.at = now; w.say(bye.b); if (!--bye.more) bye = null; }
         const me = own();
         if (mine && me) {
             me.heard = now; me.wins = wins;

@@ -24,7 +24,7 @@ export function lesson(w: Words): [string, string, string] {
         how("Steer", `${at}${sides}`), how("Faster, brake", `${at}${along}`),
         how("Jump", `Hold ${w.jump}, let go at the edge`), how("Boost", `Hold ${w.boost}. Tricks fill it up`),
         how("Grind", "Land on a rail or a roof ridge"), how("Snowball", `Pick them up, tap ${w.use} to throw`),
-        how("Back to the hut", `Hold ${w.leave}, then ${w.jump}`),
+        how("Back to the hut", `Hold ${w.leave} for 5 seconds`),
         how("Free ride", "Lay it in the snow, then click it"), how("Sled in the air", `Tap ${w.boost}: ${STUNTS[0].name}, ${STUNTS[1].name}`),
         how("Sled wheelie", `On snow: ${w.grip}, ${keys ? "" : `${stick} `}${low("down")}`),
         head("TURNS IN THE AIR"),
@@ -61,7 +61,7 @@ export function lesson(w: Words): [string, string, string] {
 export const BODY = ["STICK", "LEAN", "ARMS"] as const;
 export function steering(w: Words, body: number, flat: boolean): string {
     const keys = `${w.stick} steers, ${w.jump} jumps`;
-    const [name, ...how] = [["STICK", keys, "Works sitting down and with one hand"], ["LEAN", "Lean to a side to steer", "Crouch: faster. Spring up: jump"], ["ARMS", "Your lower hand is the way you go", "Hands together in front: faster", "Throw both hands up: jump"]][body] ?? ["STICK", keys];
+    const [name, ...how] = [[w.keys ? "KEYS" : "STICK", keys, "Works sitting down and with one hand"], ["LEAN", "Lean to a side to steer", "Crouch: faster. Spring up: jump"], ["ARMS", "Your lower hand is the way you go", "Hands together in front: faster", "Throw both hands up: jump"]][body] ?? ["STICK", keys];
     return `<size=125%>${GOLD(name)}</size>\n${flat && body > 0 ? `Only in a headset. Here:\n${keys}` : how.join("\n")}`;
 }
 export const view = (steady: boolean) => `<size=125%>${GOLD(steady ? "VIEW STAYS LEVEL" : "VIEW TURNS ALONG")}</size>\n${steady ? "Flips turn only the board" : "You see every flip"}`;

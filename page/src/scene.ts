@@ -1,5 +1,6 @@
 // The scene's own objects, by the names the builder gave them, and the few things the page does to them.
 import type { P } from "./run.ts";
+import { type Clock, sure } from "./sure.ts";
 
 export const HUB: P = { x: 0, y: 2560, z: -1250 };
 export const HAND = { LEFT: 0, RIGHT: 1 } as const;
@@ -8,6 +9,7 @@ export const SOUND = { land: 0, crash: 1, jump: 2, boost: 3, trick1: 4, trick2: 
 const TAKES: Partial<Record<keyof typeof SOUND, readonly number[]>> = { trick1: [4, 17, 18], trick2: [5, 19, 20], trick3: [6, 21, 22], special: [7, 23] };
 
 const BURN = .75; // how loud a boost burns
+const CLOCK: Clock = { wait: ms => new Promise(done => setTimeout(done, ms)), warn: text => console.warn(text) };
 
 type Extra = { SendHapticImpulse?(amp: number, seconds: number, side: unknown): Promise<void>; IsVR?(): Promise<boolean> };
 export type Scene = BS.Scene & Extra;
@@ -42,17 +44,19 @@ export async function readScene(scene: Scene) {
         },
         faint(name: string, on: boolean) { if (on === faint.has(name)) return; if (on) faint.add(name); else faint.delete(name); write(name, said.get(name) ?? ""); },
         sound(which: keyof typeof SOUND) { const takes = TAKES[which], n = turns.get(which) ?? 0; if (takes) turns.set(which, n + 1); sounds?.PlayOneShot(takes ? takes[n % takes.length] : SOUND[which]); },
+        // a soft tick, higher each time: 0, 1, 2 ...
+        step(n: number) { if (!sounds) return; const s = sounds as Loop & { pitch: number }; s.pitch = .8 + n * .15; s.PlayOneShot(SOUND.click); setTimeout(() => { s.pitch = 1; }, 250); },
         // what a boost sounds like for as long as it burns
         burn(on: boolean) { if (flame) flame.volume = on ? BURN : 0; },
         show(name: string, on: boolean) { void all.get(name)?.SetActive(on); },
         async place(name: string, at: P, yaw: number) {
             const o = get(name), h = yaw * Math.PI / 360;
-            await o.SetPosition(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }));
-            await o.SetRotation(new BS.Quaternion(0, Math.sin(h), 0, Math.cos(h)));
+            await sure(CLOCK, `placing ${name}`, () => o.SetPosition(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z })), undefined);
+            await sure(CLOCK, `turning ${name}`, () => o.SetRotation(new BS.Quaternion(0, Math.sin(h), 0, Math.cos(h))), undefined);
         },
         // whoever sits gets up first, or the seat would hold on to them
         stand,
-        async teleport(at: P, yaw: number) { stand(); return scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true); },
+        async teleport(at: P, yaw: number) { stand(); await sure<unknown>(CLOCK, "a teleport", () => scene.TeleportTo(vec({ x: at.x + HUB.x, y: at.y + HUB.y, z: at.z + HUB.z }), yaw, true), undefined); },
         async pinHands() { for (const h of ["HandL", "HandR", "HudNewsAt"]) if (all.has(h)) await part<Pinned>(h, "AttachedObject")?.Attach("me"); },
         // the sleeve on the jukebox (tools/HutPlay.cs): resolves once the app says that the picture is there
         async picture(url: string, patience = 6000) {

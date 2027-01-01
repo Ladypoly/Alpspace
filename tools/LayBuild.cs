@@ -4,7 +4,7 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 // Every one taken is a copy of its own, so there are as many as people want. Where it lies goes to the page (lay.ts), which puts a place to click on it; a click is the start.
 // RideBuild.Lay puts it all into the scene as a root of its own (after RideBuild.All: it needs the gear's meshes and materials; part of tools/hutplay.sh).
 public static partial class RideBuild {
-    const float Back = 900; /* seconds until a copy nobody holds is gone; KEEP in lay.ts is a little less */ const int SledKind = 2, Pads = 3; // PADS in lay.ts
+    const float Back = 20; /* seconds until the app itself takes away a copy nobody holds, BACK in lay.ts: only for a page that says nothing, which lets it sink into the snow after ten */ const int SledKind = 2, Pads = 3; // PADS in lay.ts
     static readonly Type BodT = typeof(Rigidbody), ColT = typeof(Collider);
     // posts of the front wall, clear of the door, the windows, the bench, the crates and the shovels
     static readonly float[] SledPosts = { -6.11f, 1.80f, 3.96f }; const float WallFace = -1.095f, Planks = -.002f, LeanBy = 12; // measured on HutYard: one runner on the wood, clear of the shovels
@@ -57,15 +57,23 @@ public static partial class RideBuild {
             g.If((g.Abs(g.Get(at, VecT, "x")) < 8.2f) & (g.Get(at, VecT, "z") < -1.2f), () => { g.Put(g.V("Col"), ColT, "isTrigger", new X((object)false)); TellAt(g, g.V("Page"), LaySays(g, "fell")); }, // in the hut it just drops
                 () => { SetOn(g, g.V("Down"), "Id", g.V("Id")); Active(g, g.V("Down"), true); });
         });
+        // nobody has touched it for ten seconds: no hand can take it any more, and it sinks away. Where it is goes round the room, so everybody sees that
+        g.Hear("Lay:sink", v => g.If((g.V("Mine") > .5f) & (g.Abs(v - g.V("Id")) < .5f) & (g.V("Held") < .5f), () => {
+            g.Put(g.V("Col"), ColT, "enabled", new X((object)false)); Still(g, true); Active(g, g.V("Down"), false); SetOn(g, g.V("Down"), "Sink", 1f); Active(g, g.V("Down"), true);
+        }));
         g.Hear("Lay:gone", v => g.If((g.V("Mine") > .5f) & (g.Abs(v - g.V("Id")) < .5f), () => { // ridden, or another one was laid down since
             Active(g, g.V("Down"), false); g.If(g.V("Held") > .5f, () => { g.Set("Held", 0f); LetGo(g, g.V("Self")); }); g.Call(null, ObjT, "Destroy", new[] { typeof(UnityEngine.Object) }, g.V("Self"));
         }));
     }
-    // a child, awake only while the thing goes down onto the snow: a third of a second, then it says where it lies. Nothing flat below: it falls
+    const float Deep = 1.15f, Sinks = 1.1f; // metres and seconds: a sled is .33 m high, its handle a good metre
+    // a child, awake only while the thing goes down onto the snow: a third of a second, then it says where it lies. Nothing flat below: it falls. And once more when it sinks away
     static void DownGraph(G g) {
         var to = new X((object)Vector3.forward); X Mm(X v, string axis) => g.Int(g.Get(v, VecT, axis) * 1000f);
-        g.Each<UV.OnEnable>(() => { g.Set("T", -1f); g.Set("Air", 0f); });
-        g.Each<UV.Update>(() => g.If(g.V("T") < 0f, () => {
+        g.Each<UV.OnEnable>(() => { g.Set("T", -1f); g.Set("Air", 0f); g.Set("From", At(g, g.V("Me"))); });
+        g.Each<UV.Update>(() => g.If(g.V("Sink") > .5f, () => {
+            g.Set("Air", g.V("Air") + Delta(g)); var t = g.Let(g.Clamp(g.V("Air") / Sinks, 0f, 1f)); g.Put(g.V("Me"), TraT, "position", g.VAdd(g.V("From"), g.VMul(new X((object)(Vector3.down * Deep)), t * t)));
+            g.If(g.V("Air") > Sinks + .25f, () => g.Call(null, ObjT, "Destroy", new[] { typeof(UnityEngine.Object) }, g.Get(g.V("Me"), TraT, "gameObject"))); // the last bit of the way still reaches the others
+        }, () => g.If(g.V("T") < 0f, () => {
             // thrown, it flies on until the snow is near; whatever misses every snow for three seconds just falls
             g.Set("Air", g.V("Air") + Delta(g)); var from = g.Let(At(g, g.V("Me"))); var (seen, spot) = Ray(g, g.VAdd(from, new X((object)(Vector3.up * .8f))), new X((object)Vector3.down), 1.5f, RideGraph.Ground); var up = g.Let(g.Get(spot, RayT, "normal"));
             g.If(seen & (g.Get(up, VecT, "y") > .8f), () => {
@@ -75,8 +83,10 @@ public static partial class RideBuild {
         }, () => {
             g.Set("T", g.Clamp(g.V("T") + Delta(g) * 3f, 0f, 1f)); var t = g.Let(g.F(typeof(Mathf), "SmoothStep", new[] { FloT, FloT, FloT }, 0f, 1f, g.V("T")));
             g.Call(g.V("Me"), TraT, "SetPositionAndRotation", new[] { VecT, QuaT }, g.F(VecT, "Lerp", new[] { VecT, VecT, FloT }, g.V("From"), g.V("To"), t), g.F(QuaT, "Slerp", new[] { QuaT, QuaT, FloT }, g.V("FromR"), g.V("ToR"), t));
-            g.If(g.V("T") > .999f, () => { var at = g.Let(g.VSub(g.V("To"), new X((object)Hub))); TellAt(g, g.V("Page"), Join(g, LaySays(g, "lay"), g.Text(":{0}:{1}:{2}", Mm(at, "x"), Mm(at, "y"), Mm(at, "z")))); Active(g, g.V("Self"), false); });
-        }));
+            g.If(g.V("T") > .999f, () => {
+                g.Put(g.V("Body"), BodT, "position", g.V("To")); g.Put(g.V("Body"), BodT, "rotation", g.V("ToR")); // the body still had the pose it was let go in, and set everything back to it one frame later: the sled stood on its tail in the air
+                var at = g.Let(g.VSub(g.V("To"), new X((object)Hub))); TellAt(g, g.V("Page"), Join(g, LaySays(g, "lay"), g.Text(":{0}:{1}:{2}", Mm(at, "x"), Mm(at, "y"), Mm(at, "z")))); Active(g, g.V("Self"), false); });
+        })));
     }
 
     static void LayIn(Transform root) {
@@ -93,7 +103,7 @@ public static partial class RideBuild {
             body.centerOfMass = middle; body.inertiaTensor = new Vector3(size.y * size.y + size.z * size.z, size.x * size.x + size.z * size.z, size.x * size.x + size.y * size.y) * (mass / 12);
             var look = Show(t, "Look", shape, mat, Vector3.zero); look.gameObject.SetActive(kind == SledKind); // the frame shows boards and skis itself
             var down = G(t, "Down", Vector3.zero); down.gameObject.SetActive(false); var col = handle.GetComponent<Collider>(); var (lf, lr, gf, gr) = Worn(look); int late = kind == SledKind || design < 12 ? -1 : RideGraph.Later + (design - 12) * 2 + kind; gr.enabled = late > 0;
-            Run(down.gameObject, "LayDown", DownGraph, ("Me", t), ("Self", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Id", new Own(0)), ("Kind", new Own(kind)), ("Design", new Own(design)), ("T", -1f), ("Air", 0f), ("From", Vector3.zero), ("To", Vector3.zero), ("FromR", Quaternion.identity), ("ToR", Quaternion.identity));
+            Run(down.gameObject, "LayDown", DownGraph, ("Me", t), ("Self", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Id", new Own(0)), ("Sink", new Own(0)), ("Kind", new Own(kind)), ("Design", new Own(design)), ("T", -1f), ("Air", 0f), ("From", Vector3.zero), ("To", Vector3.zero), ("FromR", Quaternion.identity), ("ToR", Quaternion.identity));
             Run(t.gameObject, "LayGear", GearGraph, ("Handle", handle), ("Me", t), ("Self", t.gameObject), ("Look", look.gameObject), ("Down", down.gameObject), ("Body", body), ("Col", col), ("Page", page.gameObject), ("Kind", new Own(kind)), ("Design", new Own(design)), ("Looks", looks), ("Late", new Own(late)), ("F", lf), ("R", lr), ("GF", gf), ("GR", gr), ("Id", 0f), ("Mine", 0f), ("Copy", 0f), ("Open", 0f), ("Shown", 0f));
         }
         var frame = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json"))["gearShow"]; var stand = P(frame["position"]) + Vector3.up * .98f; var hung = Quaternion.LookRotation(Vector3.up, P(frame["forward"]).normalized); // in the frame (Hero in RackBuild.cs): nose up, the top to the room

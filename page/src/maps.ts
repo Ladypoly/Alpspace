@@ -8,7 +8,7 @@ type Files = { host: string; hut: string; slope: string; ember: string; thaw: st
 interface Tag { setAttribute(name: string, value: string): void; getAttribute(name: string): string | null; remove(): void }
 export interface Yard { make(): Tag; add(tag: Tag): void; there(marker: string): Promise<boolean>; forget(names: string[]): void; ended(tag: Tag): boolean; progress(tag: Tag): number; wait(ms: number): Promise<void>; warn(text: string): void }
 
-const TRIES = 3, STEP = 100, PATIENCE = 240_000, GRACE = 5_000; // the slope is 100 MB: four minutes lets a 4 Mbit/s line finish
+const TRIES = 3, STEP = 100, PATIENCE = 240_000, GRACE = 5_000, THERE = 4_000 /* an answer of the app */; // the slope is 100 MB: four minutes lets a 4 Mbit/s line finish
 type Part = { componentType: unknown; isLoaded?: boolean; On?(event: string, then: (e: { detail?: { progress?: number } }) => void): void };
 const partsOf = (tag: Tag) => {
     const { objects } = BS.Scene.GetInstance() as unknown as { objects: Record<string, { meta?: { el?: unknown }; components: Record<string, Part> }> };
@@ -38,31 +38,31 @@ export const addressOf = (file: string, host: string, local: string | null) => (
 // marker: an object inside the bundle. The SDK says "mounted" as soon as the download starts, and its item says "loaded" for a file
 // that failed too: so once the item has ended, the marker decides.
 export function place(name: string, asset: string, marker: string, yard: Yard = page, parts: string[] = []): Place {
-    let tag: Tag | null = null, loading: Promise<boolean> | null = null, up = !asset, come = 0; // no file named: it stands in the scene already
+    let tag: Tag | null = null, loading: Promise<boolean> | null = null, up = !asset, come = 0, turn = 0 /* one more with every drop: what was on its way until then is none of ours any more */; // no file named: it stands in the scene already
     const mount = async () => {
-        for (let i = 0; i < TRIES; i++) {
+        const my = turn; for (let i = 0; i < TRIES; i++) {
             const mine = yard.make(); tag = mine;
             for (const [k, v] of [["name", name], ["title", name], ["asset", asset], ["position", "0 0 0"]]) mine.setAttribute(k, v);
             yard.add(mine); let late = 0, slow = true;
             for (let t = 0; t < PATIENCE; t += STEP) {
                 await yard.wait(STEP);
-                if (tag !== mine) return false; // dropped while it was on its way
+                if (my !== turn) return false; // dropped while it was on its way
                 come = Math.max(come, Math.min(1, yard.progress(mine)));
                 const state = mine.getAttribute("data-bs-state");
-                if (state === "mounted" && yard.ended(mine)) { if (await yard.there(marker)) { if (tag !== mine) return false; up = true; return true; } if ((late += STEP) > GRACE) { slow = false; break; } }
+                if (state === "mounted" && yard.ended(mine)) { const here = await Promise.race([yard.there(marker).catch(() => false), yard.wait(THERE).then(() => null)]); if (my !== turn) return false; if (here) { up = true; return true; } if ((late += here === null ? THERE : STEP) > GRACE) { slow = false; break; } }
                 if (state === "failed") { slow = false; break; }
             }
             mine.remove(); tag = null; yard.warn(`${name} did not load, try ${i + 1} of ${TRIES}`);
             if (slow) return false; // starting a slow download over would only make it longer
-            await yard.wait(800 * (i + 1));
+            await yard.wait(800 * (i + 1)); if (my !== turn) return false;
         }
         return false;
     };
     return {
         ready: () => up,
         progress: () => (up ? 1 : come),
-        load() { if (up) return Promise.resolve(true); come = loading ? come : 0; return loading ??= mount().finally(() => { loading = null; }); },
-        drop() { if (!asset || !tag) return; tag.remove(); tag = null; up = false; yard.forget([marker, ...parts]); },
+        load() { if (up) return Promise.resolve(true); if (loading) return loading; come = 0; const on: Promise<boolean> = mount().catch(e => { yard.warn(`${name} did not load: ${e}`); return false; }).finally(() => { if (loading === on) loading = null; }); return loading = on; },
+        drop() { if (!asset) return; turn++; loading = null; if (!tag) return; tag.remove(); tag = null; up = false; yard.forget([marker, ...parts]); },
     };
 }
 export function makeMaps() {

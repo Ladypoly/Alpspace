@@ -101,3 +101,33 @@ test("the boards wait right where one steps down, side by side, and none in anot
     const all = Array.from({ length: 15 }, (_, i) => gateAt([0, .15, 3.6], [0, .3, 12.6], i)); assert.equal(all[0].x, 0); assert.ok(all[0].z - 3.6 > 4.2 && all[0].z - 3.6 < 5.6); assert.equal(all[0].row, 0);
     for (const [i, a] of all.entries()) { assert.ok(a.y > .15 && a.y < .31); for (const b of all.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.25); }
 });
+// --- what the app never answers, or answers with an error ---
+const never = () => new Promise<never>(() => {});
+// done within so many ms of the made-up clock, or not at all
+async function within(w: ReturnType<typeof world>, job: Promise<unknown>, ms: number) { let done = false; void job.then(() => { done = true; }, () => {}); await w.run(w.wiring.wait(ms)); await new Promise(d => setImmediate(d)); return done; }
+const asks = ["swap", "teleport", "station", "cabin"] as const;
+for (const ask of asks) for (const [how, dead] of [["never answers", never], ["fails", () => Promise.reject(new Error("no such object"))]] as const) test(`the app ${how} at "${ask}": the doors open all the same, and nobody waits for ever`, async () => {
+    const warned: string[] = [], w = world({ hut: 0, thaw: 0, ember: 0 }), t = makeTravel({ ...w.wiring, station() {}, ...(ask === "teleport" ? { swap: async () => false } : {}), [ask]: dead, warn: (text: string) => void warned.push(text) } as never, ask === "swap");
+    if (ask === "cabin") { assert.equal(await within(w, t.to("ember", undefined, undefined, cabOf("g.a", 0, "")), 40_000), true); return; }
+    if (ask === "station") { assert.equal(await within(w, t.alight(stationAt(STEP), 0, 1), 30_000), true); assert.equal(w.told.filter(([m]) => m === "Station:open").length, 1); }
+    else { assert.equal(await within(w, t.home(4), 40_000), true); assert.equal(w.told.filter(([m]) => m === "Dock:open").length, 1); }
+    assert.equal(t.busy(), false); assert.ok(warned.length >= 1);
+});
+test("getting off the board fails or hangs: home all the same", async () => {
+    for (const leave of [never, () => Promise.reject(new Error("x"))]) for (const hut of [0, 9000]) { const w = world({ hut, thaw: 0 }), t = makeTravel({ ...w.wiring, warn() {} } as never, false); assert.equal(await within(w, t.home(4, leave), 60_000), true); assert.equal(t.busy(), false); assert.equal(w.told.filter(([m]) => m === "Dock:open").length, 1); }
+});
+test("the picture is black for something else already, or never gets black: the player is carried there nevertheless, once", async () => {
+    for (const carry of [async () => {}, never, () => Promise.reject(new Error("x"))]) { const w = world({ hut: 0, thaw: 0 }), t = makeTravel({ ...w.wiring, carry, warn() {} } as never, false); assert.equal(await within(w, t.home(4), 40_000), true); assert.equal(w.went.join(" "), "arrival"); }
+});
+test("a download that ends with an error is a failed one: tried again for the hut", async () => {
+    const w = world({ hut: 300, thaw: 0 }), load = w.maps.hut.load; let n = 0; w.maps.hut.load = () => (n++ ? load() : Promise.reject(new Error("x"))); const t = makeTravel({ ...w.wiring, warn() {} } as never); assert.equal(await within(w, t.home(4), 30_000), true); assert.equal(w.maps.hut.ready(), true);
+});
+test("the app's Respawn on the way: back to the place they have in the car; where Respawn leads anyway they are left alone", async () => {
+    const at: unknown[] = [], w = world({ hut: 0, thaw: 0, ember: 20_000 }), t = makeTravel({ ...w.wiring, teleport: async (p: unknown) => void at.push(p) } as never, false); t.respawned(); assert.equal(at.length, 0, "nobody is on the way");
+    const on = t.to("ember", undefined, undefined, cabOf("g.anna.1.0", 2, "")); await w.run(w.wiring.wait(5000)); t.respawned(); assert.equal(at.length, 1); assert.ok((at[0] as { x: number }).x > 100, "the group's own cabin"); await w.run(on); t.out(); t.respawned(); assert.equal(at.length, 1);
+    const q = world({ hut: 20_000, thaw: 0 }), p: unknown[] = [], r = makeTravel({ ...q.wiring, teleport: async (x: unknown) => void p.push(x) } as never), home = r.home(4); await q.run(q.wiring.wait(3000)); r.respawned(); await q.run(home); assert.equal(p.length, 0);
+});
+test("taken out of it: what was waited for changes nothing any more, and the next ride works", async () => {
+    const warned: string[] = [], w = world({ hut: 0, thaw: 0, ember: 400_000, village: 0 }), t = makeTravel({ ...w.wiring, warn: (x: string) => void warned.push(x) } as never, false); let back = false; void t.to("ember").then(() => { back = true; }); await w.run(w.wiring.wait(9000)); assert.equal(t.inside(), true); assert.match(t.waits()!.what, /EMBER BOWL, \d+% here/); assert.equal(t.waits()!.where, "ember");
+    await w.run(t.rescue(0)); assert.deepEqual([t.busy(), t.inside(), t.waits()], [false, false, null]); await w.run(w.wiring.wait(500_000)); assert.equal(back, false); assert.equal(t.busy(), false); w.went.length = 0; assert.equal(await w.run(t.to("village", undefined, undefined, cabOf("g.a", 0, ""))), true); assert.equal(w.went.join(" "), "Dock>Cabin");
+});

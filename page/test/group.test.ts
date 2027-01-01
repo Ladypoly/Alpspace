@@ -7,10 +7,10 @@ import { readBeacon, type Beacon } from "../src/heat.ts";
 import { ACTS, readAct } from "../src/acts.ts";
 import { GROUND, readGround } from "../src/bare.ts";
 import { readShove, SLOTS } from "../src/run.ts";
-import { makeTravel } from "../src/travel.ts";
+import { BOARD_YAW, getOff, makeTravel } from "../src/travel.ts";
 import { FIRE, readFire } from "../src/fire.ts";
 import { readUber, UBER } from "../src/uber.ts";
-import { KEYS } from "../src/words.ts";
+import { CONTROLLER, KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
 import { HIDES } from "../src/special.ts";
 import { placeOf, readCourse } from "../src/slopes.ts";
@@ -38,23 +38,25 @@ async function together(n: number, play: (r: Awaited<ReturnType<typeof make>>) =
 async function make(n: number, time: { due: { at: number; go: () => void }[]; clock: number }) {
     const riders: (number | null)[] = Array(SLOTS).fill(null), later = (ms: number, go: () => void) => { time.due.push({ at: time.clock + ms, go }); };
     const all = Array.from({ length: n }, (_, i) => {
-        const text = new Map<string, string>(), log: string[] = [], sounds: string[] = [], steps: number[] = [], shown: string[][] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
-        const slow = { ms: 0, from: 0 }, up = () => time.clock >= slow.from + slow.ms, place = () => ({ ready: up, drop() {}, progress: () => (up() ? 1 : (time.clock - slow.from) / slow.ms), load: () => (up() ? Promise.resolve(true) : new Promise<boolean>(done => later(slow.from + slow.ms - time.clock, () => done(true)))) });
-        const maps = { hut: place(), village: place(), ember: place(), thaw: place(), city: place(), rails: place(), wave: place(), abyss: place(), fair: place(), dragon: place(), moon: place() };
-        const world = { get: () => ({}), has: () => true, say(k: string, v: string) { if (text.get(k) === v) return; text.set(k, v); if (v) log.push(`${k}: ${v}`); }, sound: (s: string) => void sounds.push(s), burn() {}, show() {}, place: async () => {}, teleport: async () => {}, buzz() {}, music() {}, pinHands: async () => {} };
+        const text = new Map<string, string>(), words = { ...KEYS }, buzzes: number[] = [], ticks: number[] = [], log: string[] = [], sounds: string[] = [], steps: number[] = [], shown: string[][] = []; let mine: number | null = null, away = false; const steered: (typeof still)[] = [];
+        const hangs = new Set<string>(), dropped: string[] = []; // hangs: files that never come, until they are dropped and asked for again
+        const slow = { ms: 0, from: 0 }, place = (name: string) => { const up = () => !hangs.has(name) && time.clock >= slow.from + slow.ms; return { ready: up, drop() { dropped.push(name); hangs.delete(name); }, progress: () => (up() ? 1 : hangs.has(name) ? 0 : (time.clock - slow.from) / slow.ms), load: () => (up() ? Promise.resolve(true) : hangs.has(name) ? new Promise<boolean>(() => {}) : new Promise<boolean>(done => later(slow.from + slow.ms - time.clock, () => done(true)))) }; };
+        const maps = { hut: place("hut"), village: place("village"), ember: place("ember"), thaw: place("thaw"), city: place("city"), rails: place("rails"), wave: place("wave"), abyss: place("abyss"), fair: place("fair"), dragon: place("dragon"), moon: place("moon") };
+        const world = { get: () => ({}), has: () => true, say(k: string, v: string) { if (text.get(k) === v) return; text.set(k, v); if (v) log.push(`${k}: ${v}`); }, sound: (s: string) => void sounds.push(s), burn() {}, show() {}, place: async () => {}, teleport: async () => {}, buzz: (amp: number) => void buzzes.push(amp), step: (n: number) => void ticks.push(n), music() {}, pinHands: async () => {} };
         const drop = () => { if (mine === null) return; const was = mine; mine = null; later(120, () => { riders[was] = null; }); game.left(); };
         const mounts = { ride(slot: number) { later(60 + i * 7, () => { if (riders[slot] === null && !away) { riders[slot] = i; later(60, () => { mine = slot; }); } }); }, dismount: () => { const was = mine; mine = null; if (was !== null) { later(120, () => { riders[was] = null; }); void game.left(); } }, steer: (s: typeof still) => void steered.push(s), riding: () => mine, view: (slot: number) => ({ mount: slot, ride: 0, rider: riders[slot] === null ? null : `u${riders[slot]}`, riderName: null, mine: riders[slot] === i, asking: false }) };
         const wait = (ms: number) => new Promise<void>(done => later(ms, done));
         const veil = { carry: async (_: unknown, move: () => Promise<void>) => { await wait(200); await move(); await wait(200); } };
         const teleports: [{ x: number; y: number; z: number }, number][] = [];
-        const travel = makeTravel({ maps, distant() {}, tell() {}, say: world.say, tips: ["A tip"], teleport: async (at: { x: number; y: number; z: number }, yaw: number) => void teleports.push([at, yaw]), wait, carry: move => veil.carry(null, move) }, false);
+        const car: [string, number][] = [], warned: string[] = [], warn = (text: string) => void warned.push(text); // car: what the gondolas' graphs were told
+        const travel = makeTravel({ maps, distant() {}, tell: (m: string, v: number) => void car.push([m, v]), warn, say: world.say, tips: ["A tip"], teleport: async (at: { x: number; y: number; z: number }, yaw: number) => void teleports.push([at, yaw]), wait, carry: (move: () => Promise<void>) => veil.carry(null, move) } as Parameters<typeof makeTravel>[0], false);
         const boards = { own: true, far: 9000, alone: false }, saved = new Map<string, unknown>(), told: [string, number][] = [];
         const game: ReturnType<typeof makeGame> = makeGame({
-            world, slopes, slots: SLOTS, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
-            tell: (m: string, v: number) => { told.push([m, v]); if (m.endsWith(":where")) later(25, () => game.hear(`where:${boards.own ? 1 : 0}:${boards.own ? 1 : boards.far}`)); }, words: KEYS, alone: () => boards.alone, me: () => `u${i}`, myName: () => `Rider ${i}`, nameOf: (uid: string) => `Rider ${uid.slice(1)}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
+            warn, world, slopes, slots: SLOTS, mounts, veil, veilTiming: { closeMs: 0, holdMs: 0, openMs: 0 }, maps, travel, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, JSON.parse(JSON.stringify(v))); return true; } }, settings: () => ({ steady: false, body: false, music: false }),
+            tell: (m: string, v: number) => { told.push([m, v]); if (m.endsWith(":where")) later(25, () => game.hear(`where:${boards.own ? 1 : 0}:${boards.own ? 1 : boards.far}`)); }, words, alone: () => boards.alone, me: () => `u${i}`, myName: () => `Rider ${i}`, nameOf: (uid: string) => `Rider ${uid.slice(1)}`, turn: () => i, setGear() {}, ranked() {}, podium: { spot: (n: number) => { steps.push(n); return { x: n, y: 0, z: 0, yaw: 0 }; }, show: (names: string[]) => void shown.push(names) },
             shout: (b: object) => { if (away) return; const m = JSON.stringify(b); for (let k = 0; k < n; k++) if (k !== i) later(40 + ((time.clock * 7 + k * 31 + i * 17) % 90), () => { if (!all[k].gone()) { const got = JSON.parse(m), shove = readShove(got), act = got.tag === "alp:act" && readAct(got), it = all[k].game.items; if (got.tag === "alp:sled") all[k].game.sled(`u${i}`, got); else if (got.tag === "alp:ball") it.ball(`u${i}`, got); else if (got.tag === "alp:item") it.item(`u${i}`, got); else if (got.tag === "alp:struck") it.struck(`u${i}`, got); else if (got.tag === "alp:guard") it.guarded(`u${i}`, got); else if (got.tag === GROUND) { const g = readGround(got); if (g) all[k].game.grounded(`u${i}`, g); } else if (got.tag === FIRE) { const f = readFire(got); if (f) all[k].game.fired(`u${i}`, f); } else if (got.tag === UBER) { const u = readUber(got); if (u) all[k].game.ubered(`u${i}`, u); } else if (act) all[k].game.acted(act.id); else if (got.tag === "alp:call") all[k].game.called(`u${i}`, `Rider ${i}`, readCall(got)!); else if (shove) all[k].game.shoved(`u${i}`, shove); else all[k].game.friend(`u${i}`, `Rider ${i}`, readBeacon(got) as Beacon); } }); },
         } as unknown as Wiring);
-        return { slow, boards, teleports, game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
+        return { words, buzzes, ticks, hangs, dropped, travel, car, warned, lose() { const was = mine; mine = null; if (was !== null) riders[was] = null; } /* off the board, and nobody says so */, late(slot: number) { riders[slot] = i; mine = slot; } /* a board asked for long ago */, slow, boards, teleports, game, text, log, steps, shown, sounds, told, steered, mounts, saved, drop, gone: () => away, vanish() { away = true; if (mine !== null) riders[mine] = null; mine = null; } };
     });
     const flush = async () => { for (let k = 0; k < 6; k++) await new Promise(d => setImmediate(d)); };
     async function run(ms: number, each?: (i: number) => void) {
@@ -75,8 +77,8 @@ async function make(n: number, time: { due: { at: number; go: () => void }[]; cl
     const reach = async (phase: string, most = 30_000, who = all.map((_, i) => i)) => { for (let t = 0; t < most && !who.every(i => all[i].game.phase() === phase); t += 200) await run(200); assert.deepEqual(who.map(i => all[i].game.phase()), who.map(() => phase)); };
     // down the hill until everyone named has crossed the line
     const finish = async (speed: number[], who = all.map((_, i) => i), most = 330_000) => { const seen = new Set<number>(); for (let t = 0; t < most && seen.size < who.length; t += 200) { await run(200, down(speed)); for (const i of who) if (all[i].game.phase() === "done") seen.add(i); } assert.deepEqual([...seen].sort((a, b) => a - b), who); };
-    // held until it asks, then yes
-    const leave = async (i: number) => { await press(i, "exit", 900); await press(i, "jump"); };
+    // held for the five seconds
+    const leave = (i: number) => press(i, "exit", 5300);
     return { all, run, reach, press, leave, finish, down, at, phases: () => all.map(p => p.game.phase()), restart: () => at.fill(0), riders, time };
 }
 // what this player was told at the hut
@@ -173,11 +175,25 @@ test("a friend who vanishes in the race is shown as gone, and the others get the
     for (const p of r.all) start(p, 0); await r.reach("ride");
     await r.run(20000, r.down([20, 21, 22])); r.all[2].vanish(); await r.run(8000, r.down([20, 21, 22])); assert.ok(r.all[0].log.some(l => l.includes("Rider 2 is out"))); await r.finish([20, 21, 22], [0, 1]); await r.run(9500); assert.equal(r.all[1].text.get("HudTrick"), "YOU WIN!"); assert.match(r.all[0].text.get("HudCount")!, /Rider 2 {2}left/);
 }));
-test("alone in the room the countdown is short, and one slip on the exit button ends nothing", { timeout: 60000 }, () => together(1, async r => {
-    start(r.all[0], 0); await r.run(1000); r.all[0].game.goNow(); await r.reach("ride", 16_000); await r.run(5000, r.down([20]));
-    await r.press(0, "exit"); await r.run(4000, r.down([20])); assert.equal(r.phases()[0], "ride"); assert.ok(!r.all[0].log.some(l => l.includes("BACK TO THE HUT?")));
-    await r.press(0, "exit", 900); assert.match(r.all[0].text.get("HudTrick")!, /BACK TO THE HUT/); assert.match(r.all[0].text.get("HudSub")!, /Space: yes/); await r.press(0, "exit"); await r.run(1000); assert.equal(r.phases()[0], "ride", "no"); await r.press(0, "jump"); await r.run(500); assert.equal(r.phases()[0], "ride", "the question is gone");
-    await r.press(0, "exit", 900); await r.run(6000); await r.press(0, "jump"); await r.run(500); assert.equal(r.phases()[0], "ride", "too late"); await r.leave(0); await r.run(2500); assert.equal(r.phases()[0], "hut");
+test("alone in the room the countdown is short, and a slip on the exit button ends nothing: five seconds do, with a bar, ticks and the hand", { timeout: 60000 }, () => together(1, async r => {
+    const [p] = r.all, line = () => p.text.get("HudTrick")!, strokes = () => /<color=#FFD640>(\|*)</.exec(p.text.get("HudSub")!)![1].length;
+    start(p, 0); await r.run(1000); p.game.goNow(); await r.reach("ride", 16_000); await r.run(5000, r.down([20]));
+    p.ticks.length = p.buzzes.length = 0; await r.press(0, "exit", 300); await r.run(4000, r.down([20])); assert.equal(r.phases()[0], "ride"); assert.ok(!p.log.some(l => l.includes("BACK TO THE HUT"))); assert.deepEqual([p.ticks.length, p.buzzes.length], [0, 0], "a tap is no holding");
+    p.game.intents({ ...still, exit: true }); await r.run(1100); assert.equal(line(), "BACK TO THE HUT"); assert.ok(p.text.get("HudSub")!.endsWith("4")); const few = strokes(); await r.run(3000); assert.ok(strokes() > few * 2); assert.ok(p.text.get("HudSub")!.endsWith("1")); assert.deepEqual(p.ticks, [1, 2, 3, 4]); assert.ok(p.buzzes.at(-1)! > p.buzzes[0] * 2, "the hand feels it more and more");
+    p.game.intents(still); assert.notEqual(line(), "BACK TO THE HUT", "the bar is gone at once"); const quiet = p.buzzes.length; await r.run(3000); assert.equal(r.phases()[0], "ride", "let go: nothing happens"); assert.equal(p.buzzes.length, quiet);
+    await r.press(0, "exit", 900); await r.press(0, "jump"); await r.run(500); assert.equal(r.phases()[0], "ride", "there is no question, so no yes");
+    p.sounds.length = 0; p.game.intents({ ...still, exit: true }); await r.run(5200); assert.equal(p.buzzes.at(-1), 1, "one clear one at the end"); assert.equal(p.sounds.filter(q => q === "go").length, 1); const n = p.ticks.length; await r.run(9000); assert.equal(r.phases()[0], "hut"); assert.equal(p.ticks.length, n, "still held: not a second time"); assert.equal(p.sounds.filter(q => q === "go").length, 1); assert.notEqual(line(), "BACK TO THE HUT");
+}));
+test("five seconds lead back from the count, from the air and lying in the snow as well", { timeout: 60000 }, () => together(1, async r => {
+    const [p] = r.all; start(p, 0); await r.run(1000); p.game.goNow(); await r.reach("count", 16_000); await r.run(600); p.game.intents({ ...still, exit: true }); await r.run(8000); p.game.intents(still); await r.reach("hut", 4000);
+    for (const st of [1, 2]) { await r.run(9000); start(p, 0); await r.run(1000); p.game.goNow(); await r.reach("ride", 20_000); await r.run(2000, r.down([20])); const end = r.time.clock + 5400; p.game.intents({ ...still, exit: true }); while (r.time.clock < end) { p.game.hear(`s:100:30:${st}`); await r.run(200); } p.game.intents(still); await r.reach("hut", 4000); r.restart(); }
+}));
+test("with a controller a tap on B uses the item, a hold does not; the words change while one rides", { timeout: 60000 }, () => together(1, async r => {
+    const plan = JSON.parse(readFileSync(new URL("../../Assets/Alpspace/Ride/items.json", import.meta.url), "utf8")).village, hill = slopes[0] as { items?: unknown }, before = hill.items; hill.items = plan; try {
+        const [p] = r.all; start(p, 0); await r.run(1000); p.game.goNow(); await r.reach("ride", 16_000); await r.run(1000, r.down([20]));
+        p.game.items.give(1); assert.equal(p.text.get("HudUse"), "E"); Object.assign(p.words, CONTROLLER); p.game.device(); assert.equal(p.text.get("HudUse"), "B");
+        await r.press(0, "exit", 1000); await r.run(200); assert.equal(p.game.items.holding(), 1, "held: nothing used"); p.game.hear("there"); await r.press(0, "exit", 100); assert.equal(p.game.items.holding(), null, "tapped: used"); assert.equal(r.phases()[0], "ride");
+    } finally { hill.items = before; }
 }));
 test("someone in the hut is called to the waiting gondola, and joins it", { timeout: 60000 }, () => together(2, async r => {
     start(r.all[0], 0); await r.run(3000); assert.match(news(r.all[1]), /Rider 0: RACE/); start(r.all[1], 0); await r.run(34_000); assert.deepEqual(r.phases(), ["ride", "ride"]); assert.match(r.all[0].text.get("HudTop")!, / of 2/);
@@ -190,7 +206,7 @@ test("friends on the other mountain are joined by stepping in with them, and eve
 }));
 test("the first in the gondola sets where it goes; who wants to go elsewhere takes the next one", () => together(3, async r => {
     r.all[0].game.pickSlope(1); start(r.all[0], 0); await r.run(2000); r.all[1].game.pickMode(1); await r.run(200); assert.match(r.all[1].text.get("ModeInfo")!, /Bronze/); assert.match(r.all[1].text.get("DockSign")!, /EMBER BOWL.*\nRACE {3}1 on board\n.*Leaves in \d.*\n.*Take the next one/);
-    r.all[2].game.boarded(); await r.run(6500); assert.deepEqual(r.phases(), ["boarding", "hut", "boarding"]); assert.match(r.all[1].text.get("DockSign")!, /next gondola/); assert.ok(r.all[1].told.some(([m]) => m === "Dock:go"));
+    r.all[2].game.boarded(); await r.run(6500); assert.deepEqual(r.phases(), ["boarding", "hut", "boarding"]); assert.match(r.all[1].text.get("DockSign")!, /next gondola/); assert.ok(r.all[1].told.some(([m]) => m === "Dock:away"));
     await r.run(10_000); r.all[1].game.boarded(); await r.run(200); assert.match(r.all[1].text.get("DockInfo")!, /VILLAGE RUN {3}TRICKS/); await r.run(1000); r.all[1].game.goNow(); await r.reach("ride", 20_000, [1]); assert.deepEqual(r.all.map(p => p.game.slope()), [1, 0, 1]); assert.deepEqual(r.all.map(p => p.game.heats.group().length), [2, 1, 2]);
 }));
 test("stepping out again calls it off, and friends who only want to ride share the gondola but no race", () => together(2, async r => {
@@ -333,4 +349,51 @@ test("special: a bump in the snow starts none, and a hop too short for one gives
     fly(p); await r.run(60); p.game.grip(true, 0); press_(p); assert.equal(started(), 0); await r.run(300); assert.equal(started(), 1, "still up: now it goes"); await r.run(400); p.game.hear("land:0:0:761"); p.game.hear("s:200:0:0"); await r.run(100);
     const back = rideTold(p, "boost"), given = back[back.lastIndexOf(-1) + 1]; assert.ok(given > .3 && given < .8, `${back} comes back`); p.game.grip(false, 0); p.game.intents(still); await r.run(1500);
     await special(r, p); const all = rideTold(p, "boost"), after = all.slice(all.lastIndexOf(-1) + 1); assert.equal(after.length, 1, `${after}: a whole one gives nothing back, only what a landing pays`);
+}));
+
+// --- nobody stays in the gondola ---
+const goes = (p: { told: [string, number][] }) => p.told.filter(([m]) => m === "Dock:go" || m === "Dock:away").length;
+const onPlatform = (p: { teleports: [{ x: number; y: number; z: number }, number][] }, i: number) => { const [at, yaw] = p.teleports.at(-1) ?? [{ x: 0, y: 0, z: 0 }, 0]; assert.deepEqual([at.x, at.y, at.z, yaw], [getOff(i).x, getOff(i).y, getOff(i).z, BOARD_YAW], "on the platform in front of the hut"); };
+test("just back and still in the gondola when another group leaves: it does not shut on them and fly off, and takes them along at once", { timeout: 60000 }, () => together(3, async r => {
+    const [a, b, c] = r.all; start(a, 1); start(b, 1); void c.travel.home(2); await r.run(500); c.game.boarded(); await r.run(3000); assert.equal(c.travel.busy(), false); assert.equal(c.game.aboard(), false);
+    await r.reach("boarding", 12_000, [0, 1]); await r.run(1000); assert.equal(c.game.phase(), "hut"); assert.equal(goes(a), 1); assert.equal(goes(c), 0); c.game.ride(); assert.equal(c.game.aboard(), true);
+}));
+test("another group leaves while somebody is arriving: the car stays for them", { timeout: 60000 }, () => together(3, async r => {
+    const [a, b, c] = r.all; start(a, 1); start(b, 1); await r.run(4200); void c.travel.home(2); await r.reach("boarding", 9000, [0, 1]); await r.run(1000); assert.equal(goes(c), 0); await r.run(4000); assert.equal(c.travel.busy(), false); assert.equal(c.car.at(-1)![0] === "Dock:shut", false);
+}));
+test("whoever stands outside still sees the gondola of the others go", { timeout: 60000 }, () => together(2, async r => { start(r.all[0], 1); await r.reach("boarding", 12_000, [0]); await r.run(1000); assert.equal(goes(r.all[1]), 1); }));
+test("shut in by a gondola that left with others: out on the platform after a moment", { timeout: 60000 }, () => together(2, async r => {
+    start(r.all[0], 1); await r.reach("boarding", 12_000, [0]); await r.run(300); const b = r.all[1]; assert.equal(goes(b), 1); r.riders.forEach((x, i) => { if (x === null) r.riders[i] = 9; }); // slipped in while the doors shut, and no board is free for a ride of their own
+    b.game.boarded(); assert.equal(b.game.aboard(), false); await r.run(6000); onPlatform(b, 1); assert.equal(b.warned.length, 1, b.warned.join("\n")); assert.match(b.warned[0], /left with others/);
+}));
+test("down at the finish and off the board without a word: back at the hut all the same", { timeout: 60000 }, () => together(1, async r => {
+    const [a] = r.all; start(a, 1); await r.reach("ride", 25_000); await r.finish([40]); a.lose(); await r.run(30_000); assert.equal(a.game.phase(), "hut"); assert.equal(a.travel.busy(), false);
+}));
+test("the gondola leaves in the one moment its rider is busy: they are still in the group a moment later", { timeout: 60000 }, () => together(2, async r => {
+    const [a, b] = r.all; start(a, 1); start(b, 1); await r.run(4000); assert.equal(b.game.aboard(), true);
+    r.riders.fill(9); for (let t = 0; t < 2500; t += 20) { void b.game.practise(); await r.run(20); } /* over the railing, and no board free down there: the picture is black for a moment */ r.riders.fill(null); await r.run(1000); assert.deepEqual(r.phases(), ["boarding", "boarding"]); await r.reach("ride", 30_000);
+}));
+test("a board granted long after it was given up does not take its rider out of the gondola", { timeout: 60000 }, () => together(1, async r => {
+    const [a] = r.all; void a.travel.home(0); await r.run(600); a.late(7); await r.run(500); assert.equal(a.mounts.riding(), null); await r.run(4000); assert.equal(a.travel.busy(), false); assert.equal(a.game.phase(), "hut");
+    a.late(7); await r.run(1500); assert.equal(a.mounts.riding(), null); onPlatform(a, 0);
+}));
+test("a mountain that never comes: out of the gondola after a minute, and told so; the friend rides", { timeout: 120000 }, () => together(2, async r => {
+    const [a, b] = r.all; for (const p of r.all) { p.game.pickMode(1); p.game.boarded(); } b.hangs.add("village"); await r.reach("boarding", 12_000); await r.run(75_000); assert.equal(b.game.phase(), "hut"); onPlatform(b, 1); assert.equal(b.travel.busy(), false); assert.equal(b.travel.inside(), false);
+    assert.equal(b.warned.length, 1, b.warned.join("\n")); assert.match(b.warned[0], /VILLAGE RUN/); assert.match(news(b), /THE SLOPE DID NOT ARRIVE/); assert.ok(b.dropped.includes("village")); await r.reach("ride", 10_000, [0]); start(b, 1); await r.reach("ride", 40_000, [1]);
+}));
+test("a slow line that moves is never thrown out, however long it takes", { timeout: 120000 }, () => together(1, async r => {
+    const [a] = r.all; a.slow.ms = 220_000; a.slow.from = r.time.clock; start(a, 1); await r.run(200_000); assert.equal(a.game.phase(), "boarding"); assert.deepEqual(a.warned, []); await r.reach("ride", 50_000); assert.deepEqual(a.warned, []);
+}));
+test("on the way home and the hut never comes: it is fetched afresh, and they get out", { timeout: 120000 }, () => together(1, async r => {
+    const [a] = r.all; start(a, 1); await r.reach("ride", 25_000); a.hangs.add("hut"); a.drop(); await r.run(50_000); assert.equal(a.travel.busy(), true); await r.run(40_000); assert.equal(a.travel.busy(), false); assert.equal(a.game.phase(), "hut"); onPlatform(a, 0); assert.equal(a.warned.length, 1, a.warned.join("\n")); assert.match(a.warned[0], /SKI HUT/);
+}));
+test("Respawn while still on the way: back to the place in the car, and whoever is left in the travelling cabin is taken home", { timeout: 60000 }, () => together(1, async r => {
+    const [a] = r.all, g = a.game as unknown as { respawned(): void; cabin(on: boolean): void }; void a.travel.home(0); await r.run(1500); const seat = a.teleports.at(-1); g.respawned(); await r.run(40); assert.equal(a.teleports.length, 2); assert.deepEqual(a.teleports.at(-1), seat);
+    g.cabin(true); await r.run(1000); assert.equal(a.teleports.length, 2, "nothing while the way still goes on"); await r.run(6000); assert.equal(a.teleports.length, 3, "nobody is left in there"); assert.deepEqual(a.teleports.at(-1), seat); await r.run(6000); assert.equal(a.teleports.length, 3); assert.equal(a.travel.busy(), false);
+}));
+test("down at the lake the hut that was fetched for the guest stays", { timeout: 60000 }, () => together(2, async r => {
+    const [a, b] = r.all; sled(a); await r.reach("count", 20_000, [0]); await r.run(1200); b.game.behindFriend(0); await r.reach("guest", 4000, [1]); await r.press(0, "jump"); await r.run(200); await edge(r, 0); await r.reach("ride", 1000, [0]); await r.finish([40], [0]); await r.run(1500); b.dropped.length = 0; await r.run(4000); assert.deepEqual(b.dropped, []);
+}));
+test("the app gives no board at all: back at the hut after a minute, not after fifty boards", { timeout: 120000 }, () => together(1, async r => {
+    const [a] = r.all; a.boards.own = false; start(a, 1); await r.reach("boarding", 9000); await r.run(85_000); assert.equal(a.game.phase(), "hut"); assert.equal(a.travel.busy(), false); assert.match(news(a), /ALL BOARDS WERE TAKEN/);
 }));

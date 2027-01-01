@@ -43,8 +43,9 @@ test("the tunnel: straight on from the landing, no bend tighter than a board hol
     assert.ok(top > 50 && top < 60, `${top} m/s`); assert.ok(tight > 30, `${tight} m`);
 });
 test("every lesson: three short steps with the player's own keys, done when it is done, one hint when it is not", () => {
+    for (const keys of [hands(0).w, KEYS, CONTROLLER]) { const foot = plain(P.footText(keys)); assert.ok(foot.includes(`${keys.leave}: back to the start`) && foot.includes(`${keys.leave} twice: hut`) && !/hold/i.test(foot), foot); }
     for (const body of [0, 1, 2] as const) for (const l of P.LESSONS) {
-        const h = hands(body), s = P.steps(l, h); assert.equal(s.length, 3); for (const t of s) assert.ok(t.length < 62, t); assert.ok(P.keys(l, h).length < 34, P.keys(l, h));
+        const h = hands(body), s = P.steps(l, h); assert.equal(s.length, 3); for (const t of s) assert.ok(t.length < 62, t); if (Object.keys(l.need).length) assert.ok(s.slice(1).some(t => [h.w.grip, h.w.boost, "stick", "arm", "hand", ...(h.w.keys ? Object.values(h.w.way) : [])].some(k => t.toLowerCase().includes(k.toLowerCase()))), `${l.name}: the board alone says what to press: ${s}`);
         const v = P.judge(l, perfect(l), h); assert.ok(v.ok, `${l.name}: ${v.line} / ${v.sub}`);
         const no = P.judge(l, { ...P.blank(), charge: 1, quality: 3, air: 2.2, spin: l.id === "jump" ? 400 : 0 }, h); assert.ok(!no.ok, l.name); assert.ok(no.sub.length > 5 && no.sub.length < 75, `${l.name}: ${no.sub}`);
         for (const t of [{ quality: 0 }, { early: true, charge: null }, { spin: 90 }]) { const q = P.judge(l, { ...perfect(l), ...t }, h); assert.ok(q.line && !/fail|bad|wrong/i.test(q.line + q.sub), q.line); }
@@ -54,7 +55,7 @@ test("every lesson: three short steps with the player's own keys, done when it i
 });
 test("nothing is said on the run: the board at the start says when to jump, on every device", () => {
     const jump = P.LESSONS[0]; for (const w of [KEYS, CONTROLLER]) for (const body of (w === KEYS ? [0] : [0, 1, 2]) as (0 | 1 | 2)[]) {
-        const how = plain(P.howText(jump, 1, { w, body, gear: "board" }, false, "")); assert.match(how, body === 2 ? /blue edge/ : /blue marks.*edge/, how); if (!body) assert.ok(how.includes(`Hold ${w.jump} `), how);
+        const how = plain(P.howText(jump, 1, { w, body, gear: "board" }, false, "")).replace(/\s+/g, " "); assert.match(how, body === 2 ? /blue edge/ : /blue marks.*edge/, how); if (!body) assert.ok(how.includes(`Hold ${w.jump} `), how);
     }
 });
 test("what is kept is only what is known", () => {
@@ -135,7 +136,7 @@ test("a fall in the air: a word, and the next try", { timeout: 60_000 }, () => r
 test("the others: a taken lane is left alone, their tricks stand at the rail and draw their streak", { timeout: 60_000 }, () => ramp(async r => {
     r.game.practice.heard("u7", { place: 0, slot: 4 }, "Mia"); r.game.practice.heard("u8", { place: 1, slot: 9 }, "Tom"); r.board.side = P.PLACES[2].x - P.MIDDLE; await up(r); assert.equal(r.shouts.filter(m => m.tag === P.TAG).at(-1)!.place, 2);
     assert.ok(r.told.some(([m, v]) => m === "Practice:lane0" && v === 5) && r.told.some(([m, v]) => m === "Practice:lane1" && v === 10)); assert.ok(!r.told.some(([m, v]) => m === "Practice:lane2" && v > 0), "never one's own");
-    r.game.practice.heard("u7", { place: 0, slot: 4, did: 3, clean: 1 }, "Mia"); assert.match(plain(r.text.get("PracticeShow")!), /BACKFLIP\nMia/); for (const bad of [{ place: 9 }, { place: "x" }, { did: 99 }, {}]) r.game.practice.heard("u9", bad as never);
+    r.game.practice.heard("u7", { place: 0, slot: 4, did: 3, clean: 1 }, "Mia"); assert.equal(r.told.filter(([m]) => m === "Practice:cheer").length, 1, "the terrace cheers a clean landing"); assert.equal(r.text.get("PracticeShow"), undefined, "and no plank tells of it"); assert.equal(r.text.get("PracticeKeys"), undefined); assert.ok(r.told.every(([m]) => !m.startsWith("Practice:") || /^Practice:(lane\d|cheer|dim)$/.test(m)), "no figure beside the board"); for (const bad of [{ place: 9 }, { place: "x" }, { did: 99 }, {}]) r.game.practice.heard("u9", bad as never);
 }));
 const press = { ...still, jump: true }, leave = { ...still, exit: true };
 /** from the hut to the first run, over the edge and down again */

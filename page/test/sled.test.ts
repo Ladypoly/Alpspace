@@ -62,3 +62,8 @@ test("nobody is made to believe in a sled: whoever isn't on that board has none 
     const good = { tag: TAG, slot: SLOTS - 1, st: 1, at: [4, .58, 17.5], z: 17, guest: "" }; assert.ok(readSled(good)); assert.equal(readSled({ ...good, slot: SLOTS }), null);
     for (const bad of [{ slot: -1 }, { st: 4 }, { at: [4, 0] }, { at: [400, 0, 17] }, { at: [4, "0", 17] }, { at: [4, null, 17] }, { at: null }, { z: null }, { guest: 5 }, { guest: "x".repeat(81) }, { third: 5 }, { third: null }, { third: "x".repeat(81) }, { guest: "a", third: "a" }, { leave: 3 }, { leave: "" }, { act: 10 }, { act: "1" }, { act: -1 }, { ask: 3 }, { ask: "" }]) assert.equal(readSled({ ...good, ...bad }), null, JSON.stringify(bad));
 });
+test("the one who steers gets off and a friend still sits there: everybody knows that the sled is not free yet, and soon after that it is", () => {
+    const r = room(3); r.up(0, spot(4), 5); r.run(300); r.all[1].sleds.join(r.all[1].pads.findIndex(Boolean)); r.run(500); assert.equal(r.all[1].news[0]?.kind, "on"); for (const p of r.all) assert.equal(p.sleds.sat(5), true); assert.equal(r.all[2].sleds.sat(6), false);
+    r.rider[5] = null; r.all[0].sleds.release(); for (const p of r.all) assert.equal(p.sleds.sat(5), true, "a friend sits on it"); r.run(200); for (const p of r.all) assert.equal(p.sleds.sat(5), false, "and now nobody");
+    const q = room(3); q.up(0, spot(4), 5); q.run(300); q.all[1].sleds.join(q.all[1].pads.findIndex(Boolean)); q.run(500); q.leave(1); q.rider[5] = null; q.all[0].sleds.release(); q.run(200); assert.equal(q.all[2].sleds.sat(5), false, "whoever left the world sits nowhere");
+});

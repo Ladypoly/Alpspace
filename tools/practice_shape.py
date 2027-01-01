@@ -99,13 +99,7 @@ def grid(name, X, Y, Z, on, uv, soft=None):
     add(name, p[use], n[use], c[use] / 1.25, uv[use], f)
 
 NAVY, PINK, WHITE = np.array([.014, .019, .062]), np.array([.80, .10, .38]), np.array([.80, .84, .92]); LANE = np.array([[.05, .26, .72], [.95, .45, .03], [.80, .05, .30], [.03, .45, .20], [.35, .10, .62]])      # PracticeSnow.shader has the same five
-RAIL = dict(x=-19.36, y=1.62, z=-.36, yaw=225.)      # the plank at the terrace's rail that says who did what
 def signs():
-    for name, at, wide, high in (('Rail', RAIL, 2.3, .74),):
-        w = Wood(); a = math.radians(at['yaw']); r, f = np.array([math.cos(a), 0, -math.sin(a)]), np.array([math.sin(a), 0, math.cos(a)]); c = np.array([at['x'], at['y'], at['z']]); w.rail([c - r * wide / 2 + f * .03, c + r * wide / 2 + f * .03], .045, high, 'beam_a', caps=True)
-        for s in (-1, 1):
-            foot, top = (-1.55, high / 2 - .06); w.rail([c + r * s * wide * .36 + f * .085 + [0, foot, 0], c + r * s * wide * .36 + f * .085 + [0, top, 0]], .06, .07, 'beam_b', up=f, caps=True)
-        w.done(name)
     # the jumping plank: out through the gap in the terrace's front rail (hub_terrace.DIVE), over the run-out. Two beams from under the deck carry it, its end is worn round and it hangs a little
     w = Wood(); x0, wide, n = -14.435, 1.44, 5; sag = lambda z: -.012 - .05 * max(0., (z - 11.) / 1.9) ** 2
     for i in range(n):
@@ -757,7 +751,7 @@ if __name__ == '__main__':
             o.write(struct.pack('<ii', *f.shape)); o.write(f.astype('<i4').tobytes())
     X, Z = np.meshgrid(*SKIN_AT); np.maximum.reduce([above(p, f, X, Z) for n, p, *_, f in out if n in ('Nose', 'Run', 'Hill')]).astype('<f4').tofile(OUT + 'skin.bin')      # for practice_clear.py
     places = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART, 2), y=round(float(run_y(START - .9)), 2), z=START - .9) for i in range(LANES)]      # first the lane next to the terrace
-    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), drops=[dict(x=round(-20.6 - 2 * i, 2), y=round(float(hill(-20.6 - 2 * i, 19.)) + .95, 2), z=19.) for i in range(LANES)], up=math.degrees(UP), drop=math.degrees(DROP), round=R, rail=RAIL)
+    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), drops=[dict(x=round(-20.6 - 2 * i, 2), y=round(float(hill(-20.6 - 2 * i, 19.)) + .95, 2), z=19.) for i in range(LANES)], up=math.degrees(UP), drop=math.degrees(DROP), round=R)
     for q in (OUT + 'shape.json', OUT + 'places.json' if TRY else 'Assets/Alpspace/Practice/places.json'): open(q, 'w', newline='\n').write(json.dumps(plan, indent=1))
     size = sum(len(a) * 4 * (3 + 1 + 1 + 1) + len(f) * 6 for _, a, *_, f in out)
     for name, p, n, c, u, f in out:

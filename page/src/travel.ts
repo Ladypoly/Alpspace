@@ -3,6 +3,7 @@
 import layout from "../../Assets/Alpspace/Hub/hub_layout.json" with { type: "json" };
 import type { Maps, Place } from "./maps.ts";
 import type { P } from "./run.ts";
+import { type Clock, covered, sure, ways } from "./sure.ts";
 
 export const SEAT: P = { x: 0, y: 1940.05, z: 1250.25 }; // the cabin's floor, seen from the hut
 const TO_DOOR = 180; // whoever is set down in a car looks at its door, with the board over it
@@ -30,6 +31,7 @@ export const GOLDEN = 0, SPRING = 2; // the light: round the cabin, and round th
 const INTO = 1050, CLEAR = 1500, OPEN = 700; // until the storm covers the car, until it has blown by, doors
 const SOON = 1200, STAY = 2600, TOGETHER = 4500, LOOK = 200, TIP = 5500, AGAIN = 4000;
 const PEAK = 90_000, HUT_PART = .4; // how long the car stays shut for the mountain once the hut stands, and the hut's part of both downloads (106 of 270 MB)
+const STILL = 60_000, UNPACKS = 120_000, STEPS = 30_000; // how long a wait may stand still before it is no wait any more (waits): a download without a byte, one that is here and being unpacked, anything else
 const NAMES = { hut: "SKI HUT", village: "VILLAGE RUN", ember: "EMBER BOWL", thaw: "FIRST THAW", city: "WHITEOUT CITY", rails: "RUNAWAY EXPRESS", wave: "FROZEN WAVE", abyss: "BLACK ABYSS", fair: "MIDNIGHT FAIR", dragon: "DRAGON'S REST", moon: "MOON DROP" } as const;
 // one mountain in memory at a time, and the hut stands at the top of the big free one
 const ALL = Object.keys(NAMES) as (keyof typeof NAMES)[], NEAR = (w: string) => w === "hut" || w === "thaw";
@@ -46,11 +48,19 @@ export interface TravelWiring {
     distant(on: boolean): unknown; // the parts of the mountain below the hut that nobody can see from there
     cabin?(at: P): unknown; // moves this player's own cabin
     wait(ms: number): Promise<void>;
-    tips: readonly string[];
+    warn?(text: string): void;
+    tips: readonly string[]; // filled anew when the player changes to other controls
 }
 export type Where = keyof typeof NAMES;
 
 export function makeTravel(w: TravelWiring, aboard = true) {
+    const clock: Clock = { wait: w.wait, warn: text => (w.warn ?? console.warn)(`Gondola: ${text}`) }, way = ways();
+    // what is waited for just now, and the download it is about; spot: where this player has to be meanwhile, where that is not where the app's Respawn leads; thrown: it took them off their way before there was such a place
+    let waitsFor = "", going: { place: Place; where: Where } | null = null, friends = false, spot: { at: P; yaw: number } | null = null, thrown = false;
+    const ask = <T, O = undefined>(what: string, job: () => T | Promise<T>, or?: O, ms?: number) => { waitsFor = what; return way.on(sure(clock, what, job, or as O, ms)); };
+    const pause = (ms: number) => way.on(w.wait(ms));
+    const put = async (at: P, yaw: number, keeps = true) => { spot = keeps ? { at, yaw } : null; thrown = false; await ask("putting the player there", () => w.teleport(at, yaw)); };
+    const behind = (what: string, move: () => Promise<void>) => { waitsFor = what; return way.on(covered(clock, what, w.carry, move)); };
     const clear = (where: Where) => { for (const other of APART[where]) w.maps[other].drop(); };
     let moved = false; const back = () => { if (moved) { moved = false; void w.cabin?.(cabinAt(0)); } }; // where the app's Respawn leads
     let up = true; // at the hut, where they stay off
@@ -59,31 +69,32 @@ export function makeTravel(w: TravelWiring, aboard = true) {
     // one after the other, so that a slow line gives each its whole width; a mountain that fails or takes too long follows later, as nobody is locked in for it
     const both = (): Place => { const { hut, thaw } = w.maps; let let_ = false; return {
         ready: () => hut.ready() && (let_ || thaw.ready()), drop() { /* each on its own */ }, progress: () => HUT_PART * hut.progress() + (1 - HUT_PART) * thaw.progress(),
-        async load() { if (!await hut.load()) return false; if (!thaw.ready()) await Promise.race([thaw.load(), w.wait(PEAK)]); return let_ = true; } }; };
+        async load() { if (!await hut.load()) return false; if (!thaw.ready()) await Promise.race([thaw.load().catch(() => false), w.wait(PEAK)]); return let_ = true; } }; };
     let trips = 0, inside = aboard, tip = Math.floor(Math.random() * w.tips.length);
     // the board, until the place stands or has failed
     async function ride(place: Place, where: Where, name: string, cab?: Cab) {
         let over = false, shown = -1, stayed = 0, ok = false;
         void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
-        const load = place.load().then(done => { ok = done; over = true; });
+        going = { place, where }; friends = false; waitsFor = name;
+        const load = place.load().then(done => { ok = done; }, e => { clock.warn(`${name} did not load: ${e}`); }).then(() => { over = true; });
         const show = (to: number) => { if (to === shown) return; shown = to; w.say("Trip", `${name}   ${to}%`); void w.tell("Cabin:go", to / 100); void w.tell("Cabin:pace", .35 + .65 * to / 100); }; // the nearer the place, the faster the car
         for (;;) {
             if (cab && !stayed) w.say("Tip", cab.line); else if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]);
             if (over && (!ok || stayed >= (cab ? TOGETHER : STAY))) break;
             show(Math.max(shown, over ? 100 : Math.min(98, Math.floor(place.progress() * 100)))); // the last bit is unpacking
-            await w.wait(LOOK); stayed += LOOK;
+            await pause(LOOK); stayed += LOOK;
         }
-        await load; if (ok) show(100);
+        await way.on(load); if (ok) show(100);
         for (let said = ""; ok && cab?.hold; stayed += LOOK) { // nobody gets out before the last one has arrived
-            const still = cab.hold(); if (!still) break; if (still !== said) w.say("Trip", said = still); if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]); await w.wait(LOOK);
+            const still = cab.hold(); if (!still) break; if (still !== said) w.say("Trip", said = still); if (stayed % TIP < LOOK) w.say("Tip", w.tips[tip++ % w.tips.length]); friends = true; await pause(LOOK);
         }
-        if (ok) await w.wait(700);
+        friends = false; going = null; if (ok) await pause(700);
         return ok;
     }
     // into the storm, and while it covers every window from one car into the next; ready: what has to be in place by then
     async function change(from: Car, to: Car, ready: () => Promise<unknown>, at: P, yaw: number) {
-        void w.tell("Mist:to", 1); await w.wait(INTO); await ready();
-        if (!await w.swap?.(from, to)) { void w.tell("Mist:set", 1); await w.teleport(at, yaw); } // still behind the storm: only the place in the car changes
+        void w.tell("Mist:to", 1); await pause(INTO); await ready();
+        const there = await ask(`the change from ${from} to ${to}`, () => w.swap?.(from, to) ?? false, false); if (there && !thrown) spot = { at, yaw }; else { void w.tell("Mist:set", 1); await put(at, yaw); } // still behind the storm: only the place in the car changes
         void w.tell("Mist:to", 0);
     }
     // true once it stands. The player may then still be where they were, or in the cabin: the caller takes them on.
@@ -93,39 +104,55 @@ export function makeTravel(w: TravelWiring, aboard = true) {
         trips++;
         try {
             if (!inside) {
-                if (!cab && !hold /* first the other mountain has to go */ && !APART[where].includes("hut") && await Promise.race([place.load(), w.wait(SOON).then(() => false)])) return true;
+                if (!cab && !hold /* first the other mountain has to go */ && !APART[where].includes("hut") && await way.on(Promise.race([place.load().catch(() => false), w.wait(SOON).then(() => false)]))) return true;
                 w.say("Trip", name); void w.tell("Cabin:goal", where === "hut" ? 0 : 1);
-                if (cab) await change("Dock", "Cabin", async () => { await leave?.(); moved = true; await w.cabin?.(cabinAt(cab.no)); await w.tell("World:slope", GOLDEN); }, seatIn(cab), TO_DOOR); // they stand in the hut's car already
-                else { await w.carry(async () => { await leave?.(); void w.tell("Mist:set", 1); await w.teleport(SEAT, TO_DOOR); await w.tell("World:slope", GOLDEN); }); void w.tell("Mist:to", 0); }
+                if (cab) await change("Dock", "Cabin", async () => { await ask("leaving the hut", () => leave?.()); moved = true; await ask("the cabin of this group", () => w.cabin?.(cabinAt(cab.no))); await ask("the light", () => w.tell("World:slope", GOLDEN)); }, seatIn(cab), TO_DOOR); // they stand in the hut's car already
+                else { await behind("the way into the cabin", async () => { await ask("getting off", () => leave?.()); void w.tell("Mist:set", 1); await put(SEAT, TO_DOOR, false); await ask("the light", () => w.tell("World:slope", GOLDEN)); }); void w.tell("Mist:to", 0); }
                 inside = true; clear(where);
             }
             while (!await ride(place, where, name, cab)) {
-                w.say("Trip", "HELD UP BY THE STORM"); w.say("Tip", where === "hut" ? "Trying again in a moment" : "No way through. Back to the hut"); await w.wait(AGAIN);
+                w.say("Trip", "HELD UP BY THE STORM"); w.say("Tip", where === "hut" ? "Trying again in a moment" : "No way through. Back to the hut"); await pause(AGAIN);
                 if (where !== "hut") return false; // the hut is the way out of here, so that one is tried until it comes
             }
             return true;
-        } finally { trips--; }
+        } finally { trips--; going = null; if (!trips) spot = null; }
     }
     async function alight(stop: Stop, turn = 0, light = SPRING, before?: () => Promise<void>) {
         trips++;
         try {
-            const stand = async () => { await before?.(); if (stop.put) await w.station?.(stop.put); void w.tell(`${stop.name}:shut`, 1); await w.tell("World:slope", light); };
+            const stand = async () => { await ask("getting off", () => before?.()); if (stop.put) await ask("the gondola at the start", () => w.station?.(stop.put!)); void w.tell(`${stop.name}:shut`, 1); await ask("the light", () => w.tell("World:slope", light)); };
             if (inside) { w.say("Trip", "ARRIVING"); w.say("Tip", ""); void w.tell("Cabin:pace", .2); await change("Cabin", stop.name, stand, stop.seat(turn), stop.yaw); }
-            else { await w.carry(async () => { await stand(); void w.tell("Mist:set", 1); await w.teleport(stop.seat(turn), stop.yaw); }); void w.tell("Mist:to", 0); }
-            back(); inside = false; void w.tell("Cabin:pace", 0); await w.wait(CLEAR); void w.tell(`${stop.name}:open`, 1); await w.wait(OPEN);
-        } finally { trips--; }
+            else { await behind(`the way into the ${stop.name}`, async () => { await stand(); void w.tell("Mist:set", 1); await put(stop.seat(turn), stop.yaw); }); void w.tell("Mist:to", 0); }
+            back(); inside = false; void w.tell("Cabin:pace", 0); await pause(CLEAR); void w.tell(`${stop.name}:open`, 1); await pause(OPEN);
+        } finally { trips--; if (!trips) spot = null; }
     }
     // step: a place on the podium, where a racer goes on to from the gondola, or where somebody got off in front of the hut
     async function home(turn = 0, leave?: () => Promise<void>, step?: P & { yaw: number; here?: boolean }) {
         trips++;
         try {
-            let left = false; const once = async () => { if (!left) { left = true; await leave?.(); } };
-            const near = !!step && !inside && w.maps.hut.ready() && !early(); await to("hut", once); up = true; void w.distant(false); // near: the hut still stands, so only the few metres to that place
-            if (near && step) await (step.here ? (move: () => Promise<void>) => move() /* they stand there already: nothing to hide */ : w.carry)(async () => { await once(); await w.teleport(step, step.yaw); await w.tell("World:slope", SPRING); }); else await alight(DOCK_STOP, turn, SPRING, once); clear("hut");
-            void w.maps.thaw.load().then(ok => { if (ok && up) void w.distant(false); }); // where it was not waited for to the end
-            if (step && !near) await w.carry(async () => { await w.teleport(step, step.yaw); });
-        } finally { trips--; }
+            let left = false; const once = async () => { if (!left) { left = true; await ask("getting off", () => leave?.()); } };
+            const near = !!step && !inside && w.maps.hut.ready() && !early(); await way.on(to("hut", once)); up = true; void w.distant(false); // near: the hut still stands, so only the few metres to that place
+            if (near && step) { const move = async () => { await once(); await put(step, step.yaw); await ask("the light", () => w.tell("World:slope", SPRING)); }; await (step.here ? way.on(move()) /* they stand there already: nothing to hide */ : behind("the few steps to the hut", move)); } else await way.on(alight(DOCK_STOP, turn, SPRING, once)); clear("hut");
+            thawed(); // where it was not waited for to the end
+            if (step && !near) await behind("the steps out of the gondola", () => put(step, step.yaw));
+        } finally { trips--; if (!trips) spot = null; }
     }
-    return { to, home, alight, inside: () => inside, busy: () => trips > 0, out() { inside = false; back(); } };
+    const thawed = () => void w.maps.thaw.load().then(ok => { if (ok && up) void w.distant(false); }, () => {});
+    // whatever this player was waiting for: that way ends here, and they stand on the platform in front of the hut. Without a hut to stand at, it is fetched afresh first
+    async function rescue(turn = 0) {
+        way.stop(); trips = 1; friends = thrown = false; const at = { ...getOff(turn), yaw: BOARD_YAW }, hung = going; going = null;
+        try {
+            if (hung && hung.where !== "hut" && !w.maps[hung.where].ready()) w.maps[hung.where].drop(); if (!w.maps.hut.ready()) { w.maps.hut.drop(); await way.on(home(turn, undefined, at)); return; }
+            up = true; void w.distant(false); await behind("the way out of the gondola", async () => { await put(at, at.yaw); inside = false; back(); await ask("the light", () => w.tell("World:slope", SPRING)); });
+            for (const [m, v] of [["Mist:to", 0], ["Cabin:pace", 0], ["Dock:open", 1], ["Station:open", 1]] as const) void w.tell(m, v); clear("hut"); thawed();
+        } finally { trips--; spot = null; }
+    }
+    return {
+        to, home, alight, rescue, inside: () => inside, busy: () => trips > 0, out() { inside = false; spot = null; back(); },
+        // the app's Respawn led into the cabin, in the middle of a way that goes on somewhere else
+        respawned() { if (!trips) return; if (spot) void sure(clock, "back to the place in the car", () => w.teleport(spot!.at, spot!.yaw), undefined); else if (!inside || moved) thrown = true; },
+        // what is being waited for. mark: another one means that it goes on; most: so long may it stay the same. Friends who are still loading have an end of their own (LONGEST in heat.ts)
+        waits() { if (!trips) return null; const far = going?.place.progress() ?? 0; return { what: going ? `${waitsFor}, ${Math.round(far * 100)}% here` : waitsFor, mark: `${waitsFor}${Math.floor(far * 500)}`, where: going?.where ?? null, most: friends ? Infinity : !going ? STEPS : far > .97 ? UNPACKS : STILL }; },
+    };
 }
 export type Travel = ReturnType<typeof makeTravel>;

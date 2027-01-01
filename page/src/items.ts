@@ -61,7 +61,7 @@ export interface ItemWiring {
     slip(): void; // ice under the board for a moment
     pay(name: string, points: number): void;
     double(until: number): void;
-    button: string; // what the one button is called
+    readonly button: string; // what the one button is called
 }
 interface Thing { name: string; at: P; back: number }
 interface Ice { at: P; ends: number; by: number }
@@ -126,6 +126,7 @@ export function makeItems(w: ItemWiring) {
         },
         // what is in the slot, by its kind; null: nothing, or still rolling
         holding: (): number | null => (on && item >= 0 && !rolling ? item : null),
+        relabel() { if (on && item >= 0 && !rolling) w.label(w.button); }, // the button has another name now
         // the one button. True: there was something to use
         use(): boolean {
             if (!on || item < 0) return false; if (rolling) return true;

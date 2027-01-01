@@ -12,6 +12,7 @@ export interface BoardWiring {
     tell(message: string, value: number): unknown;
     now(): number;
     rider(slot: number): string | null; // who the room says rides it
+    sat?(slot: number): boolean; // a friend sits behind on it, whoever steers
     own(): number; // the board this player is on or about to get on; -1 without one
 }
 export function makeBoards(w: BoardWiring) {
@@ -39,7 +40,7 @@ export function makeBoards(w: BoardWiring) {
         tick() {
             const now = w.now();
             for (let i = 0; i < SLOTS; i++) {
-                if (w.rider(i) !== null || w.own() === i || (at === i && (riding || behind))) light(i);
+                if (w.rider(i) !== null || w.sat?.(i) || w.own() === i || (at === i && (riding || behind))) light(i);
                 else if (on[i] && now - free[i] > LINGER) { on[i] = false; void w.tell("Boards:off", i); count(); }
             }
         },

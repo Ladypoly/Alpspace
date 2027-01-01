@@ -4,8 +4,8 @@ import { LINGER, makeBoards } from "../src/boards.ts";
 import { SLOTS } from "../src/run.ts";
 
 function make() {
-    const said: string[] = [], riders: (string | null)[] = Array(SLOTS).fill(null), p = { now: 0, own: -1 };
-    const b = makeBoards({ tell: (m, v) => { said.push(`${m}=${v}`); }, now: () => p.now, rider: i => riders[i], own: () => p.own });
+    const said: string[] = [], riders: (string | null)[] = Array(SLOTS).fill(null), p = { now: 0, own: -1, sat: -1 };
+    const b = makeBoards({ tell: (m, v) => { said.push(`${m}=${v}`); }, now: () => p.now, rider: i => riders[i], own: () => p.own, sat: i => p.sat === i });
     return { b, riders, p, heard: () => said.splice(0) };
 }
 test("a board is on while somebody rides it and a moment after, and only those up to the last one are looked at", () => {
@@ -28,3 +28,6 @@ test("behind a friend on the sled, and off again", () => {
     b.tell("Ride2:guest", 0); p.now += LINGER * 2; b.tick(); assert.equal(heard()[0], "Ride:guest=0");
 });
 test("a page loaded in the middle of a ride stands its player up", () => { const { b, heard } = make(); b.kit("Ride6:ride", 0); assert.deepEqual(heard(), ["Ride:ride=0"]); });
+test("a sled left on the mountain goes after a moment for everybody, and not while a friend still sits on it", () => {
+    const { b, riders, p, heard } = make(); riders[7] = "a"; b.tick(); heard(); riders[7] = null; p.sat = 7; p.now += 30_000; b.tick(); p.now += 30_000; b.tick(); assert.deepEqual(heard(), []); p.sat = -1; p.now += LINGER + 1; b.tick(); assert.equal(heard()[0], "Boards:off=7"); assert.ok(LINGER < 10_000);
+});

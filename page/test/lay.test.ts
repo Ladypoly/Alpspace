@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AREA, FLOOR, KEEP, makeLay, PADS, readLay, startOf } from "../src/lay.ts";
+import { readFileSync } from "node:fs";
+import { AREA, BACK, FLOOR, KEEP, makeLay, PADS, readLay, startOf } from "../src/lay.ts";
 import type { P } from "../src/run.ts";
 
 function lay() {
@@ -32,9 +33,21 @@ test("dropped indoors a few stay on the floor, not a heap of them", () => {
     const { it, told } = lay(); for (let id = 1; id <= FLOOR + 1; id++) { it.hear({ what: "took", id, kind: 0, design: 0 }); it.hear({ what: "fell", id, kind: 0, design: 0 }); } assert.deepEqual(told, [["Lay:gone", 1]]);
     it.hear({ what: "took", id: 2, kind: 0, design: 0 }); it.hear({ what: "fell", id: 2, kind: 0, design: 0 }); assert.equal(told.length, 1, "the same one again");
 });
-test("nobody clicks on nothing: the place goes before the app takes the thing away", () => {
-    const { it, told, signs, clock } = lay(); it.hear({ what: "lay", id: 4, kind: 0, design: 0, at }); clock.t = KEEP - 1; it.tick(); assert.ok(it.lying(0));
-    clock.t = KEEP + 1; it.tick(); it.tick(); assert.equal(it.lying(0), null); assert.equal(signs.at(-1), null); assert.deepEqual(told, [["Lay:gone", 4]]); assert.ok(KEEP < 900_000);
+test("what lies for ten seconds and nobody touches goes, and its place to click with it; the app's own limit is only for a page that says nothing", () => {
+    const { it, told, signs, clock } = lay(); it.hear({ what: "lay", id: 4, kind: 2, design: 0, at }); clock.t = KEEP - 1; it.tick(); assert.ok(it.lying(0)); assert.deepEqual(told, []);
+    clock.t = KEEP + 1; it.tick(); it.tick(); assert.equal(it.lying(0), null); assert.equal(signs.at(-1), null); assert.deepEqual(told, [["Lay:sink", 4]], "softly, and said once"); assert.equal(KEEP, 10_000); assert.ok(BACK > KEEP + 5_000 && BACK <= 30_000);
+    assert.equal(Number(/const float Back = (\d+);/.exec(readFileSync(new URL("../../tools/LayBuild.cs", import.meta.url), "utf8"))?.[1]) * 1000, BACK, "the same number in the scene");
+});
+test("taken up again after eight seconds: nothing goes out of the hand, and its ten seconds begin anew", () => {
+    const { it, told, clock } = lay(), board = { id: 4, kind: 0, design: 0 } as const; it.hear({ what: "lay", ...board, at }); clock.t = 8000; it.tick(); it.hear({ what: "took", ...board }); clock.t = 60_000; it.tick(); assert.deepEqual(told, []); assert.equal(it.held()?.id, 4);
+    it.hear({ what: "lay", ...board, at }); clock.t = 69_000; it.tick(); assert.ok(it.lying(0)); clock.t = 70_001; it.tick(); assert.deepEqual(told, [["Lay:sink", 4]]);
+});
+test("dropped indoors it goes as well, from when it lies still", () => {
+    const { it, told, clock } = lay(), sled = { id: 8, kind: 2, design: 0 } as const; it.hear({ what: "took", ...sled }); clock.t = 30_000; it.tick(); it.hear({ what: "fell", ...sled }); clock.t = 30_000 + KEEP; it.tick(); assert.deepEqual(told, [], "a moment to fall"); clock.t = 32_001 + KEEP; it.tick(); it.tick(); assert.deepEqual(told, [["Lay:sink", 8]]);
+    it.hear({ what: "fell", ...sled }); clock.t += 5000; it.hear({ what: "took", ...sled }); clock.t += 90_000; it.tick(); assert.equal(told.length, 1);
+});
+test("clicked after nine seconds it is ridden, and nothing goes a second time; the others go while their owner rides", () => {
+    const { it, told, clock } = lay(); it.hear({ what: "lay", id: 4, kind: 0, design: 0, at }); it.hear({ what: "lay", id: 5, kind: 2, design: 0, at }); clock.t = 9000; it.tick(); it.ridden(4); it.away(true); clock.t = 10_500; it.tick(); assert.deepEqual(told, [["Lay:gone", 4], ["Lay:sink", 5]]);
 });
 test("away on a ride only what was in the hand is gone; what lies in the snow is there on the way back", () => {
     const { it, told, signs } = lay(); it.hear({ what: "lay", id: 4, kind: 0, design: 0, at }); it.hear({ what: "lay", id: 6, kind: 1, design: 0, at }); it.hear({ what: "took", id: 5, kind: 2, design: 0 });
