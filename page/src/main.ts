@@ -51,6 +51,8 @@ import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
 import { COLUMNS, ROWS, TAG as SCHOOL } from "./practice.ts";
+import { LABEL, makeRadio, spotOf } from "./radio.ts";
+import { radialMenu } from "altspacevr-kit/ui";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
@@ -350,8 +352,11 @@ async function boot() {
     }
 
     void world.pinHands();
+    // --- the mountain radio: radio.ts, tools/RadioBuild.cs ---
+    const radio = world.has("Radio") ? makeRadio({ tell, storage, say: (a, b) => game.news(a, b, 6, true), warn: text => console.warn(text) }) : null; let onAir: number | null = null;
+    if (radio) radialMenu(Promise.resolve(false)).add({ label: LABEL, press: () => { radio.set(!radio.wanted()); world.sound("click"); } });
     let schoolUp = true; setInterval(() => {
-        game.tick(); dress(); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
+        game.tick(); dress(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
         const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }
     }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);

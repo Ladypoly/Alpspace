@@ -144,11 +144,11 @@ export function makeGame(w: Wiring) {
         void world.place(pad, { ...at, y: at.y + .45 }, 0); void world.place(text, { x: at.x, y: at.y + 1.05, z: at.z + .2 }, 0); world.say(text, `<b>CLICK IT AND RIDE</b>${kind === 2 ? "\n<size=62%>Two friends can ride along</size>" : ""}`);
     } });
     let spots = 0; while (spots < w.slots && world.has(`SledSpot${spots}`)) spots++;
-    const sleds = makeSleds({ me: w.me, now, shout: w.shout, present: w.present, rides: i => mounts.view(i).rider, spots, spot(i, at) { world.show(`SledSpot${i}`, !!at); if (at) void world.place(`SledSpot${i}`, { ...at, y: at.y - .49 }, 0); }, act: n => { if (phase === "guest" && seatedAt >= 0) void w.tell(`Ride${seatedAt}:act`, n); } });
+    const sleds = makeSleds({ me: w.me, now, shout: w.shout, present: w.present, rides: i => mounts.view(i).rider, spots, spot(i, at) { world.show(`SledSpot${i}`, !!at); if (at) void world.place(`SledSpot${i}`, { ...at, y: at.y - .49 }, 0); }, hop() { if (phase === "guest" && !busy) void carry(SWITCH, async () => { for (let i = 0; i < 20 && sleds.with() && (i < 3 || !sleds.stands()); i++) await wait(100); }, BLACK); }, act: n => { if (phase === "guest" && seatedAt >= 0) void w.tell(`Ride${seatedAt}:act`, n); } });
 
     // the trick ramp beside the terrace: practice.ts
     const practice = makePractice({
-        w: w.words, get flat() { return w.words.keys; }, body: () => Number(w.settings().body) || 0, gear: () => kindOf(progress.gear), storage: w.storage, now, say: world.say, show: world.show, ghost: w.tell, ride: toRide, pop: hud.pop, rest: hud.rest, sound: world.sound, shout: w.shout, me: w.me, slot: () => slot, present: uid => w.present?.(uid) ?? true,
+        w: w.words, get flat() { return w.words.keys; }, get sled() { return sled; }, body: () => Number(w.settings().body) || 0, gear: () => kindOf(progress.gear), storage: w.storage, now, say: world.say, show: world.show, ghost: w.tell, ride: toRide, pop: hud.pop, rest: hud.rest, sound: world.sound, shout: w.shout, me: w.me, slot: () => slot, present: uid => w.present?.(uid) ?? true,
         mark(at) { world.show("PracticeLit", !!at); if (at && world.has("PracticeLit")) void world.place("PracticeLit", at, at.yaw); }, board(at) { if (world.has("PracticeBoard")) void world.place("PracticeBoard", at, at.yaw); },
         hush: () => hud.wipe(), back: () => void backUp(), there: atTop, off: () => mounts.dismount(),
     });
@@ -196,7 +196,7 @@ export function makeGame(w: Wiring) {
     let tableSays = { text: "", until: 0 }; const onTable = (text: string) => { world.sound("miss"); tableSays = { text, until: now() + 3500 }; signs(); };
     const touch = () => { if (w.atTable?.() ?? true) return true; onTable("Stand in front of the table"); return false; };
     // news for this player alone at the hut, in front of their eyes for a moment
-    let newsEnds = 0; const tellMe = (line: string, sub = "", seconds = 4) => { world.say("HudNews", `<b>${line}</b>${sub ? `\n<size=62%>${sub}</size>` : ""}`); newsEnds = now() + seconds * 1000; };
+    let newsEnds = 0, newsStays = false; const tellMe = (line: string, sub = "", seconds = 4, stays = false /* on the mountain as well */) => { newsStays = stays; world.say("HudNews", `<b>${line}</b>${sub ? `\n<size=62%>${sub}</size>` : ""}`); newsEnds = now() + seconds * 1000; };
     const NO_BOARD = ["ALL BOARDS ARE OUT", "One is back in a minute"] as const;
     function signs() {
         const dock = heats.docked(), away = now() < awayUntil, held = calls.held();
@@ -323,8 +323,8 @@ export function makeGame(w: Wiring) {
     // whoever jumps off the terrace into the run-out of the trick ramp lands on a board there: a free ride that stays on the ramp and counts for nothing
     async function practise() {
         const wild = w.slopes.find(s => s.free); if (!wild || busy || phase !== "hut" || w.travel.busy()) return; if (freeSlot() < 0) { world.sound("miss"); tellMe(...NO_BOARD); busy = true; await carry(BLINK, async () => { await world.teleport(exitAt(0), 0); }); busy = false; return; }
-        steppedOut(); calls.drop(); pickSlope(wild.index, true); busy = true; mode = 2; sled = shifted = false; from = practice.enter(w.turn()); lay.away(true); point(false); world.sound("click"); phase = "boarding";
-        if (!await w.travel.to(slope.id)) { practice.leave(); phase = "hut"; from = null; await homeward(); indoors(); busy = false; tellMe("THE RAMP DID NOT ARRIVE", "Please try again"); return; }
+        steppedOut(); calls.drop(); pickSlope(wild.index, true); busy = true; mode = 2; const h = lay.held(); shifted = false; sled = h?.kind === 2; if (h && !sled) wears(h); /* whoever carries something over the rail rides that */ from = practice.enter(w.turn()); lay.away(true); point(false); world.sound("click"); phase = "boarding";
+        if (!await w.travel.to(slope.id)) { practice.leave(); phase = "hut"; sled = false; from = null; await homeward(); indoors(); busy = false; tellMe("THE RAMP DID NOT ARRIVE", "Please try again"); return; }
         if (w.travel.inside()) await w.travel.alight(DOCK_STOP, w.turn()); await mount(BLINK);
         if (practice.dropping() && slot >= 0 && mounts.riding() === slot) { phase = "ride"; launched = 0; startAt = now(); practice.slide(); from = practice.place(); /* from here on the stopping line is the one at the top */ void toRide("atz", slope.at.z + from.z - START); void toRide("hold", 0); }
     }
@@ -333,7 +333,7 @@ export function makeGame(w: Wiring) {
     let pressedB = -Infinity, hopping = false, hutward = false;
     async function backUp(toHut = false) {
         if (busy || (phase !== "ride" && !(toHut && phase === "count"))) return; busy = switching = hopping = true; hutward = toHut; if (!practice.on() && phase === "ride") bank(); noSpecial(); toy = null; endGrab(); roar(false, true); items.stop();
-        practice.again(); from = practice.place(); let on = true, gone: Promise<void> | null = null; const own = slot;
+        if (sled) sleds.hop(); practice.again(); from = practice.place(); let on = true, gone: Promise<void> | null = null; const own = slot;
         await carry(SWITCH, async () => {
             if (hutward) await letGo(); else on = await seat(null, letGo, undefined, own, () => hutward);
             if (!hutward) return; if (mounts.riding() !== null) await letGo();
@@ -342,7 +342,7 @@ export function makeGame(w: Wiring) {
         switching = hopping = false; lost = 0; if (gone) return; if (!on && !hutward) await ashore(); busy = false; if (!on) return; if (hutward) { void backUp(true); return; } await jumpedOff();
     }
     // out of the ice tunnel, on one's own board: on into the next run, or it has come to a stop at the start
-    function atTop() { if (busy || phase !== "ride" || mounts.riding() !== slot) return; noSpecial(); toy = null; endGrab(); phase = "count"; goAt = Infinity; launched = 0; hud.wipe(); from = practice.place(); practice.ready(); if (practice.rolls()) go(); }
+    function atTop() { if (busy || phase !== "ride" || mounts.riding() !== slot) return; noSpecial(); toy = null; endGrab(); phase = "count"; goAt = Infinity; launched = 0; hud.wipe(); from = practice.place(); if (sled) sleds.again(from, slot); practice.ready(); if (practice.rolls()) go(); }
     // the leave button on the trick ramp, and for whoever rode off from it: once to the start, twice to the hut. At the start the first press only says so
     function leaveRamp() {
         const twice = now() - pressedB < TWICE; if (hopping) { if (!hutward) world.sound("click"); hutward = true; return; } if (busy || (phase !== "ride" && phase !== "count")) return;
@@ -356,11 +356,12 @@ export function makeGame(w: Wiring) {
     }
     // a click on the sled a friend waits on
     function behindFriend(i: number) {
-        if (phase !== "hut" || busy || aboard || w.travel.busy()) return; if (!w.slopes.some(s => s.free && w.maps[s.id].ready())) { world.sound("miss"); return; }
+        const pad = phase === "count" && practice.on() && !(sled && sleds.guests().length); /* beside it at the ramp's start, on a board of one's own */ if ((phase !== "hut" && !pad) || busy || aboard || w.travel.busy()) return; if (!w.slopes.some(s => s.free && w.maps[s.id].ready())) { world.sound("miss"); return; }
         world.sound(sleds.join(i) ? "click" : "miss");
     }
     async function getOn(at: number) {
-        const wild = w.slopes.find(s => s.free); if (!wild || busy || phase !== "hut") { sleds.off(); return; }
+        const wild = w.slopes.find(s => s.free); const pad = phase === "count" && practice.on(); if (!wild || busy || (phase !== "hut" && !pad)) { sleds.off(); return; }
+        if (pad) { const own = sleds.with(); practice.leave(); sleds.release(); sled = false; from = null; busy = true; await letGo(); busy = false; slot = -1; if (!own || sleds.with() !== own) { phase = "hut"; await homeward(); indoors(); hut(); return; } }
         steppedOut(); calls.drop(); pickSlope(wild.index, true); busy = true; mode = 2; point(false); phase = "boarding";
         const s = w.settings(), place = sleds.with()?.place ?? 1; // sitting behind or standing at the back. The view follows this player's own choice, as the one who steers has theirs
         await carry(BLINK, async () => { await w.tell(`Ride${at}:guest`, place); await views(at, s.steady); await w.tell("World:slope", slope.index); });
@@ -416,7 +417,7 @@ export function makeGame(w: Wiring) {
         hides(); world.show("Next", mode === 0); world.show("Flags", mode === 0); // gates are for races only, the finish flags always stand
         if (mode === 0) nextGate();
         ghosts(mode === 0 ? 1 : 0);
-        goAt = slope.free ? Infinity : now() + ALONE; eased = yard = false; if (mode !== 2) heats.seated(); if (sled && from) sleds.drive(from, slot);
+        goAt = slope.free ? Infinity : now() + ALONE; eased = yard = false; if (mode !== 2) heats.seated(); if (sled && from) { if (practice.on()) sleds.again(from, slot); else sleds.drive(from, slot); }
         items.line(slope.items, slot, slope.index, w.settings().items !== false);
         hint = (hint + 1) % HINTS.length; helped = helping = 0; cheeredOn = false; unhold(); slide = 0; coach.fresh();
         if (practice.on()) { practice.ready(); return; }
@@ -555,9 +556,9 @@ export function makeGame(w: Wiring) {
     // a grind pays while it lasts: the points count up in front of the rider and the boost fills; what the graph says at its end only settles it
     function sliding(on: boolean) {
         if (phase !== "ride") { slide = 0; return; } const s = secs() - slide; if (!on) { if (s > .3) slid(s); return; } // knocked off it, or the end was never said
-        if (s < .2) return; void toRide("boost", GRIND_BOOST / 10); world.buzz(.18, .05); hud.pop("GRIND!", `+${big(grindPoints(s))}`, .4, 2);
+        if (s < .2) return; void toRide("boost", GRIND_BOOST / 10); world.buzz(.18, .05); if (!practice.on()) /* no words on the ramp */ hud.pop("GRIND!", `+${big(grindPoints(s))}`, .4, 2);
     }
-    function slid(seconds: number) { if (!slide) return; slide = 0; const r = phase === "ride" && !practice.on() ? scorer.rail(seconds, secs()) : null; if (r) landed(r, 2); }
+    function slid(seconds: number) { if (!slide) return; slide = 0; if (practice.on()) { practice.slid(seconds); return; } const r = phase === "ride" ? scorer.rail(seconds, secs()) : null; if (r) landed(r, 2); }
     const CHEER = .7; let cheered = -99; // a landing that was just called good is not taken back by the rock right behind it
     function endGrab() { if (grabAt) { grabbed += secs() - grabAt; grabAt = 0; } grabHand = -1; asked = null; }
     // the board off its rider's feet, and what the arms are up to: each counts once a jump
@@ -623,7 +624,7 @@ export function makeGame(w: Wiring) {
         } else if (what === "pose") { if (n[0] === FLAP && inAir()) antic(POSES[FLAP].name, POSES[FLAP].points, "Flap, flap, flap"); else { pose = inAir() ? n[0] : 0; poseAt = now(); } }
         else if (what === "roll") rolled = n[0];
         else if (what === "land") { const q = n[2] % 10; touchdown(n[0], n[1], (n[2] - q) / 1000, q); }
-        else if (what === "rail") { touchdown(n[0], n[1], n[2] / 100, 2); slide = secs(); world.buzz(.4, .1); }
+        else if (what === "rail") { if (practice.on()) practice.railed(); touchdown(n[0], n[1], n[2] / 100, 2); slide = secs(); world.buzz(.4, .1); }
         else if (what === "grind") slid(n[0] / 100);
         else if (what === "jump") { world.buzz(.25 + n[0] / 200, .08); launched = secs(); practice.jumped(n[0] / 100); if (n[0] >= 40) did("jump"); }
         else if (what === "kick") { world.buzz(1, .22); if (boost <= .05) world.sound("boost"); if (phase === "ride" && !practice.on()) { hud.pop("KICKSTART!", "", 1, 2); did("boost"); } } // thrown forward out of a standstill (RideGraph)
@@ -815,7 +816,7 @@ export function makeGame(w: Wiring) {
     // ten times a second: clocks, countdown, combos, and a special that has run its turns
     function tick() {
         if (handed && phase === "hut" && !busy) takeOver();
-        const t = now(); if (newsEnds && (t > newsEnds || (phase !== "hut" && phase !== "boarding"))) { newsEnds = 0; world.say("HudNews", ""); } hud.tick(t); items.tick(); sledding(); if (phase === "boarding") { const place = w.maps[slope.id]; heats.loading(place.ready() ? 100 : Math.min(98, place.progress() * 100)); } roster(); rack();
+        const t = now(); if (newsEnds && (t > newsEnds || (!newsStays && phase !== "hut" && phase !== "boarding"))) { newsEnds = 0; world.say("HudNews", ""); } hud.tick(t); items.tick(); sledding(); if (phase === "boarding") { const place = w.maps[slope.id]; heats.loading(place.ready() ? 100 : Math.min(98, place.progress() * 100)); } roster(); rack();
         for (const n of heats.tick()) heard(n); if (due && !busy) { due = false; void depart(); } net(t);
         if (phase === "hut") invite(); else if (phase === "done" && !busy && t - shown > 500) { shown = t; results(); }
         holding(t);
@@ -861,7 +862,7 @@ export function makeGame(w: Wiring) {
     return {
         grip, flip, inAir, pickMode, ride, boarded, steppedOut, stepIn, goNow, offCar: (walked: boolean) => offCar(walked), aboard: () => aboard, pickGear, pickPlace, turnPage, pickKind, pickSlope: (i: number) => pickSlope(i), wander, shows, idle, touch, nextSlope: (by: number) => { let i = table; do i = (i + by + w.slopes.length) % w.slopes.length; while (w.slopes[i].free); pickSlope(i); }, slope: () => slope.index, hear, use, intents, tick, left, hut,
         cabin(on: boolean) { cabin = on; }, respawned: () => w.travel.respawned(), // the travelling cabin's own trigger, and the app's Respawn
-        phase: () => phase, mode: () => mode, progress, join(next: (now: Progress) => Progress, news: boolean) { handed = { next, news }; },
+        phase: () => phase, mode: () => mode, news: tellMe, progress, join(next: (now: Progress) => Progress, news: boolean) { handed = { next, news }; },
         slot: () => slot, sat: (i: number) => sleds.sat(i), device() { HINTS = hints(w.words); hint = 0; coach = teach(); if (slot >= 0) void views(slot, w.settings().steady); items.relabel(); practice.device(); signs(); }, // w.words say other keys now
         practise, practice: { choose: practice.choose, heard: practice.heard, on: practice.on, stage: practice.stage, inTunnel: practice.inTunnel },
         mountUp, behindFriend, laid(text: string) { const seen = /^"?look:(\d+)"?$/.exec(text); if (seen) { void w.specials?.want(Number(seen[1])); return; } /* somebody carries a special about */ const s = readLay(text, DESIGNS.length); if (!s) return; lay.hear(s); if (s.what === "lay" && phase === "hut") world.sound("land"); },

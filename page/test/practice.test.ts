@@ -15,7 +15,7 @@ const read = (f: string) => JSON.parse(readFileSync(new URL(`../../Assets/Alpspa
 const hands = (body: P.Body) => ({ w: KEYS, body, gear: "board" as const });
 /** a try that does what the lesson asks for */
 function perfect({ need }: P.Lesson): P.Try {
-    return { ...P.blank(), charge: 1, quality: 3, air: 4.1, spin: need.special?.spin ? 360 : need.spin ?? 0, flip: need.flip ?? 0, roll: need.roll ? 360 : 0, gripped: !!need.grab, grabs: need.grab ? [grabName("board", need.grab)] : [], did: need.toy ? [toyFor(need.toy, false).name] : need.pose ? [POSES[need.pose].name] : [], special: need.special?.name ?? "" };
+    return { ...P.blank(), charge: 1, quality: 3, air: 4.1, spin: need.special?.spin ? 360 : need.spin ?? 0, flip: need.flip ?? 0, roll: need.roll ? 360 : 0, gripped: !!need.grab, grabs: need.grab ? [grabName("board", need.grab)] : [], did: need.toy ? [toyFor(need.toy, false).name] : need.pose ? [POSES[need.pose].name] : [], special: need.special?.name ?? "", rail: need.rail ? 5.4 : 0, through: !!need.rail };
 }
 const plain = (s: string) => s.replace(/<[^>]*>/g, "");
 
@@ -50,6 +50,7 @@ test("every lesson: three short steps with the player's own keys, done when it i
         const no = P.judge(l, { ...P.blank(), charge: 1, quality: 3, air: 2.2, spin: l.id === "jump" ? 400 : 0 }, h); assert.ok(!no.ok, l.name); assert.ok(no.sub.length > 5 && no.sub.length < 75, `${l.name}: ${no.sub}`);
         for (const t of [{ quality: 0 }, { early: true, charge: null }, { spin: 90 }]) { const q = P.judge(l, { ...perfect(l), ...t }, h); assert.ok(q.line && !/fail|bad|wrong/i.test(q.line + q.sub), q.line); }
     }
+    const arc = P.LESSONS.find(l => l.id === "arc")!; assert.equal(P.judge(arc, { ...P.blank(), rail: 2 }, hands(0)).line, "OFF TOO SOON"); assert.equal(P.judge(arc, { ...P.blank(), charge: 1 }, hands(0)).line, "NOT ON THE RAIL YET"); assert.equal(P.judge(P.LESSONS[0], { ...P.blank(), rail: 5, through: true }, hands(0)).line, "NICE GRIND!");
     assert.equal(P.judge(P.LESSONS.find(l => l.id === "backflip")!, { ...P.blank(), charge: 1, flip: 360 }, hands(0)).line, "THE OTHER WAY ROUND");
     assert.ok(P.lessonsFor(true).every(l => !l.arms), "no arms without tracked hands"); assert.equal(P.LESSONS.length <= P.COLUMNS * P.ROWS, true);
 });
@@ -111,7 +112,7 @@ async function make(time: { clock: number; due: { at: number; go: () => void }[]
         }
         if (!stop?.()) { game.hear(`land:${land}`); b.down = true; } return seen;
     }
-    return { looks, black, eyes: seen, seats, tell: (p: { x: number; y: number; z: number }, st: number) => { Object.assign(b, p); game.hear(`s:60:0:${st}`); say(b); }, homes, kept, out, game, run, until, down, text, log, told, shouts, shown, saved, steps, stood, veils, dims, lost, board: b, time, steer: () => steered, riding: () => mine, mounts };
+    return { eachStep: (go: () => void) => void rigs.push(go), looks, black, eyes: seen, seats, tell: (p: { x: number; y: number; z: number }, st: number) => { Object.assign(b, p); game.hear(`s:60:0:${st}`); say(b); }, homes, kept, out, game, run, until, down, text, log, told, shouts, shown, saved, steps, stood, veils, dims, lost, board: b, time, steer: () => steered, riding: () => mine, mounts };
 }
 test("a stay on the ramp: pick, go, one good and one bad try, back at the top each time, and out at the hut; nothing of it counts", { timeout: 60_000 }, () => ramp(async r => {
     const before = JSON.stringify(r.game.progress); await up(r); assert.equal(r.shown.get("PracticeBoard"), true); assert.match(plain(r.text.get("PracticeHow")!), /^1 {2}JUMP/); assert.ok(r.told.some(([m, v]) => m.endsWith(":gap") && v === P.GAP));
@@ -206,6 +207,18 @@ test("in from the terrace: a board on the landing right away, down into the gate
     r.game.intents({ ...still, turn: .7 }); await r.run(100); assert.equal(r.steer().turn, .7, "the stick is the rider's"); r.game.intents(still); Object.assign(r.board, d); r.board.down = true; await quiet(r, () => r.game.practice.stage() === "pad");
     assert.equal(r.dims.length, 0); assert.equal(r.veils.length, veils); await r.run(1500); await r.until(() => r.board.z > P.LINE - 1); assert.ok(Math.hypot(r.board.x - P.PLACES[0].x, r.board.z - P.LINE) < 1.5); assert.equal(r.shown.get("PracticeBoard"), true);
 }));
+/** what one shouts about sleds the others hear */
+function hearing(...all: Awaited<ReturnType<typeof make>>[]) { const read = all.map(() => 0); all[0].eachStep(() => all.forEach((a, i) => { for (; read[i] < a.shouts.length; read[i]++) all.forEach((o, k) => k !== i && a.shouts[read[i]].tag === "alp:sled" && o.game.sled(`u${i}`, JSON.parse(JSON.stringify(a.shouts[read[i]])))); })); }
+const last = (r: Awaited<ReturnType<typeof make>>, what: string) => r.told.filter(([m]) => m.endsWith(`:${what}`)).at(-1)?.[1];
+test("whoever carries a sled over the rail rides that one: out of the hand, its own tricks on the board, the same sled after the button; a friend at the start gets on and stays on", { timeout: 60_000 }, () => ramp(async r => {
+    const q = await make(r.time, 1, r.seats); hearing(r, q); r.game.laid("took:6:2:0"); await up(r); assert.ok(r.told.some(([m, v]) => m === "Lay:gone" && v === 6), "it is no longer in the hand"); assert.equal(r.told.filter(([m]) => m === "Lay:gone").length, 1); assert.equal(last(r, "gear"), 24);
+    const list = plain(r.text.get("PracticeList")!); for (const name of ["Superman", "No Hands", "Coffee Trip", "Family Flag", "Barrel Roll"]) assert.ok(list.includes(name), `${name}: ${list}`); assert.ok(!/Grab|Rodeo|Pizza|Arc/.test(list), list);
+    q.game.practice.heard("u0", { place: 0, slot: r.riding() }); await up(q); assert.equal(last(q, "gear") === 24, false); const board = q.riding()!; q.game.behindFriend(0); await r.until(() => q.game.phase() === "guest", 8000); assert.equal(q.riding(), null); assert.equal(r.seats[board], null, "the board left behind is free"); assert.equal(q.told.filter(([m]) => m === `Ride${r.riding()}:guest`).at(-1)![1], 1);
+    const mine = r.riding(); for (let k = 0; k < 2; k++) { const looks = q.looks.length; r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.run(1300); assert.equal(r.game.phase(), "ride"); await b(r); await r.until(() => r.game.practice.stage() === "pad" && r.game.phase() === "count", 6000); await r.run(1500); assert.equal(r.riding(), mine); assert.equal(last(r, "gear"), 24); assert.equal(q.game.phase(), "guest", "still sits there"); assert.equal(q.looks.length, looks + 1); assert.equal(q.looks.at(-1)!.tint.r, 0, "black for the friend as well"); }
+    await b(r); await r.run(300); await b(r); await r.until(() => r.game.phase() === "hut", 6000); await r.run(7000); assert.equal(q.game.phase(), "hut", "the friend is home, too"); assert.equal(r.seats.filter(Boolean).length, 0);
+    await up(r); assert.notEqual(last(r, "gear"), 24, "empty hands: one's own board again");
+}));
+test("skis in the hand are worn on the ramp", { timeout: 60_000 }, () => ramp(async r => { r.game.laid("took:7:1:0"); await up(r); assert.equal(last(r, "gear"), r.game.progress.gear); assert.equal(r.game.progress.gear % 8 > 3, true, "skis"); assert.ok(r.told.some(([m, v]) => m === "Lay:gone" && v === 7)); }));
 test("the stick is the rider's own everywhere: on the run, in the air, on the landing and in the tunnel, and the lane one comes out in is one's own", { timeout: 60_000 }, () => ramp(async r => {
     await up(r); await r.run(300); r.game.intents({ ...still, moveY: 1 }); await r.run(200); const same = (turn: number) => { r.game.intents({ ...still, turn }); assert.equal(r.steer().turn, turn, `${r.game.practice.stage()} ${r.board.z}`); };
     await r.down("0:0:4103", 0, z => same(z > P.LIP - 10 ? -.6 : .8)); await r.until(() => { same(-1); return r.game.practice.inTunnel(); }); r.board.side = P.PLACES[3].x - P.MIDDLE; for (const turn of [1, -.4, 0, .9]) { same(turn); await r.run(700); assert.equal(r.steer().turn, turn); } r.game.intents(still);

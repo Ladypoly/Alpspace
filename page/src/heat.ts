@@ -105,7 +105,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         const now = w.now();
         if (b.was) { const h = heats.get(b.was[0]), r = h?.riders.get(uid); if (h && r && r.phase !== "done") result(h, r, b.was[1], b.was[2]); }
         for (const h of heats.values()) { // whoever turns up in another group has left this one, unless they finished here
-            if (h.id === b.id) continue; const r = h.riders.get(uid); if (!r || r.phase === "done" || r.phase === "out") continue;
+            if (h.id === b.id || b.phase === "out") continue; /* a goodbye to one group says nothing about the one they are in by now */ const r = h.riders.get(uid); if (!r || r.phase === "done" || r.phase === "out") continue;
             if (meets(r)) h.riders.delete(uid); else r.phase = "out";
             if (h === mine) once("gone", uid, r.name);
         }

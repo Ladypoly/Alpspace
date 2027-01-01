@@ -3,7 +3,7 @@
 // Nothing here counts for records, medals or the career. The places are the scene's (tools/PracticeBuild.cs, tools/practice_shape.py); what a rider did comes from the ride's own graph. No app calls in here.
 import type { P } from "./run.ts";
 import { facing, woodAt } from "./wood.ts";
-import { type Gear, grabName, POSES, type Special, SPECIALS, type Stick, toyFor } from "./tricks.ts";
+import { type Gear, grabName, POSES, SLED_SPECIALS, type Special, SPECIALS, type Stick, STUNTS, toyFor } from "./tricks.ts";
 import type { Words } from "./words.ts";
 
 // --- the ramp, in the hut's metres ---
@@ -43,11 +43,13 @@ export const ahead = (a: { x: number; z: number }, b: { x: number; z: number }) 
 export const beside = (p: P) => p.x > -17.5 && p.x < 12 && p.z > -23 && p.z < (p.x > -12.5 ? 40 : 13) && p.y > -2.6 && p.y < 2.4;
 export const ROLL = 9; // m/s: whoever holds or presses the jump button in the tunnel comes out of it like this and does not stop at the start. 0: the wind lets go, and the snow at the start brings them to a stop
 const DROPS: readonly P[] = [{ x: -20.6, y: -7.23, z: 19 }, { x: -22.6, y: -7.23, z: 19 }, { x: -24.6, y: -7.23, z: 19 }, { x: -26.6, y: -7.23, z: 19 }, { x: -28.6, y: -7.23, z: 19 }]; // on the snow under the terrace's front edge (tools/practice_shape.py)
+/** the grind rail over the gorge, left of the run: where it can be got on and where it ends (tools/practice_arc.py) */
+export const ARC = { from: -86.6, to: 46 };
 export const TAG = "alp:school", BEAT = 2500, GONE = 7000; // who stands where: said now and then
 
 // --- the lessons ---
 export type Way = Exclude<Stick, "none">;
-interface Need { spin?: number; flip?: number; roll?: boolean; grab?: Stick; pose?: number; toy?: Way; special?: Special }
+interface Need { spin?: number; flip?: number; roll?: boolean; grab?: Stick; pose?: number; toy?: Way; special?: Special; rail?: boolean; stunt?: string /* what everybody on a sled does, by name */ }
 export interface Lesson { id: string; name: string; need: Need; arms?: boolean /* only with tracked hands */ }
 const SPECIAL_LESSONS: Lesson[] = SPECIALS.map(s => ({ id: s.name.toLowerCase().replace(/ /g, "-"), name: s.name, need: { special: s } }));
 export const LESSONS: readonly Lesson[] = [
@@ -57,8 +59,15 @@ export const LESSONS: readonly Lesson[] = [
     { id: "grab", name: "Grab", need: { grab: "none" } }, { id: "tail", name: "Tail Grab", need: { grab: "down" } }, { id: "eagle", name: "Eagle", need: { pose: 1 }, arms: true },
     { id: "turngrab", name: "Turn + Grab", need: { spin: 360, grab: "none" } }, { id: "rodeo", name: "Rodeo", need: { spin: 180, flip: -360 } }, { id: "toy", name: "Pizza Toss", need: { toy: "right" } },
     ...SPECIAL_LESSONS,
+    { id: "arc", name: "Grind the Arc", need: { rail: true } },
 ];
-export const lessonsFor = (flat: boolean) => LESSONS.filter(l => !flat || !l.arms);
+/** on a sled: what a sled can do. Nobody grabs its edge, and it slides past the rail */
+const ON_SLED: readonly Lesson[] = [
+    ...STUNTS.map(s => ({ id: `sled-${s.name.toLowerCase().replace(/ /g, "-")}`, name: s.name, need: { stunt: s.name } })),
+    ...SLED_SPECIALS.map(s => ({ id: s.name.toLowerCase().replace(/ /g, "-"), name: s.name, need: { special: s } })),
+];
+export const ALL_LESSONS: readonly Lesson[] = [...LESSONS, ...ON_SLED];
+export const lessonsFor = (flat: boolean, sled = false) => (sled ? ["jump", "right", "left", "backflip", "frontflip", "roll"].map(id => LESSONS.find(l => l.id === id)!).concat(ON_SLED) : LESSONS.filter(l => !flat || !l.arms));
 
 /** how this player steers: the sticks (or keys), leaning, or the arms */
 export type Body = 0 | 1 | 2;
@@ -79,7 +88,9 @@ const side = (n: number): Way => (n > 0 ? "right" : "left");
 /** three short steps, with the real keys of this player */
 export function steps(l: Lesson, h: Hands): [string, string, string] {
     const { w, body } = h, { need } = l, jump = jumpStep(h), end = `Once round, ${letGo(w)}: you land straight`;
+    if (need.rail) return ["No jump needed: just ride down", body === 2 ? "Left hand low: steer onto the rail on the left edge" : body === 1 ? "Lean left, onto the rail on the left edge" : `${upper(push(w, "left"))}, onto the rail on the left edge`, `Leave ${w.jump} alone until the rail ends`];
     if (need.special) return [jump, `In the air hold ${w.grip}, ${push(w, need.special.way)}`, `Then tap ${w.boost}. It ends straight by itself`];
+    if (need.stunt) return need.stunt === STUNTS[0].name ? [jump, `In the air tap ${w.boost}: everybody flies`, "Steer nowhere: you land straight"] : [jump, `In the air tap ${w.boost}, then tap it again`, "Hands up, all of you, until you land"];
     if (need.toy) return [jump, `In the air ${push(w, need.toy)} and tap ${w.boost}`, `The board comes back: ${letGo(w)}`];
     if (need.pose) return [jump, "In the air stretch both arms out to the sides", "Hold them still for a moment"];
     if (need.spin && need.flip) return [jump, w.keys ? "In the air hold S and D" : `In the air hold ${w.grip}, push the stick back and right`, `Once over, ${letGo(w)}${w.keys ? "s" : ""}: you land straight`];
@@ -98,8 +109,9 @@ export interface Try {
     spin: number; flip: number; roll: number; quality: number; air: number;
     grabs: string[]; did: string[]; special: string; // arm poses and the board's own tricks by name
     gripped: boolean; // the grip was held in the air
+    rail: number; through: boolean; // seconds on the rail over the gorge, and whether it was left at its end
 }
-export const blank = (): Try => ({ charge: null, early: false, spin: 0, flip: 0, roll: 0, quality: 2, air: 0, grabs: [], did: [], special: "", gripped: false });
+export const blank = (): Try => ({ charge: null, early: false, spin: 0, flip: 0, roll: 0, quality: 2, air: 0, grabs: [], did: [], special: "", gripped: false, rail: 0, through: false });
 export interface Verdict { ok: boolean; line: string; sub: string }
 export const lacks = (want: number, got: number): "wrong" | "none" | "half" | "over" | "" => {
     const g = got * Math.sign(want), w = Math.abs(want); return g < -90 ? "wrong" : g < 90 && w >= 180 ? "none" : g < w - 65 ? "half" : g > w + 250 ? "over" : "";
@@ -109,9 +121,12 @@ const PRAISE = ["", "ALMOST CLEAN", "CLEAN", "PERFECT"];
 export function judge(l: Lesson, t: Try, h: Hands): Verdict {
     const { w, body, gear } = h, { need } = l, no = (line: string, sub: string): Verdict => ({ ok: false, line, sub }), stick = body === 2 ? "arms" : w.keys ? "key" : "stick", pushed = body === 2 ? "Use your arms" : w.keys ? "Press the key" : "Push the stick";
     const turned = Math.abs(t.spin) + Math.abs(t.flip), good = (t.charge ?? 0) >= .4 ? "Good jump. " : "", sooner = body === 2 ? "Throw both hands up at the edge" : body === 1 ? "Crouch at the blue marks" : `Hold ${w.jump} at the blue marks`;
+    if (need.rail && !t.through) return t.rail > .3 ? no("OFF TOO SOON", `Leave ${w.jump} alone until the rail ends`) : no("NOT ON THE RAIL YET", body === 2 ? "Left hand low sooner: it begins at the left edge" : body === 1 ? "Lean left sooner: it begins at the left edge" : `${upper(push(w, "left"))} sooner: it begins at the left edge`);
+    if (!need.rail && t.rail > .3) return no("NICE GRIND!", "This one is a jump: stay on the run");
     // the trick itself, first what is missing altogether
     const missing = ((): Verdict | null => {
         if (need.special) return t.special === need.special.name ? null : t.special ? no(`THAT WAS ${t.special.toUpperCase()}`, `This one needs ${to(w, need.special.way)}`) : no("NO SPECIAL YET", t.gripped ? `${good}Tap ${w.boost} while you hold ${w.grip}` : `${good}Hold ${w.grip} first, then tap ${w.boost}`);
+        if (need.stunt) return t.did.includes(need.stunt) ? null : t.did.length ? no(`THAT WAS ${t.did[0].toUpperCase()}`, `Tap ${w.boost} once more in the air`) : no("NO TRICK YET", `${good}Tap ${w.boost} sooner in the air`);
         if (need.toy) { const { name } = toyFor(need.toy, false); return t.did.includes(name) ? null : t.did.length ? no(`THAT WAS ${t.did[0].toUpperCase()}`, `This one: ${to(w, need.toy)}, no ${w.grip}`) : no("THE BOARD STAYED ON", `${good}Tap ${w.boost} sooner in the air`); }
         if (need.pose) return t.did.includes(POSES[need.pose].name) ? null : no("NO EAGLE YET", `${good}Arms out level, hold them a little longer`);
         if (need.flip) {
@@ -168,7 +183,7 @@ export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"
 
 // --- a player's stay on the ramp ---
 export interface Wiring {
-    w: Words; readonly flat: boolean /* may change while they play */; body(): number; gear(): Gear;
+    w: Words; readonly flat: boolean /* may change while they play */; readonly sled?: boolean; body(): number; gear(): Gear;
     storage: { read(key: string): unknown; write(key: string, value: unknown): unknown };
     now(): number; // ms
     say(name: string, text: string): void; show(name: string, on: boolean): void; mark(at: (P & { yaw: number }) | null): void; // the lit frame round the chosen trick
@@ -186,15 +201,16 @@ export interface Wiring {
 export const SAVE = "alpspace.practice.v1";
 interface Saved { done: string[]; at: string }
 export function readSaved(raw: unknown): Saved {
-    const r = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>, known = (s: unknown): s is string => typeof s === "string" && LESSONS.some(l => l.id === s);
+    const r = (typeof raw === "object" && raw ? raw : {}) as Record<string, unknown>, known = (s: unknown): s is string => typeof s === "string" && ALL_LESSONS.some(l => l.id === s);
     return { done: Array.isArray(r.done) ? [...new Set(r.done.filter(known))] : [], at: known(r.at) ? r.at : LESSONS[0].id };
 }
 type Stage = "off" | "pad" | "run" | "told" | "back" | "away" /* ridden off, out of the surroundings */;
 export function makePractice(w: Wiring) {
-    let all = lessonsFor(w.flat); const kept = readSaved(w.storage.read(SAVE)), done = new Set(kept.done), taken = new Map<string, { place: number; at: number; slot: number }>(), seen = Array(PLACES.length).fill(0) as number[];
+    let all = lessonsFor(w.flat, w.sled); const kept = readSaved(w.storage.read(SAVE)), done = new Set(kept.done), taken = new Map<string, { place: number; at: number; slot: number }>(), seen = Array(PLACES.length).fill(0) as number[];
     let stage: Stage = "off", at = Math.max(0, all.findIndex(l => l.id === kept.at)), place = 0, last = "", beat = -1e9;
     let t = blank(), z = LINE, y = PAD_Y, speed = 0, st = 1, went = 0, x = 0, still = false, weight = WEIGHT, flew = 0, off: P = { x, y, z: 0 }, rolling = false, deaf = false, tunnel = false, wentIn = 0, dropping = false, quiet = false, lostAt = 0;
     const hands = (): Hands => ({ w: w.w, body: (w.flat ? 0 : Math.max(0, Math.min(2, w.body()))) as Body, gear: w.gear() }), lesson = () => all[at], keep = () => { w.storage.write(SAVE, { done: [...done], at: lesson().id }); };
+    const listed = () => { const id = lesson().id; all = lessonsFor(w.flat, w.sled); at = Math.max(0, all.findIndex(l => l.id === id)); };
     const pull = (much: number) => { if (much !== weight) { weight = much; w.ride("pull", +much.toFixed(2)); } };
     function draw() {
         w.say("PracticeList", listText(all, done, stage === "off" ? -1 : at));
@@ -203,6 +219,7 @@ export function makePractice(w: Wiring) {
     }
     // whose board draws a streak in which lane, on this screen. One's own never does: nothing in front of the eyes
     const streaks = () => { for (let i = 0; i < seen.length; i++) { const who = [...taken.values()].filter(q => q.place === i).sort((a, b) => b.at - a.at)[0], v = who && who.slot >= 0 && !(stage !== "off" && who.slot === w.slot()) ? who.slot + 1 : 0; if (v !== seen[i]) void w.ghost(`Practice:lane${i}`, seen[i] = v); } };
+    let grinding = false; // on the rail over the gorge right now
     let planks: (P & { yaw: number; here: boolean }) | null = null; // the wood that ended it
     let swept = 0, cheered = -1e9; const cheer = () => { if (w.now() - cheered < 3500) return; cheered = w.now(); void w.ghost("Practice:cheer", .55); }; // from the terrace, for everybody who can hear it
     const fresh = () => { for (const [uid, q] of taken) if (w.now() - q.at > GONE || !w.present(uid)) taken.delete(uid); streaks(); };
@@ -213,7 +230,7 @@ export function makePractice(w: Wiring) {
     function told(v: Verdict, clean = false) {
         const doing = lesson(), { name } = doing, first = v.ok && !done.has(lesson().id); if (v.ok) { done.add(lesson().id); keep(); }
         stage = "told"; quiet = z > GATE.z - 30; pull(9.8); const next = all.findIndex((l, i) => i > at && !done.has(l.id)), then = next >= 0 ? next : all.findIndex(l => !done.has(l.id));
-        if (!quiet) w.pop(v.line, v.sub.split(".")[0], SAID, 5); w.sound(v.ok ? (first ? "unlock" : "trick2") : "miss"); if (v.ok) { w.shout({ tag: TAG, place, slot: w.slot(), did: LESSONS.indexOf(doing), clean: clean ? 1 : 0 }); if (clean) cheer(); } // the plank at the terrace's rail tells everybody
+        if (!quiet) w.pop(v.line, v.sub.split(".")[0], SAID, 5); w.sound(v.ok ? (first ? "unlock" : "trick2") : "miss"); if (v.ok) { w.shout({ tag: TAG, place, slot: w.slot(), did: ALL_LESSONS.indexOf(doing), clean: clean ? 1 : 0 }); if (clean) cheer(); } // the plank at the terrace's rail tells everybody
         last = v.ok ? GOLD(`${name} done! ${v.sub.split(".")[0]}`) : ICE(`Last try: ${low(v.line.replace(/[!:].*$/, "").toLowerCase())}. ${v.sub}`); if (v.ok && then >= 0) { at = then; keep(); } draw(); // what comes next stands on the board at the start
     }
     // the jump button in the tunnel: the wind does not slow this rider down, and no stop at the start
@@ -222,14 +239,14 @@ export function makePractice(w: Wiring) {
     return {
         on: () => stage !== "off" && stage !== "away", /** B leads back to the start, from out there as well */ tied: () => stage !== "off", stage: () => stage, lesson, done: () => [...done],
         /** takes a place at the start that nobody has said is theirs: true while there is room */
-        enter(turn: number): P { fresh(); const busy = new Set([...taken.values()].map(q => q.place)), free = PLACES.findIndex((_, i) => !busy.has(i)); place = free >= 0 ? free : turn % PLACES.length; stage = "back"; tunnel = false; last = ""; planks = null; dropping = true; tell(); return dropAt(place); },
+        enter(turn: number): P { listed(); fresh(); const busy = new Set([...taken.values()].map(q => q.place)), free = PLACES.findIndex((_, i) => !busy.has(i)); place = free >= 0 ? free : turn % PLACES.length; stage = "back"; tunnel = false; last = ""; planks = null; dropping = true; tell(); return dropAt(place); },
         place: () => (dropping ? dropAt(place) : PLACES[place]), exit: () => planks ?? { ...exitAt(place), yaw: 0, here: false }, /* stopped by wood, or fetched from anywhere else */ dropping: () => dropping,
         /** just jumped in from the terrace: down the landing and into the tunnel */
         slide() { dropping = false; },
         /** on the board at the start, for the first time or again */
         ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; w.board(boardOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); },
         /** keys instead of controllers, or the other way round: other words, and the tricks for the arms only in a headset */
-        device() { const id = lesson().id; all = lessonsFor(w.flat); at = Math.max(0, all.findIndex(l => l.id === id)); last = ""; draw(); },
+        device() { listed(); last = ""; draw(); },
         choose, step(by: number) { choose((at + by + all.length) % all.length); },
         /** the stick at the start: sideways picks, forward goes. True: off now */
         steer(sx: number, sy: number, jump: boolean): boolean {
@@ -237,13 +254,13 @@ export function makePractice(w: Wiring) {
             if (!still) return jump; if (Math.abs(sx) > .6 && Math.abs(sx) > Math.abs(sy)) { still = false; choose((at + (sx > 0 ? 1 : -1) + all.length) % all.length); return false; }
             if (sy > .4) { still = false; return true; } return jump;
         },
-        go() { if (stage !== "pad") return; stage = "run"; lostAt = 0; t = blank(); went = w.now(); void w.ride("boost", lesson().need.special ? 1 : -1); },
+        go() { if (stage !== "pad") return; stage = "run"; lostAt = 0; grinding = false; t = blank(); went = w.now(); void w.ride("boost", lesson().need.special ? 1 : -1); },
         /** ten times a second from the board's own graph */
         moved(p: P, v: number, state: number): void {
             const lies = state === 0 || state === 2, wood = (stage === "run" || stage === "told") && lies && (woodAt(p) !== "" || beside(p)); if (wood) { planks ??= { x: p.x, y: Math.max(.05, p.y - RISE + .05), z: p.z, yaw: facing({ x, y, z }, p), here: true }; w.off(); return; } // wood.ts: planks end the ride, and so does the snow beside the hut
             const was = { x, z }; x = p.x; z = p.z; y = p.y; speed = v; st = state; if (stage === "told" && !quiet && z > GATE.z - 12) { quiet = true; w.hush(); } // the verdict is gone before the mouth
             if (stage === "run" && z > LIP - 1 && st === 1) { if (!flew && z > was.z) { flew = ahead(was, p) ? 9 : 1; off = { ...p }; } else if (flew && flew < 4 && ++flew === 4) pull(fall(off, p, v)); } else if (z < LIP - 1) flew = 0; // told once: it changes how heavy they fall, never where they head
-            if (!lostAt && (stage === "run" || stage === "told") && lost(p, lies)) { lostAt = w.now(); if (stage === "run") told({ ok: false, line: "TOO SHORT", sub: `${hands().body === 2 ? "Throw both hands up" : hands().body === 1 ? "Spring up" : `Let go of ${w.w.jump}`} right at the blue edge` }); }
+            if (!lostAt && (stage === "run" || stage === "told") && lost(p, lies)) { lostAt = w.now(); if (stage === "run") told(t.rail > .3 || grinding ? { ok: false, line: "OFF TOO SOON", sub: `Leave ${w.w.jump} alone until the rail ends` } : { ok: false, line: "TOO SHORT", sub: `${hands().body === 2 ? "Throw both hands up" : hands().body === 1 ? "Spring up" : `Let go of ${w.w.jump}`} right at the blue edge` }); }
             if (deaf && stage === "run" && z > LIP - MARKS - 4 && z < LIP) deaf = false;
         },
         /** B: back to one's own place, behind a picture that is black (game.ts backUp) */
@@ -271,11 +288,13 @@ export function makePractice(w: Wiring) {
         gripped() { if (stage === "run" && st === 1 && z >= LIP - 2) t.gripped = true; },
         jumped(charge: number) { if (stage === "run" && z > LIP - 40) { t.charge = charge; t.early = z < LIP - 9; } },
         rolled(deg: number) { t.roll = deg; },
+        /** on the rail over the gorge, and off it again after so many seconds */
+        railed() { grinding = true; }, slid(seconds: number) { grinding = false; if (stage !== "run") return; t.rail += seconds; t.through = z > ARC.to - 7; /* heard ten times a second */ },
         /** one special can be tried here whether it is earned or not */
         special(way: Stick): Special | null { const s = lesson().need.special; return stage === "run" && s?.way === way ? s : null; },
         landed(l: { spin: number; flip: number; air: number; quality: number; grabs: readonly string[]; did: readonly string[]; special: string; roll: number }) {
-            if (stage !== "run" || lost({ x, y, z }, true)) return; if (z < LIP + 3 || beside({ x, y, z })) { if (t.early) t.charge = null; return; } // hops on the run-in
-            const { charge, early, gripped } = t; told(judge(lesson(), { ...l, grabs: [...l.grabs], did: [...l.did], charge: early ? null : charge, early, gripped: gripped || l.grabs.length > 0 }, hands()), l.quality >= 2);
+            if (stage !== "run" || grinding || lost({ x, y, z }, true)) return; if (z < LIP + 3 || beside({ x, y, z })) { if (t.early) t.charge = null; return; } // hops on the run-in
+            const { charge, early, gripped, rail, through } = t; told(judge(lesson(), { ...l, rail, through, grabs: [...l.grabs], did: [...l.did], charge: early ? null : charge, early, gripped: gripped || l.grabs.length > 0 }, hands()), l.quality >= 2);
         },
         fell() { if (stage === "run" && z > LIP + 3 && !beside({ x, y, z })) told({ ok: false, line: "CRASH!", sub: "Keep the board straight and try again" }); },
         tick(loaded: boolean) {
@@ -289,7 +308,7 @@ export function makePractice(w: Wiring) {
                 // nothing else is said on the way: the blue marks and the blue edge lie on the snow, the arrows under the board show how far the jump is loaded, and the board at the start explains both
             } else if (stage === "told" && lostAt && now - lostAt > SHORT) { lostAt = now; w.back(); } // out of the crevasse nobody gets by themselves. Everywhere else one stands or rides as long as one likes
         },
-        heard(uid: string, m: Record<string, unknown>, _name = "") { const d = Number(m.did); if (m.did !== undefined && LESSONS[d]) { if (Number(m.clean) > 0) cheer(); } const p = Number(m.place); if (!Number.isInteger(p) || p < -1 || p >= PLACES.length) return; if (p < 0) taken.delete(uid); else { const slot = Number(m.slot); taken.set(uid, { place: p, at: w.now(), slot: Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : -1 }); } streaks(); },
+        heard(uid: string, m: Record<string, unknown>, _name = "") { const d = Number(m.did); if (m.did !== undefined && ALL_LESSONS[d]) { if (Number(m.clean) > 0) cheer(); } const p = Number(m.place); if (!Number.isInteger(p) || p < -1 || p >= PLACES.length) return; if (p < 0) taken.delete(uid); else { const slot = Number(m.slot); taken.set(uid, { place: p, at: w.now(), slot: Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : -1 }); } streaks(); },
         leave() { dim(false); if (stage === "off") return; pull(9.8); void w.ride("calm", 0); void w.ride("flow", 0); stage = "off"; tunnel = false; last = ""; draw(); tell(); },
         draw, off() { dim(false); draw(); },
     };

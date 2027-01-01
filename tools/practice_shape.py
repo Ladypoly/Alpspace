@@ -742,7 +742,7 @@ SKIN_AT = np.arange(-50, -4, .5), np.arange(-130, 0, .5)
 if __name__ == '__main__':
     cap = opening()
     for far in (False, True): run(far); nose(far); landing(far); mouth(far); flank(far); scarp(far); glacier(far); tucked(far); rooted(far)
-    tunnel(); cut(cap); board(); signs()
+    tunnel(); cut(cap); board(); signs(); import practice_arc; RAIL = practice_arc.add(sys.modules['__main__'])      # the grind rail, last: what it draws from rng changes nothing else
     with open(OUT + 'shape.bin', 'wb') as o:
         o.write(struct.pack('<i', len(out)))
         for name, *arr, f in out:
@@ -751,7 +751,7 @@ if __name__ == '__main__':
             o.write(struct.pack('<ii', *f.shape)); o.write(f.astype('<i4').tobytes())
     X, Z = np.meshgrid(*SKIN_AT); np.maximum.reduce([above(p, f, X, Z) for n, p, *_, f in out if n in ('Nose', 'Run', 'Hill')]).astype('<f4').tofile(OUT + 'skin.bin')      # for practice_clear.py
     places = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART, 2), y=round(float(run_y(START - .9)), 2), z=START - .9) for i in range(LANES)]      # first the lane next to the terrace
-    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), drops=[dict(x=round(-20.6 - 2 * i, 2), y=round(float(hill(-20.6 - 2 * i, 19.)) + .95, 2), z=19.) for i in range(LANES)], up=math.degrees(UP), drop=math.degrees(DROP), round=R)
+    plan = dict(mid=MID, half=HALF, apart=APART, bend=BEND, turn=math.degrees(TURN), padY=PAD_Y, boardW=BOARD_W, boardH=BOARD_H, keysY=KEYS_Y, lip=LIP, lipY=LIP_Y, start=START, places=places, boards=BOARDS, back=BACK_Z, gate=[round(float(along(F_[0, 0], F_[0, 2])[0]), 2), round(float(along(F_[0, 0], F_[0, 2])[1]), 2), round(float(F_[0, 1]), 2)], way=knots(), drops=[dict(x=round(-20.6 - 2 * i, 2), y=round(float(hill(-20.6 - 2 * i, 19.)) + .95, 2), z=19.) for i in range(LANES)], up=math.degrees(UP), drop=math.degrees(DROP), round=R, arc=RAIL)
     for q in (OUT + 'shape.json', OUT + 'places.json' if TRY else 'Assets/Alpspace/Practice/places.json'): open(q, 'w', newline='\n').write(json.dumps(plan, indent=1))
     size = sum(len(a) * 4 * (3 + 1 + 1 + 1) + len(f) * 6 for _, a, *_, f in out)
     for name, p, n, c, u, f in out:
