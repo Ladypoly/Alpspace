@@ -108,7 +108,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
     function once(kind: "gone" | "joined", uid: string, name: string) { if (mine!.told.has(kind + uid)) return; mine!.told.add(kind + uid); news.push({ kind, name }); }
     function hear(uid: string, name: string, b: Beacon) {
         if (uid === w.me()) return;
-        const now = w.now(), before = last.get(uid); if (b.n !== undefined) { if (before && b.n <= before[0] && now - before[1] < STALE && b.phase !== "out") return; last.set(uid, [b.n, now]); }
+        const now = w.now(), before = last.get(uid); if (b.n !== undefined) { if (before && b.n <= before[0] && now - before[1] < STALE && b.phase !== "out") return; last.set(uid, [Math.max(b.n, before?.[0] ?? 0), now]); }
         if (b.was) { const h = heats.get(b.was[0]), r = h?.riders.get(uid); if (h && r && r.phase !== "done") result(h, r, b.was[1], b.was[2]); }
         for (const h of heats.values()) { // whoever turns up in another group has left this one, unless they finished here
             if (h.id === b.id || b.phase === "out") continue; /* a goodbye to one group says nothing about the one they are in by now */ const r = h.riders.get(uid); if (!r || r.phase === "done" || r.phase === "out") continue;

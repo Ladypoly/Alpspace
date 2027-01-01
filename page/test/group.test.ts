@@ -408,3 +408,16 @@ test("three friends glide to one line, are let go at one moment, and the pace ri
 test("alone one glides to the line, too, with nobody else on it", { timeout: 60000 }, () => together(1, async r => {
     start(r.all[0], 0); await r.reach("ride", 24_000); const { told } = r.all[0]; assert.ok(told.some(([m, v]) => m.endsWith(":lane") && v === 1)); assert.ok(!told.some(([m, v]) => m === "Pace:go" && v > 0));
 }));
+test("B held from the glide past GO: the others start on time and in their places, the one who leaves is taken home and gets into the next gondola as if new", { timeout: 120000 }, () => together(4, async r => {
+    for (const p of r.all) { start(p, 0); await r.run(200); } const of = (i: number, m: string) => r.all[i].told.filter(([k]) => k.endsWith(`:${m}`)).at(-1)?.[1];
+    for (let k = 0; k < 400 && of(3, "lane") !== 1; k++) await r.run(100); await r.run(2500); const before = [0, 1, 2].map(i => [of(i, "atx"), of(i, "goat")]); assert.deepEqual(r.phases(), everyone(4, "count"));
+    r.all[3].game.intents({ ...still, exit: true }); const at = before[0][1]! * 1000; while (r.time.clock < at + 150) await r.run(50); assert.deepEqual(r.phases(), everyone(4, "ride"), "the bar holds nothing up"); assert.deepEqual([0, 1, 2].map(i => [of(i, "atx"), of(i, "goat")]), before);
+    await r.run(3000, r.down([20, 20, 20, 0])); r.all[3].game.intents(still); await r.reach("hut", 20_000, [3]); await r.run(1500, r.down([20, 20, 20, 0])); assert.deepEqual(r.phases().slice(0, 3), everyone(3, "ride")); assert.equal(r.all[0].game.heats.group().filter(q => q.phase !== "out").length, 3);
+    for (let k = 0; k < 200 && !r.all[3].game.aboard(); k++) { start(r.all[3], 0); await r.run(200, r.down([20, 20, 20, 0])); } const old = r.all[0].game.heats.trip()!.id; assert.notEqual(r.all[3].game.heats.trip()!.id, old); await r.reach("ride", 40_000, [3]); assert.equal(r.all[3].game.heats.group().length, 1); assert.equal(of(3, "atx"), 0, "alone in the middle"); assert.notEqual(of(3, "goat"), before[0][1]);
+}));
+test("five seconds on B inside the glide: off before GO, the others keep line and moment, and no graph keeps an old one for the next ride", { timeout: 120000 }, () => together(3, async r => {
+    for (const p of r.all) { start(p, 0); await r.run(200); } const of = (i: number, m: string) => r.all[i].told.filter(([k]) => k.endsWith(`:${m}`)).at(-1)?.[1];
+    for (let k = 0; k < 400 && of(0, "lane") !== 1; k++) await r.run(100); const before = [1, 2].map(i => [of(i, "atx"), of(i, "goat")]); void before; await r.run(700); const set = [1, 2].map(i => [of(i, "atx"), of(i, "goat")]);
+    await r.press(0, "exit", 5200); await r.run(300); assert.notEqual(r.all[0].game.phase(), "ride"); assert.notEqual(r.all[0].game.phase(), "count"); await r.reach("ride", 3000, [1, 2]); assert.deepEqual([1, 2].map(i => [of(i, "atx"), of(i, "goat")]), set); assert.equal(of(1, "go"), 0, "two are left: no pace riders");
+    await r.reach("hut", 20_000, [0]); for (let k = 0; k < 200 && !r.all[0].game.aboard(); k++) { start(r.all[0], 1); await r.run(200); } await r.reach("count", 40_000, [0]); const told = r.all[0].told.map(([m, v]) => `${m.split(":")[1]}${v}`); assert.ok(told.lastIndexOf("lane0") > told.lastIndexOf("lane1"), "the board waits where it is got on"); assert.equal(of(0, "goat"), -1);
+}));

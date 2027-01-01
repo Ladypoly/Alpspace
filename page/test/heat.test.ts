@@ -122,3 +122,8 @@ test("who gives up while the others wait for them says so more than once: one lo
     const r = room(2); r.all.forEach(h => { h.dock(0); r.run(200); }); r.run(6000); r.all[0].loading(100); r.run(1000); assert.equal(r.all[0].missing().length, 1); r.here[1] = false; r.all[1].leave(); r.run(100); r.here[1] = true; r.run(3000); assert.equal(r.all[0].missing().length, 0);
     const q = room(2); q.all.forEach(h => { h.dock(0); q.run(200); }); q.all[1].leave(); q.run(200); q.all[1].dock(0); q.run(4000); assert.equal(q.all[0].docked()?.riders, 2, "out and in again at once: still in it");
 });
+test("out of one group and straight into the next gondola: the repeated goodbye to the old one does not take them out of the new one", () => {
+    const r = room(3); r.all.forEach(h => { h.dock(0); r.run(100); }); r.run(6000); r.all.forEach(h => h.seated()); r.run(1500); r.all[0].leave(); r.all[0].dock(1, 3); const seen: number[] = [];
+    r.run(4000, i => { if (i === 1) seen.push(r.all[1].docked() ? r.all[1].group().length : 0); }); assert.equal(r.all[1].group().length, 2); r.all[1].leave(); r.all[1].dock(1, 3); r.run(600); assert.equal(r.all[0].group().length, 2); assert.equal(r.all[1].group().length, 2);
+    let gaps = 0; r.run(2500, i => { if (i < 2 && r.all[i].aboard() && r.all[i].group().length < 2) gaps++; }); assert.equal(gaps, 0, `${gaps} looks at which one of them was missing`); assert.ok(!r.news[0].some(e => e.kind === "gone" && r.all[0].group().some(q => q.name === e.name)));
+});
