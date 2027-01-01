@@ -88,6 +88,15 @@ public static partial class RideBuild {
         var m = AlpBuild.Mat(HP, "JukeTube", "Alpspace/JukeTube"); m.SetTexture("_Cube", AssetDatabase.LoadAssetAtPath<Cubemap>(HP + "PlayCube.exr")); EditorUtility.SetDirty(m);
         var t = Shape(j, "Volume", "JukeTube", m, new Vector3(-7.63f, 0, P(Piece("PlayButtonQuieter")["places"][0]["position"]).z)); t.localRotation = Quaternion.LookRotation(Vector3.left); return t.GetComponentInChildren<MeshRenderer>(true);
     }
+    // The clock everybody shares. The page asks with the number of its question and gets ms (page/src/together.ts). The shader of the ice gets it as two numbers, the room's time and Unity's own at that moment (output/glacier/clock.md),
+    // and counts on by itself: looked at every two seconds, set only on joining and when the app has set its clock right, so the things in the ice never stutter
+    static void ClockGraph(G g) {
+        X Room() => g.F(typeof(SyncedClock), "Phase01", new[] { typeof(double) }, new X((object)10500.0)) * 10500f;
+        g.Hear("Clock:ask", v => g.Tell(g.Text("clock:{0}:{1}", g.Int(v), g.Int(Room() * 1000f))));
+        g.Each<UV.Update>(() => g.If(Now(g) > g.V("Next"), () => { g.Set("Next", Now(g) + 2f); var t = g.Let(Room()); var now = g.Let(Now(g)); var gap = g.Let(g.F(typeof(Mathf), "Repeat", new[] { FloT, FloT }, t - now, 10500f));
+            g.If(g.Abs(gap - g.V("Was")) > .1f, () => { g.Set("Was", gap); g.Call(null, typeof(Shader), "SetGlobalVector", new[] { StrT, typeof(Vector4) }, new X((object)"_AlpRoomTime"), g.F(typeof(Vector4), ".ctor", new[] { FloT, FloT, FloT, FloT }, t, now, 0f, 0f)); });
+        }));
+    }
     // the page sends "Juke:loud" 0 to 5; the shader climbs from the last level to this one
     static void JukeGraph(G g) {
         foreach (var n in new[] { "Next", "Louder", "Quieter" }) g.Hear("Juke:" + n, v => { Again(g, g.V(n)); Sound(g, g.V("Out"), g.V("Click"), .8f); });
@@ -96,18 +105,44 @@ public static partial class RideBuild {
         g.Hear("Juke:loud", v => { var to = g.Let(g.Clamp(v, 0f, 5f)); Level(g.V("Loud"), to, Now(g)); g.Set("Loud", to); });
     }
     // the kit's deck envelope (make-sounds skill): the page asks for a loudness and a time, this ramps it and says when it is there
-    static void DeckGraph(G g) {
-        void Loud() { var v = g.Let(g.V("Gain") * g.V("Volume")); g.Put(g.V("Left"), AudT, "volume", v); g.Put(g.V("Right"), AudT, "volume", v); }
+    static void DeckGraph(G g) => Deck(g, "Deck", false);
+    // The song of a ride (page/src/ridesong.ts) has a deck of its own, which also keeps time: the SDK's stream can only start at the top, whenever it has loaded. So it is started early and silent, its two sources are
+    // stopped as soon as they run, and at the agreed moment of the room's clock (RideDeck:at, in seconds of a turn of 10,500 s) they go on, on every machine by itself. From then on where the song is and where it should be are
+    // compared in every picture: a little off is made up by half a percent of speed, which nobody hears, and whoever came late hears nothing until the song, three times as fast, has caught up.
+    static void RideDeckGraph(G g) => Deck(g, "RideDeck", true);
+    static void Deck(G g, string id, bool timed) {
+        void Loud() { var v = g.Let(timed ? g.V("Gain") * g.V("Volume") * g.V("Open") : g.V("Gain") * g.V("Volume")); g.Put(g.V("Left"), AudT, "volume", v); g.Put(g.V("Right"), AudT, "volume", v); }
         g.Each<UV.Start>(() => Loud());
-        HearText(g, "Deck:fade", s => { // serial|gain|seconds
+        HearText(g, id + ":fade", s => { // serial|gain|seconds
             var i = g.Let(g.Fn(s, StrT, "IndexOf", new[] { StrT }, new X((object)"|"))); g.Set("Serial", Part(g, s, new X((object)0), i)); var rest = g.Let(g.Fn(s, StrT, "Substring", new[] { IntT }, g.Int(i + 1f)));
             var j = g.Let(g.Fn(rest, StrT, "IndexOf", new[] { StrT }, new X((object)"|"))); g.Set("Target", Num(g, Part(g, rest, new X((object)0), j))); g.Set("Seconds", Num(g, g.Fn(rest, StrT, "Substring", new[] { IntT }, g.Int(j + 1f))));
             g.Set("From", g.V("Gain")); g.Set("Began", g.Get(null, typeof(Time), "unscaledTime")); g.Set("Busy", 1f);
         });
-        g.Hear("Deck:volume", v => { g.Set("Volume", g.Clamp(v, 0f, 1f)); Loud(); });
+        g.Hear(id + ":volume", v => { g.Set("Volume", g.Clamp(v, 0f, 1f)); Loud(); });
+        if (timed) {
+            X Room() => g.F(typeof(SyncedClock), "Phase01", new[] { typeof(double) }, new X((object)10500.0)) * 10500f;
+            X Short(X d) => g.F(typeof(Mathf), "Repeat", new[] { FloT, FloT }, d + 5250f, 10500f) - 5250f; // the short way round the turn
+            void Both(string member, X v) { foreach (var n in new[] { "Left", "Right" }) g.Put(g.V(n), AudT, member, v); }
+            void Each(string call) { foreach (var n in new[] { "Left", "Right" }) g.Call(g.V(n), AudT, call, Type.EmptyTypes); }
+            g.Hear(id + ":hold", v => { g.Set("Armed", v); g.Set("Held", 0f); g.Set("At", -1f); g.Set("Open", 0f); g.Set("Miss", 0f); g.Set("Chase", 0f); Both("pitch", 1f); Loud(); }); // 1: a new song is about to load. 0: no song
+            g.Hear(id + ":at", v => g.Set("At", v)); // its first note belongs here; -1: not settled
+            g.Each<UV.Update>(() => g.If(g.V("Armed") > .5f, () => {
+                var pos = g.Let(g.Get(g.V("Left"), AudT, "timeSamples") / 48000f); var due = g.Let(g.Pick(g.V("At") < -.5f, -99f, Short(Room() - g.V("At"))));
+                g.If(g.V("Armed") < 1.5f, () => g.If(g.Get(g.V("Left"), AudT, "isPlaying") & (pos > 0f), () => { Each("Pause"); g.Set("Held", 1f); g.Set("Armed", 2f); g.Tell(g.Text(id + ":held:{0}", g.Int(pos * 1000f))); }), () => {
+                    g.If((g.V("Held") > .5f) & (due > pos - .008f), () => { Each("UnPause"); g.Set("Held", 0f); }); // on average half a picture too late otherwise
+                    g.If((g.V("Held") < .5f) & g.Get(g.V("Left"), AudT, "isPlaying"), () => {
+                        var miss = g.Let(due - pos); g.Set("Miss", g.Lerp(g.V("Miss"), miss, g.Pick(g.Abs(miss - g.V("Miss")) > .2f, 1f, g.Clamp(Delta(g) * 1.5f, 0f, 1f)))); /* the place moves on in steps of a sound block: an average over most of a second */ var far = g.Let(g.Abs(g.V("Miss")));
+                        g.If(g.Pick(g.V("Chase") > .5f, miss, g.V("Miss")) > g.Pick(g.V("Chase") > .5f, .02f, .25f), () => { g.Set("Chase", 1f); g.Set("Open", 0f); Both("pitch", 3f); }, () => { g.If(g.V("Chase") > .5f, () => { g.Set("Chase", 0f); g.Set("Miss", miss); }); // behind: silent and three times as fast. Ahead it never is by more than a picture
+                            Both("pitch", g.Pick(far < .012f, 1f, g.Pick(g.V("Miss") > 0f, 1.005f, .995f))); g.Set("Open", g.F(typeof(Mathf), "MoveTowards", new[] { FloT, FloT, FloT }, g.V("Open"), 1f, Delta(g) * g.Pick(due < 3f, 20f, 1f))); }); // on time it begins with GO, later it comes in softly
+                        Loud();
+                    });
+                });
+            }));
+            g.Hear(id + ":ask", v => g.Tell(g.Text(id + ":is:{0}:{1}", g.Int(g.V("Miss") * 1000f), g.Int(g.V("Held"))))); // how many ms it is behind: for tests
+        }
         g.Each<UV.Update>(() => g.If(g.V("Busy") > .5f, () => {
             var p = g.Let(g.Clamp((g.Get(null, typeof(Time), "unscaledTime") - g.V("Began")) / g.F(typeof(Mathf), "Max", new[] { FloT, FloT }, g.V("Seconds"), .0001f), 0f, 1f)); g.Set("Gain", g.Lerp(g.V("From"), g.V("Target"), p)); Loud();
-            g.If(p > .9999f, () => { g.Set("Busy", 0f); g.Tell(g.F(StrT, "Concat", new[] { StrT, StrT }, new X((object)"Deck:faded:"), g.V("Serial"))); });
+            g.If(p > .9999f, () => { g.Set("Busy", 0f); g.Tell(g.F(StrT, "Concat", new[] { StrT, StrT }, new X((object)(id + ":faded:")), g.V("Serial"))); });
         }));
     }
     const float Slow = .30f, Column = 9; // FRICTION and COLUMN of page/src/curling.ts and curlplay.ts
@@ -272,7 +307,13 @@ public static partial class RideBuild {
           keys.AddRange(Sleeve(j, inside)); Tube(j); AlpBuild.DetailIn(j.gameObject, P(Piece("PlayButtonQuieter")["places"][0]["position"]), 11, keys.ToArray(), null); // nobody reads or presses it from the other end of the room
           var d = G(root, "AL_Deck", Vector3.zero); Id(d); var pair = new[] { -1f, 1f }.Select(p => { var a = G(d, p < 0 ? "Left" : "Right", Vector3.zero).gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 0; a.panStereo = p; a.volume = 0; return a; }).ToArray(); // the mp3 songs; everywhere the same, so they go on while riding
           var st = d.gameObject.AddComponent<BSAudioStream>(); { var so = new SerializedObject(st); so.FindProperty("playOnEnable").boolValue = false; var ch = so.FindProperty("channels"); for (int i = 0; i < ch.arraySize; i++) { var e = ch.GetArrayElementAtIndex(i); int role = e.FindPropertyRelative("role").intValue; if (role < 2) e.FindPropertyRelative("source").objectReferenceValue = pair[role]; } so.ApplyModifiedPropertiesWithoutUndo(); }
-          Run(d.gameObject, "Deck", DeckGraph, ("Left", pair[0]), ("Right", pair[1]), ("Gain", 0f), ("Volume", 1f), ("From", 0f), ("Target", 0f), ("Began", 0f), ("Seconds", 0f), ("Serial", ""), ("Busy", 0f)); }
+          Run(d.gameObject, "Deck", DeckGraph, ("Left", pair[0]), ("Right", pair[1]), ("Gain", 0f), ("Volume", 1f), ("From", 0f), ("Target", 0f), ("Began", 0f), ("Seconds", 0f), ("Serial", ""), ("Busy", 0f));
+          // the same once more for the rides, which also waits for the start and keeps time
+          var rd = G(root, "AL_RideDeck", Vector3.zero); Id(rd); var duo = new[] { -1f, 1f }.Select(p => { var a = G(rd, p < 0 ? "Left" : "Right", Vector3.zero).gameObject.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 0; a.panStereo = p; a.volume = 0; return a; }).ToArray();
+          var rs = rd.gameObject.AddComponent<BSAudioStream>(); { var so = new SerializedObject(rs); so.FindProperty("playOnEnable").boolValue = false; var ch = so.FindProperty("channels"); for (int i = 0; i < ch.arraySize; i++) { var e = ch.GetArrayElementAtIndex(i); int role = e.FindPropertyRelative("role").intValue; if (role < 2) e.FindPropertyRelative("source").objectReferenceValue = duo[role]; } so.ApplyModifiedPropertiesWithoutUndo(); }
+          Run(rd.gameObject, "RideDeck", RideDeckGraph, ("Left", duo[0]), ("Right", duo[1]), ("Gain", 0f), ("Volume", 1f), ("From", 0f), ("Target", 0f), ("Began", 0f), ("Seconds", 0f), ("Serial", ""), ("Busy", 0f), ("Armed", 0f), ("Held", 0f), ("At", -1f), ("Open", 0f), ("Miss", 0f), ("Chase", 0f));
+          // the room's clock for the page and for the things in the ice
+          var ck = G(root, "AL_Clock", Vector3.zero); Id(ck); Run(ck.gameObject, "Clock", ClockGraph, ("Was", -99999f), ("Next", 0f)); }
 
         // ---- curling ----
         { var t = G(root, "AL_Curl", Point("spot"), 5); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.center = new Vector3(-.03f, .07f, 0); c.size = new Vector3(.88f, .20f, .74f); var links = new List<(string, object)>();

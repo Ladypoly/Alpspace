@@ -10,6 +10,7 @@ const NEXT_EVERY = 1500, POLL = 700, PATIENCE = 12_000, AGAIN = [2000, 5000, 15_
 export interface JukeboxWiring {
     store: Pick<Store, "share" | "watch" | "read">;
     riding?(): number | null; // the mode this player is riding in, null in the hut
+    elsewhere?(): boolean; // the song of this ride comes from its own deck (ridesong.ts): silence here
     loud(step: number): void; // the light round the arch fills up to this step of LOUD
     cover?(song: Song): void; // the sleeve on the jukebox shows this song
     press(button: "Next" | "Louder" | "Quieter"): void; // the button goes in, with its click
@@ -26,11 +27,12 @@ export const readLevel = (raw: unknown, first: number) => (typeof raw === "numbe
 
 export async function makeJukebox(w: JukeboxWiring) {
     const songs = w.songs ?? SONGS, now = w.now ?? (() => performance.now());
-    let level = w.storage.read("alpspace.loud") === 0 ? 0 : readLevel(w.storage.read("alpspace.loud.v2"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
+    let level = w.storage.read("alpspace.loud") === 0 ? 0 : readLevel(w.storage.read("alpspace.loud.v2"), w.first), song: Song = songs[0], ride: Song | null = null, pressed = -Infinity, streams: MusicPlayer | null = null, settled = false, heard = "", silent = now(), stand = false, tries = 0, retry = Infinity, way: number | null = null, mute = false, turn = w.turn ?? Math.floor(Math.random() * 60); // way: the mode of the ride under way; each ride, and each song that runs out on one, takes the next of its mode
     const gain = () => (way === null ? LOUD : RIDE)[level];
     const draw = () => (w.cover?.(song), w.loud(level));
     function apply() {
         const file = (ride ?? song).file;
+        if (mute) { w.built(0); streams?.pause(); draw(); return; }
         w.built(file && !stand && (streams || !settled) ? 0 : gain()); // never silent by accident, and no snatch of the built-in song while the first stream starts
         if (streams) { streams.volume(gain()); if (file && level) { streams.choose(file); streams.play(); } else streams.pause(); }
         draw();
@@ -44,7 +46,8 @@ export async function makeJukebox(w: JukeboxWiring) {
     void w.streams.then(s => { streams = s; }, () => undefined).then(() => { settled = true; silent = now(); apply(); });
     (w.every ?? setInterval)(() => {
         const mode = w.riding?.() ?? null; if (mode !== way) { way = mode; ride = forMode(mode, songs, mode === null ? 0 : turn++); silent = now(); stand = false; apply(); }
-        if (!streams) return;
+        const quiet = w.elsewhere?.() ?? false; if (quiet !== mute) { mute = quiet; silent = now(); stand = false; apply(); }
+        if (!streams || mute) { if (mute) void streams?.update(now()); return; }
         void streams.update(now()); const v = streams.view(), id = v.track?.id ?? "";
         const file = (ride ?? song).file; if (!file) return;
         // the player gives up for good when the deck is late with one answer, as it is now and then while the world is still loading: ask again

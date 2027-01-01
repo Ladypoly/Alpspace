@@ -61,7 +61,9 @@ import { GATE_BONUS, readShove, SLOTS } from "./run.ts";
 import { makeBoards } from "./boards.ts";
 import { TAG as SLEDGE } from "./sled.ts";
 import { makeCover, sees } from "./cover.ts";
-import { LOUD, START, makeJukebox } from "./jukebox.ts";
+import { LOUD, RIDE, START, makeJukebox } from "./jukebox.ts";
+import { makeRideSong } from "./ridesong.ts";
+import { makeTogether } from "./together.ts";
 import { makeMaps, specialPlaces } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS, coverOf, urlOf } from "./songs.ts";
@@ -165,7 +167,11 @@ async function boot() {
     // the end of a race calls podium.show(names, first to sixth) and lands its rider at podium.spot(place)
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
     let keysOf: Keys | null = null, account: ReturnType<typeof makeAccount> | null = null;
+    // the clock everybody in the room shares: the start, the song of the ride, and by its own graph the things in the ice (together.ts, tools/HutPlay.cs)
+    const together = makeTogether({ now: () => performance.now(), ask: n => { if (world.has("Clock")) void tell("Clock:ask", n); } });
+    if (world.has("Clock")) world.get("Clock").On("browser-message", e => together.hear(String(e.detail))); setInterval(together.tick, 50);
     const game = makeGame({
+        together,
         world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, specials, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         words, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
@@ -265,9 +271,15 @@ async function boot() {
     // the app gives a world two radial slots, so music is the jukebox's. Songs: songs.ts
     const files = SONGS.flatMap(s => (s.file ? [{ id: s.file, url: urlOf(s.file) }] : []));
     const cover = makeCover({ sees, put: world.picture, home: on => world.show("CoverHome", on) });
+    let step = 0; const rideSong = makeRideSong({
+        deck: files.length && world.has("RideDeck") && world.has("Clock") ? audioStreamDeck(scene, world.get("RideDeck"), { graph: "RideDeck", acknowledgementMs: 12_000 }) : Promise.resolve(null),
+        tell: (m, v) => tell(m, v), clock: together, volume: () => RIDE[step] ?? 0, warn: text => console.warn(text),
+    });
+    setInterval(() => rideSong.tick(game.song()), 200);
     const jukebox = await makeJukebox({
+        elsewhere: rideSong.on,
         cover: s => void cover.show(coverOf(s)),
-        store, storage, riding: () => (["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: step => void tell("Juke:loud", step), press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        store, storage, riding: () => (rideSong.coming() ? null : ["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: to => { step = to; void tell("Juke:loud", to); }, press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: LOUD[START] })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);
