@@ -227,8 +227,9 @@ export function makeGame(w: Wiring) {
     }
     function steppedOut() { inCar = false; if (!aboard) return; aboard = false; world.show("DockLeave", false); if (heats.aboard()) heats.leave(); signs(); }
     // a click on the gondola or its sign does the same, from anywhere on the terrace, seated and with one hand
+    let early = false; // pressed while still arriving: it counts once the player stands at the hut
     async function stepIn() {
-        if (phase !== "hut" || busy || aboard || w.travel.busy()) return; if (now() < awayUntil) { world.sound("miss"); return; }
+        if (phase !== "hut" || busy || aboard) return; if (w.travel.busy()) { early = true; world.sound("click"); return; } if (now() < awayUntil) { world.sound("miss"); return; }
         busy = true; await carry(BLINK, async () => { await world.teleport(boardAt(w.turn()), BOARD_DOOR); }); busy = false; boarded();
     }
     function goNow() { if (!aboard) return; if (calls.hold(heats.group().map(r => r.uid)) > 0) { world.sound("miss"); return; } world.sound("click"); heats.push(); } // not without the one who called it
@@ -510,6 +511,7 @@ export function makeGame(w: Wiring) {
     }
     // the hut's table calls everyone who is not riding
     function invite() {
+        if (early && !w.travel.busy()) { early = false; void stepIn(); }
         called(); const call = aboard ? null : heats.docked(), kept = aboard || call ? null : calls.held(); signs();
         const to = kept && !kept.mine ? { who: kept.name, ...kept } : call ? { who: party(call.names), ...call } : null; // how long it still stands is on the gondola and above RIDE
         if (to && !invited) { world.sound("beep"); if (!busy) tellMe(`${to.who}: ${MODE_NAMES[to.mode]}`, `${w.slopes[to.course]?.name ?? ""}   Join at the gondola`); }

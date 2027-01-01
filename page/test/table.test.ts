@@ -50,7 +50,7 @@ function hut(first?: { mode: 0 | 1 | 2; course: number }) {
     const line = [[0, 0, 0], [0, -100, 1000]], course = { start: 0, finish: 1000, line, gates: [], checkpoints: [], bells: [], lips: [] }, slopes = ["village", "ember", "thaw", "city"].map((id, index) => ({ id, index, name: id.toUpperCase(), at: { x: 0, y: 0, z: 0 }, course, bend: STRAIGHT, pace: { seconds: 1, z: [0] }, times: [300, 200, 100], homes: [], ghosts: "", free: id === "thaw" }));
     const world = { has: () => true, say: (k: string, v: string) => void text.set(k, v), show: (k: string, on: boolean) => void lit.set(k, on), sound: (s: string) => void sounds.push(s), buzz() {}, place: async () => {}, teleport: async () => {} };
     const game = makeGame({
-        world, slopes, slots: 16, mounts: { view: () => ({ rider: null, mine: false }), riding: () => null }, veil: {}, veilTiming: {}, maps: {}, travel: { busy: () => at.way, inside: () => false }, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, structuredClone(v)); return true; } },
+        world, slopes, slots: 16, mounts: { view: () => ({ rider: null, mine: false }), riding: () => null }, veil: { carry: (_: unknown, move: () => Promise<void>) => move() }, veilTiming: {}, maps: {}, travel: { busy: () => at.way, inside: () => false }, storage: { read: (k: string) => saved.get(k) ?? null, write: (k: string, v: unknown) => { saved.set(k, structuredClone(v)); return true; } },
         settings: () => ({ steady: false, body: 0, music: false }), tell: (m: string, v: number) => void told.push([m, v]), shout() {}, words: KEYS, me: () => "me", turn: () => 0, setGear() {}, ranked() {}, first, picked: (i: number) => void drawn.push(i), atTable: () => at.table, chosen: (c: object) => void chosen.push(c),
     } as unknown as Wiring);
     return { game, text, lit, sounds, chosen, drawn, saved, at, maps: () => told.filter(([m]) => m === "Map:show").map(([, v]) => v), mode: () => [0, 1, 2].filter(m => lit.get(`ModeLit${m}`)) };
@@ -67,4 +67,8 @@ test("what the room chose stands there on arrival, and a change by somebody else
 });
 test("a gondola this player called keeps its trip when somebody else changes the table", () => {
     const h = hut(); h.game.pickSlope(1); h.game.ride(); h.game.shows({ mode: 1, course: 3 }); const held = h.game.calls.held(); assert.deepEqual([held?.mode, held?.course], [0, 1]); assert.match(h.text.get("DockSign")!, /EMBER[^]*RACE[^]*Yours for/); assert.deepEqual(h.mode(), [1]);
+});
+test("a press on the gondola while still arriving is not lost: the player steps in as soon as they stand at the hut", async () => {
+    const h = hut(); h.at.way = true; await h.game.stepIn(); h.game.tick(); assert.equal(h.game.aboard(), false); assert.deepEqual(h.sounds, ["click"]);
+    h.at.way = false; h.game.tick(); for (let i = 0; i < 100 && !h.game.aboard(); i++) await new Promise(r => setTimeout(r, 20)); assert.equal(h.game.aboard(), true);
 });
