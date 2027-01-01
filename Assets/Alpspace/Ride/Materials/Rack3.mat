@@ -33,7 +33,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Cards: 0
     - _Foil: 0.55
+    - _Page: 0
     m_Colors:
     - _LightDown: {r: 0.44, g: 0.38, b: 0.34, a: 0}
     - _LightUp: {r: 1.12, g: 0.96, b: 0.78, a: 0}

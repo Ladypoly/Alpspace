@@ -1,9 +1,10 @@
 // The hut and each slope are bundles of their own, with their baked light inside. They are loaded when a player needs them and
 // gone from memory when not: the slope stays while its rider is on the mountain, the hut goes once the crest hides it.
 import files from "../../Assets/Alpspace/bundles.json" with { type: "json" };
+import type { SpecialKey } from "./tricks.ts";
 
 export interface Place { load(): Promise<boolean>; drop(): void; ready(): boolean; progress(): number }
-type Files = { host: string; hut: string; slope: string; ember: string; thaw: string; city: string; rails: string; wave: string; abyss: string; fair: string; dragon: string; moon: string };
+type Files = { host: string; hut: string; slope: string; ember: string; thaw: string; city: string; rails: string; wave: string; abyss: string; fair: string; dragon: string; moon: string } & Partial<Record<SpecialKey, string>>;
 interface Tag { setAttribute(name: string, value: string): void; getAttribute(name: string): string | null; remove(): void }
 export interface Yard { make(): Tag; add(tag: Tag): void; there(marker: string): Promise<boolean>; forget(names: string[]): void; ended(tag: Tag): boolean; progress(tag: Tag): number; wait(ms: number): Promise<void>; warn(text: string): void }
 
@@ -68,5 +69,10 @@ export function makeMaps() {
     const { host, hut, slope, ember, thaw, city, rails, wave, abyss, fair, dragon, moon } = files as Files;
     const local = location.hostname === "localhost" ? "http://localhost:42170/" : null;
     return { hut: place("alpspace-hut", addressOf(hut, host, local), "AL_HutHere"), village: place("alpspace-village", addressOf(slope, host, local), "AL_SlopeHere"), ember: place("alpspace-ember", addressOf(ember, host, local), "AL_EmberHere"), thaw: place("alpspace-thaw", addressOf(thaw, host, local), "AL_ThawHere", page, ["AL_OutOfSight"]), city: place("alpspace-city", addressOf(city, host, local), "AL_CityHere"), rails: place("alpspace-rails", addressOf(rails, host, local), "AL_RailsHere"), wave: place("alpspace-wave", addressOf(wave, host, local), "AL_WaveHere"), abyss: place("alpspace-abyss", addressOf(abyss, host, local), "AL_AbyssHere"), fair: place("alpspace-fair", addressOf(fair, host, local), "AL_FairHere"), dragon: place("alpspace-dragon", addressOf(dragon, host, local), "AL_DragonHere"), moon: place("alpspace-moon", addressOf(moon, host, local), "AL_MoonHere") };
+}
+const MARKS: Record<SpecialKey, string> = { galaxy: "AL_GalaxyHere", aurora: "AL_AuroraHere", yeti: "AL_YetiHere", bell: "AL_GreatBellHere" };
+/** The special boards, a small file each (special.ts). Without a file there is no entry. */
+export function specialPlaces(from: Files = files as Files, local = location.hostname === "localhost" ? "http://localhost:42170/" : null, yard: Yard = page): Partial<Record<string, Place>> {
+    return Object.fromEntries((Object.keys(MARKS) as SpecialKey[]).flatMap(k => { const file = from[k]; return file ? [[k, place(`alpspace-${k}`, addressOf(file, from.host, local), MARKS[k], yard)]] : []; }));
 }
 export type Maps = ReturnType<typeof makeMaps>;

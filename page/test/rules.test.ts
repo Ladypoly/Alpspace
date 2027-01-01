@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ALL_SPECIALS, airName, airPoints, BELLS, clock, designOf, DESIGNS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, isGear, kindOf, SLED, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SLED_SPECIALS, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
+import { ALL_SPECIALS, airName, airPoints, BELLS, clock, designOf, DESIGNS, FIRST_SHEETS, FRESH, freshTracks, earnedSet, gearAt, gearOpen, isGear, kindOf, SLED, type Progress, raceMedal, reachedGrab, readProgress, Scorer, SLED_SPECIALS, SPECIALS, specialFor, trickMedal, WORD } from "../src/tricks.ts";
 import { GATE_BONUS, raced, Run, type Course } from "../src/run.ts";
 import { readCourse } from "../src/slopes.ts";
 import course from "../../Assets/Alpspace/Village/course.json" with { type: "json" };
@@ -81,7 +81,7 @@ test("one plain skin to start with, every other one is earned, by a way of its o
     assert.deepEqual(have({ race: 330 }), ["Dragon"]); assert.deepEqual(have({ trick: 20000 }), ["Yeti"]); assert.deepEqual(have({ bells: some(BELLS.village - 1) }), []); assert.deepEqual(have({ bells: some(BELLS.village) }), ["Bella"]); assert.deepEqual(have(em({ bells: some(BELLS.ember) })), ["Bella"]);
     assert.deepEqual(have({ feats: ["word"] }), ["Star Whale"]); assert.deepEqual(have({ feats: ["win"] }), ["Moon Wolf"]); assert.deepEqual(have({ feats: ["down:village", "down:ember"] }), ["Marmot"]); assert.deepEqual(have({ feats: ["down:ember", "down:thaw"] }), ["Marmot"]); assert.deepEqual(have({ career: 5e5 }), ["Thunder Ibex"]);
     assert.deepEqual(have(em({ race: 84 })), ["Dragon", "Lava Koi"]); assert.deepEqual(have({ bells: some(BELLS.village), city: { race: 0, trick: 0, bells: some(BELLS.city) } }), ["Bella", "Frost Fox"]); assert.deepEqual(have({ city: { race: 90, trick: 0, bells: [] }, feats: ["down:thaw"] }), ["Dragon", "Marmot"]);
-    assert.equal(have({ race: 100, trick: 3e5, bells: some(BELLS.village), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(BELLS.ember) } }).length, DESIGNS.length - 1);
+    assert.equal(have({ race: 100, trick: 3e5, bells: some(BELLS.village), career: 1e6, feats: ["word", "win"], ember: { race: 80, trick: 3e5, bells: some(BELLS.ember) } }).length, FIRST_SHEETS - 1, "all but the hidden ones: special.test.ts");
 });
 test("skin numbers: old saves keep their board, the rack shows each one once, an earned one stays", () => {
     assert.deepEqual([0, 3, 4, 7, 8, 15, 16, 23].map(g => [kindOf(g), designOf(g)]), [["board", 0], ["board", 3], ["skis", 0], ["skis", 3], ["board", 4], ["board", 11], ["skis", 4], ["skis", 11]]);

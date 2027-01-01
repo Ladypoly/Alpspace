@@ -1,5 +1,6 @@
 using System; using System.IO; using System.Linq; using System.Reflection; using System.Threading.Tasks; using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine;
 
+// A special board (tools/SpecialBuild.cs) needs no workshop and no light: AlpBundle.Make ["galaxy"].
 // Makes the files the page loads: AlpBundle.Make ["slope"] or ["hut"], with the workshop open, as that is where the light is. Same steps as the Builder's
 // Snippet bundles tab. The file goes to SnippetBundles/ (to upload to the host; tools/bundle_server.py serves it to Play mode); bundles.json tells the page its name.
 // Takes minutes: Unity goes to Android and back. Watch output/bundle_state.txt.
@@ -7,6 +8,7 @@ public static class AlpBundle {
     const string Names = "Assets/Alpspace/bundles.json", State = "output/bundle_state.txt", Out = "SnippetBundles/";
     static void Say(string s) => File.AppendAllText(State, DateTime.Now.ToString("HH:mm:ss ") + s + "\n");
     public static string Make(string which) {
+        if (Directory.Exists("Assets/Alpspace/Special/" + which)) { var at = $"Assets/Alpspace/Special/{which}/Special{char.ToUpper(which[0])}{which.Substring(1)}.prefab"; var one = AssetDatabase.LoadAssetAtPath<GameObject>(at); if (!one) return "no " + at; File.WriteAllText(State, ""); Say("building " + which); Run(which, one, at); return "building, see " + State; }
         var path = which == "hut" ? "Assets/Alpspace/Hub/Hut.prefab" : AlpSlope.Every.First(s => s.Key == which).Prefab; if (which != "hut" && AlpSlope.Now.Key != which) return "AlpSlope.Use that mountain first"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (!prefab) return "no " + path;
         if (EditorSceneManager.GetActiveScene().path != AlpStage.ShopPath) return "open the workshop first"; if (which == "hut") HutBuild.Light(); else if (which != "thaw") Relight(); /* a reopened workshop has lost its light */ File.WriteAllText(State, ""); Say("building " + which); Run(which, prefab, path); return "building, see " + State;
     }

@@ -12,6 +12,7 @@ import { FIRE, readFire } from "../src/fire.ts";
 import { readUber, UBER } from "../src/uber.ts";
 import { KEYS } from "../src/words.ts";
 import { HUB } from "../src/scene.ts";
+import { HIDES } from "../src/special.ts";
 import { placeOf, readCourse } from "../src/slopes.ts";
 import { STRAIGHT } from "../src/bend.ts";
 import { ABYSS_MEDALS, CITY_MEDALS, EMBER_MEDALS, RACE_MEDALS, RAILS_MEDALS, WAVE_MEDALS } from "../src/tricks.ts";
@@ -209,6 +210,15 @@ for (const { id, index, name, ghosts, course } of slopes.slice(3)) test(`${name}
     assert.ok(game.progress[id as "city"].race > 40); assert.equal(game.progress.race, 0); assert.ok(told.some(([m, v]) => m === "World:slope" && v === index)); assert.ok(told.some(([m]) => m === `${ghosts}:go`)); assert.ok(!log.some(l => l.includes("BACK ON TRACK")));
     const both = ACTS[id as "city"]!, act = [...both].sort((a, b) => a.at.z - b.at.z)[0]; /* the first on the way down: riders reach a late one far apart, and it goes off for both */ for (const p of r.all) { const seen = p.told.filter(([m]) => m === "Act:go").map(([, v]) => v); assert.deepEqual([...new Set(seen)].sort((a, b) => Number(a) - Number(b)), both.map(a => a.id), "all seen by both"); for (const a of both) assert.ok(seen.filter(v => v === a.id).length <= 2, "once, and once more for who comes by when it has rested"); }
     assert.ok(log.some(l => l.includes(act.sub))); assert.ok(!r.all[1].log.some(l => l.includes(act.sub)), "paid to the one who set it off");
+}));
+test("a special hides from everybody but the one who has done all the rest there; riding past it makes it theirs, and it waits on the wall", () => together(2, async r => {
+    const [a, b] = r.all, hide = HIDES.find(h => h.slope === "city")!, { at } = slopes[3], put = (p: { game: typeof a.game }, x: number, y: number, z: number) => p.game.hear(`p:${Math.round((x + at.x + HUB.x) * 10)}:${Math.round((y + at.y + HUB.y) * 10)}:${Math.round((z + at.z + HUB.z) * 10)}`);
+    a.game.progress.city = { race: 60, trick: 3e6, bells: [] }; a.game.pickSlope(3); start(a, 0); await r.run(4000); start(b, 0); await r.reach("ride", 40_000);
+    assert.ok(a.told.some(([m, v]) => m === "Find:look" && v === 34)); assert.ok(!b.told.some(([m]) => m === "Find:look"));
+    for (const p of [a, b]) { put(p, hide.at.x + 2, hide.at.y + 1, hide.at.z - 3); await r.run(100); put(p, hide.at.x + 1, hide.at.y, hide.at.z + 2); await r.run(100); }
+    assert.ok(a.game.progress.feats.includes("found:aurora")); assert.ok(a.game.progress.skins.includes(13)); assert.ok(!b.game.progress.feats.some(f => f.startsWith("found:"))); assert.ok(a.log.some(l => l.includes("POLAR LIGHTS!"))); assert.deepEqual((a.saved.get("alpspace.progress.v1") as { feats: string[] }).feats, ["found:aurora"]);
+    a.drop(); await r.run(5000); const last = (m: string) => a.told.filter(([k]) => k === m).at(-1)![1]; assert.equal(last("Rack:page"), 1); assert.equal(last("Rack:open"), 2); assert.equal(last("Rack:show"), 134, "its shape is not here: the picture");
+    a.game.pickPlace(1); assert.equal(a.game.progress.gear, 34); assert.equal(last("Rack:take"), 13); assert.equal(last("Rack:pick"), 1); a.game.turnPage(); assert.deepEqual([last("Rack:page"), last("Rack:pick"), last("Rack:show")], [0, 13, 0]); a.game.pickPlace(10); assert.equal(a.game.progress.gear, 34, "not earned: only looked at"); a.game.turnPage(); assert.equal(last("Rack:show"), 134); a.game.pickKind("skis"); assert.equal(a.game.progress.gear, 35);
 }));
 test("who rode along to a friend's mountain finds the table at the hut as it was", () => together(2, async r => {
     const [a, b] = r.all; a.game.pickSlope(1); start(a, 0); await r.run(2000); b.game.boarded(); await r.reach("ride", 40_000); assert.equal(b.game.slope(), 1);

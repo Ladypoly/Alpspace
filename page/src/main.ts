@@ -61,7 +61,7 @@ import { TAG as SLEDGE } from "./sled.ts";
 import { makeCover, sees } from "./cover.ts";
 import { LOUD, START, makeJukebox } from "./jukebox.ts";
 import { lesson, steering, view } from "./lesson.ts";
-import { makeMaps } from "./maps.ts";
+import { makeMaps, specialPlaces } from "./maps.ts";
 import { makePodium } from "./podium.ts";
 import { SONGS, coverOf, urlOf } from "./songs.ts";
 import { wireToys } from "./toys.ts";
@@ -69,8 +69,9 @@ import { cabinAt, makeTravel, type Car } from "./travel.ts";
 import { SEND_EVERY as PANE_EVERY, TAG as PANE, wirePanes } from "./window.ts";
 import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
+import { makeSpecials, PER_PAGE } from "./special.ts";
 import { wireTable } from "./table.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DESIGNS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { CONTROLLER, KEYS, tips } from "./words.ts";
 
 const GRAPHS = Array.from({ length: SLOTS }, (_, i) => `Ride${i}`);
@@ -142,11 +143,13 @@ async function boot() {
     const myTurn = () => Math.max(0, [...room.room()].sort().indexOf(me()?.uid ?? ""));
     void travel.home(myTurn());
 
+    // the special boards come one by one when they are wanted; what stands in for them until then, the scene knows itself
+    const specials = makeSpecials({ places: specialPlaces(), tell, wait: ms => new Promise(done => setTimeout(done, ms)), warn: text => console.warn(text) });
     const gearPath = (i: number) => `alp.gear.${i}`;
     // a board is seen only under a rider: none lies about in front of the hut
     const gears: number[] = Array(SLOTS).fill(0), worn: number[] = Array(SLOTS).fill(-2);
     const wear = (i: number, raw: unknown) => { const g = Number(raw); if (raw !== null && raw !== undefined && (g === SLED || isGear(g))) gears[i] = g; };
-    const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
+    const dress = () => { boardsOn.tick(); for (let i = 0; i < SLOTS; i++) { if (i === game.slot() || !boardsOn.lit(i)) { worn[i] = -2; continue; } const g = mounts.view(i).rider === null ? -1 : gears[i]; if (g !== worn[i]) specials.wantGear(g); if (g !== worn[i]) void tell(`Ride${i}:gear`, worn[i] = g); } };
     // the table with the mountains shows one choice to everyone, and only who stands in front of it changes it: table.ts
     const last = readProgress(storage.read("alpspace.progress.v1")).slope, table = await wireTable({ store, storage, courses: slopes, first: { mode: 0, course: slopes[last]?.free ? 0 : last, items: settings.items !== false }, isHost: room.isHost });
     settings.items = table.now().items; let atTable = false; const spot = world.has("TableSpot") ? watchLocalPresence(world.get("TableSpot"), on => { atTable = on; }) : null;
@@ -155,7 +158,7 @@ async function boot() {
     const podium = makePodium(world, { store, tell, isHost: room.isHost, known: () => Object.values(scene.users).flatMap(u => (u?.name ? [nameOf(u.name)] : [])) });
     let keysOf: Keys | null = null, account: ReturnType<typeof makeAccount> | null = null;
     const game = makeGame({
-        world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, storage, settings: () => settings, tell,
+        world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, specials, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
         words, flat: words === KEYS, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn, present: uid => room.room().has(uid), alone: () => room.room().size < 2,
@@ -174,7 +177,7 @@ async function boot() {
     for (const s of slopes) boards.push(await wireBoard(store, mine, kind => (s.id === "village" ? game.progress : game.progress[s.id])[kind], text => { if (game.slope() === s.index) world.say("Leaders", text); }, `${s.index ? `${s.id}.` : ""}${!s.free && s.course.finish > LONG ? "long." : ""}`, s.name, s.free, GATE_BONUS * s.course.gates.length)); // the long tracks have lists of their own
 
     // --- hands on things ---
-    DESIGNS.forEach((_, i) => world.get(`Gear${i}`).On("click", () => game.pickGear(i)));
+    for (let i = 0; i < PER_PAGE; i++) world.get(`Gear${i}`).On("click", () => game.pickPlace(i)); if (world.has("RackPage")) world.get("RackPage").On("click", game.turnPage); if (world.has("Find")) world.show("Find", false);
     world.get("KindBoard").On("click", () => game.pickKind("board")); world.get("KindSkis").On("click", () => game.pickKind("skis"));
     for (const [n, by] of [["MapPrev", -1], ["MapNext", 1]] as const) if (world.has(n)) world.get(n).On("click", () => game.nextSlope(by));
     const isMe = (e: { detail: unknown }) => { const who = (e.detail as { user?: { uid?: string } }).user; return Boolean(who?.uid && who.uid === me()?.uid); };

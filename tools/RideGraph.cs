@@ -45,6 +45,7 @@ public class G {
     public X Of(X who, string name) { var u = Add(new GetVariable { kind = VariableKind.Object }); u.defaultValues[u.name.key] = name; Wire(u.@object, who); return new X(u.value); }
     public X Of(X who, X name) { var u = Add(new GetVariable { kind = VariableKind.Object }); Wire(u.name, name); Wire(u.@object, who); return new X(u.value); }
     public void SetOf(X who, string name, X x) { var u = Add(new SetVariable { kind = VariableKind.Object }); u.defaultValues[u.name.key] = name; Wire(u.@object, who); Wire(u.input, x); Do(u.assign, u.assigned); }
+    public void SetOf(X who, X name, X x) { var u = Add(new SetVariable { kind = VariableKind.Object }); Wire(u.name, name); Wire(u.@object, who); Wire(u.input, x); Do(u.assign, u.assigned); }
     public X Let(X x) { if (x.o == null) return x; var u = Add(new UV.Cache()); Wire(u.input, x); Do(u.enter, u.exit); return new X(u.output); }
     public void If(X c, Action yes, Action no = null) {
         var u = Add(new UV.If()); Wire(u.condition, c); Do(u.enter, null);
@@ -100,7 +101,7 @@ public static class RideGraph {
     public const string Path = "Assets/Alpspace/Ride/Ride.asset"; public const int RailLayer = 7, RideLayer = 13, SlopeLayer = 14, Ground = 1 | 1 << SlopeLayer; public const int Slots = 50; /* boards in the scene, SLOTS in page/src/run.ts. They are switched off until somebody takes one: only then does the app send it round the room */ public const float Hip = .9f, Park = 12.6f, Line = 27f; public const float Hop = 4.2f, Full = 7.8f, HopKick = 3.2f, Kick = 6.6f, RampSee = .4f, RampFrom = .07f, RampOver = .07f, Fall = 1.4f, Gap = .9f; /* a tapped jump and a full one in m/s, high enough to get up on a rail from the snow beside it. Off a ramp HopKick and Kick, as ever: there the high jump would throw riders past the landing; how hard the air pulls down, in the mountain's own gravity, and over a gap with no snow in sight below. The same numbers as AIR in tools/slopes/slopelib.py */ // boards wait just outside the gates and roll up to the line
     public static readonly Dictionary<string, object> Vars = new Dictionary<string, object> {
         // who and what the page wants
-        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Assist"] = 0f, ["Haul"] = 0f, ["Fills"] = 0f, ["Came"] = 0f, ["Heat"] = 0f, ["Bow"] = 0f, ["Out"] = 0f, ["Kick"] = -9f, ["KickCool"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["Soft"] = 0f, ["Hill"] = Vector3.forward, ["HillF"] = Vector3.forward, ["Wall"] = Vector3.zero, ["Shoved"] = 0f, ["Brush"] = 0f, ["Sled"] = 0f, ["Wound"] = 0f, ["Body3"] = 0f, ["Whirl"] = 0f, ["TwoD"] = 0f, ["Guest"] = 0f, ["Side"] = 1f, ["Across"] = 0f, ["Down"] = 0f,
+        ["Riding"] = 0f, ["Steer"] = 0f, ["Lean"] = 0f, ["JumpIn"] = 0f, ["BoostIn"] = 0f, ["Hold"] = 0f, ["Comfort"] = 0f, ["Assist"] = 0f, ["Haul"] = 0f, ["Fills"] = 0f, ["Worn"] = 0f, ["Thud"] = .08f, ["Came"] = 0f, ["Heat"] = 0f, ["Bow"] = 0f, ["Out"] = 0f, ["Kick"] = -9f, ["KickCool"] = 0f, ["Top"] = 1f, ["Grip"] = 0f, ["Ice"] = 0f, ["Soft"] = 0f, ["Hill"] = Vector3.forward, ["HillF"] = Vector3.forward, ["Wall"] = Vector3.zero, ["Shoved"] = 0f, ["Brush"] = 0f, ["Sled"] = 0f, ["Wound"] = 0f, ["Body3"] = 0f, ["Whirl"] = 0f, ["TwoD"] = 0f, ["Guest"] = 0f, ["Side"] = 1f, ["Across"] = 0f, ["Down"] = 0f,
         // the ride's own state. St: 0 on snow, 1 in the air, 2 on a rail, 3 carried to a checkpoint
         ["St"] = 1f, ["Vel"] = Vector3.zero, ["Corr"] = Vector3.zero, ["N"] = Vector3.up, ["F"] = Vector3.forward, ["View"] = Vector3.forward, ["Boost"] = .15f, ["Fire"] = 0f, ["Roll"] = 0f, ["RollAt"] = 0f, ["RollV"] = 0f, ["PRoll"] = 0f, ["Tilted"] = 0f, ["Blind"] = 0f, ["NoTilt"] = 0f, ["Probe"] = 0f, ["Pull"] = 9.8f, ["Gap"] = Gap, ["AtZ"] = 0f, ["UpSet"] = Vector3.up, ["FS"] = Vector3.forward, ["DFlip"] = 0f, ["DRoll"] = 0f, ["VUp"] = Vector3.up, ["VF"] = Vector3.forward, ["VT"] = 0f, ["QWas"] = Quaternion.identity, ["Nudge"] = 0f, ["Rest"] = Quaternion.identity, ["Behind"] = 0f, ["Charge"] = 0f, ["ThrowT"] = 0f, ["ThrowV"] = 0f, ["Air"] = 0f, ["Jumped"] = 0f,
         ["NoGround"] = 0f, ["RailCool"] = 0f, ["Spin"] = 0f, ["SpinAt"] = 0f, ["FlipAt"] = 0f, ["SpinV"] = 0f, ["Flip"] = 0f, ["FlipV"] = 0f, ["Bank"] = 0f, ["Down"] = 0f, ["Rep"] = 0f, ["RailT"] = 0f, ["Slip"] = 0f, 
@@ -126,20 +127,34 @@ public static class RideGraph {
     static Vector3 Lifts(int move, int place) { var q = UberMoves["shift"][move.ToString()][place + 1]; return new Vector3((float)q[0], (float)q[1], (float)q[2]); }
     public static void Numbers(VariableDeclarations v) { for (int i = 0; i < Ubers.Length; i++) { v.Set("ut" + (i + 1), Ubers[i].turn); v.Set("ul" + (i + 1), Ubers[i].secs); } } // looked up by name when one starts
     const float Rear = 28f; static readonly Vector3 Tails = new Vector3(0, -.87f, -1.1f); // a wheelie: how steep, and where the runners stay on the snow
+    // Looks by number: 0-3 and 8-15 boards, 4-7 and 16-23 skis (the first eight keep the numbers players have saved), 24 the sled for three. From Later on a special each two numbers, its board and then its skis: tools/SpecialScene.cs
+    public const int Later = 32, Specials = 4;
+    static X IsSled(X v) => (v > 23.5f) & (v < 24.5f);
+    static X IsSpecial(X v) => (v > Later - .5f) & (v < Later + Specials * 2 - .5f);
+    // on two runners: they leave two grooves
+    public static X TwoRails(G g, X v) => ((v > 3.5f) & (v < 7.5f)) | ((v > 15.5f) & (v < 24.5f)) | ((v > Later - .5f) & (g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, v, 2f) > .5f));
     static readonly string[] Parts = { "Body", "Sync", "Rig", "RigA", "RigB", "SeatB", "SeatBT", "SeatS", "SeatST", "SeatD", "SeatDT", "SeatP", "SeatPT", "SeatQ", "SeatQT", "Twin", "TwinSync", "HudBar", "HudLane", "Seat", "SeatT", "Home" };
-    static readonly string[] Snow = { "Track", "TrackR", "Line", "Wake", "Wing", "Bow", "Spray", "Splash", "Scrape", "MatB", "MatS", "RigB", "Look", "LookR", "Blaze", "Prop" };
+    static readonly string[] Snow = { "Track", "TrackR", "Line", "Wake", "Wing", "Bow", "Spray", "Splash", "Scrape", "MatB", "MatS", "RigB", "Look", "LookR", "Glow", "GlowR", "Blaze", "Prop" };
     static readonly Type RB = typeof(Rigidbody), T3 = typeof(Transform), V3 = typeof(Vector3), F1 = typeof(float), Au = typeof(AudioSource), Ps = typeof(ParticleSystem);
 
     // --- what the ride sounds like, worked out here so that it is heard at once; the page's own sounds come a message later ---
     // Takes: how many places there are for each hit (RideBuild.Take fills them from Assets/Alpspace/Audio). Heard: the sources and the loops of the hard ground, all on AL_Ride. A test bench has none of it.
     public static readonly (string name, int many)[] Takes = { ("Land", 4), ("LandHard", 3), ("Jump", 3), ("Crash", 3), ("RailHit", 3), ("RailWood", 2) };
-    public static readonly string[] Heard = new[] { "Powder", "IceS", "WindHigh", "Hits", "Pushes", "ClipSteel", "ClipWood", "ClipRock" };
+    public static readonly string[] Heard = new[] { "Powder", "IceS", "WindHigh", "Hits", "Pushes", "ClipSteel", "ClipWood", "ClipRock", "ChimeLow", "ChimeHigh", "Looks" };
     // one hit: never the same take twice running, a little higher or lower and louder or softer each time
     static void Hit(G g, Func<string, X> V, string source, string take, X loud, X pitch) {
         if (g.test) return; int many = Takes.First(t => t.name == take).many; X Any() => g.Get(null, typeof(UnityEngine.Random), "value");
         var i = g.Let(g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, V("At" + take) + 1f + g.F(typeof(Mathf), "Floor", new[] { F1 }, Any() * (many - 1f)), (float)many)); g.Set("At" + take, i);
         g.Put(V(source), Au, "pitch", pitch * (Any() * .08f + .96f)); g.Call(V(source), Au, "PlayOneShot", new[] { typeof(AudioClip), F1 }, g.Of(V("Me"), g.Text(take + "{0}", g.Int(i))), loud * (Any() * .3f + .86f));
     }
+    // The Great Bell answers a landing. This is the one place for it: its two sources are made in tools/SpecialScene.cs (Chime), for now the cowbell at two pitches; real recordings only have to go in there.
+    // The board is the big bell, the skis a small one and then a big one. It follows how loud the landing itself was (Thud) and stays under it: measured, the cowbell is 1.7 times as loud as the landing's own clip
+    static void Chime(G g, Func<string, X> V, X good) {
+        if (g.test) return; g.If(V("Worn") > Later + 5.5f, () => g.If(V("Worn") < Later + 7.5f, () => {
+            var loud = g.Let(V("Thud") * (good * .36f + .12f)); var skis = g.Let(V("Worn") > Later + 6.5f); void Ring(string n, X after) { g.Put(V(n), Au, "volume", loud); g.Call(V(n), Au, "PlayDelayed", new[] { F1 }, after); }
+            Ring("ChimeLow", g.Pick(skis, .14f, 0f)); g.If(skis, () => Ring("ChimeHigh", 0f)); }));
+    }
+    static void Tell(G g, string name, X v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), v);
     // off the snow or off a rail: nothing rubs any more, at once. That gap is what makes a jump feel high
     static void Hush(G g, Func<string, X> V) { foreach (var n in g.test ? new[] { "Carve", "Grind" } : new[] { "Carve", "Grind", "Powder", "IceS" }) g.Put(V(n), Au, "volume", 0f); g.Set("Snd", 0f); }
     // which rail this is: AlpBuild and the others name its holder by the id in course.json. Edges EdgeBuild found are roofs and walls
@@ -222,10 +237,14 @@ public static class RideGraph {
             var at = g.Let(g.Fn(V("RigB"), T3, "InverseTransformPoint", new[] { V3 }, g.Get(g.Pick(v > .5f, V("HandR"), V("HandL")), T3, "position")));
             g.Tell(g.Text("hand:{0}:{1}:{2}", g.Int(g.Get(at, V3, "x") * 100f), g.Int(g.Get(at, V3, "y") * 100f), g.Int(g.Get(at, V3, "z") * 100f)));
         });
+        void Gauge(X v) => g.Put(V("HudBar"), T3, "localPosition", g.Pick(IsSpecial(v), g.Of(V("Looks"), g.Text("y{0}", g.Int(v))), Vector3.down * .85f));
+        if (!test) g.Hear("Look:new", v => g.If((V("Own") > -.5f) & (V("Worn") > (float)Later - .5f), () => Gauge(V("Worn")))); // its file came while it was ridden: until now the level lay as on the stand-in's deck
         g.Hear(id + ":gear", v => { // each kind has its own way to stand; how it looks is the board's own affair (Board)
-            g.Set("Skis", g.Pick(((v > 3.5f) & (v < 7.5f)) | (v > 15.5f), 1f, 0f)); g.Set("Sled", g.Pick(v > 23.5f, 1f, 0f)); /* its runners leave two grooves, as skis do */ for (int i = 0; i < 2; i++) g.Call(g.Get(g.Fn(V("HudBar"), T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, i == 0 ? V("Skis") < .5f : (V("Skis") > .5f) & (V("Sled") < .5f)); // 0-3 and 8-15 boards, 4-7 and 16-23 skis: the first eight keep the numbers players have saved
+            g.Set("Skis", g.Pick(TwoRails(g, v), 1f, 0f)); g.Set("Sled", g.Pick(IsSled(v), 1f, 0f)); if (!test) { g.Set("Worn", v); Gauge(v); /* a special stands higher, and its boost level with it */ } for (int i = 0; i < 2; i++) g.Call(g.Get(g.Fn(V("HudBar"), T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, i == 0 ? V("Skis") < .5f : (V("Skis") > .5f) & (V("Sled") < .5f));
             g.If(V("Riding") < .5f, () => { g.Set("Seat", g.Pick(V("Sled") > .5f, V("SeatD"), g.Pick(V("Skis") > .5f, V("SeatS"), V("SeatB")))); g.Set("SeatT", g.Pick(V("Sled") > .5f, V("SeatDT"), g.Pick(V("Skis") > .5f, V("SeatST"), V("SeatBT")))); });
         });
+        // what a special under one's own feet shows of the ride: every one of them reads these numbers, there is only ever one ride of one's own (output of tools/SpecialBuild.cs: _Own)
+        if (!test) g.Hear("Own:hit", v => { Tell(g, "_AlpOwnHit", v); Tell(g, "_AlpOwnLand", g.Get(null, typeof(Time), "time")); Chime(g, V, v); });
         g.Hear(id + ":px", v => g.Set("PushX", v)); g.Hear(id + ":pz", v => g.Set("PushZ", v)); g.Hear(id + ":push", v => g.Set("Pushed", 1f)); /* a friend ran into this rider, on their own screen */ g.Hear(id + ":blow", v => { g.Set("Pushed", 2f); g.Set("Slow", g.Clamp(v, 0f, .7f)); }); /* something big an act set loose did (page: hazard.ts): px and pz say which way, whether or not anybody is near; how much of the speed it takes */ g.Hear(id + ":top", v => g.Set("Top", v));
         g.Hear(id + ":count", v => g.Set("Count", v)); g.Hear(id + ":endless", v => g.Set("Endless", v)); // specials in this run, and a boost that costs nothing
         // a special begins: whatever was turning goes straight home, and it takes over until its time is up. 0: called off, a crash or a carry
@@ -397,7 +416,7 @@ public static class RideGraph {
                             g.Tell(g.Text("land:{0}:{1}:{2}", g.Int(g.Pick(V("Across") > .5f, 0f, V("Spin") - V("SpinAt"))), g.Int(V("Flip") - V("FlipAt")), g.Int(g.Round(V("Air") * 100f) * 10f + q)));
                             { var air = g.Let(V("Air")); var fell = g.Let(g.Clamp(vn * -1f, 0f, 20f)); /* a fall this long that lands crooked is a crash on the page, too (touchdown) */
                                 g.If((q < .5f) & (air > .295f), () => Hit(g, V, "Hits", "Crash", g.Lerp(.4f, .7f, g.Len(V("Vel")) / 35f), g.Lerp(1.05f, .93f, g.Len(V("Vel")) / 35f)), () => g.If((air > .1f) & (V("Hold") < .5f), () => g.If(air > 1.1f,
-                                    () => Hit(g, V, "Hits", "LandHard", g.Clamp((air - 1.1f) * .18f + fell * .008f + .36f, .36f, .7f), g.Lerp(1.04f, .9f, (air - 1.1f) * .6f)), () => Hit(g, V, "Hits", "Land", g.Clamp(air * .3f + fell * .012f + .04f, .08f, .42f), g.Lerp(1.08f, .94f, air))))); }
+                                    () => { g.Set("Thud", g.Clamp((air - 1.1f) * .18f + fell * .008f + .36f, .36f, .7f)); Hit(g, V, "Hits", "LandHard", V("Thud"), g.Lerp(1.04f, .9f, (air - 1.1f) * .6f)); }, () => { g.Set("Thud", g.Clamp(air * .3f + fell * .012f + .04f, .08f, .42f)); Hit(g, V, "Hits", "Land", V("Thud"), g.Lerp(1.08f, .94f, air)); }))); }
                             g.If(q < .5f, () => { g.Set("Down", 1.4f); g.Set("Vel", g.VMul(V("Vel"), .45f)); });
                             Wrap("Spin"); Wrap("Flip"); Wrap("Roll");
                             g.Set("Nv", g.Clamp(vn, -6f, 0f)); Zero("St", "SpinV", "FlipV", "RollV", "UStick", "Air", "Jumped", "Across", "Wound");
@@ -616,6 +635,7 @@ public static class RideGraph {
                 g.Set("Came", g.Mv(V("Came"), 0f, t_ * 2.2f)); g.Set("Out", g.Mv(V("Out"), g.Pick(air, 0f, 1f), t_ * g.Pick(air, 7f, 5f))); g.Set("Fills", V("Fills") - t_);
                 g.Set("Bow", g.Lerp(V("Bow"), g.Clamp(V("Bank") / -40f / (1f - V("Sled") * .72f), -1f, 1f) * (1f - V("Heat") * .45f), g.Clamp(t_ * 10f, 0f, 1f)));
                 var full = g.Let(1f + V("Boost") * .98f + Whole(V("Heat"), 20f)); var more = g.Let(1f + V("Assist") * .98f + Whole(V("Came"), 9f)); X Lvl(X y, X z) => g.F(V3, ".ctor", new[] { F1, F1, F1 }, full, y, z);
+                if (!test) g.If(V("Worn") > Later - .5f, () => { Tell(g, "_AlpOwnBoost", V("Boost")); Tell(g, "_AlpOwnLean", V("Bow")); });
                 g.Put(V("HudBar"), T3, "localScale", g.Pick(ub, Vector3.one * .01f, Lvl(V("Count") + V("Endless") * 4f + 1f, more + 90f))); /* not while the board is a yeti */ g.Put(V("HudLane"), T3, "localScale", Lvl(1f + V("Bow") * .45f, more + Whole(V("Out"), 9f) * 10f)); }
             g.Call(V("Rush"), Ps, "Emit", new[] { typeof(int) }, g.Int(g.Clamp((g.Len(V("Vel")) - 20f) * .05f, 0f, 1.6f)));
         })); // how a friend's board turns: Board(), below
@@ -703,15 +723,19 @@ public static class RideGraph {
     // One small graph for all boards, whoever rides them: how it looks and what it does to the snow
     static FlowGraph Board() {
         var g = new G { vars = new Dictionary<string, object>() }; X V(string n) => g.V(n);
-        foreach (var n in new[] { "TWas", "Way", "Tail" }) g.vars[n] = n == "Way" ? Vector3.forward : Vector3.zero; foreach (var n in new[] { "Sledge", "Drawn", "Turn", "Kick", "Heap", "Flew", "Dug", "Much", "Wet", "Lit", "Swam", "Crown", "FireT", "Burn", "BurnT", "BurnV", "Wade", "Wave", "Dash", "Shape", "Cave" }) g.vars[n] = 0f; foreach (var n in new[] { "Sunny", "Big" }) g.vars[n] = 1f;
+        foreach (var n in new[] { "TWas", "Way", "Tail" }) g.vars[n] = n == "Way" ? Vector3.forward : Vector3.zero; foreach (var n in new[] { "Gear", "Told", "Sledge", "Drawn", "Turn", "Kick", "Heap", "Flew", "Dug", "Much", "Wet", "Lit", "Swam", "Crown", "FireT", "Burn", "BurnT", "BurnV", "Wade", "Wave", "Dash", "Shape", "Cave" }) g.vars[n] = 0f; foreach (var n in new[] { "Sunny", "Big" }) g.vars[n] = 1f;
         foreach (var k in g.vars) g.g.variables.Set(k.Key, k.Value);
         // these sit on the object: its own parts, its number, and what the ride's graph and the page know of it
         foreach (var n in Snow.Concat(new[] { "Own", "Looks", "Soft", "Ice", "OnR", "Fire", "Skis", "Local", "Twin", "RigA", "SeatBT", "SeatST", "SeatDT", "SeatPT", "SeatQT", "Rear", "Stunt", "StuntT", "StuntW", "Aboard" })) { g.vars[n] = null; g.refs.Add(n); }
         void Its(string what, Action<X> body) => g.Hear("Board:" + what, v => { var i = g.Let(g.F(typeof(Mathf), "Floor", new[] { F1 }, v * .01f + .001f)); g.If(g.Abs(i - V("Own")) < .5f, () => body(g.Let(v - i * 100f))); }); // <board> * 100 + what
-        // every page says it, so everyone sees the same board: 0-3 and 8-15 boards, 4-7 and 16-23 skis, 24 the sled for three, more is none
-        Its("gear", v => { var there = g.Let(v < 24.5f); g.If(there, () => { // Looks is one object for all boards, with the shapes (m0...) and their materials (s0...) on it
-                g.Put(V("Look"), typeof(MeshFilter), "sharedMesh", g.Of(V("Looks"), g.Text("m{0}", g.Int(v)))); g.Put(V("LookR"), typeof(Renderer), "sharedMaterial", g.Of(V("Looks"), g.Text("s{0}", g.Int(v))));
-                g.Set("Skis", g.Pick(((v > 3.5f) & (v < 7.5f)) | (v > 15.5f), 1f, 0f)); g.Set("Sledge", g.Pick(v > 23.5f, 1f, 0f)); g.Set("Rear", 0f); }); g.Put(V("LookR"), typeof(Renderer), "enabled", there); });
+        // A special: under one's own feet the shape and material that show the ride (m, s, and its see-through light g, h), on everybody else's board the lighter ones (n, q, j, k). Until its file is here Looks has the stand-in under the same names
+        void Dress(X v) { var own = g.Let(V("Local") > .5f); X It(string mine, string other) => g.Of(V("Looks"), g.Text("{0}{1}", g.Pick(own, new X((object)mine), new X((object)other)), g.Int(v)));
+            g.Put(V("Look"), typeof(MeshFilter), "sharedMesh", It("m", "n")); g.Put(V("LookR"), typeof(Renderer), "sharedMaterial", It("s", "q")); g.Put(V("Glow"), typeof(MeshFilter), "sharedMesh", It("g", "j")); g.Put(V("GlowR"), typeof(Renderer), "sharedMaterial", It("h", "k")); g.Set("Told", g.Pick(own, 1f, 0f)); }
+        g.Hear("Look:new", v => g.If(g.Abs(V("Gear") - (float)Later - .5f - v * 2f) < 1f, () => g.Set("Told", -1f))); // the file of that special is here: this board changes over with its next frame
+        // every page says it, so everyone sees the same board: which number is what, see Later. Any other is none
+        Its("gear", v => { var late = g.Let(IsSpecial(v)); var there = g.Let((v < 24.5f) | late); g.Set("Gear", v); g.Put(V("GlowR"), typeof(Renderer), "enabled", late); g.If(late, () => Dress(v)); g.If(there, () => { // Looks is one object for all boards, with the shapes (m0...) and their materials (s0...) on it
+                g.If(!late, () => { g.Put(V("Look"), typeof(MeshFilter), "sharedMesh", g.Of(V("Looks"), g.Text("m{0}", g.Int(v)))); g.Put(V("LookR"), typeof(Renderer), "sharedMaterial", g.Of(V("Looks"), g.Text("s{0}", g.Int(v)))); });
+                g.Set("Skis", g.Pick(TwoRails(g, v), 1f, 0f)); g.Set("Sledge", g.Pick(IsSled(v), 1f, 0f)); g.Set("Rear", 0f); }); g.Put(V("LookR"), typeof(Renderer), "enabled", there); });
         Its("soft", v => g.If(V("Local") < .5f, () => g.Set("Soft", v)));
         Its("fire", v => g.If(V("Local") < .5f, () => { g.Set("Fire", v); g.Set("FireT", 0f); }));
         Its("uber", v => g.If((V("Local") < .5f) & (v > .5f) & (v < 10.5f), () => { g.Set("Stunt", v); g.Set("StuntT", 0f); })); // its rider began a special; it runs to its end here by itself, whatever else is heard or not // its rider boosts; page/src/fire.ts says it again while it burns
@@ -732,6 +756,7 @@ public static class RideGraph {
         }
         // --- what the board does to the snow, on every player's screen: each copy finds the snow under its own board, whoever rides it ---
         g.Each<UV.Update>(() => {
+            g.If((V("Gear") > Later - .5f) & (V("Stunt") < .5f), () => g.If(IsSpecial(V("Gear")) & (g.Abs(V("Told") - V("Local")) > .5f), () => Dress(V("Gear")))); // it became one's own, or somebody else's, or its shape came: never in the middle of a special trick
             // on everyone else's screen the board turns as its rider's does, and flies off when theirs does; less than that is only the two of them arriving a moment apart
             g.If(V("Local") < .5f, () => { g.Put(V("RigB"), T3, "localRotation", g.Get(V("Twin"), T3, "localRotation"));
                 // a sled never leaves its riders. Standing on its tails, its middle is higher up than the ride's own point: worked out from the snow, for what the two of them arrive apart is as much
@@ -843,18 +868,41 @@ public static class RideGraph {
         return Keep(g, path);
     }
     // The wall of boards and skis (Alpspace/Rack). open: the designs earned, one bit each; what is new melts out of its ice once the player is back and looking.
-    // kind 0 boards, 1 skis; pick: the design ridden; show: the board or skis turning in the frame, 0 to 23
+    // The wall has twelve places and more designs than that: page says which twelve, and open and pick are places on it. kind 0 boards, 1 skis; pick: the place of the design ridden
+    // show: the board or skis turning in the frame, 0 to 23; a special (Later on) is the frame's part 24 and gets its shape from Looks; from 100 on its shape is not here yet and part 25 shows its picture
+    // the special that waits on a mountain (AL_Find): look is its number, and it turns slowly until it is taken
+    public static ScriptGraphAsset SaveFind(string path) {
+        var g = new G(); g.vars["Late"] = -1f; g.g.variables.Set("Late", -1f); foreach (var n in new[] { "Looks", "F", "R", "GF", "GR", "Turn" }) { g.vars[n] = null; g.refs.Add(n); }
+        void Wear() { X It(string k) => g.Of(g.V("Looks"), g.Text(k + "{0}", g.Int(g.V("Late")))); g.Put(g.V("F"), typeof(MeshFilter), "sharedMesh", It("n")); g.Put(g.V("R"), typeof(Renderer), "sharedMaterial", It("q")); g.Put(g.V("GF"), typeof(MeshFilter), "sharedMesh", It("j")); g.Put(g.V("GR"), typeof(Renderer), "sharedMaterial", It("k")); }
+        g.Hear("Find:look", v => { g.Set("Late", g.Pick(IsSpecial(v), v, -1f)); g.If(g.V("Late") > 0f, Wear); }); g.Hear("Look:new", v => g.If(g.V("Late") > 0f, Wear));
+        g.Each<Update>(() => g.Put(g.V("Turn"), T3, "localRotation", g.F(typeof(Quaternion), "Euler", new[] { F1, F1, F1 }, 0f, g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, g.Get(null, typeof(Time), "time") * 50f, 360f), 0f)));
+        return Keep(g, path);
+    }
+    // In the file of a special: as soon as it stands in the world it puts its shapes and materials into the scene's Looks, over the stand-ins. A file cannot name anything in the scene, so it feels for the box Looks has far below the hut
+    public static readonly string[] HereKeys = { "m", "s", "g", "h", "n", "q", "j", "k", "c", "d", "p", "y" };
+    public static ScriptGraphAsset SaveHere(string path, Vector3 above) {
+        var g = new G(); foreach (var n in HereKeys.SelectMany(k => new[] { k + "0", k + "1" }).Append("First")) { g.vars[n] = null; g.refs.Add(n); } var e = g.Add(new UV.Start()); g.On(e, e.trigger);
+        var ray = g.Call(null, typeof(Physics), "Raycast", new[] { V3, V3, typeof(RaycastHit).MakeByRefType(), F1, typeof(int), typeof(QueryTriggerInteraction) }, above, Vector3.down, null, 20f, new X((object)(1 << 5)), new X((object)QueryTriggerInteraction.Collide)); var hit = new X(ray.outputParameters.Values.First());
+        g.If(new X(ray.result), () => { var looks = g.Let(g.Get(g.Get(hit, typeof(RaycastHit), "collider"), typeof(Component), "gameObject")); for (int i = 0; i < 2; i++) foreach (var k in HereKeys) g.SetOf(looks, g.Text(k + "{0}", g.Int(g.V("First") + (float)i)), g.V(k + i)); });
+        return Keep(g, path);
+    }
+    const float TurnBy = 43f; // degrees a second, as AlpGear turns the others in the frame (_Turn)
     public static ScriptGraphAsset SaveRack(string path) {
-        var g = new G(); foreach (var (n, v) in new (string, object)[] { ("Open", 1f), ("Was", 1f), ("Thaw", 1f), ("Kind", 0f), ("KindTo", 0f), ("Shown", 0f), ("Told", 0f), ("Msg", "") }) { g.vars[n] = v; g.g.variables.Set(n, v); } g.vars["Hero"] = null; g.refs.Add("Hero");
+        var g = new G(); foreach (var (n, v) in new (string, object)[] { ("Open", 1f), ("Was", 1f), ("Thaw", 1f), ("Kind", 0f), ("KindTo", 0f), ("Shown", 0f), ("Told", 0f), ("Page", 0f), ("Out", 0f), ("Late", -1f), ("Msg", "") }) { g.vars[n] = v; g.g.variables.Set(n, v); } foreach (var n in new[] { "Hero", "Looks", "F", "R", "GF", "GR", "Turn" }) { g.vars[n] = null; g.refs.Add(n); }
         void Share(string name, X v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), v);
         void Part(X i, bool on) { var part = g.Fn(g.V("Hero"), T3, "GetChild", new[] { typeof(int) }, g.Int(i)); g.Call(g.Get(part, T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, new X((object)on)); }
-        void All() { Share("_RackOpen", g.V("Open")); Share("_RackWas", g.V("Was")); Share("_RackThaw", g.V("Thaw")); Share("_RackSkis", g.V("Kind")); }
+        void All() { Share("_RackOpen", g.V("Open")); Share("_RackWas", g.V("Was")); Share("_RackThaw", g.V("Thaw")); Share("_RackSkis", g.V("Kind")); Share("_RackPage", g.V("Page")); Share("_RackOut", g.V("Out")); }
         g.Each<UV.Start>(() => All());
+        g.Hear("Rack:page", v => g.If(g.Abs(v - g.V("Page")) > .5f, () => { g.Set("Page", v); g.Set("Out", 1f); g.Set("Told", 0f); All(); }));
         g.Hear("Rack:open", v => { g.If(g.Abs(v - g.V("Open")) > .5f, () => { g.Set("Was", g.V("Open")); g.Set("Open", v); g.Set("Thaw", g.Pick(g.V("Told") > .5f, -2.2f, 1f)); }); g.Set("Told", 1f); All(); });
         g.Hear("Rack:kind", v => g.Set("KindTo", v)); g.Hear("Rack:pick", v => Share("_RackPick", v));
-        g.Hear("Rack:show", v => { Part(g.V("Shown"), false); g.Set("Shown", v); Part(v, true); });
+        void Wear() { X It(string k) => g.Of(g.V("Looks"), g.Text(k + "{0}", g.Int(g.V("Late")))); g.Put(g.V("F"), typeof(MeshFilter), "sharedMesh", It("m")); g.Put(g.V("R"), typeof(Renderer), "sharedMaterial", It("s")); g.Put(g.V("GF"), typeof(MeshFilter), "sharedMesh", It("g")); g.Put(g.V("GR"), typeof(Renderer), "sharedMaterial", It("h")); }
+        g.Hear("Rack:show", v => { Part(g.V("Shown"), false); g.Set("Late", g.Pick(IsSpecial(v), v, -1f)); g.Set("Shown", g.Pick(v < 23.5f, v, g.Pick(v < 99.5f, 24f, 25f))); g.If(g.V("Late") > 0f, Wear); Share("_RackShow", v - 100f - (float)Later); Part(g.V("Shown"), true); });
+        g.Hear("Look:new", v => g.If(g.V("Late") > 0f, Wear));
         g.Each<Update>(() => {
             g.If(g.Abs(g.V("Kind") - g.V("KindTo")) > .0001f, () => { g.Set("Kind", g.Mv(g.V("Kind"), g.V("KindTo"), g.Get(null, typeof(Time), "deltaTime") * .9f)); Share("_RackSkis", g.V("Kind")); });
+            g.If(g.V("Out") > 0f, () => { g.Set("Out", g.Mv(g.V("Out"), 0f, g.Get(null, typeof(Time), "deltaTime") * 2.6f)); Share("_RackOut", g.V("Out")); });
+            g.If(g.V("Late") > 0f, () => g.Put(g.V("Turn"), T3, "localRotation", g.F(typeof(Quaternion), "Euler", new[] { F1, F1, F1 }, -90f, g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, g.Get(null, typeof(Time), "time") * TurnBy, 360f), 0f)));
             g.If(g.V("Thaw") < 1f, () => { g.Set("Thaw", g.Mv(g.V("Thaw"), 1f, g.Get(null, typeof(Time), "deltaTime") * .7f)); Share("_RackThaw", g.V("Thaw")); });
         });
         return Keep(g, path);

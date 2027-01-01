@@ -194,7 +194,7 @@ const perMountain = (of: (id: Later) => Best) => Object.fromEntries(LATER.map(id
 export interface Progress extends Best, Record<Later, Best> { career: number; gear: number; learned: string[]; slope: number; feats: Feat[]; skins: number[]; ran: Record<string, number>; past: Record<string, { race: number; bells: number[] }> } // ran: how long each track was when its bests were set, past: the bests of a track that is gone; skins: every design ever earned, so a mountain that changes later never takes one away // the first mountain's bests lie at the top, where they were before there was a second
 export const FRESH: Progress = { career: 0, race: 0, trick: 0, bells: [], gear: 0, learned: [], ...perMountain(() => ({ race: 0, trick: 0, bells: [] })), slope: 0, feats: [], skins: [0], ran: {}, past: {} };
 // what a rider has done once and for all, for the skins no record can tell of
-export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", "down:city", "down:rails", "down:wave", "down:abyss", "down:fair", "down:dragon", "down:moon"] as const;
+export const FEATS = ["word", "win", "down:village", "down:ember", "down:thaw", "down:city", "down:rails", "down:wave", "down:abyss", "down:fair", "down:dragon", "down:moon", "found:galaxy", "found:aurora", "found:yeti", "found:bell"] as const;
 export type Feat = typeof FEATS[number];
 // Every design comes as a board and as skis, and both open together. Only the first is there from the start.
 // A gear number is one of the two in one design: 0-3 boards, 4-7 skis, then 8-15 boards, 16-23 skis (the first eight keep the numbers players have saved).
@@ -206,7 +206,15 @@ const rung = (p: Progress) => TRACKS.map(t => ({ got: Math.min(BELLS[t.id], best
 const allRung = (p: Progress) => rung(p).filter(r => r.got === r.of).length;
 const medals = (p: Progress) => ({ race: TRACKS.map(t => raceMedal(bestOn(p, t.id).race || 1e9, t.times)), trick: TRACKS.map(t => trickMedal(bestOn(p, t.id).trick)) });
 const both = (a: readonly number[], least: number) => a.filter(m => m >= least).length;
-interface Design { name: string; need: string; open(p: Progress): boolean; far?(p: Progress): string } // far: how much of it is done
+export type SpecialKey = "galaxy" | "aurora" | "yeti" | "bell";
+interface Design { name: string; need: string; open(p: Progress): boolean; far?(p: Progress): string; special?: { key: SpecialKey; slope: TrackId; finds: readonly number[] } } // far: how much of it is done. finds: the ordinary designs hidden on its mountain, which come first
+type TrackId = typeof TRACKS[number]["id"];
+// A special waits on its own mountain, and only for riders with gold in Race and in Tricks there and with everything else that is hidden there (special.ts says where).
+// Those ordinary finds are not in the game yet: their numbers go into the empty lists.
+const goldsOn = (p: Progress, id: TrackId) => { const i = TRACKS.findIndex(t => t.id === id), m = medals(p); return Number(m.race[i] === 3) + Number(m.trick[i] === 3); };
+const hidden = (name: string, key: SpecialKey, slope: TrackId, mountain: string, place: string, finds: readonly number[] = []): Design => ({ name, need: `Gold in Race and Tricks, ${mountain}`, open: p => p.feats.includes(`found:${key}`), far: p => { const had = goldsOn(p, slope) + finds.filter(d => skinOpen(p, d)).length, of = 2 + finds.length; return had < of ? `${had} / ${of}` : `<color=#FFD640>Now find it: ${place}</color>`; }, special: { key, slope, finds } });
+/** Everything for it is done but finding it. */
+export function secretOut(p: Progress, design: number): boolean { const s = DESIGNS[design]?.special; return !!s && !skinOpen(p, design) && goldsOn(p, s.slope) === 2 && s.finds.every(d => skinOpen(p, d)); }
 export const DESIGNS: readonly Design[] = [
     { name: "Glacier", need: "", open: () => true },
     { name: "Yeti", need: "Bronze in Tricks", open: p => both(medals(p).trick, 1) > 0 },
@@ -220,6 +228,11 @@ export const DESIGNS: readonly Design[] = [
     { name: "Thunder Ibex", need: "500 000 career points", open: p => p.career >= IBEX, far: p => big(Math.min(IBEX, p.career)) },
     { name: "Frost Fox", need: "Cowbells of two mountains", open: p => allRung(p) > 1, far: p => `${rung(p)[0].got + rung(p)[1].got} / ${rung(p)[0].of + rung(p)[1].of}` },
     { name: "Aurora", need: "Four gold medals", open: p => golds(p) > 3, far: p => `${golds(p)} / 4` },
+    // from here on: specials (special.ts). Their places in this list are saved numbers, new ones go to the end
+    hidden("Galaxy", "galaxy", "moon", "Moon Drop", "the Floating Rocks"),
+    hidden("Polar Lights", "aurora", "city", "Whiteout City", "the Toppled Tower"),
+    hidden("Yeti Feet", "yeti", "abyss", "Black Abyss", "the Crystal Steps"),
+    hidden("The Great Bell", "bell", "village", "Village Run", "the Launch"),
 ];
 const downs = (p: Progress) => Number(p.feats.includes("down:thaw")) + TRACKS.filter(({ id }) => p.feats.includes(`down:${id}`) || bestOn(p, id).race > 0 || bestOn(p, id).trick > 0).length;
 const golds = (p: Progress) => both(medals(p).race, 3) + both(medals(p).trick, 3);
@@ -230,8 +243,8 @@ export const isGear = (gear: number, designs = DESIGNS.length) => Number.isInteg
 export const kindOf = (gear: number): Gear => ((gear >= LATER_ON ? gear % 2 === 1 : gear > 15 || (gear > 3 && gear < 8)) ? "skis" : "board");
 export const designOf = (gear: number) => (gear >= LATER_ON ? FIRST_SHEETS + ((gear - LATER_ON) >> 1) : gear < 8 ? gear % 4 : 4 + gear % 8);
 export const gearAt = (kind: Gear, design: number) => (design >= FIRST_SHEETS ? LATER_ON + (design - FIRST_SHEETS) * 2 + (kind === "board" ? 0 : 1) : (design < 4 ? design : design + 4) + (kind === "board" ? 0 : design < 4 ? 4 : 8));
-/** the designs earned, one bit each: what the wall in the hut is told */
-export const earnedSet = (p: Progress) => DESIGNS.reduce((set, _, i) => set + (skinOpen(p, i) ? 2 ** i : 0), 0);
+/** the designs earned on one page of the wall in the hut, one bit each of its twelve places: more would not fit into one of the graph's numbers */
+export const earnedSet = (p: Progress, page = 0) => DESIGNS.reduce((set, _, i) => set + (Math.floor(i / 12) === page && skinOpen(p, i) ? 2 ** (i % 12) : 0), 0);
 export const skinOpen = (p: Progress, design: number) => p.skins.includes(design) || DESIGNS[design].open(p);
 export const gearOpen = (p: Progress, gear: number) => skinOpen(p, designOf(gear));
 
