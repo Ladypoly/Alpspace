@@ -38,13 +38,13 @@ const turn = (id: string, spin: number, flip: number, roll: number, how: Trick["
     const skis = airName(spin, flip, [], undefined, roll, true), name = airName(spin, flip, [], undefined, roll);
     return { id, name, points: airPoints(spin, flip, 0, 0, undefined, roll), arrow: arrowOf(spin, flip, roll), clip: id, how, when: () => (id === "cork" ? `In the air, two turns. Forwards: ${airName(spin, -flip, [])}` : skis === name ? "In the air" : `In the air. On skis: ${skis}`) };
 };
-const over = (s: "up" | "down") => (w: Words): Step[] => (w.keys ? [stick(w, s)] : [grip(w), stick(w, s)]); // on a keyboard W and S turn over by themselves
-const both = (s: "up" | "down") => (w: Words): Step[] => (w.keys ? [stick(w, s), sides(w)] : [grip(w), stick(w, s), { icon: "sides", word: "AND TO A SIDE" }]);
+const over = (s: "up" | "down") => (w: Words): Step[] => (w.keys ? [stick(w, s)] : [stick(w, s), grip(w, "Then hold")]); // on a keyboard W and S turn over by themselves
+const both = (s: "up" | "down") => (w: Words): Step[] => (w.keys ? [stick(w, s), sides(w)] : [stick(w, s), { icon: "sides", word: "AND TO A SIDE" }, grip(w, "Then hold")]);
 const WAYS: readonly Stick[] = ["none", "up", "right", "down", "left"], HELD = 1e-6; // a grab let go at once: what every grab pays at least
 const grab = (gear: Gear, way: Stick): Trick => ({
     id: `${gear}-${way}`, name: grabName(gear, way), points: airPoints(0, 0, 0, HELD), clip: `${gear}-${way}`, way,
-    when: w => `${gear === "board" ? "On a board" : "On skis"}, in the air. ${way === "none" ? `${w.keys ? "No other key" : "Stick at rest"}` : w.keys ? "Its key first" : "Or reach there by hand"}`,
-    how: w => (way === "none" ? [grip(w)] : [stick(w, way, "Tap"), grip(w, "Then hold")]),
+    when: w => `${gear === "board" ? "On a board" : "On skis"}, in the air. ${way === "none" ? `${w.keys ? "No other key" : "Stick at rest"}` : w.keys ? `${w.grip} first, then its key` : `${w.grip} first. Or reach there by hand`}`,
+    how: w => (way === "none" ? [grip(w)] : [grip(w), stick(w, way, "Then push")]),
 });
 const toy = (t: Toy, way: Stick, gripped: boolean): Trick => ({
     id: `toy-${t.id}`, name: t.name, points: t.points, clip: `toy-${t.id}`, way, when: () => `In the air. ${t.line}`,
@@ -72,7 +72,7 @@ export const PAGES: readonly Page[] = [
     ] },
     { id: "turns", name: "Turns", tricks: [
         turn("right", 360, 0, 0, w => [stick(w, "right")]), turn("left", -360, 0, 0, w => [stick(w, "left")]), turn("frontflip", 0, 360, 0, over("up")), turn("backflip", 0, -360, 0, over("down")),
-        turn("roll", 0, 0, 360, w => [grip(w), sides(w)]), turn("misty", 360, 360, 0, both("up")), turn("rodeo", 360, -360, 0, both("down")), turn("cork", 720, -360, 0, both("down")),
+        turn("roll", 0, 0, 360, w => [sides(w), grip(w, "Then hold")]), turn("misty", 360, 360, 0, both("up")), turn("rodeo", 360, -360, 0, both("down")), turn("cork", 720, -360, 0, both("down")),
         said("whip", "Faster spin", "whip", () => "Before you take off", w => [jump(w), sides(w)], { arrow: "right" }),
         said("straight", "Land straight", "straight", () => "In the air. The board lines up by itself", w => [press(w, "rest", "wasd", `Let go of the ${w.low}`)]),
     ] },
@@ -152,7 +152,7 @@ export const setOf = (page: number) => (page === 0 ? 0 : { 8: 1, 10: 2, 5: 3 }[P
 const BODY_AT = [-.80, -.395, .01], INFO_AT = [-.79, -.29, .32];
 const CAPTION: Box = [-.88, -.593, 1.36, .475], STEER: Box = [0, -1.267, 2.92, .42];
 export const CARDS = [{ name: "Jump", opens: "jump" }, { name: "Spin", opens: "right" }, { name: "Flip", opens: "backflip" }, { name: "Grab", opens: "board-none" }] as const;
-const cardHow = (w: Words): Step[][] => [[{ ...jump(w), word: "HOLD, LET GO" }], [sides(w)], w.keys ? [press(w, "along", "ws", `Hold ${w.way.up} or ${w.way.down}`)] : [grip(w), { icon: "along", word: "" }], [grip(w)]];
+const cardHow = (w: Words): Step[][] => [[{ ...jump(w), word: "HOLD, LET GO" }], [sides(w)], w.keys ? [press(w, "along", "ws", `Hold ${w.way.up} or ${w.way.down}`)] : [{ icon: "along", word: "" }, grip(w, "Then hold")], [grip(w)]];
 export const plan = () => ({
     w: 3.2, h: 1.72, tabs: { vr: tabsOf(PAGES.length), keys: tabsOf(PAGES.filter(p => !p.vrOnly).length) }, sets: SETS.map(slots), bar: BAR, edge: EDGE, picture: [-.88, .058, 1.30, .74] as Box, caption: CAPTION,
     icons: { z: -.650, h: .205 }, landed: [-.262, -.508, .035], career: { box: [R.x, .408, R.w, .095] as Box, from: R.x - .24, to: R.x + .10 },

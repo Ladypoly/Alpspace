@@ -33,7 +33,11 @@ public static partial class RideBuild {
     /** the slab as tools/practice_shape.py made it, a tenth wider and a third of a metre taller, so the whole sign stands on its face; the heap at its foot stays on the snow */
     static Mesh Slab() {
         var from = AssetDatabase.LoadAssetAtPath<Mesh>(Pr + "PracticeBoard.asset"); var path = Pr + "PracticeSlab.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = !m; if (fresh) m = UnityEngine.Object.Instantiate(from); else EditorUtility.CopySerialized(from, m); m.name = "PracticeSlab";
-        m.vertices = from.vertices.Select(p => new Vector3(p.x * 1.1f, p.y + .34f * Mathf.Clamp01((p.y + 1.5f) / 1.5f), p.z)).ToArray(); m.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(m, path); EditorUtility.SetDirty(m); return m;
+        // the made slab has no back, and from down the ramp one looks at it from behind: face and rim (their number in uv.y is 140 or 180, the heap's 60) once more, turned round behind
+        var v = from.vertices.Select(p => new Vector3(p.x * 1.1f, p.y + .34f * Mathf.Clamp01((p.y + 1.5f) / 1.5f), p.z)).ToList(); var nn = from.normals.ToList(); var cc = from.colors.ToList(); var u = new List<Vector4>(); from.GetUVs(0, u); var u1 = new List<Vector4>(); from.GetUVs(1, u1); var tri = from.triangles.ToList(); var twin = new Dictionary<int, int>();
+        int Back(int i) { if (twin.TryGetValue(i, out var k)) return k; twin[i] = k = v.Count; var q = v[i]; v.Add(new Vector3(q.x, q.y, .52f - q.z)); if (nn.Count > i) nn.Add(new Vector3(nn[i].x, nn[i].y, -nn[i].z)); if (cc.Count > i) cc.Add(cc[i]); u.Add(u[i]); if (u1.Count > i) u1.Add(u1[i]); return k; }
+        for (int i = 0, all = tri.Count; i < all; i += 3) if (u[tri[i]].y > 100) { int x = Back(tri[i]), y = Back(tri[i + 1]), z = Back(tri[i + 2]); tri.AddRange(new[] { x, z, y }); }
+        m.SetVertices(v); m.SetNormals(nn); if (cc.Count > 0) m.SetColors(cc); m.SetUVs(0, u); if (u1.Count > 0) m.SetUVs(1, u1); m.SetTriangles(tri, 0); m.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(m, path); EditorUtility.SetDirty(m); return m;
     }
     /** only that board, in the game scene as it is */
     public static string BoardAgain() {

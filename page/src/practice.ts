@@ -93,13 +93,13 @@ export function steps(l: Lesson, h: Hands): [string, string, string] {
     if (need.stunt) return need.stunt === STUNTS[0].name ? [jump, `In the air tap ${w.boost}: everybody flies`, "Steer nowhere: you land straight"] : [jump, `In the air tap ${w.boost}, then tap it again`, "Hands up, all of you, until you land"];
     if (need.toy) return [jump, `In the air ${push(w, need.toy)} and tap ${w.boost}`, `The board comes back: ${letGo(w)}`];
     if (need.pose) return [jump, "In the air stretch both arms out to the sides", "Hold them still for a moment"];
-    if (need.spin && need.flip) return [jump, w.keys ? "In the air hold S and D" : `In the air hold ${w.grip}, push the stick back and right`, `Once over, ${letGo(w)}${w.keys ? "s" : ""}: you land straight`];
+    if (need.spin && need.flip) return [jump, w.keys ? "In the air hold S and D" : `In the air push the stick back and right, then hold ${w.grip}`, `Once over, ${letGo(w)}${w.keys ? "s" : ""}: you land straight`];
     if (need.spin && need.grab) return [jump, `In the air ${push(w, side(need.spin))} for one turn`, `${upper(letGo(w))}, then hold ${w.grip}`];
     if (need.spin) return [jump, body === 2 ? `In the air ${need.spin > 0 ? "right" : "left"} hand low, the other one high` : `In the air ${push(w, side(need.spin))} and hold it`, body === 2 ? "Once round, both hands level again" : end];
-    if (need.flip) return body === 2 ? [jump, need.flip > 0 ? "In the air stretch both arms ahead" : "In the air both arms low behind your back", "Once over, arms down: you land straight"] : [jump, w.keys ? `In the air hold ${w.way[need.flip > 0 ? "up" : "down"]}` : `In the air hold ${w.grip} and ${push(w, need.flip > 0 ? "up" : "down")}`, `Once over, ${letGo(w)}: you land straight`];
-    if (need.roll) return [jump, w.keys ? `In the air hold ${w.grip} and D` : `In the air hold ${w.grip} and push the stick right`, `Once over, ${letGo(w)}: you land straight`];
+    if (need.flip) return body === 2 ? [jump, need.flip > 0 ? "In the air stretch both arms ahead" : "In the air both arms low behind your back", "Once over, arms down: you land straight"] : [jump, w.keys ? `In the air hold ${w.way[need.flip > 0 ? "up" : "down"]}` : `In the air ${push(w, need.flip > 0 ? "up" : "down")}, then hold ${w.grip}`, `Once over, ${letGo(w)}: you land straight`];
+    if (need.roll) return [jump, w.keys ? `In the air hold D, then ${w.grip}` : `In the air push the stick right, then hold ${w.grip}`, `Once over, ${letGo(w)}: you land straight`];
     if (need.grab === "none") return [jump, `In the air hold ${w.grip}, leave the ${w.low} alone`, `Let go of ${w.grip} before you land`];
-    if (need.grab) return [jump, w.keys ? `In the air just tap ${to(w, need.grab)}` : `In the air tap ${to(w, need.grab)}, let go of it`, `Then hold ${w.grip}: your hand goes there`];
+    if (need.grab) return [jump, `In the air hold ${w.grip} first`, `Then ${push(w, need.grab)}: your hand goes there`];
     return [jump, "In the air do nothing at all", "You land straight by yourself"];
 }
 
@@ -131,7 +131,7 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
         if (need.pose) return t.did.includes(POSES[need.pose].name) ? null : no("NO EAGLE YET", `${good}Arms out level, hold them a little longer`);
         if (need.flip) {
             const f = lacks(need.flip, t.flip);
-            if (f === "none") return !t.gripped && body !== 2 && turned > 90 ? no("YOU TURNED", w.keys ? `Press ${w.way[need.flip > 0 ? "up" : "down"]}, not A or D` : `Hold ${w.grip} before you push the stick`) : no("NO FLIP YET", body === 2 ? `${good}Move your arms right after the edge` : w.keys ? `${good}Press ${w.way[need.flip > 0 ? "up" : "down"]} once you are in the air` : `${good}Hold ${w.grip} and ${push(w, need.flip > 0 ? "up" : "down")}`);
+            if (f === "none") return !t.gripped && body !== 2 && turned > 90 ? no("YOU TURNED", w.keys ? `Press ${w.way[need.flip > 0 ? "up" : "down"]}, not A or D` : `Push the stick first, then hold ${w.grip}`) : no("NO FLIP YET", body === 2 ? `${good}Move your arms right after the edge` : w.keys ? `${good}Press ${w.way[need.flip > 0 ? "up" : "down"]} once you are in the air` : `${good}${upper(push(w, need.flip > 0 ? "up" : "down"))}, then hold ${w.grip}`);
             if (f === "wrong") return no("THE OTHER WAY ROUND", body === 2 ? `Arms ${need.flip > 0 ? "ahead" : "behind you"} for this one` : `This one: ${to(w, need.flip > 0 ? "up" : "down")}`);
             if (f === "half") return no("HALF A FLIP MISSING", `${pushed} sooner and hold ${body === 2 ? "them" : "it"} longer`);
             if (f === "over") return no("TOO FAR ROUND", body === 2 ? "Arms down again a little sooner" : `Let go of the ${stick} a little sooner`);
@@ -144,10 +144,10 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
             if (s === "half") return no("HALF A TURN MISSING", `${pushed} sooner and hold ${body === 2 ? "them" : "it"} longer`);
             if (s === "over") return no("TOO FAR ROUND", body === 2 ? "Hands level again a little sooner" : `Let go of the ${stick} a little sooner`);
         }
-        if (need.roll && Math.abs(t.roll) < 295) return Math.abs(t.roll) > 90 ? no("HALF A ROLL MISSING", `${w.keys ? "Press the key" : "Push the stick"} sooner and hold it longer`) : no("NO ROLL YET", t.gripped ? `${good}${w.keys ? "Press D" : "Push the stick to the side"} as well` : `${good}Hold ${w.grip} before you ${w.keys ? "press the key" : "push the stick"}`);
+        if (need.roll && Math.abs(t.roll) < 295) return Math.abs(t.roll) > 90 ? no("HALF A ROLL MISSING", `${w.keys ? "Press the key" : "Push the stick"} sooner and hold it longer`) : no("NO ROLL YET", `${good}${w.keys ? "Press D" : "Push the stick to the side"} first, then hold ${w.grip}`);
         if (need.grab) {
-            const name = grabName(gear, need.grab); if (!t.grabs.length) return no(need.spin ? "TURN DONE, GRAB MISSING" : "NO GRAB YET", t.gripped ? `${upper(letGo(w))} while you hold ${w.grip}` : `${good}Hold ${w.grip} ${need.spin ? "after the turn" : "sooner in the air"}`);
-            if (need.grab !== "none" && !t.grabs.includes(name)) return no(`THAT WAS ${t.grabs[0].toUpperCase()}`, `Tap ${to(w, need.grab)} first, then hold ${w.grip}`);
+            const name = grabName(gear, need.grab); if (!t.grabs.length) return no(need.spin ? "TURN DONE, GRAB MISSING" : "NO GRAB YET", t.gripped ? `Rest the ${w.low}, then hold ${w.grip}` : `${good}Hold ${w.grip} ${need.spin ? "after the turn" : "sooner in the air"}`);
+            if (need.grab !== "none" && !t.grabs.includes(name)) return no(`THAT WAS ${t.grabs[0].toUpperCase()}`, `Hold ${w.grip} first, then ${push(w, need.grab)}`);
         }
         return null;
     })();

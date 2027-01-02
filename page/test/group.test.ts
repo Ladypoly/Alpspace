@@ -446,3 +446,8 @@ test("five seconds on B inside the glide: off before GO, the others keep line an
     await r.press(0, "exit", 5200); await r.run(300); assert.notEqual(r.all[0].game.phase(), "ride"); assert.notEqual(r.all[0].game.phase(), "count"); await r.reach("ride", 3000, [1, 2]); assert.deepEqual([1, 2].map(i => [of(i, "atx"), of(i, "goat")]), set); assert.equal(of(1, "go"), 0, "two are left: no pace riders");
     await r.reach("hut", 20_000, [0]); for (let k = 0; k < 200 && !r.all[0].game.aboard(); k++) { start(r.all[0], 1); await r.run(200); } await r.reach("count", 40_000, [0]); const told = r.all[0].told.map(([m, v]) => `${m.split(":")[1]}${v}`); assert.ok(told.lastIndexOf("lane0") > told.lastIndexOf("lane1"), "the board waits where it is got on"); assert.equal(of(0, "goat"), -1);
 }));
+test("what came first counts: a grip onto a resting stick takes a grab, a grip onto a pushed stick turns the rider", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; await riding(r, 1); fly(p); await r.run(200); const grabs = () => rideTold(p, "grab");
+    p.game.grip(true, 0); p.game.intents({ ...still, moveY: 1 }); await r.run(300); assert.deepEqual(grabs(), [1], "the stick now picks which grab, and turns nothing");
+    p.game.grip(false, 0); await r.run(100); assert.equal(grabs().at(-1), 0); p.game.grip(true, 0); await r.run(100); assert.deepEqual(grabs(), [1, 0], "the stick was pushed first: a flip, as before"); p.game.grip(false, 0); p.game.intents(still);
+}));
