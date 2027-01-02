@@ -19,7 +19,7 @@ export const GROUP = 50; // no limit in play: a room holds no more than this
 export const BOARDING = 5_000, BOARDING_MOST = 45_000; // the gondola leaves so long after the last one got in, and never later than that after the first
 export const GATHER = 20_000, FULL = 6_000, QUICK = 7_500 /* the glide to the line, and a second for the word to get round */, ROLL = 6_500 /* alone there is nobody to tell */, SEATING = QUICK, LONGEST = 240_000 /* as long as maps.ts gives a download */, LOCK = QUICK + 500 /* from here on nobody joins any more: the places on the line are given */, FIRM = 1_500, STALE = 2_000; // STALE: a message overtaken by a later one of the same rider is not believed, unless nothing came for so long; FIRM: so shortly before GO nothing holds the start up any more
 export const SILENT = 6_000, LOADING = 60_000; // an app that unpacks a mountain can stand still for many seconds and say nothing
-const SAY = 500, EACH = 20 /* many riders speak a little less often: fifty of them once a second each */, WAIT_FOR_LAST = 180_000, CLEAR = 8, TOLD = 8_000; // WAIT_FOR_LAST: a beginner needs two and a half minutes more than a good rider on a mountain of 5 km; CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
+const SAY = 500, EACH = 20 /* many riders speak a little less often: fifty of them once a second each */, WAIT_FOR_LAST = 600_000, KEPT = 360_000 /* a group nobody has said anything of for so long is forgotten */, CLEAR = 8, TOLD = 8_000; // WAIT_FOR_LAST: the others look on from the lift chairs meanwhile (watch.ts), and whoever stands still for long is not waited for; CLEAR: metres that make an overtaking a real one; TOLD: two riders side by side are news only so often
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 
 export function readBeacon(m: Record<string, unknown>): Beacon | null {
@@ -41,7 +41,7 @@ export function shortlist(n: number, me: number, most = 8): number[] {
 }
 
 const meets = (r: { phase: Phase }) => r.phase === "gather" || r.phase === "dock", byGondola = (h: { id: string }) => h.id.startsWith("g.");
-export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string; present?(uid: string): boolean /* still in the room */; hold?(aboard: string[]): number /* how long the gondola stands for the one who called it, while they are not in it */; gear?(): number; room?: Pick<Together, "at" | "until">; line?(course: number, all: { id: string; x: number; z: number }[]): string[] }) {
+export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void; stamp?(): string; present?(uid: string): boolean /* still in the room */; counts?(uid: string): boolean /* still gets on down there: the result waits for them */; hold?(aboard: string[]): number /* how long the gondola stands for the one who called it, while they are not in it */; gear?(): number; room?: Pick<Together, "at" | "until">; line?(course: number, all: { id: string; x: number; z: number }[]): string[] }) {
     const heats = new Map<string, Heat>();
     let bye: { b: Beacon; more: number; at: number } | null = null; // given up while others may wait for this one in the gondola: said a few times, as one lost message would hold them for a minute
     let mine: Heat | null = null, goAt = 0, latest = 0, opened = 0, said = -1e9, wins = 0, was: Beacon["was"], passed = new Map<string, boolean>(), told = new Map<string, number>(), count = 0, alone = true, news: News[] = [], at: number | null = null, line: string[] = [], went = 0, serial = 0; const last = new Map<string, [number, number]>();
@@ -167,7 +167,7 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
             const top = [...h.riders.values()].some(r => r.phase === "gather"), quiet = (r: Rider) => now - r.heard > (top && meets(r) && !r.here && w.present?.(r.uid) !== false ? LOADING : SILENT);
             for (const r of h.riders.values()) if (r.uid !== w.me() && r.phase !== "done" && r.phase !== "out" && quiet(r)) { if (meets(r)) h.riders.delete(r.uid); else r.phase = "out"; if (h === mine) once("gone", r.uid, r.name); }
             settle(h, now);
-            if (h !== mine && (!h.riders.size || [...h.riders.values()].every(r => now - r.heard > WAIT_FOR_LAST * 2))) heats.delete(h.id);
+            if (h !== mine && (!h.riders.size || [...h.riders.values()].every(r => now - r.heard > KEPT))) heats.delete(h.id);
         }
         if (bye && now - bye.at >= SAY) { bye.at = now; w.say(bye.b); if (!--bye.more) bye = null; }
         const me = own();
@@ -214,10 +214,10 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         }
         const out = news; news = []; return out;
     }
-    // a run counts as decided when everyone is down or gone, or a minute after the first
+    // a run counts as decided when everyone is down or gone, stands still for long (counts), or ten minutes after the first
     function settle(h: Heat, now: number) {
         if (h.settled || !h.firstDone) return;
-        const all = [...h.riders.values()]; if (all.some(r => r.phase === "ride" || r.phase === "gather") && now - h.firstDone < WAIT_FOR_LAST) return;
+        const all = [...h.riders.values()]; if (all.some(r => r.phase === "gather" || r.phase === "ride" && w.counts?.(r.uid) !== false) && now - h.firstDone < WAIT_FOR_LAST) return;
         h.settled = true; const order = standings(h.mode, all.filter(r => r.phase === "done")), place = order.findIndex(r => r.uid === w.me());
         if (place < 0 || order.length < 2) return;
         if (place === 0) wins++;
@@ -235,6 +235,8 @@ export function makeHeats(w: { me(): string; now(): number; say(b: Beacon): void
         docked() { const h = own()?.phase === "dock" ? mine! : standing()[0]; return h ? { mode: h.mode, course: h.course, riders: waiting(h).length, names: waiting(h).sort((a, b) => (a.uid < b.uid ? -1 : 1)).map(r => r.name), left: h === mine ? left() : Math.max(0, leftOf(h)) } : null; },
         // whose gear stands in the gondola: everyone's who is not on it yet, in my group or, for who stands outside, in the car at the hut
         racked: (): { uid: string; gear: number }[] => { const h = mine ?? standing()[0]; return !h ? [] : waiting(h).filter(r => !r.here).map(r => ({ uid: r.uid, gear: r.uid === w.me() ? w.gear?.() ?? -1 : r.gear ?? -1 })).filter(r => r.gear >= 0).sort((a, b) => (a.uid < b.uid ? -1 : 1)); },
+        // every group somebody of which rides, best first: for who looks on (watch.ts)
+        under: () => [...heats.values()].filter(h => [...h.riders.values()].some(r => r.phase === "ride" || r.phase === "done" && w.now() - h.firstDone < WAIT_FOR_LAST)).map(h => ({ id: h.id, mode: h.mode, course: h.course, riders: standings(h.mode, h.riders.values()) })),
         wins: () => wins,
         // everyone in my group, best first; while waiting, everyone who has come
         group: (): Rider[] => (!mine ? [] : own() && meets(own()!) ? waiting(mine).sort((a, b) => (a.uid < b.uid ? -1 : 1)) : standings(mine.mode, mine.riders.values())),

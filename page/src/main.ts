@@ -45,6 +45,7 @@ import { wireBoard } from "./board.ts";
 import { SEND_EVERY, TAG as CHALK, wireChalk } from "./chalk.ts";
 import { chalkSheet } from "./chalkpaint.ts";
 import { wireCurling } from "./curlplay.ts";
+import { TAG as WATCH, readWatch } from "./watch.ts";
 import { REST, makeKeys, type KeyIntents, type Keys } from "./keys.ts";
 import { TAG as SNOW, makeFight } from "./fight.ts";
 import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
@@ -217,12 +218,19 @@ async function boot() {
         for (const n of ["DockGo", "DockBoard"]) world.get(n).On("click", () => void game.stepIn()); world.get("DockLeave").On("click", game.goNow);
     }
     if (world.has("StationOut")) { world.get("StationOut").On("trigger-enter", e => { if (isMe(e)) game.offCar(true); }); world.get("StationGo").On("click", () => game.offCar(false)); }
+    // the lift chairs of those who look on: watch.ts, tools/WatchBuild.cs
+    if (world.has("Ropes")) {
+        world.names(/^Watch\d$/).forEach(n => world.get(n).On("browser-message", e => game.chairSays(String(e.detail)))); const press = (n: string, run: () => void) => { if (world.has(n)) world.get(n).On("click", run); };
+        for (const i of [0, 1]) { press(`WatchLeft${i}`, () => game.another(-1)); press(`WatchRight${i}`, () => game.another(1)); press(`WatchHome${i}`, game.homeNow); } press("WatchRing", game.ring);
+        press("WatchGo", game.lookOn); press("WatchPrev", () => game.otherRace(-1)); press("WatchNext", () => game.otherRace(1));
+        let blocked = false; setInterval(() => { const on = game.phase() === "watch"; if (on !== blocked) { blocked = on; void scene.SetBlockRightThumbstick?.(on || mounts.riding() !== null); } }, 200); // the stick picks a friend there, it does not turn
+    }
     if (world.has("PadOut")) world.get("PadOut").On("trigger-enter", e => { if (isMe(e)) void game.wander(); });
     // the app's own Respawn leads into the cabin too: with nothing to wait for, it goes straight on; on the way somewhere, back to the place they had (game.ts, net)
     if (world.has("CabinIn")) { world.get("CabinIn").On("trigger-enter", e => { if (isMe(e)) game.cabin(true); }); world.get("CabinIn").On("trigger-exit", e => { if (isMe(e)) game.cabin(false); }); }
     scene.On("player-teleported", ({ detail }) => { if (detail.isSpawn) game.respawned(); });
     world.get("Ride").On("browser-message", e => { if (game.slot() >= 0) game.hear(String(e.detail)); });
-    mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.left(); });
+    mounts.onRidingChange(mount => { void scene.SetBlockRightThumbstick?.(mount !== null); if (mount === null) void game.offBoard(); });
 
     // --- controls: the kit's intents plus the other stick ---
     const other = { x: 0, y: 0 }; let kit: ControlIntents = NEUTRAL_INTENTS;
@@ -230,7 +238,7 @@ async function boot() {
     let typed: KeyIntents = REST; const push = () => game.intents({ ...kit, turn: Math.max(-1, Math.min(1, kit.turn + other.x + typed.turn)), moveY: Math.max(-1, Math.min(1, kit.moveY + other.y + typed.moveY)), jump: kit.jump || typed.jump, action: kit.action || typed.action, exit: kit.exit || typed.exit });
     watchControls(scene, { scheme: SCHEME, onChange: i => { kit = i; push(); } });
     scene.On("controller-axis-update", ({ detail }) => { if (detail.hand !== HAND.RIGHT) return; const x = calm(detail.x), y = calm(detail.y); if (x === other.x && y === other.y) return; other.x = x; other.y = y; push(); });
-    const MOUSE_HAND = HAND.RIGHT, keys = keysOf = makeKeys({ now: () => performance.now(), codes: BS.KeyCode as unknown as Record<string, number>, riding: () => game.slot() >= 0 || game.phase() === "guest", air: () => game.inAir(), push: i => { typed = i; push(); }, grip: down => game.grip(down, MOUSE_HAND), flip: on => game.flip(on), use: () => void game.use() });
+    const MOUSE_HAND = HAND.RIGHT, keys = keysOf = makeKeys({ now: () => performance.now(), codes: BS.KeyCode as unknown as Record<string, number>, riding: () => game.slot() >= 0 || game.phase() === "guest" || game.phase() === "watch", air: () => game.inAir(), push: i => { typed = i; push(); }, grip: down => game.grip(down, MOUSE_HAND), flip: on => game.flip(on), use: () => void game.use() });
     const isGrab = (b: number) => b === (BS.ButtonType as unknown as { GRAB_ACTION: number }).GRAB_ACTION;
     scene.On("button-pressed", ({ detail }) => { if (isGrab(detail.button) && !keys.ownGrab()) game.grip(true, Number(detail.side)); });
     scene.On("button-released", ({ detail }) => { if (isGrab(detail.button)) game.grip(false, Number(detail.side)); });
@@ -257,6 +265,7 @@ async function boot() {
         const blaze = readTagged(detail.data, FIRE), burns = blaze && readFire(blaze); if (burns) game.fired(from.uid, burns);
         const flies = readTagged(detail.data, UBER), uber = flies && readUber(flies); if (uber) game.ubered(from.uid, uber);
         const sledge = readTagged(detail.data, SLEDGE); if (sledge) game.sled(from.uid, sledge);
+        const looks = readTagged(detail.data, WATCH), watches = looks && readWatch(looks); if (watches) game.watched(from.uid, watches);
         const learns = readTagged(detail.data, SCHOOL); if (learns) game.practice.heard(from.uid, learns, nameOf(from.name));
         const guard = readTagged(detail.data, "alp:guard"); if (guard) game.items.guarded(from.uid, guard);
         const snow = readTagged(detail.data, SNOW); if (snow) fight?.heard(from.uid, snow);
@@ -279,7 +288,7 @@ async function boot() {
     const jukebox = await makeJukebox({
         elsewhere: rideSong.on,
         cover: s => void cover.show(coverOf(s)),
-        store, storage, riding: () => (rideSong.coming() ? null : ["count", "ride", "done", "guest"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: to => { step = to; void tell("Juke:loud", to); }, press: b => void tell(`Juke:${b}`, 1), built: world.music,
+        store, storage, riding: () => (rideSong.coming() ? null : ["count", "ride", "done", "guest", "watch"].includes(game.phase()) ? game.mode() : null), first: settings.music ? START : 0, loud: to => { step = to; void tell("Juke:loud", to); }, press: b => void tell(`Juke:${b}`, 1), built: world.music,
         streams: files.length && world.has("Deck") ? audioStreamDeck(scene, world.get("Deck"), { graph: "Deck", acknowledgementMs: 12_000 }).then(deck => musicPlayer([deck], { tracks: files, order: "in-order", fadeSeconds: .8, loadTimeoutMs: 20_000, volume: LOUD[START] })) : Promise.resolve(null),
     });
     for (const [n, press] of [["JukeNext", jukebox.next], ["JukeLouder", jukebox.louder], ["JukeQuieter", jukebox.quieter]] as const) if (world.has(n)) world.get(n).On("click", press);

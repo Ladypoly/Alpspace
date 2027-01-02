@@ -21,7 +21,7 @@ export function makeRideSong(w: { deck: Promise<Deck | null>; tell(message: stri
     }
     return {
         tick(r: Riding) {
-            phase = r.phase; gliding = r.gliding; const on = Boolean(r.trip && r.trip.mode !== 2 && ["boarding", "count", "ride", "done"].includes(phase) && w.volume() > 0);
+            phase = r.phase; gliding = r.gliding; const on = Boolean(r.trip && r.trip.mode !== 2 && ["boarding", "count", "ride", "done", "watch"].includes(phase) && w.volume() > 0);
             if (!on) { if (id) { id = ""; song = null; if (!lost) void quiet(.8); } return; }
             if (!deck) return; if (r.trip!.id !== id) { id = r.trip!.id; mode = r.trip!.mode; turn = 0; at = null; lost = over = false; void load(); }
             if (lost) return; if (phase === "count") at = r.at; else if (at === null && phase === "ride") { fail("no common moment to start at"); return; }
@@ -32,7 +32,7 @@ export function makeRideSong(w: { deck: Promise<Deck | null>; tell(message: stri
             if (-since > LATE && !over && !looked) { const mine = serial; looked = true; void deck.state().then(s => { looked = false; if (mine !== serial) return; if (s === "playing") over = true; else fail(s); }, () => { looked = false; }); }
         },
         /** the hut's song is to be silent: from the glide to the line on */
-        on: () => Boolean(id) && !lost && (phase === "ride" || phase === "done" || gliding),
+        on: () => Boolean(id) && !lost && (phase === "ride" || phase === "done" || phase === "watch" || gliding),
         /** it will take the ride over: until then the hut's song plays on, as in the gondola */
         coming: () => Boolean(id) && !lost && phase === "count" && !gliding,
         song: () => song,
