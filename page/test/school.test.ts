@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { joined, makeAccount } from "../src/account.ts";
-import { LESSONS } from "../src/practice.ts";
-import { ALL, CARDS, cardIcons, CLIPS, GROUPS, hasLanded, ICONS, labels, LANDABLE, landedIn, look, makeSchool, type Me, nextFor, ONLY_KEYS, ONLY_VR, PAGES, pagesFor, plan, rampLesson, REST, setOf, sizeFor, stand, width, withLanded } from "../src/school.ts";
+import { ALL_LESSONS, LESSONS } from "../src/practice.ts";
+import { ALL, CARDS, cardIcons, CLIPS, GROUPS, hasLanded, ICONS, labels, LANDABLE, landedIn, look, makeSchool, type Me, nextFor, ONLY_KEYS, ONLY_VR, PAGES, pagesFor, plan, rampLesson, REST, setOf, signFor, sizeFor, stand, width, withLanded } from "../src/school.ts";
 import { airName, FRESH, grabName, POSES, type Progress, readProgress, SLED_SPECIALS, SPECIALS, STUNTS, toyFor, type Stick } from "../src/tricks.ts";
 import { CONTROLLER, KEYS, type Words } from "../src/words.ts";
 
@@ -99,7 +99,7 @@ test("a landing ticks the right tricks", () => {
     assert.deepEqual(landedIn(l({ spin: 180 }), "board"), []); assert.deepEqual(landedIn(l({ flip: 360, quality: 0 }), "board"), [], "a crash"); assert.deepEqual(landedIn(l({ grabs: ["Mute"], did: ["Kickflip", "Eagle"] }), "skis"), ["skis-right", "toy-1", "pose-1"]);
     assert.deepEqual(landedIn(l({ special: "Yeti Roll", flip: 360 }), "board"), ["special-1"]); assert.deepEqual(landedIn(l({ special: "Family Flag", did: ["Superman"] }), "sled"), ["special-10", "stunt-1"]);
 });
-test("the ramp's lessons for the board's tricks are there", () => { for (const t of ALL) { const id = rampLesson(t.id); if (id) assert.ok(LESSONS.some(q => q.id === id), id); } assert.equal(rampLesson("special-3"), "fondue-flip"); assert.equal(rampLesson("wheelie"), null); });
+test("the ramp's lessons for the board's tricks are there", () => { for (const t of ALL) { const id = rampLesson(t.id); if (id) assert.ok(ALL_LESSONS.some(q => q.id === id), id); } for (const q of ALL_LESSONS) for (const g of ["board", "skis"] as const) assert.ok(signFor(q.id, g), `the sign has something for ${q.id}`); assert.equal(rampLesson("special-3"), "fondue-flip"); assert.equal(rampLesson("wheelie"), null); });
 test("the places of the check marks in a save never move", () => {
     for (const [i, id] of [[0, "right"], [3, "backflip"], [8, "board-none"], [13, "skis-none"], [18, "toy-1"], [26, "special-1"], [36, "stunt-1"], [38, "wheelie"], [39, "pose-1"], [47, "pose-9"]] as const) assert.equal(LANDABLE[i], id);
     for (const t of LANDABLE) assert.ok(ALL.some(q => q.id === t), t); assert.equal(new Set(LANDABLE).size, LANDABLE.length); assert.ok(JSON.stringify(everything).length < 30);

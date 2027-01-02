@@ -163,21 +163,15 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
 
 // --- the words on the board at the start ---
 const GOLD = (t: string) => `<color=#FFD640>${t}</color>`, ICE = (t: string) => `<color=#BFE2FF>${t}</color>`, PALE = (t: string) => `<color=#FFFFFFA0>${t}</color>`;
-export const COLUMNS = 3, ROWS = 7;
-/** the lesson board, a slab of ice in the snow beside one's own lane, never in the view down the run (tools/practice_shape.py). Everybody has their own and sees no other. yaw: the way one looks at it */
+/** the sign TRICK SCHOOL from the hut, on posts beside one's own lane, never in the view down the run (tools/practice_shape.py). Everybody has their own and sees no other. yaw: the way one looks at it */
 export const BOARDS: readonly (P & { yaw: number })[] = PLACES.map((p, i) => { const e = i ? 1 : -1; return { x: +(p.x + e * 2.6).toFixed(2), y: 53.95, z: -92.32, yaw: e * 45 }; });
 export const boardOf = (place: number) => BOARDS[place];
-const UNIT = .3, WIDE = 8, ROW = .68, TOP = -2.05; // tools/PracticeSigns.cs: how wide the writing is, how high a line of the list, where the list begins
-/** where a line of the list is, for the lit frame round it */
-export function cellAt(i: number, b = BOARDS[0]): P & { yaw: number } { const u = WIDE * ((Math.floor(i / ROWS) + .5) / COLUMNS - .5) * UNIT, a = b.yaw * Math.PI / 180; return { x: b.x + u * Math.cos(a) + .006 * Math.sin(a), y: b.y + (TOP - (i % ROWS + .5) * ROW) * UNIT, z: b.z - u * Math.sin(a) + .006 * Math.cos(a), yaw: b.yaw }; }
-/** the lessons in columns, the done ones marked with a word and not only with a colour */
-export function listText(all: readonly Lesson[], done: ReadonlySet<string>, at: number): string {
-    return Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLUMNS }, (_, c) => { const i = c * ROWS + r, l = all[i]; if (!l) return ""; const no = done.has(l.id) ? GOLD("OK") : PALE(`${i + 1}`), name = i === at ? GOLD(l.name) : l.name; return `<pos=${(c * 100 / COLUMNS + 1.3).toFixed(1)}%>${no}<pos=${(c * 100 / COLUMNS + 7).toFixed(1)}%>${name}`; }).join("")).join("\n").replace(/^/, "<line-height=125.4%>"); // the rows of the keys behind it
-}
+/** as much smaller than at the hut. The same in tools/PracticeSigns.cs */
+export const SIGN = .75;
 /** a step too long for the board goes on in a second line, under its own beginning */
-const FITS = 45, wrapped = (s: string, fits = FITS) => { if (s.replace(/<[^>]*>/g, "").length <= fits) return s; const comma = s.lastIndexOf(", ", fits), at = comma > s.length * .35 ? comma + 1 : s.lastIndexOf(" ", Math.min(fits, Math.ceil(s.length * .62))); return `${s.slice(0, at)}\n<pos=4%>${s.slice(at + 1)}`; };
+const FITS = 62, wrapped = (s: string, fits = FITS) => { if (s.replace(/<[^>]*>/g, "").length <= fits) return s; const comma = s.lastIndexOf(", ", fits), at = comma > s.length * .35 ? comma + 1 : s.lastIndexOf(" ", Math.min(fits, Math.ceil(s.length * .62))); return `${s.slice(0, at)}\n<pos=4%>${s.slice(at + 1)}`; };
 export function howText(l: Lesson, no: number, h: Hands, done: boolean, last: string): string {
-    return [`<size=140%>${GOLD(`${no}  ${l.name.toUpperCase()}`)}</size>${done ? `   ${GOLD("OK")}` : ""}`, ...(last || l.need.special ? [`<size=65%>${last ? wrapped(last, 68) : ICE(l.need.special!.line)}</size>`] : []), ...steps(l, h).map((s, i) => `${ICE(`${i + 1}`)}<pos=4%>${wrapped(s)}`)].join("\n");
+    return [`<size=130%>${GOLD(`${no}  ${l.name.toUpperCase()}`)}</size>${done ? `   ${GOLD("OK")}` : ""}`, ...(last || l.need.special ? [`<size=85%>${last ? wrapped(last, 70) : ICE(l.need.special!.line)}</size>`] : []), ...steps(l, h).map((s, i) => `${ICE(`${i + 1}`)}<pos=4%>${wrapped(s)}`)].join("\n");
 }
 export const footText = (w: Words) => `${w.keys ? "A / D" : "Stick left / right"}: another trick    ${w.way.up}: go\n${w.leave}: back to the start    ${w.leave} twice: hut\nIn the tunnel ${w.jump}: ride on    To the right: terrace`;
 
@@ -186,8 +180,8 @@ export interface Wiring {
     w: Words; readonly flat: boolean /* may change while they play */; readonly sled?: boolean; body(): number; gear(): Gear;
     storage: { read(key: string): unknown; write(key: string, value: unknown): unknown };
     now(): number; // ms
-    say(name: string, text: string): void; show(name: string, on: boolean): void; mark(at: (P & { yaw: number }) | null): void; // the lit frame round the chosen trick
-    board(at: P & { yaw: number }): void; // this player's board stands here now
+    say(name: string, text: string): void; show(name: string, on: boolean): void; sign(lesson: string | null): void; // the trick the sign shows, null: as at the hut
+    board(at: (P & { yaw: number }) | null): void; // this player's sign stands here now; null: back at the hut
     rest(line: string, sub: string): void; slot(): number; // which board this player rides
     ghost(message: string, value: number): unknown; // to the ramp's own graph: streaks, cheer, dim
     ride(message: string, value: number): unknown; // to the board under this player
@@ -212,10 +206,10 @@ export function makePractice(w: Wiring) {
     const hands = (): Hands => ({ w: w.w, body: (w.flat ? 0 : Math.max(0, Math.min(2, w.body()))) as Body, gear: w.gear() }), lesson = () => all[at], keep = () => { w.storage.write(SAVE, { done: [...done], at: lesson().id }); };
     const listed = () => { const id = lesson().id; all = lessonsFor(w.flat, w.sled); at = Math.max(0, all.findIndex(l => l.id === id)); };
     const pull = (much: number) => { if (much !== weight) { weight = much; w.ride("pull", +much.toFixed(2)); } };
+    let signed = false; // the sign is here and not at the hut
     function draw() {
-        w.say("PracticeList", listText(all, done, stage === "off" ? -1 : at));
         w.show("PracticeBoard", stage !== "off"); w.say("PracticeHow", stage === "off" ? "" : howText(lesson(), at + 1, hands(), done.has(lesson().id), last)); w.say("PracticeFoot", footText(w.w));
-        w.mark(stage === "off" ? null : cellAt(at, boardOf(place)));
+        if (stage !== "off") w.sign(lesson().id); else if (signed) { signed = false; w.sign(null); w.board(null); }
     }
     // whose board draws a streak in which lane, on this screen. One's own never does: nothing in front of the eyes
     const streaks = () => { for (let i = 0; i < seen.length; i++) { const who = [...taken.values()].filter(q => q.place === i).sort((a, b) => b.at - a.at)[0], v = who && who.slot >= 0 && !(stage !== "off" && who.slot === w.slot()) ? who.slot + 1 : 0; if (v !== seen[i]) void w.ghost(`Practice:lane${i}`, seen[i] = v); } };
@@ -244,11 +238,11 @@ export function makePractice(w: Wiring) {
         /** just jumped in from the terrace: down the landing and into the tunnel */
         slide() { dropping = false; },
         /** on the board at the start, for the first time or again */
-        ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; w.board(boardOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); },
+        ready() { stage = dropping ? "told" : "pad"; tunnel = false; lostAt = 0; signed = true; w.board(boardOf(place)); still = false; const p = dropping ? dropAt(place) : PLACES[place]; z = p.z; x = p.x; y = p.y; st = 1; pull(9.8); void w.ride("hill", 0); void w.ride("gap", GAP); void w.ride("calm", 0); void w.ride("pad", 1); draw(); },
         /** keys instead of controllers, or the other way round: other words, and the tricks for the arms only in a headset */
         device() { listed(); last = ""; draw(); },
-        /** the board TRICK SCHOOL at the hut: what is picked there is what the ramp begins with. Nobody's lesson changes while they are out there */
-        take(id: string) { if (stage !== "off") return; listed(); const i = all.findIndex(l => l.id === id); if (i < 0 || i === at) return; at = i; keep(); },
+        /** the sign TRICK SCHOOL: what is picked there at the hut is what the ramp begins with, and at the ramp's start it is the lesson at once. Nobody's lesson changes while they are on their way */
+        take(id: string) { if (stage === "pad") { choose(all.findIndex(l => l.id === id)); return; } if (stage !== "off") return; listed(); const i = all.findIndex(l => l.id === id); if (i < 0 || i === at) return; at = i; keep(); },
         choose, step(by: number) { choose((at + by + all.length) % all.length); },
         /** the stick at the start: sideways picks, forward goes. True: off now */
         steer(sx: number, sy: number, jump: boolean): boolean {

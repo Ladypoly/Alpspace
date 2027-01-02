@@ -24,7 +24,8 @@ import { inCave } from "./cave.ts";
 import { facing, woodAt } from "./wood.ts";
 import { makeSleds, readSled } from "./sled.ts";
 import type { Maps } from "./maps.ts";
-import { exitAt, makePractice } from "./practice.ts";
+import { exitAt, makePractice, SIGN } from "./practice.ts";
+import { SCHOOL_AT } from "./school.ts";
 import { landedIn, type Landing, withLanded } from "./school.ts";
 import { HUB, type World } from "./scene.ts";
 import type { Choice } from "./table.ts";
@@ -58,6 +59,7 @@ export interface Wiring {
     settings: () => Settings;
     tell(message: string, value: number): Promise<void> | void; // straight to a graph on this machine
     shout(message: object): void; // to every page in the room
+    sign?(lesson: string | null): void; // the sign TRICK SCHOOL stands at the trick ramp and shows this lesson; null: it is back at the hut
     specials?: SpecialBoards; // the boards and skis with a shape of their own, which come one by one
     words: Words;
     me(): string;
@@ -170,7 +172,9 @@ export function makeGame(w: Wiring) {
     // the trick ramp beside the terrace: practice.ts
     const practice = makePractice({
         w: w.words, get flat() { return w.words.keys; }, get sled() { return sled; }, body: () => Number(w.settings().body) || 0, gear: () => kindOf(progress.gear), storage: w.storage, now, say: world.say, show: world.show, ghost: w.tell, ride: toRide, pop: hud.pop, rest: hud.rest, sound: world.sound, shout: w.shout, me: w.me, slot: () => slot, present: uid => w.present?.(uid) ?? true,
-        mark(at) { world.show("PracticeLit", !!at); if (at && world.has("PracticeLit")) void world.place("PracticeLit", at, at.yaw); }, board(at) { if (world.has("PracticeBoard")) void world.place("PracticeBoard", at, at.yaw); },
+        sign: lesson => w.sign?.(lesson),
+        // one sign for both places: on posts beside this player's lane while they are at the ramp, at the hut for the rest of the time. Everybody has their own
+        board(at) { if (at && world.has("PracticeBoard")) void world.place("PracticeBoard", at, at.yaw); if (!world.has("School")) return; const to = at ?? SCHOOL_AT; void world.place("School", to, to.yaw); void w.tell("School:size", at ? SIGN : 1); },
         hush: () => hud.wipe(), back: () => void backUp(), there: atTop, off: () => mounts.dismount(),
     });
     // what is picked up on the way, and the snowballs that riders throw
@@ -528,19 +532,21 @@ export function makeGame(w: Wiring) {
 
     // --- looking on from a lift chair: watch.ts and tools/WatchBuild.cs ---
     // Everybody's page flies the chairs for itself, behind the boards it sees. On which board somebody rides only the page knows: it says so, and how far down that is, whenever it changes
-    const chairs = Array.from({ length: CARS }, () => ({ uid: "", slot: -1, row: 0, rest: 0 })); let sat = -1, seatIn = 0, roped = -1, gone = false, listed = 0, homeAsked = false, moveOn = false, triedAt = -Infinity, wantRace = "";
+    const chairs = Array.from({ length: CARS }, () => ({ uid: "", slot: -1, row: 0, rest: 0, z: NaN, told: 0 })); let sat = -1, seatIn = 0, roped = -1, gone = false, listed = 0, homeAsked = false, moveOn = false, triedAt = -Infinity, wantRace = "";
     const boardOf = (uid: string) => { for (let i = 0; i < w.slots; i++) if (mounts.view(i).rider === uid) return i; return -1; };
     const toChair = (c: number, message: string, value: number) => w.tell(`Watch${c}:${message}`, value);
     async function fly(own = false) { // own: the chair this player sits in may go behind somebody else, as the picture is black
-        const on = !slope.free && !practice.on() && ["count", "ride", "done", "watch"].includes(phase) ? slope.index : -1, all = on < 0 ? [] : watch.cars(on);
+        const on = !slope.free && !practice.on() && ["count", "ride", "done", "guest", "watch"].includes(phase) ? slope.index : -1, all = on < 0 ? [] : watch.cars(on);
         if (on >= 0 && on !== roped) { roped = on; await w.tell("Ropes:map", on); }
         for (let c = 0; c < CARS; c++) {
             const is = chairs[c], to = all.find(q => q.car === c);
             if (!to) { if (is.uid && c !== sat) { Object.assign(is, { uid: "", slot: -1, row: 0, rest: 0 }); await toChair(c, "who", -1); } continue; }
             if (c === sat && !own && to.who !== is.uid) continue;
+            // how far down they say they are themselves: the chair goes by that whenever the board on this page is somewhere else
+            if (is.uid === to.who) { const z = watch.z(to.who); if (z > 0 /* 0: nothing heard of them */ && (z !== is.z || now() - is.told > 2500)) { is.z = z; is.told = now(); await toChair(c, "at", z); } }
             const slot = boardOf(to.who);
             if (slot < 0) { if (is.uid === to.who && !is.rest) { is.rest = 1; await toChair(c, "rest", 1); } continue; } // between two boards, or down and off it: the chair waits where it is
-            if (is.uid !== to.who || is.slot !== slot) { const other = is.uid !== to.who; is.uid = to.who; is.slot = slot; await toChair(c, "who", slot); if (other) { is.row = to.row; await toChair(c, "row", to.row); await toChair(c, "from", watch.z(to.who)); } }
+            if (is.uid !== to.who || is.slot !== slot) { const other = is.uid !== to.who; is.uid = to.who; is.slot = slot; await toChair(c, "who", slot); if (other) { is.row = to.row; await toChair(c, "row", to.row); is.z = watch.z(to.who); is.told = now(); await toChair(c, "from", is.z); } }
             if (is.rest) { is.rest = 0; await toChair(c, "rest", 0); } if (is.row !== to.row) { is.row = to.row; await toChair(c, "row", to.row); }
         }
     }

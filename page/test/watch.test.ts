@@ -68,3 +68,7 @@ test("the bell is heard once by each, and only from somebody who sits there", ()
 });
 test("the list says who, which place of how many and how far", () => { const h = hill(["a"], two()); h.all.a.board("g1"); const [b, , x] = h.all.a.list(); assert.deepEqual(b, { uid: "b", name: "B", place: 2, of: 3, mode: 0, left: 4100, mine: true, watched: true }); assert.ok(!x.mine && x.place === 1 && x.of === 2); });
 test("nonsense from the network is no message", () => { for (const m of [{}, { course: 0, on: 9, seat: 0, who: "a" }, { course: 99, on: 0, seat: 0, who: "a" }, { course: 0, on: 0, seat: 0, who: "a".repeat(99) }, { course: 0, cheer: 7, on: 0, seat: 0 }, { course: 0, rides: true }, { course: 0, rides: true, z: "far" }, { course: 0, on: 0, seat: .5, who: "a" }]) assert.equal(readWatch(m as never), null); });
+test("who rides again is watched where they are now, not at the finish of the race before", () => {
+    const h = hill(["k"], [race("g0", 0, rider("a", 4816, "done")), race("g1", 0, rider("a", 100))]); assert.deepEqual(h.all.k.races().map(q => q.id), ["g1"]); h.all.k.aim("g1"); assert.deepEqual(h.all.k.arrive(), { on: true, another: false });
+    assert.equal(h.all.k.z("a"), 100); h.ride(1000); assert.equal(h.all.k.z("a"), 125); assert.equal(h.all.k.list().length, 1); assert.equal(h.all.k.list()[0].left, 4875);
+});

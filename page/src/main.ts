@@ -51,9 +51,9 @@ import { TAG as SNOW, makeFight } from "./fight.ts";
 import { ANSWERS, HAND as CARDS, SEATS as STUMPS } from "./hah.ts";
 import { TAG as HAH, wireCards } from "./hahplay.ts";
 import type { Plan } from "./items.ts";
-import { COLUMNS, ROWS, TAG as SCHOOL } from "./practice.ts";
+import { TAG as SCHOOL } from "./practice.ts";
 import { makeRadio, spotOf } from "./radio.ts";
-import { makeSchool, rampLesson } from "./school.ts";
+import { makeSchool, rampLesson, signFor } from "./school.ts";
 import { CARRY, CUT, LOOK, makeGame, type Mode, type Settings } from "./game.ts";
 import { readAct } from "./acts.ts";
 import { readCall } from "./call.ts";
@@ -75,7 +75,7 @@ import { HAND, HUB, readScene, type Scene } from "./scene.ts";
 import { placeOf, readCourse, type Slope } from "./slopes.ts";
 import { makeSpecials, PER_PAGE } from "./special.ts";
 import { wireTable } from "./table.ts";
-import { ABYSS_MEDALS, CITY_MEDALS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
+import { ABYSS_MEDALS, CITY_MEDALS, DRAGON_MEDALS, EMBER_MEDALS, FAIR_MEDALS, isGear, kindOf, LONG, MOON_MEDALS, RACE_MEDALS, RAILS_MEDALS, readProgress, SLED, WAVE_MEDALS } from "./tricks.ts";
 import { makeDevice, readVr } from "./device.ts";
 import { CONTROLLER, KEYS, tips, type Words } from "./words.ts";
 
@@ -171,10 +171,12 @@ async function boot() {
     // the clock everybody in the room shares: the start, the song of the ride, and by its own graph the things in the ice (together.ts, tools/HutPlay.cs)
     const together = makeTogether({ now: () => performance.now(), ask: n => { if (world.has("Clock")) void tell("Clock:ask", n); } });
     if (world.has("Clock")) world.get("Clock").On("browser-message", e => together.hear(String(e.detail))); setInterval(together.tick, 50);
+    let board: ReturnType<typeof makeSchool> | null = null; // made further down; the trick ramp shows its lesson on it
     const game = makeGame({
         together,
         world, slopes, slots: SLOTS, park: homes.park, mounts, veil, veilTiming, maps, travel, podium, specials, storage, settings: () => settings, tell,
         shout: message => void scene.OneShot?.(message),
+        sign: lesson => board?.show(lesson && signFor(lesson, kindOf(game.progress.gear))),
         words, me: () => me()?.uid ?? "local", nameOf: uid => nameOf(room.nameOf(uid)), myName: () => nameOf(me()?.name ?? ""),
         turn: myTurn, present: uid => room.room().has(uid), alone: () => room.room().size < 2,
         setGear: (i, g) => { gears[i] = g; void store.share(gearPath(i), g, "Boards"); },
@@ -210,7 +212,6 @@ async function boot() {
     if (world.has("Practice")) {
         let fell = false; const jumpIn = () => { if (fell && game.phase() === "hut") void game.practise(); if (game.phase() !== "hut") fell = false; };
         world.get("PracticeIn").On("trigger-enter", e => { if (isMe(e) && game.phase() === "hut") { fell = true; jumpIn(); } }); world.get("PracticeIn").On("trigger-exit", e => { if (isMe(e)) fell = false; }); setInterval(jumpIn, 1000); // again while something else is just going on: nobody is left standing down there
-        for (let i = 0; i < COLUMNS * ROWS; i++) world.get(`PracticeRow${i}`).On("click", () => game.practice.choose(i));
     }
     if (world.has("RideGo")) world.get("RideGo").On("click", game.ride);
     if (world.has("DockIn")) {
@@ -370,7 +371,7 @@ async function boot() {
     // --- the mountain radio: radio.ts, tools/RadioBuild.cs ---
     const radio = world.has("Radio") ? makeRadio({ tell, storage, say: (a, b) => game.news(a, b, 6, true), warn: text => console.warn(text) }) : null; let onAir: number | null = null;
     // --- the board TRICK SCHOOL: every trick, and this player's own way to steer, kept on their device (school.ts, tools/SchoolBuild.cs). Nobody else sees what they press ---
-    const board = world.has("SchoolName") ? makeSchool({
+    board = world.has("SchoolName") ? makeSchool({
         say: world.say, show: world.show, tell: (what, v) => tell(`School:${what}`, v), now: Date.now, me: () => ({ career: game.progress.career, landed: game.progress.landed, body: settings.body, steady: settings.steady, radio: !!radio?.wanted() }),
         steer(body) { settings.body = body; keep(); game.settings(); }, steady(on) { settings.steady = on; keep(); game.settings(); } /* the view stays upright through flips */, radio: on => radio?.set(on),
     }, words) : null;

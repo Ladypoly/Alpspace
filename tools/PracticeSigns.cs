@@ -21,18 +21,32 @@ public static partial class RideBuild {
         var cheer = G(at, "PracticeCheer", new Vector3(-17, 1.6f, 4)); { var a = cheer.gameObject.AddComponent<AudioSource>(); a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Alpspace/Audio/HutCheer.wav"); a.playOnAwake = false; a.spatialBlend = 1; a.volume = .55f; a.dopplerLevel = 0; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = 6; a.maxDistance = 55; }
         var v = at.gameObject.AddComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value); v.Set("Cheer", cheer.GetComponent<AudioSource>()); v.Set("Boards", boards ? boards : at); for (int i = 0; i < 5; i++) v.Set("StreakR" + i, links["Streak" + i].GetComponent<TrailRenderer>()); at.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(PracticeGraph.SaveTeacher(Pr + "Teacher.asset", v.Select(q => q.name).ToArray(), (float)j["lip"])); return at;
     }
-    /** the lesson board with its words, keys and the lit frame */
+    /** the posts for the sign TRICK SCHOOL beside the player's own lane. The sign itself is the one from the hut: the page sets it down between them (game.ts, board(at)). Above it a plank with the steps of the lesson, below it one with the keys */
     static Transform Sheet(Transform at, JObject j) {
-        var ink = new Color(1, .96f, .86f); lit = AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/Lit.mat");
-        // the lesson board is a slab of ice in the snow beside the player's own lane: the page puts it there (BOARDS in practice.ts), so everybody has their own and sees no other. x right, y up, z into the ice; Unit: a line of the list is three degrees high from the start
-        var side = j["boards"][2]; const float Unit = .30f, Row = .68f, Wide = 8, Top = -2.05f; const int Columns = 3, Rows = 7; /* the same in practice.ts */ var sheet = G(at, "AL_PracticeBoard", new Vector3((float)side["x"], (float)side["y"], (float)side["z"])); sheet.localRotation = Quaternion.Euler(0, (float)side["yaw"], 0); Id(sheet);
-        { var w = G(sheet, "Slab", Vector3.zero); w.gameObject.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(Pr + "PracticeBoard.asset"); Plain(w.gameObject.AddComponent<MeshRenderer>(), AssetDatabase.LoadAssetAtPath<Material>(Pr + "PracticeSnow.mat")); }
-        Transform Key(Transform on, string n, Vector3 p, Vector2 size, float yaw = 0) { var t = G(on, n, p, 5); t.localRotation = Quaternion.Euler(0, yaw, 0); Id(t); var c = t.gameObject.AddComponent<BoxCollider>(); c.isTrigger = true; c.size = new Vector3(size.x, size.y, .14f); return t; }
-        Transform Say(string n, float x, float y, float z, float size, Vector2 box, string text = "", int al = 1, int va = 1) => Words(sheet, n, new Vector3(x * Unit, y * Unit, z - .025f), size * Unit, ink, box * Unit, text, al, va);
-        Say("AL_PracticeHow", 0, .55f, 0, 4, new Vector2(Wide, 5.2f), "", 0, 0); Say("AL_PracticeList", 0, Top - Row * Rows / 2, 0, 3.7f, new Vector2(Wide, Row * Rows), "", 0, 0); Say("AL_PracticeFoot", 0, -7.5f, 0, 3, new Vector2(Wide, 1.35f));
-        for (int c = 0; c < Columns; c++) for (int r = 0; r < Rows; r++) Key(sheet, "AL_PracticeRow" + (c * Rows + r), new Vector3(Wide * ((c + .5f) / Columns - .5f), Top - Row * (r + .5f), 0) * Unit, new Vector2(Wide / Columns - .02f, Row) * Unit);
-        { var t = G(sheet, "AL_PracticeLit", new Vector3(Wide * (.5f / Columns - .5f) * Unit, (Top - Row * 3.5f) * Unit, -.018f)); Id(t); t.gameObject.AddComponent<MeshFilter>().sharedMesh = Frame((Wide / Columns - .05f) * Unit, (Row - .03f) * Unit, .03f * Unit); Plain(t.gameObject.AddComponent<MeshRenderer>(), lit); }
+        // the page puts it there (BOARDS in practice.ts), so everybody has their own and sees no other. x right, y up, z away; Size: as much smaller than at the hut, the same in practice.ts (SIGN)
+        const float Size = .75f; var ink = new Color(1, .96f, .86f); var side = j["boards"][2]; var sheet = G(at, "AL_PracticeBoard", new Vector3((float)side["x"], (float)side["y"], (float)side["z"])); sheet.localRotation = Quaternion.Euler(0, (float)side["yaw"], 0); Id(sheet);
+        { var w = G(sheet, "Posts", Vector3.zero); w.localScale = Vector3.one * Size; w.gameObject.AddComponent<MeshFilter>().sharedMesh = Posts(); Plain(w.gameObject.AddComponent<MeshRenderer>(), AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/School.mat")); }
+        Words(sheet, "AL_PracticeHow", new Vector3(0, 1.475f, -.035f) * Size, .72f * Size, ink, new Vector2(3.04f, .56f) * Size, "", 0, 1); Words(sheet, "AL_PracticeFoot", new Vector3(0, -1.735f, -.035f) * Size, .52f * Size, ink, new Vector2(3.0f, .28f) * Size, "", 0, 1);
         return sheet;
+    }
+    /** two posts, a back and two planks in the sign's own wood and blue, drawn with its own material (AlpSchool.shader, kind 0: a picture times a colour) */
+    static Mesh Posts() {
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var u = new List<Vector4>(); var t = new List<int>(); Color wood = new Color(1, 1, 1, 0), blue = new Color(.16f, .20f, .36f, 0);
+        void Box(Vector3 lo, Vector3 hi, bool timber) {
+            var mid = (lo + hi) / 2; var half = (hi - lo) / 2; bool tall = half.y > half.x;
+            foreach (var d in new[] { Vector3.back, Vector3.forward, Vector3.left, Vector3.right, Vector3.up, Vector3.down }) {
+                var a = Mathf.Abs(d.y) > .5f ? Vector3.right : Vector3.up; var b = Vector3.Cross(d, a); int k = v.Count;
+                foreach (var (p, q) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }) {
+                    var w = Vector3.Scale(d + a * p + b * q, half); v.Add(mid + w); n.Add(d); c.Add(timber ? wood : blue); float along = (tall ? w.y / half.y : w.x / half.x) * .5f + .5f, over = (tall ? (w.x + w.z) / (half.x + half.z) : (w.y + w.z) / (half.y + half.z)) * .5f + .5f;
+                    u.Add(timber ? new Vector4(Mathf.Lerp(.03f, .97f, along), Mathf.Lerp(.004f, .038f, over), 0, 0) : new Vector4(.985f, .992f, 0, 0));
+                }
+                t.AddRange(Vector3.Dot(Vector3.Cross(v[k + 1] - v[k], v[k + 2] - v[k]), d) > 0 ? new[] { k, k + 1, k + 2, k, k + 2, k + 3 } : new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
+            }
+        }
+        foreach (float x in new[] { -1.55f, 1.55f }) Box(new Vector3(x - .06f, -2.75f, .075f), new Vector3(x + .06f, 1.80f, .185f), true); Box(new Vector3(-1.585f, -.845f, .05f), new Vector3(1.585f, .845f, .078f), false); // the sign is open behind
+        void Plank(float lo, float hi, float wide) { Box(new Vector3(-wide, lo, -.01f), new Vector3(wide, hi, .078f), false); foreach (float y in new[] { lo, hi }) Box(new Vector3(-wide - .03f, y - .025f, -.03f), new Vector3(wide + .03f, y + .025f, .08f), true); foreach (float x in new[] { -wide, wide }) Box(new Vector3(x - .025f, lo, -.028f), new Vector3(x + .025f, hi, .08f), true); }
+        Plank(1.19f, 1.76f, 1.58f); Plank(-1.89f, -1.58f, 1.55f);
+        var path = Pr + "PracticePosts.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = !m; if (fresh) m = new Mesh(); m.Clear(); m.name = "PracticePosts"; m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetUVs(0, u); m.SetUVs(1, u.Select(_ => Vector4.zero).ToList()); m.SetTriangles(t, 0); m.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(m, path); else m.UploadMeshData(false); EditorUtility.SetDirty(m); return m;
     }
     /** only that board, in the game scene as it is */
     public static string BoardAgain() {
@@ -47,13 +61,6 @@ public static partial class RideBuild {
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); var way = root.Find("AL_Ride").GetComponent<Variables>().declarations.Get("Way") as Transform; return $"ramp's things built, {(way ? way.childCount : 0)} points in the tunnel, saved {EditorSceneManager.SaveScene(s)}";
     }
     static void Plain(MeshRenderer r, Material m) { r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; }
-    // the lit frame round a line of the list, in the lamp colour of the keys' own frame
-    static Mesh Frame(float w, float h, float bar) {
-        var from = AssetDatabase.LoadAssetAtPath<Mesh>(R + "KeyLit.asset"); var v = new List<Vector3>(); var t = new List<int>(); float x = w / 2, y = h / 2; var c = new[] { new Vector2(-x, -y), new Vector2(x, -y), new Vector2(x, y), new Vector2(-x, y) };
-        foreach (var q in c) { v.Add(new Vector3(q.x, q.y, 0)); v.Add(new Vector3(q.x - Mathf.Sign(q.x) * bar, q.y - Mathf.Sign(q.y) * bar, 0)); } for (int i = 0; i < 4; i++) { int a = i * 2, b = (i * 2 + 2) % 8; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
-        var m = new Mesh { name = "PracticeFrame" }; m.SetVertices(v); m.SetNormals(v.Select(_ => Vector3.back).ToArray()); if (from.uv.Length > 0) m.SetUVs(0, v.Select(_ => from.uv[0]).ToArray()); if (from.colors.Length > 0) m.SetColors(v.Select(_ => from.colors[0]).ToArray()); m.SetTriangles(t, 0); m.RecalculateBounds();
-        var path = Pr + "PracticeFrame.asset"; var old = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (old) { old.Clear(); old.SetVertices(m.vertices); old.SetNormals(m.normals); old.SetUVs(0, m.uv); if (m.colors.Length > 0) old.SetColors(m.colors); old.SetTriangles(m.triangles, 0); old.RecalculateBounds(); old.UploadMeshData(false); return old; } AssetDatabase.CreateAsset(m, path); return m;
-    }
     /** everything in a temporary scene, with the words the page would write (output/practice/texts.json); pictures "name,x,y,z,yaw,pitch,fov;..." */
     public static string PracticeTry(string shots) {
         var log = new System.Text.StringBuilder(); var was = EditorSceneManager.GetActiveScene(); float mood = Shader.GetGlobalFloat("_AlpMood"); var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive); EditorSceneManager.SetActiveScene(s);

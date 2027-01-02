@@ -30,7 +30,7 @@ test("nobody can reach the terrace: lanes outside the rail, neighbours clear of 
     for (const p of P.PLACES) assert.ok(-21.94 - p.x > 1.23, "the tip of a ski stays clear of the timber"); for (let i = 1; i < P.PLACES.length; i++) assert.ok(P.PLACES[i - 1].x - P.PLACES[i].x >= 2 * .92);
     for (const [i, p] of P.PLACES.entries()) {
         const b = P.boardOf(i), away = Math.abs(Math.atan2(b.x - p.x, b.z - p.z)) * 180 / Math.PI, far = Math.hypot(b.x - p.x, b.z - p.z, b.y - p.y - .7); assert.ok(away > 35 && away < 60, `${away} degrees to the side`);
-        assert.ok(Math.atan(.198 / far) * 180 / Math.PI > 2.9, "a line of the list is about three degrees high");
+        assert.ok(far < 4.2, "near enough to read");
         assert.ok(!P.outside(p));
     }
 });
@@ -53,7 +53,7 @@ test("every lesson: three short steps with the player's own keys, done when it i
     }
     const arc = P.LESSONS.find(l => l.id === "arc")!; assert.equal(P.judge(arc, { ...P.blank(), rail: 2 }, hands(0)).line, "OFF TOO SOON"); assert.equal(P.judge(arc, { ...P.blank(), charge: 1 }, hands(0)).line, "NOT ON THE RAIL YET"); assert.equal(P.judge(P.LESSONS[0], { ...P.blank(), rail: 5, through: true }, hands(0)).line, "NICE GRIND!");
     assert.equal(P.judge(P.LESSONS.find(l => l.id === "backflip")!, { ...P.blank(), charge: 1, flip: 360 }, hands(0)).line, "THE OTHER WAY ROUND");
-    assert.ok(P.lessonsFor(true).every(l => !l.arms), "no arms without tracked hands"); assert.equal(P.LESSONS.length <= P.COLUMNS * P.ROWS, true);
+    assert.ok(P.lessonsFor(true).every(l => !l.arms), "no arms without tracked hands");
 });
 test("nothing is said on the run: the board at the start says when to jump, on every device", () => {
     const jump = P.LESSONS[0]; for (const w of [KEYS, CONTROLLER]) for (const body of (w === KEYS ? [0] : [0, 1, 2]) as (0 | 1 | 2)[]) {
@@ -133,7 +133,7 @@ async function up(r: Awaited<ReturnType<typeof make>>) { void r.game.practise();
 /** nothing stands in front of the eyes all the way up */
 async function quiet(r: Awaited<ReturnType<typeof make>>, ok: () => boolean) { await r.run(100); for (let k = 0; k < 200 && !ok(); k++) { for (const n of ["HudTrick", "HudSub", "HudCount", "HudTop"]) assert.equal(r.text.get(n) ?? "", "", `${n}: ${r.text.get(n)}`); await r.run(100); } assert.ok(ok()); }
 test("the board TRICK SCHOOL: what is picked at the hut is what the ramp begins with, nothing changes out there, and what is landed gets its mark", { timeout: 60_000 }, () => ramp(async r => {
-    r.game.practice.take("backflip"); r.game.practice.take("no such trick"); await up(r); assert.match(plain(r.text.get("PracticeHow")!), /BACKFLIP/); r.game.practice.take("roll"); assert.match(plain(r.text.get("PracticeHow")!), /BACKFLIP/);
+    r.game.practice.take("backflip"); r.game.practice.take("no such trick"); await up(r); assert.match(plain(r.text.get("PracticeHow")!), /BACKFLIP/); r.game.practice.take("roll"); assert.match(plain(r.text.get("PracticeHow")!), /BARREL ROLL/, "at the start a pick on the sign is the lesson at once");
     r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); const was = r.game.progress.landed; await r.down("0:-360:4103"); await r.run(200); assert.ok(hasLanded(r.game.progress.landed, "backflip")); assert.ok(!hasLanded(was, "backflip")); assert.equal(r.game.progress.career, 0);
 }));
 test("a fall in the air: a word, and the next try", { timeout: 60_000 }, () => ramp(async r => {
@@ -217,7 +217,7 @@ function hearing(...all: Awaited<ReturnType<typeof make>>[]) { const read = all.
 const last = (r: Awaited<ReturnType<typeof make>>, what: string) => r.told.filter(([m]) => m.endsWith(`:${what}`)).at(-1)?.[1];
 test("whoever carries a sled over the rail rides that one: out of the hand, its own tricks on the board, the same sled after the button; a friend at the start gets on and stays on", { timeout: 60_000 }, () => ramp(async r => {
     const q = await make(r.time, 1, r.seats); hearing(r, q); r.game.laid("took:6:2:0"); await up(r); assert.ok(r.told.some(([m, v]) => m === "Lay:gone" && v === 6), "it is no longer in the hand"); assert.equal(r.told.filter(([m]) => m === "Lay:gone").length, 1); assert.equal(last(r, "gear"), 24);
-    const list = plain(r.text.get("PracticeList")!); for (const name of ["Superman", "No Hands", "Coffee Trip", "Family Flag", "Barrel Roll"]) assert.ok(list.includes(name), `${name}: ${list}`); assert.ok(!/Grab|Rodeo|Pizza|Arc/.test(list), list);
+    const how = () => plain(r.text.get("PracticeHow")!); for (const [id, name] of [["sled-superman", "SUPERMAN"], ["sled-no-hands", "NO HANDS"], ["coffee-trip", "COFFEE TRIP"], ["family-flag", "FAMILY FLAG"], ["roll", "BARREL ROLL"]]) { r.game.practice.take(id); assert.ok(how().includes(name), `${name}: ${how()}`); } for (const id of ["grab", "rodeo", "toy", "arc"]) { r.game.practice.take(id); assert.match(how(), /BARREL ROLL/, `not on a sled: ${id}`); }
     q.game.practice.heard("u0", { place: 0, slot: r.riding() }); await up(q); assert.equal(last(q, "gear") === 24, false); const board = q.riding()!; q.game.behindFriend(0); await r.until(() => q.game.phase() === "guest", 8000); assert.equal(q.riding(), null); assert.equal(r.seats[board], null, "the board left behind is free"); assert.equal(q.told.filter(([m]) => m === `Ride${r.riding()}:guest`).at(-1)![1], 1);
     const mine = r.riding(); for (let k = 0; k < 2; k++) { const looks = q.looks.length; r.game.intents({ ...still, moveY: 1 }); await r.run(200); r.game.intents(still); await r.run(1300); assert.equal(r.game.phase(), "ride"); await b(r); await r.until(() => r.game.practice.stage() === "pad" && r.game.phase() === "count", 6000); await r.run(1500); assert.equal(r.riding(), mine); assert.equal(last(r, "gear"), 24); assert.equal(q.game.phase(), "guest", "still sits there"); assert.equal(q.looks.length, looks + 1); assert.equal(q.looks.at(-1)!.tint.r, 0, "black for the friend as well"); }
     await b(r); await r.run(300); await b(r); await r.until(() => r.game.phase() === "hut", 6000); await r.run(7000); assert.equal(q.game.phase(), "hut", "the friend is home, too"); assert.equal(r.seats.filter(Boolean).length, 0);

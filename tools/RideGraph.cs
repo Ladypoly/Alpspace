@@ -899,10 +899,11 @@ public static class RideGraph {
     const float TurnBy = 43f; // degrees a second, as AlpGear turns the others in the frame (_Turn)
     // the board TRICK SCHOOL (tools/SchoolBuild.cs): what the page says goes on to its shaders, and a trick that is opened runs twice and comes to rest. At rest nothing is worked out here
     public static ScriptGraphAsset SaveSchool(string path, int crew) {
-        var g = new G(); g.vars["At"] = 9f; g.g.variables.Set("At", 9f); foreach (var n in new[] { "Crew", "Prop", "Mesh" }) { g.vars[n] = null; g.refs.Add(n); } for (int i = 1; i < 11; i++) { g.vars["p" + i] = null; g.refs.Add("p" + i); }
+        var g = new G(); g.vars["At"] = 9f; g.g.variables.Set("At", 9f); foreach (var n in new[] { "Crew", "Prop", "Mesh", "Root" }) { g.vars[n] = null; g.refs.Add(n); } for (int i = 1; i < 11; i++) { g.vars["p" + i] = null; g.refs.Add("p" + i); }
         void Share(string name, X v) => g.Call(null, typeof(Shader), "SetGlobalFloat", new[] { typeof(string), typeof(float) }, new X((object)name), v); void On(string who, X v) => g.Call(g.V(who), typeof(GameObject), "SetActive", new[] { typeof(bool) }, v);
         g.Each<UV.Start>(() => { Share("_SchoolAt", 9f); Share("_SchoolPick", -1f); Share("_SchoolClip", 0f); Share("_SchoolPage", 0f); });
         foreach (var n in new[] { "Page", "Pick", "Done", "Shut", "Keys", "Arrow", "Mine", "Icons", "Steer", "Steady", "Radio", "Career" }) g.Hear("School:" + n.ToLowerInvariant(), v => Share("_School" + n, v));
+        g.Hear("School:size", v => g.Put(g.V("Root"), T3, "localScale", g.VMul(Vector3.one, g.Clamp(v, .2f, 1f)))); // smaller beside a lane of the trick ramp
         g.Hear("School:clip", v => { Share("_SchoolClip", v); On("Crew", v > crew - .5f); });
         g.Hear("School:prop", v => { var there = (v > .5f) & (v < 10.5f); On("Prop", there); g.If(there, () => { for (int i = 1; i < 11; i++) { int k = i; g.If(g.Abs(v - (float)k) < .5f, () => g.Put(g.V("Mesh"), typeof(MeshFilter), "sharedMesh", g.V("p" + k))); } }); });
         g.Hear("School:play", v => { g.Set("At", 0f); Share("_SchoolAt", 0f); });

@@ -26,7 +26,7 @@ public static partial class RideBuild {
     static void School(Transform h) {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); AlpBuild.Tex(Sch + "School.png", 2048, true, true, TextureWrapMode.Clamp, 5); var plan = JObject.Parse(File.ReadAllText(Sch + "school.json")); var at = plan["plan"]; var data = SchoolData(); Letters();
         Material M(string n, string shader, Texture main = null) { var m = Mat(n, shader); if (main) m.SetTexture("_MainTex", main); m.SetTexture("_Table", data["Table"]); if (m.HasProperty("_Motion")) m.SetTexture("_Motion", data["Motion"]); EditorUtility.SetDirty(m); return m; }
-        var root = G(h, "School", new Vector3(9.20f, 1.917f, 3.05f)); root.localRotation = Quaternion.Euler(0, 97, 0);
+        var root = G(h, "AL_School", new Vector3(9.20f, 1.917f, 3.05f)); Id(root); /* the page carries it to the trick ramp and back: game.ts, board(at) */ root.localRotation = Quaternion.Euler(0, 97, 0);
         Show(root, "Face", "SchoolFace", M("School", "School", AssetDatabase.LoadAssetAtPath<Texture2D>(Sch + "School.png")), Vector3.zero); Show(root, "Names", "SchoolWords", M("SchoolWords", "SchoolWords", Letters().atlasTexture), Vector3.zero);
         var rider = M("SchoolRider", "SchoolRider"); var prop = M("SchoolProp", "SchoolRider"); prop.SetFloat("_Prop", 1); prop.EnableKeyword("_PROP"); prop.SetFloat("_Cull", 0); EditorUtility.SetDirty(prop);
         for (int i = 1; i < 11; i++) mesh["SchoolProp" + i] = AssetDatabase.LoadAssetAtPath<Mesh>(R + "Uber/Prop" + i + ".asset") ?? throw new Exception("no prop " + i);
@@ -39,7 +39,7 @@ public static partial class RideBuild {
         void Row(string group, string name, JToken boxes) { var g = Group(group); int i = 0; foreach (var b in boxes) Press(g, name + i++, b); }
         Row("SchoolTabsVr", "SchoolTab", at["tabs"]["vr"]); Row("SchoolTabsKeys", "SchoolKey", at["tabs"]["keys"]); for (int s = 0; s < 4; s++) Row("SchoolSet" + s, $"SchoolTile{s}_", at["sets"][s]);
         Row("SchoolBody", "SchoolBody", at["steer"]["keys"]); foreach (var n in new[] { "Steady", "Radio" }) Press(root, "School" + n, at["steer"][n.ToLowerInvariant()]);
-        var run = root.gameObject.AddComponent<Variables>(); run.declarations.Set("Crew", crew.gameObject); run.declarations.Set("Prop", show.gameObject); run.declarations.Set("Mesh", show.GetComponent<MeshFilter>()); for (int i = 1; i < 11; i++) run.declarations.Set("p" + i, mesh["SchoolProp" + i]);
+        var run = root.gameObject.AddComponent<Variables>(); run.declarations.Set("Root", root); run.declarations.Set("Crew", crew.gameObject); run.declarations.Set("Prop", show.gameObject); run.declarations.Set("Mesh", show.GetComponent<MeshFilter>()); for (int i = 1; i < 11; i++) run.declarations.Set("p" + i, mesh["SchoolProp" + i]);
         crew.gameObject.SetActive(false); show.gameObject.SetActive(false);
         // what the page writes can be read up to about 13 m; the board itself is seen from the whole terrace
         { var all = root.GetComponentsInChildren<MeshRenderer>(true); var far = all.Where(r => !r.GetComponent<TMPro.TextMeshPro>()).ToArray(); var lod = root.gameObject.AddComponent<LODGroup>(); lod.fadeMode = LODFadeMode.None; float At(float d) => 10 / (2 * d * Mathf.Tan(97 * .5f * Mathf.Deg2Rad)); lod.SetLODs(new[] { new LOD(At(13), all), new LOD(At(90), far) }); lod.localReferencePoint = Vector3.zero; lod.size = 10; }
@@ -50,7 +50,7 @@ public static partial class RideBuild {
         var s = EditorSceneManager.GetActiveScene(); if (s.path != ScenePath) { AlpStage.Only(); s = EditorSceneManager.GetActiveScene(); }
         mesh = AssetDatabase.LoadAllAssetsAtPath(R + "Gear.fbx").OfType<Mesh>().ToDictionary(m => m.name); hubj = JObject.Parse(File.ReadAllText("Assets/Alpspace/Hub/hub_layout.json")); Lit();
         var h = s.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Transform>(true)).First(t => t.name == "Hut" && t.parent && t.GetComponentInChildren<BSObjectId>(true));
-        var old = h.Cast<Transform>().Where(t => t.name == "School" || t.name == "LessonSteer" || t.name == "SteadyName" || t.name.StartsWith("AL_Lesson") || t.name.StartsWith("AL_Steady") || t.name.StartsWith("AL_Body") || (t.name.StartsWith("Body") && t.name.EndsWith("Name"))).ToArray(); var gone = string.Join(" ", old.Select(t => t.name)); foreach (var t in old) UnityEngine.Object.DestroyImmediate(t.gameObject);
+        var old = h.Cast<Transform>().Where(t => t.name == "School" || t.name == "AL_School" || t.name == "LessonSteer" || t.name == "SteadyName" || t.name.StartsWith("AL_Lesson") || t.name.StartsWith("AL_Steady") || t.name.StartsWith("AL_Body") || (t.name.StartsWith("Body") && t.name.EndsWith("Name"))).ToArray(); var gone = string.Join(" ", old.Select(t => t.name)); foreach (var t in old) UnityEngine.Object.DestroyImmediate(t.gameObject);
         School(h); HutFar(h);
         AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(s); return "board built, out: " + gone + "; saved " + EditorSceneManager.SaveScene(s) + "; ids " + s.GetRootGameObjects().Sum(o => o.GetComponentsInChildren<BSObjectId>(true).Length);
     }

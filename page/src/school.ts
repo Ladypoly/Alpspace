@@ -130,11 +130,17 @@ export function landedIn(l: Landing, on: Gear | "sled"): string[] {
     for (const g of l.grabs) named(g, page("grabs").filter(t => t.id.startsWith(on))); for (const d of l.did) named(d, [...page("off"), ...page("arms")]);
     return out;
 }
-/** The lesson of the trick ramp (practice.ts) that teaches this trick. Ready for the ramp to ask; nothing calls it yet. */
+/** The lesson of the trick ramp (practice.ts) that teaches this trick. */
 export function rampLesson(id: string): string | null {
-    const same: Record<string, string> = { jump: "jump", right: "right", left: "left", backflip: "backflip", frontflip: "frontflip", roll: "roll", rodeo: "rodeo", "board-none": "grab", "skis-none": "grab", "board-down": "tail", "skis-down": "tail", "toy-2": "toy", "pose-1": "eagle" };
-    const s = SPECIALS.find(q => `special-${q.id}` === id); return s ? s.name.toLowerCase().replace(/ /g, "-") : same[id] ?? null;
+    const same: Record<string, string> = { jump: "jump", right: "right", left: "left", backflip: "backflip", frontflip: "frontflip", roll: "roll", rodeo: "rodeo", "board-none": "grab", "skis-none": "grab", "board-down": "tail", "skis-down": "tail", "toy-2": "toy", "pose-1": "eagle", grind: "arc" };
+    const s = [...SPECIALS, ...SLED_SPECIALS].find(q => `special-${q.id}` === id), sled = STUNTS.find(q => `stunt-${q.id}` === id); return sled ? `sled-${sled.name.toLowerCase().replace(/ /g, "-")}` : s ? s.name.toLowerCase().replace(/ /g, "-") : same[id] ?? null;
 }
+/** And the other way round: what the sign shows for a lesson. Turn + Grab has no picture of its own, it shows the turn */
+export function signFor(lesson: string, gear: Gear): string | null {
+    const all = ALL.filter(t => rampLesson(t.id) === lesson); return lesson === "turngrab" ? "right" : (all.find(t => t.id.startsWith(gear)) ?? all[0])?.id ?? null;
+}
+/** where it stands at the hut (tools/SchoolBuild.cs) */
+export const SCHOOL_AT = { x: 9.20, y: 1.917, z: 3.05, yaw: 97 } as const;
 
 // --- where everything is: metres on the board's face, right and up from its middle ---
 type Box = readonly [x: number, z: number, w: number, h: number];
@@ -239,7 +245,7 @@ export interface Wiring {
 /** what can be pressed, by object: the tabs of each kind of player, the tiles of each arrangement, the plank */
 export const GROUPS = ["SchoolTabsVr", "SchoolTabsKeys", "SchoolSet0", "SchoolSet1", "SchoolSet2", "SchoolSet3", "SchoolBody"] as const;
 export function makeSchool(w: Wiring, words: Words) {
-    let at: At = { page: 0, pick: 0 }, last = -Infinity, was: Pick<Me, "career" | "landed"> = w.me(); const sent = new Map<string, string | number | boolean>();
+    let at: At = { page: 0, pick: 0 }, last = -Infinity, held = false, was: Pick<Me, "career" | "landed"> = w.me(); const sent = new Map<string, string | number | boolean>();
     const once = (key: string, v: string | number | boolean, go: () => unknown) => { if (sent.get(key) !== v) { sent.set(key, v); void go(); } };
     function draw(again = false) {
         const s = look(words, at, w.me()), set = setOf(at.page), open: Record<typeof GROUPS[number], boolean> = { SchoolTabsVr: !words.keys, SchoolTabsKeys: words.keys, SchoolSet0: set === 0, SchoolSet1: set === 1, SchoolSet2: set === 2, SchoolSet3: set === 3, SchoolBody: !words.keys };
@@ -250,10 +256,12 @@ export function makeSchool(w: Wiring, words: Words) {
     function open(page: number, id?: string) { const list = PAGES[page - 1].tricks, me = w.me(), fresh = list.findIndex(t => LANDABLE.includes(t.id) && !hasLanded(me.landed, t.id) && (t.unlock ?? 0) <= me.career); at = { page, pick: id ? list.findIndex(t => t.id === id) : Math.max(0, fresh) }; }
     draw();
     return {
+        /** at the trick ramp: this trick, and it stays open. null: back at the hut, where it goes to rest after a while */
+        show(id: string | null) { held = id !== null; last = w.now(); if (id === null || at.page && look(words, at, w.me()).trick.id === id) return; const page = pageOf(id) + 1; if (!page || (words.keys && PAGES[page - 1].vrOnly)) return; open(page, id); draw(true); },
         at: () => at, trick: () => look(words, at, w.me()).trick, changed: () => draw(),
         /** the player's device turned out to be another one, or was changed while playing (device.ts) */
         words(to: Words) { words = to; if (at.page && words.keys && PAGES[at.page - 1].vrOnly) at = { page: 0, pick: 0 }; draw(); },
-        tick() { const { career, landed } = w.me(), more = career !== was.career || landed !== was.landed; if (at.page && w.now() - last > REST) at = { page: 0, pick: 0 }; else if (!more) return; was = { career, landed }; draw(); }, // many times a second: new marks and points by themselves
+        tick() { const { career, landed } = w.me(), more = career !== was.career || landed !== was.landed; if (at.page && !held && w.now() - last > REST) at = { page: 0, pick: 0 }; else if (!more) return; was = { career, landed }; draw(); }, // many times a second: new marks and points by themselves
         /** SchoolTab3, SchoolKey3 (the same for keyboards), SchoolTile1_4 (arrangement and place), SchoolBody1, SchoolSteady, SchoolRadio. True when it did something */
         press(name: string): boolean {
             const m = /^School(Tab|Key|Tile|Body|Steady|Radio)(\d*)(?:_(\d+))?$/.exec(name); if (!m) return false; const n = Number(m[2]), k = Number(m[3]);

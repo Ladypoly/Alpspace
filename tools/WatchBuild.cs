@@ -6,26 +6,30 @@ using BS; using Unity.VisualScripting; using UnityEditor; using UnityEditor.Scen
 // sight. The graph only finds out how far along it the friend is and keeps the chair so far behind. Under arches and in tunnels the cat breathes out and lies small and flat over the seats: how
 // full it is stands on the rope, too ("Cat").
 // Every page works that out for itself from the friend's board, which is sent round anyway, so nothing of the chair is: a seat holds whoever sits in it to each page's own copy.
-// The page says, c being the chair: Watch<c>:who (board, -1 nobody: gone), :from (how far down the friend is), :row (the how many-th behind the same friend), 
+// The page says, c being the chair: Watch<c>:who (board, -1 nobody: gone), :from (how far down the friend is, right at the start), :at (the same, as often as the friend says it), :row (the how many-th behind the same friend), 
 // :rest (1: the friend is between two boards or off them: wait here), :jump (go there at once, said while the view is black),
 // :sit (seat + 1, 0 up), :steady (1: never turns by itself), :ring. Ropes:map says which mountain. Back come watchfar:<c> and watchturn:<c>: please black out and say :jump
 public static class WatchBuild {
     public const int Cars = 8, Seats = 4; public const float Back = 11f, Row = 9f, Stiff = 1.2f, Push = 9f, Turn = 25f, Far = 45f, Lost = 90f, Fork = 3f, Steady = 75f, Dead = 12f, Hidden = 1.3f, Woe = 32f, Calms = .8f, Fill = 2.4f; // the same numbers as in sim.py
+    const float Astray = 180f; // so far from where the friend says they are, their board on this page does not count
     const string Dir = "Assets/Alpspace/Watch/"; static readonly Type T3 = typeof(Transform), F1 = typeof(float), Cu = typeof(AnimationCurve), Go = typeof(GameObject), Q4 = typeof(Quaternion), V3 = typeof(Vector3);
     static readonly Vector3 Hub = new Vector3(0, 2560, -1250);
 
     // one graph for all eight; what is a chair's own sits on it as variables. Skin is what one sees: its height says how full the cat is, its width how far the bell swings (AlpWatch.shader)
     public static FlowGraph Graph(int c) {
-        var g = new G(); foreach (var (n, v) in new (string, object)[] { ("Who", -1f), ("S", 0f), ("P", 0f), ("V", 0f), ("FV", 0f), ("RowN", 0f), ("Yaw", 0f), ("Hold", 0f), ("Sat", 0f), ("Wait", 0f), ("Scan", 0f), ("RopeN", 0f), ("Fresh", 0f), ("Best", -1f), ("Much", 0f), ("Calm", 0f), ("Slip", Vector3.zero), ("Go", 0f), ("Line", 0f), ("Hid", 0f), ("WoeN", 0f), ("Cat", 1f), ("Swing", 0f), ("Look", Vector3.forward), ("Here", Vector3.zero), ("Mate", Vector3.zero), ("Odd", 0f), ("Rest", 0f), ("Settle", 0f) }) { g.vars[n] = v; g.g.variables.Set(n, v); }
+        var g = new G(); foreach (var (n, v) in new (string, object)[] { ("Who", -1f), ("S", 0f), ("P", 0f), ("V", 0f), ("FV", 0f), ("RowN", 0f), ("Yaw", 0f), ("Hold", 0f), ("Sat", 0f), ("Wait", 0f), ("Scan", 0f), ("RopeN", 0f), ("Fresh", 0f), ("Best", -1f), ("Much", 0f), ("Calm", 0f), ("Slip", Vector3.zero), ("Go", 0f), ("Line", 0f), ("Hid", 0f), ("WoeN", 0f), ("Cat", 1f), ("Swing", 0f), ("Look", Vector3.forward), ("Here", Vector3.zero), ("Mate", Vector3.zero), ("Odd", 0f), ("Rest", 0f), ("Settle", 0f), ("Told", -999f), ("ToldAt", 0f), ("BV", 0f), ("BS", 0f), ("Bad", 0f), ("Blind", 0f), ("Stray", 0f) }) { g.vars[n] = v; g.g.variables.Set(n, v); }
         foreach (var n in new[] { "Ropes", "Boards", "Body", "Seat0", "Seat1", "Seat2", "Seat3", "Bell", "Skin", "Sled", "Map", "Main", "Rope", "Hud", "Desk" }) { g.vars[n] = null; g.refs.Add(n); } X V(string n) => g.V(n);
         X Kid(X t, X i) => g.Fn(t, T3, "GetChild", new[] { typeof(int) }, g.Int(i)); X GoOf(X t) => g.Get(t, typeof(Component), "gameObject"); void Show(X o, bool on) => g.Call(o, Go, "SetActive", new[] { typeof(bool) }, new X((object)on));
         X Along(X rope, string axis, X s) => g.Fn(g.Of(rope, axis), Cu, "Evaluate", new[] { F1 }, s);
         X At(X rope, X s) => g.F(V3, "op_Addition", new[] { V3, V3 }, g.F(V3, "op_Addition", new[] { V3, V3 }, g.VMul(Vector3.right, Along(rope, "X", s)), g.VMul(Vector3.up, Along(rope, "Y", s))), g.VMul(Vector3.forward, Along(rope, "Z", s)));
         X Wanted() => V("S") - Back - V("WoeN") - V("RowN") * Row;
-        string id = "Watch" + c;
+        X Clock() => g.Get(null, typeof(Time), "time"); string id = "Watch" + c;
         g.Hear("Ropes:map", v => { g.Set("Map", GoOf(Kid(V("Ropes"), v))); g.Set("Main", GoOf(Kid(Kid(V("Ropes"), v), 0f))); g.Set("Rope", V("Main")); g.Set("RopeN", 0f); });
         g.Hear(id + ":who", v => { g.Set("Who", v); Show(V("Sled"), true); g.If(v < -.5f, () => Show(V("Sled"), false)); });
-        g.Hear(id + ":from", v => { g.Set("S", v); g.Set("Fresh", 1f); });
+        g.Hear(id + ":from", v => { g.Set("S", v); g.Set("Fresh", 1f); g.Set("Told", v); g.Set("BS", v); g.Set("BV", 0f); g.Set("ToldAt", -999f); g.Set("Blind", 0f); }); // how old that number is nobody says: no speed is read from it
+        g.Hear(id + ":at", v => g.If((V("ToldAt") < -998f) | (Clock() - V("ToldAt") > .45f), () => { // a beacon of the friend: from two of them comes how fast they are. One right after another says nothing about that
+            var took = g.Let(g.Clamp(Clock() - V("ToldAt"), .2f, 6f)); var fast = g.Let(g.Clamp((v - V("Told")) / took, 0f, 70f));
+            g.If((V("Told") < -998f) | (g.Abs(v - V("Told")) > 300f), () => { g.Set("BS", v); g.Set("BV", 0f); }, () => g.If(V("ToldAt") > -998f, () => g.Set("BV", g.Pick(V("BV") < .1f, fast, V("BV") * .4f + fast * .6f)))); g.Set("Told", v); g.Set("ToldAt", Clock()); }));
         g.Hear(id + ":row", v => g.Set("RowN", v));
         g.Hear(id + ":rest", v => g.Set("Rest", v));
         g.Hear(id + ":steady", v => g.Set("Hold", v));
@@ -41,7 +45,12 @@ public static class WatchBuild {
             var dt = g.Let(g.Get(null, typeof(Time), "fixedDeltaTime")); var hill = g.Let(g.Get(V("Map"), Go, "transform"));
             var rides = g.Let(g.Fn(hill, T3, "InverseTransformPoint", new[] { V3 }, g.Get(Kid(V("Boards"), V("Who")), T3, "position")));
             // whose board is suddenly somewhere else has got off it, or was carried: where they were counts until the page says so, or for a moment
-            g.Set("Odd", g.Pick((g.Len(g.VSub(rides, V("Mate"))) < 25f) | (V("Fresh") > .5f), 0f, V("Odd") + dt)); g.If((V("Rest") < .5f) & ((V("Odd") < dt * .5f) | (V("Odd") > 1.5f)), () => g.Set("Mate", rides)); var friend = g.Let(V("Mate"));
+            // Where they say they are counts when their board here is far from there (never sent, left behind, taken over by somebody), and when the search along the rope has run into a bend and stays there
+            var age = g.Let(g.Clamp(Clock() - V("ToldAt"), 0f, 2.5f)); var told = g.Let(V("Told") > -998f); g.If(told, () => g.Set("BS", g.Clamp(V("BS") + (g.Pick(age < 2.5f, V("BV"), 0f) + (V("Told") + V("BV") * age - V("BS")) * 2f) * dt, 0f, g.Of(V("Main"), "B"))));
+            var guess = g.Let(At(V("Main"), V("BS"))); var off = g.Let(told & (g.Len(g.Flat(g.VSub(rides, guess), Vector3.up)) > Astray)); g.Set("Bad", g.Pick(off, V("Bad") + dt, 0f)); var blind = g.Let(off & ((V("Bad") > .6f) | (V("Fresh") > .5f)));
+            g.Set("Stray", g.Pick(told & (g.Abs(V("S") - V("BS")) > Astray), V("Stray") + dt, 0f)); g.If((V("Stray") > 1f) | ((V("Stray") > 0f) & (V("Fresh") > .5f)), () => { g.Set("S", V("BS")); g.Set("Stray", 0f); });
+            g.If(blind, () => { g.Set("Mate", guess); g.Set("Odd", 0f); g.Set("Blind", 1f); }, () => { g.If(V("Blind") > .5f, () => { g.Set("Blind", 0f); g.Set("Mate", rides); });
+            g.Set("Odd", g.Pick((g.Len(g.VSub(rides, V("Mate"))) < 25f) | (V("Fresh") > .5f), 0f, V("Odd") + dt)); g.If((V("Rest") < .5f) & ((V("Odd") < dt * .5f) | (V("Odd") > 1.5f)), () => g.Set("Mate", rides)); }); var friend = g.Let(V("Mate"));
             // how far along the friend is: a step towards the place on the rope that lies square beside them. At most three metres, 150 m/s
             var s = g.Let(V("S")); var on = g.Let(g.Pick(s > g.Of(V("Rope"), "B"), V("Main"), V("Rope"))); var a = g.Let(At(on, s)); var d = g.Let(g.VMul(g.VSub(At(on, s + 1f), At(on, s - 1f)), .5f)); var flat = g.Let(g.Flat(d, Vector3.up));
             var step = g.Let(g.Clamp(g.Dot(g.VSub(friend, a), flat) / (g.Dot(flat, flat) + .0001f), -3f, 3f)); g.Set("S", g.Clamp(s + step, 0f, g.Of(V("Main"), "B")));
@@ -53,7 +62,7 @@ public static class WatchBuild {
             g.If(V("Settle") > 0f, () => { g.Set("Settle", V("Settle") - dt); g.Set("V", g.Clamp(V("FV"), 0f, 60f)); g.Set("P", g.Clamp(Wanted(), 0f, g.Of(V("Main"), "B"))); }); // just come: first right along with them, until their speed is known
             g.Set("Wait", V("Wait") - dt); g.Set("Calm", V("Calm") - dt);
             g.If(((gap > Far) | (gap < -Lost)) & (V("Fresh") < .5f) & (V("Wait") < 0f), () => { g.Set("Wait", 1.5f); g.If(V("Sat") > .5f, () => g.Tell(g.Text("watchfar:{0}", new X((object)c))), () => g.Set("Fresh", 1f)); }); // nobody of this page sits in it: straight there
-            var jump = g.Let(V("Fresh") > .5f); g.If(jump, () => { g.Set("P", g.Clamp(Wanted(), 0f, g.Of(V("Main"), "B"))); g.Set("V", g.Clamp(V("FV"), 0f, 40f)); g.Set("Slip", Vector3.zero); g.Set("Settle", .6f); g.If(V("Go") > .5f, () => { g.Set("RopeN", V("Go") - 1f); g.Set("Rope", GoOf(Kid(hill, V("Go") - 1f))); }, () => { g.Set("RopeN", 0f); g.Set("Rope", V("Main")); }); g.Set("Go", 0f); });
+            var jump = g.Let(V("Fresh") > .5f); g.If(jump, () => { g.Set("WoeN", 0f); /* the distance for a slip was the last friend's */ g.Set("P", g.Clamp(Wanted(), 0f, g.Of(V("Main"), "B"))); g.Set("V", g.Clamp(V("FV"), 0f, 40f)); g.Set("Slip", Vector3.zero); g.Set("Settle", .6f); g.If(V("Go") > .5f, () => { g.Set("RopeN", V("Go") - 1f); g.Set("Rope", GoOf(Kid(hill, V("Go") - 1f))); }, () => { g.Set("RopeN", 0f); g.Set("Rope", V("Main")); }); g.Set("Go", 0f); });
             // out of sight? Looked up five times a second
             g.Set("Hid", V("Hid") + dt); var hides = g.Call(null, typeof(Physics), "Linecast", new[] { V3, V3, typeof(int), typeof(QueryTriggerInteraction) }, g.Fn(hill, T3, "TransformPoint", new[] { V3 }, g.VAdd(V("Here"), Vector3.up * 1.15f)), g.VAdd(g.Fn(hill, T3, "TransformPoint", new[] { V3 }, friend), Vector3.up * .9f), new X((object)RideGraph.Ground), new X((object)QueryTriggerInteraction.Ignore)); g.If(!new X(hides.result), () => g.Set("Hid", 0f));
             // which rope: is the friend nearer to where one rides this way or that. One of them is looked at in every step; after the last the best is taken. While two ropes still lie together

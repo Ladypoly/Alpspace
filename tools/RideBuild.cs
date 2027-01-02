@@ -428,7 +428,7 @@ public static partial class RideBuild {
     // the model and the sheet of a skin's number: 0-3 boards, 4-7 skis on the first sheet, 8-15 boards, 16-23 skis on the two later ones
     static (string, int) Look(int n) { var names = new[] { "Free", "Trick", "Gold", "Race" }; bool skis = n > 15 || (n > 3 && n < 8); return ((skis ? "Skis_" : "Board_") + names[n % 4], n < 8 ? 0 : 1 + (n - 8) / 4 % 2); }
     // all of it is drawn up to 70 m; the board TRICK SCHOOL, seen from the terrace, has steps of its own (SchoolBuild.cs)
-    static void HutFar(Transform h) { var old = h.GetComponent<LODGroup>(); if (old) UnityEngine.Object.DestroyImmediate(old); var school = h.Find("School"); AlpBuild.Detail(h.gameObject, new Vector3(0, 1, -4), 70, h.GetComponentsInChildren<MeshRenderer>(true).Where(r => !school || !r.transform.IsChildOf(school)).ToArray(), null); }
+    static void HutFar(Transform h) { var old = h.GetComponent<LODGroup>(); if (old) UnityEngine.Object.DestroyImmediate(old); var school = h.Find("AL_School"); AlpBuild.Detail(h.gameObject, new Vector3(0, 1, -4), 70, h.GetComponentsInChildren<MeshRenderer>(true).Where(r => !school || !r.transform.IsChildOf(school)).ToArray(), null); }
     // what the player touches in the hut: gear on the racks, mode gates, boards of words
     static void Hut(Transform root) {
         var h = G(root, "Hut", Vector3.zero); var ink = new Color(1, .96f, .86f);

@@ -6,7 +6,7 @@
 import type { HeatMode, Rider } from "./heat.ts";
 
 export const TAG = "alp:watch", CARS = 8, SEATS = 4;
-export const SAY = 2_000, SILENT = 7_000, LOOK = 6_000; // LOOK: so long one sees the result before the chair comes
+export const SAY = 2_000, SILENT = 7_000, LOOK = 6_000, CLOSE = 500; // CLOSE: who rides alone says where they are so often while somebody flies behind them. // LOOK: so long one sees the result before the chair comes
 export const STUCK = 45_000, ON = 15; // whoever gets no further than so many metres in that time is waited for no longer, until they ride on
 export const LINGER = 2_500; // so long one still sees who has just finished
 export const CHEERS = 1; // 0 the bell
@@ -48,9 +48,11 @@ export function makeWatch(w: Wiring) {
         const all = new Map<number, Rider[]>(); for (const [uid, { m, heard }] of solos) if (w.now() - heard < SILENT && w.present?.(uid) !== false) all.set(m.course, [...all.get(m.course) ?? [], { uid, name: w.name?.(uid) ?? "A rider", phase: m.rides ? "ride" : "done", here: true, ready: true, z: m.z, time: 0, score: 0, wins: 0, heard, left: 0, most: 0 }]);
         return [...w.races(), ...[...all].map(([course, riders]): Race => ({ id: `solo.${course}`, mode: 2, course, riders: riders.sort((a, b) => b.z - a.z || (a.uid < b.uid ? -1 : 1)) }))];
     }
+    // where somebody is now. A race they finished minutes ago is still known: who rides again is not at its finish any more
+    const now_ = (uid: string) => { const all = races().flatMap(q => q.riders).filter(r => r.uid === uid && r.phase !== "out"); return all.find(r => r.phase === "ride") ?? all[0]; };
     // does this one still ride, and get on. Put back up the hill is moving, too
     function rides(r: Rider): boolean {
-        if (r.phase === "done" && mine?.who === r.uid && w.present?.(r.uid) !== false) { if (down?.uid !== r.uid) down = { uid: r.uid, at: w.now() }; return w.now() - down.at < LINGER; } // across the line: a last look
+        if (r.phase === "done" && mine?.who === r.uid && now_(r.uid)?.phase === "done" && w.present?.(r.uid) !== false) { if (down?.uid !== r.uid) down = { uid: r.uid, at: w.now() }; return w.now() - down.at < LINGER; } // across the line: a last look
         if (r.uid === w.me() || r.phase !== "ride" || w.present?.(r.uid) === false) return false;
         const o = last.get(r.uid), now = w.now(); if (!o || Math.abs(r.z - o.z) >= ON) { last.set(r.uid, { z: r.z, at: now }); return true; }
         return now - o.at < STUCK;
@@ -78,10 +80,10 @@ export function makeWatch(w: Wiring) {
         /** ten times a second while this player rides down a track on their own, with how far they are; null for everything else */
         solo(course: number | null, z = 0) {
             const now = w.now(); if (course === null) { if (own) { w.say({ ...own, rides: false }); own = null; } return; }
-            const first = own?.course !== course; own = { tag: TAG, course, z: Math.round(z), rides: true }; if (first || now - ownSaid >= SAY) { ownSaid = now; w.say(own); }
+            const first = own?.course !== course; own = { tag: TAG, course, z: Math.round(z), rides: true }; if (first || now - ownSaid >= (Array.from({ length: CARS }, (_, i) => i).some(i => taken(course, i).some(([, o]) => o.who === w.me())) ? CLOSE : SAY)) { ownSaid = now; w.say(own); }
         },
         rides: (uid: string) => { const r = races().flatMap(q => q.riders).find(r => r.uid === uid && r.phase === "ride"); return !!r && (uid === w.me() || rides(r)); }, // who stands still for long holds up nothing (heat.ts, counts)
-        z: (uid: string) => (uid === w.me() && own ? own.z : races().flatMap(q => q.riders).find(r => r.uid === uid && r.phase !== "out")?.z ?? 0), // how far down they are
+        z: (uid: string) => (uid === w.me() && own ? own.z : now_(uid)?.z ?? 0), // how far down they are
         over: () => ended, // sitting there still, and nobody rides any more
         on: () => mine, guest: () => mine !== null && scope === null,
         // --- down before the others: their own group still rides ---
