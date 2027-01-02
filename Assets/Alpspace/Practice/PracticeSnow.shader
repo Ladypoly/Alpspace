@@ -16,7 +16,7 @@ SubShader {
         half4 Grain(float2 q, float2 a, float2 b) { float2 s = float2(.055, .042), l = float2(.017, .012), f = float2(.21, .17); return half4(SAMPLE_TEXTURE2D_GRAD(_Soil, sampler_Soil, q * s, a * s, b * s).g, SAMPLE_TEXTURE2D_GRAD(_Soil, sampler_Soil, q * l + .2, a * l, b * l).g, SAMPLE_TEXTURE2D_GRAD(_Soil, sampler_Soil, q * f + .6, a * f, b * f).g, 0); }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            float2 p = i.uv.x > 9.4 && i.uv.x < 9.6 ? i.ws.zy : i.ws.xz; /* 9.5: the upright strip under the yard's snow (PracticeSeam), its grain laid from the side */ float3 w = _WorldSpaceCameraPos - i.ws; float dist = length(w); float3 v = w / dist; half3 lit = i.lit.rgb; half near = saturate(1.25 - dist / 260), lum = dot(lit, half3(.3, .5, .2));
+            float3 face = abs(cross(ddy(i.ws), ddx(i.ws))); float2 p = i.uv.x > 9.4 && i.uv.x < 9.6 && face.x > face.y ? i.ws.zy : i.ws.xz; /* 9.5: the strip under the yard's snow (PracticeSeam): where it stands upright, its grain is laid from the side */ float3 w = _WorldSpaceCameraPos - i.ws; float dist = length(w); float3 v = w / dist; half3 lit = i.lit.rgb; half near = saturate(1.25 - dist / 260), lum = dot(lit, half3(.3, .5, .2));
             half4 d = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21), e = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .037 + .31); half2 to = normalize(ALP_SUN.xz);
             half r0 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .21 + to * .018).r, r1 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13).r, r2 = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, p * .061 + .13 + to * .016).r;
             // the groomer's comb runs down the track; it fades where its lines would flicker
