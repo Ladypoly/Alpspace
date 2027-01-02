@@ -482,3 +482,13 @@ test("in a headset a grip pressed again with its release lost still takes a new 
     p.game.grip(true, 0); await r.run(60); p.game.hear("reach:2:0"); await r.run(150); p.game.grip(true, 0); await r.run(60); p.game.hear("reach:4:0"); await r.run(150); p.game.grip(false, 0);
     assert.deepEqual(rideTold(p, "take"), [2, 0, 4, 0]);
 }));
+test("the wind tunnel: tricks in its air, the grab places put by hand and kept, and off again", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; Object.assign(p.words, CONTROLLER);
+    p.game.flyIn(); await r.run(6000);
+    assert.equal(p.game.phase(), "fan"); assert.equal(p.game.inAir(), true); assert.deepEqual(rideTold(p, "fan"), [1]);
+    p.game.grip(true, 0); await r.run(60); p.game.hear("reach:2:0"); await r.run(150); p.game.grip(false, 0); assert.deepEqual(rideTold(p, "take"), [2, 0]);
+    p.game.intents({ moveX: 0, moveY: 0, turn: 0, jump: true, action: false, exit: false }); p.game.intents({ moveX: 0, moveY: 0, turn: 0, jump: false, action: false, exit: false });
+    p.game.grip(true, 1); p.game.grip(false, 1); assert.deepEqual(rideTold(p, "drag"), [1, 3]);
+    p.game.hear("ringk:1"); p.game.hear("ringat:3:12:45"); p.game.offBoard(); await r.run(8000); assert.equal(p.game.phase(), "hut");
+    p.game.flyIn(); await r.run(6000); assert.deepEqual([rideTold(p, "ringx").at(-1), rideTold(p, "ringput").at(-1)], [.03, 1]);
+}));

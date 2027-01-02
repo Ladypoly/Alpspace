@@ -260,6 +260,7 @@ async function boot() {
         const c = readTagged(detail.data, "alp:call"), call = c && readCall(c); if (call) game.called(from.uid, nameOf(from.name), call);
         const push = readTagged(detail.data, "alp:shove"), shove = push && readShove(push); if (shove) game.shoved(from.uid, shove);
         const set = readTagged(detail.data, "alp:act"), act = set && readAct(set); if (act) game.acted(act.id);
+        if (readTagged(detail.data, "alp:fan")) game.flown();
         const ball = readTagged(detail.data, "alp:ball"); if (ball) game.items.ball(from.uid, ball);
         const used = readTagged(detail.data, "alp:item"); if (used) game.items.item(from.uid, used);
         const struck = readTagged(detail.data, "alp:struck"); if (struck) game.items.struck(from.uid, struck);
@@ -300,7 +301,7 @@ async function boot() {
             store, me: () => me()?.uid ?? "local", isHost: room.isHost, nameOf: uid => nameOf(room.nameOf(uid)), here: uid => room.room().has(uid),
             say: text => world.say("CurlScore", text), tell: (m, v) => scene.SendToVisualScripting(m, v as number), sound: (which, loud = 1) => void tell(`Curl:${which}`, loud),
         });
-        world.get("Curl").On("click", curl.press); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
+        world.get("Curl").On("click", curl.press); if (world.has("Fan")) world.get("Fan").On("click", () => game.flyIn()); world.get("Curl").On("browser-message", e => curl.hear(String(e.detail))); setInterval(curl.tick, 500);
     }
     toys = await wireToys({ store, tell, origin: HUB, buzz: side => { if (!words.keys) world.buzz(.16, .05, side); }, isHost: room.isHost, has: world.has, shout: m => void scene.OneShot?.(m), on: (n, event, run) => { if (event === "click") world.get(n).On("click", run); else world.get(n).On("browser-message", e => run(e.detail)); } });
 
@@ -380,7 +381,7 @@ async function boot() {
     if (board) for (const name of world.names(/^School(Tab|Key|Tile|Body|Steady|Radio)\d*(_\d+)?$/)) world.get(name).On("click", () => { if (!board.press(name)) return; world.sound("click"); const lesson = board.at().page ? rampLesson(board.trick().id) : null; if (lesson) game.practice.take(lesson); }); // the trick ramp begins with the trick picked here
     if (board) renamed.push(() => board.words(words));
     let schoolUp = true; setInterval(() => {
-        game.tick(); dress(); board?.tick(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) world.show("Practice", schoolUp = !schoolUp); if (game.phase() !== "hut") spot?.forget(); // carried away from the table
+        game.tick(); dress(); board?.tick(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) { world.show("Practice", schoolUp = !schoolUp); world.show("Fan", schoolUp); } if (game.phase() !== "hut") spot?.forget(); // carried away from the table
         const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }
     }, 100);
     console.log(`Alpspace ready: ${store.shared ? "shared room" : "on your own"}`);
