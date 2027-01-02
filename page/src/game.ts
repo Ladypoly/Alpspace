@@ -345,19 +345,20 @@ export function makeGame(w: Wiring) {
     // The wind tunnel behind the terrace: on one's own board in its air for as long as one likes, every trick and grab, one rider at a time. The jump button there
     // switches to putting the five grab places where this player's hands want them (kept on the device), and back
     const FAN: P = { x: -14, y: 4.2, z: -7 }, RINGS = "alp.rings", PLACE = ["LEFT", "NOSE", "TAIL", "RIGHT", "BETWEEN"];
-    let blown = false, setting = false, flownBy = -Infinity, beat = -Infinity, ring_ = 0;
+    let blown = false, setting = false, configuring = false /* the switch on the trick board */, flownBy = -Infinity, beat = -Infinity, ring_ = 0;
     const rings = (): (number[] | null)[] => { const r = w.storage.read(RINGS); return Array.isArray(r) ? r.slice(0, 5).map(p => (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : null)) : []; };
     const where_ = (p: number[] | null | undefined) => (p ? `${p[0]} ${p[1]} ${p[2]}` : "as it was");
     const inFan = (line: string, sub: string, seconds = 900) => tellMe(line, sub, seconds, true);
-    function card() { inFan(setting ? "PLACE YOUR GRAB POINTS" : "WIND TUNNEL", setting ? `Grip a ring, move it, let go.  ${w.words.jump}: back to tricks` : `${w.words.keys ? "" : `${w.words.jump}: place grab points.  `}Hold ${w.words.leave}: get off`, setting ? 900 : 7); }
+    function card() { inFan(setting ? "PLACE YOUR GRAB POINTS" : "WIND TUNNEL", setting ? `Grip a ring, move it, let go.  ${w.words.jump}: back to tricks` : `${w.words.keys ? "" : `${configuring ? `${w.words.jump}: place grab points. ` : ""}  `}Hold ${w.words.leave}: get off`, setting ? 900 : 7); }
     function setRings(on: boolean) { endGrab(); setting = on; void toRide("fanset", on ? 1 : 0); world.sound("click"); card(); }
     function ringPut(k: number, p: number[]) { const all = Array.from({ length: 5 }, (_, i) => rings()[i] ?? null); all[k] = p; w.storage.write(RINGS, all); world.sound("click"); inFan(`${PLACE[k]}: ${where_(p)}`, all.map((q, i) => `${PLACE[i]} ${where_(q)}`).join("  |  ")); }
-    async function flyIn() {
-        if (busy || phase !== "hut" || aboard || w.travel.busy()) return; if (now() - flownBy < 3000) { world.sound("miss"); tellMe("SOMEONE IS FLYING", "One at a time in the wind tunnel"); return; } if (freeSlot() < 0) { world.sound("miss"); tellMe(...NO_BOARD); return; }
+    async function bounce() { busy = true; await carry(BLINK, async () => { await world.teleport(exitAt(0), 0); }); busy = false; } // back up on the terrace
+    async function flyIn(jumped = false /* they are in the air over it, not clicking it from the terrace */) {
+        if (busy || phase !== "hut" || aboard || w.travel.busy()) return; if (now() - flownBy < 3000) { world.sound("miss"); tellMe("SOMEONE IS FLYING", "One at a time in the wind tunnel"); if (jumped) await bounce(); return; } if (freeSlot() < 0) { world.sound("miss"); tellMe(...NO_BOARD); if (jumped) await bounce(); return; }
         steppedOut(); calls.drop(); busy = true; mode = 2; const h = lay.held(); shifted = false; sled = false; from = null; if (h && h.kind !== 2) wears(h); lay.away(true); point(false); world.sound("click"); phase = "boarding"; blown = true;
         const on = await seat(BLINK); blown = false; if (!on) { await ashore(); busy = false; return; }
         phase = "fan"; st = 1; launched = secs(); setting = false; noSpecial(); grabs = []; grabHand = -1; items.stop(); await toRide("fan", 1); await toRide("boost", 1); await toRide("endless", 1); await toRide("hold", 1);
-        hud.wipe(); world.show("Hud", true); card(); busy = false; await jumpedOff();
+        hud.wipe(); world.show("Hud", true); card(); if (configuring && !w.words.keys) setRings(true); busy = false; await jumpedOff();
     }
     // out of the hut on foot, past the gates: no track, no clock, one big mountain down to the lake
     // on a place in the snow, or from the gates; whoever carries something over the edge rides that
@@ -924,7 +925,7 @@ export function makeGame(w: Wiring) {
         if (phase === "watch") { const to = stickOf(i.turn, i.moveY); if (to !== before && (to === "left" || to === "right")) another(to === "left" ? -1 : 1); if (jumped) ring(); return; } // a flick of the stick, not a stick held
         const way = stickOf(i.turn, i.moveY); if (way === "none" || !inAir()) pushed = false; else if (way !== before) pushed = true; if (way !== "none") { stillAt = now(); if (inAir()) { leaned = way; } }
         if (grabbing && grabHand >= 0 && !special && inAir()) { if (named && (way === "none" || before === "none")) { turnable = true; tellGrab(); } else if (!turnable && way !== "none" && way !== before) grab(grabName(kindOf(progress.gear), way), grabHand); }
-        if (jumped && phase === "fan" && !w.words.keys) setRings(!setting);
+        if (jumped && phase === "fan" && configuring && !w.words.keys) setRings(!setting);
         if (jumped && practice.on()) practice.onward();
         if (phase === "count" && jumped && mode !== 2) heats.ready(); if (phase === "count" && slope.free && jumped) goAt = now(); // kept, should the getting on not be over yet
         steer(i); // at the start and at the end the button says something else
@@ -1015,7 +1016,7 @@ export function makeGame(w: Wiring) {
         cabin(on: boolean) { cabin = on; }, respawned: () => w.travel.respawned(), // the travelling cabin's own trigger, and the app's Respawn
         phase: () => phase, mode: () => mode, news: tellMe, progress, join(next: (now: Progress) => Progress, news: boolean) { handed = { next, news }; },
         slot: () => slot, sat: (i: number) => sleds.sat(i), device() { HINTS = hints(w.words); hint = 0; coach = teach(); if (slot >= 0) void views(slot, w.settings().steady); items.relabel(); practice.device(); signs(); }, // w.words say other keys now
-        flyIn: () => void flyIn(), flown: () => { flownBy = now(); },
+        flyIn: (jumped = false) => void flyIn(jumped), configure: () => (configuring = !configuring), flown: () => { flownBy = now(); },
         practise, practice: { choose: practice.choose, take: practice.take, heard: practice.heard, on: practice.on, stage: practice.stage, inTunnel: practice.inTunnel },
         mountUp, behindFriend, laid(text: string) { const seen = /^"?look:(\d+)"?$/.exec(text); if (seen) { void w.specials?.want(Number(seen[1])); return; } /* somebody carries a special about */ const s = readLay(text, DESIGNS.length); if (!s) return; lay.hear(s); if (s.what === "lay" && phase === "hut") world.sound("land"); },
         sled(uid: string, m: Record<string, unknown>) { const s = readSled(m), place = s && sleds.hear(uid, s); if (place && phase === "count") { world.sound("gate"); hud.pop("ALL ABOARD!", `${w.nameOf?.(uid) ?? "A rider"} ${place === 1 ? "sits behind you" : "stands at the back"}. Push forward to go`, 4, 4); } },

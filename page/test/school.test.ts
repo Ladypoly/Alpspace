@@ -75,7 +75,7 @@ test("two presses at most, and the marked tile is always the one in the picture"
 });
 test("the lit tab brings the start back, and so does a minute without a press; nothing is sent twice", () => {
     const b = board(); b.s.press("SchoolTab1"); assert.equal(b.numbers.page, 2); b.s.press("SchoolTab1"); assert.equal(b.numbers.page, 0); b.s.press("SchoolTab4"); b.later(REST - 1); assert.equal(b.numbers.page, 5); b.later(2); assert.equal(b.numbers.page, 0);
-    const n = b.calls(); b.s.changed(); b.later(1e6); assert.equal(b.calls(), n); b.s.press("SchoolBody2"); assert.equal(b.numbers.steer, 2); b.s.press("SchoolSteady"); assert.equal(b.numbers.steady, 0);
+    const n = b.calls(); b.s.changed(); b.later(1e6); assert.equal(b.calls(), n); assert.equal(b.s.press("SchoolBody2"), false); b.s.press("SchoolSteady"); assert.equal(b.numbers.steady, 0);
 });
 test("the radio has its key for headset and keyboard, says on or off in words, and takes the open trick nowhere", () => {
     for (const [, w] of DEVICES) { const b = board(w); b.s.press(`School${w.keys ? "Key" : "Tab"}2`); const at = { ...b.s.at() }; delete b.numbers.play; assert.ok(b.s.press("SchoolRadio")); assert.equal(b.numbers.radio, 0); assert.equal(b.me().radio, false); b.s.press("SchoolRadio"); assert.equal(b.numbers.radio, 1); assert.deepEqual(b.s.at(), at); assert.equal(b.numbers.play, undefined, "the picture stays at rest"); }

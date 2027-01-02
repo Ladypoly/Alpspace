@@ -160,8 +160,10 @@ sx,sy,sw,sh=pl['steer']['box']; Z=-.034
 quad(-sw/2,sw/2,sy-sh/2,sy+sh/2,Z+.0,c=PLANK); back(-sw/2,sw/2,sy-sh/2,sy+sh/2,.014,2,12)
 for i,y in enumerate((sy-sh/2-.014,sy+sh/2+.014)): beam((-sw/2-.030,y,-.016),(sw/2+.030,y,-.016),.040,.074,5+i)
 for i,x in enumerate((-sw/2-.004,sw/2+.004)): beam((x,sy-sh/2+.004,-.015),(x,sy+sh/2-.004,-.015),.036,.066,7+i)
-for i,b in enumerate([*pl['steer']['keys'],pl['steer']['steady'],pl['steer']['radio']]): plate(b,-.064,-.030,INK,.030,.008,KEY,i,(.012,.012,.092),pic=UV[f'steer{i}']); disc(.034,-.068,FRONT,UV['check'],KEY,i,(0,0,9,0),at=(b[0]+b[2]/2-.040,b[1]+b[3]/2-.040))
-for i,n in enumerate(('ad','ws','space')): icon(pl['steer']['info'][i],sy+.045,.22,Z-.003,UV[f"icon{P['icons'].index(n)}"],PLANK,INFO,i)
+for i,b in enumerate([*pl['steer']['keys'],pl['steer']['steady'],pl['steer']['radio']]):
+    if i<3: continue
+    plate(b,-.064,-.030,INK,.030,.008,KEY,i,(.012,.012,.092),pic=UV[f'steer{i}']); disc(.034,-.068,FRONT,UV['check'],KEY,i,(0,0,9,0),at=(b[0]+b[2]/2-.040,b[1]+b[3]/2-.040))
+for i,n in enumerate(()): icon(pl['steer']['info'][i],sy+.045,.22,Z-.003,UV[f"icon{P['icons'].index(n)}"],PLANK,INFO,i)
 for x in(-1.30,-.52,.52,1.30):
     a,b,c,d=x-.020,x+.020,-1.083,-.912; z=-.060; q=[(a,c),(a,d),(b,d),(b,c)]; B.face([(*p,z) for p in q],FRONT,IRON)
     for i in range(4): p,r=q[i],q[(i+1)%4]; n=np.array((p[1]-r[1],r[0]-p[0],0.))*1; n/=np.linalg.norm(n); B.face([(*p,z),(*p,z+.007),(*r,z+.007),(*r,z)],tuple(n),IRON)
