@@ -65,14 +65,30 @@ SubShader {
         #pragma vertex vert
         #pragma fragment frag
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-        struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half4 col : TEXCOORD1; half4 lit : TEXCOORD2; half4 fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
+        struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half4 col : TEXCOORD1; half4 lit : TEXCOORD2; half4 fog : TEXCOORD3; float4 ice : TEXCOORD4; float3 n : TEXCOORD5; UNITY_VERTEX_OUTPUT_STEREO };
         V vert(A i) {
             V o = (V)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); O q = Place(i); if (!q.on) { o.pos = float4(2, 2, 2, 1); return o; }
-            float3 ws = TransformObjectToWorld(q.p); o.pos = TransformWorldToHClip(ws); o.uv = q.uv; o.col = half4(q.c, i.color.a); o.lit = half4(SchoolLight(q.p, i.normal), q.dim); o.fog = AlpFog(ws); return o;
+            float3 ws = TransformObjectToWorld(q.p); o.pos = TransformWorldToHClip(ws); o.uv = q.uv; o.col = half4(q.c, i.color.a); o.lit = half4(SchoolLight(q.p, i.normal), q.dim); o.fog = AlpFog(ws);
+            // the sign stands shrunk (0.75) at the trick ramp and full size at the hut: at the ramp its timber is ice
+            o.ice = float4(ws, step(length(unity_ObjectToWorld._m00_m10_m20), .9)); o.n = TransformObjectToWorldNormal(i.normal); return o;
+        }
+        float Grain(float3 p) { float3 c = floor(p), f = frac(p); f *= f * (3 - 2 * f); float n = dot(c, float3(1, 57, 113));
+            float4 a = frac(sin(n + float4(0, 1, 57, 58)) * 43758.5453), b = frac(sin(n + 113 + float4(0, 1, 57, 58)) * 43758.5453);
+            return lerp(lerp(lerp(a.x, a.y, f.x), lerp(a.z, a.w, f.x), f.y), lerp(lerp(b.x, b.y, f.x), lerp(b.z, b.w, f.x), f.y), f.z); }
+        // glacier ice: clear deep blue with milky clouds inside, thin white cracks, bright along its edges and where it is seen aslant
+        float3 Ice(float3 p, float3 n, float2 uv) {
+            float3 v = normalize(GetCameraPositionWS() - p); n = normalize(n);
+            float3 in_ = p - v * .06; float cloud = Grain(in_ * 7) * .65 + Grain(in_ * 17) * .35, crack = 1 - smoothstep(0, .035, abs(Grain(p * float3(9, 5, 9) + 11) - .5));
+            float rim = pow(saturate(1 - abs(dot(n, v))), 3), edge = smoothstep(.62, 1, abs((uv.y - .036) / .034)), glint = pow(saturate(dot(reflect(-v, n), normalize(float3(.3, .8, -.5)))), 24);
+            float3 c = lerp(float3(.035, .17, .31), float3(.30, .62, .80), smoothstep(.3, .85, cloud));
+            c = lerp(c, float3(.62, .84, .95), saturate(max(n.y, 0) * .8 + rim * .8)); // frost lies on top
+            return c + crack * .22 + edge * float3(.22, .48, .58) + glint * .7;
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); half4 t = SAMPLE_TEXTURE2D_BIAS(_MainTex, sampler_MainTex, i.uv, -.4); half3 c = lerp(t.rgb * i.col.rgb, lerp(i.col.rgb, t.rgb, t.a), step(.5, i.col.a));
-            c = lerp(c, dot(c, half3(.2126, .7152, .0722)) * .20, i.lit.w); return half4(lerp(c * i.lit.rgb, i.fog.rgb, i.fog.a), 1);
+            c = lerp(c, dot(c, half3(.2126, .7152, .0722)) * .20, i.lit.w); c *= i.lit.rgb;
+            if (i.ice.w > .5 && i.uv.y < .074) c = Ice(i.ice.xyz, i.n, i.uv) * lerp(.75, 1, saturate(i.col.g * 1.2));
+            return half4(lerp(c, i.fog.rgb, i.fog.a), 1);
         }
         ENDHLSL
     }
