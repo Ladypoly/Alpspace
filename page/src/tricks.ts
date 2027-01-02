@@ -42,7 +42,7 @@ export function specialFor(career: number, way: Stick, used: ReadonlyMap<string,
 }
 
 // The first of each is what a still stick gives; reaching for the board with a real hand names it by where it lands.
-const GRABS: Record<Gear, Record<Stick, string>> = {
+export const GRABS: Record<Gear, Record<Stick, string>> = {
     board: { none: "Indy", up: "Nose Grab", right: "Mute", down: "Tail Grab", left: "Method" },
     skis: { none: "Safety", up: "Truck Driver", right: "Mute", down: "Tail Grab", left: "Japan" },
 };
@@ -274,3 +274,6 @@ export function freshTracks(p: Progress, finishes: Readonly<Record<string, numbe
 }
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 export const big = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, " ");
+
+/** a rider's grab, said to every page so it shows on that board there */
+export const GRAB = "alp:grab";

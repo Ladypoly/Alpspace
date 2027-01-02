@@ -214,7 +214,7 @@ public static partial class RideBuild {
         for (int i = 0; i < Slots; i++) { var t = root.Find("AL_Ride" + i); var v = t.GetComponent<Variables>().declarations; var b = (Transform)v.Get("RigB"); if (b.Find("Prop")) UnityEngine.Object.DestroyImmediate(b.Find("Prop").gameObject); v.Set("Prop", Prop(b)); foreach (var k in Marks) v.Set(k, 0f); AlpBuild.Detail(t.gameObject, Vector3.zero, 200, t.GetComponentsInChildren<MeshRenderer>(true), null); EditorUtility.SetDirty(t.GetComponent<Variables>()); }
         foreach (var t in new[] { shelf, root.Find("AL_Ride") }) EditorUtility.SetDirty(t.GetComponent<Variables>()); var said = Graphs(); AssetDatabase.SaveAssets(); if (Old("Gear").GetFloat("_Stunt") < .5f) throw new Exception("the skins did not take the switch"); EditorSceneManager.MarkSceneDirty(s); return said + ", specials on " + Slots + " boards, nodes " + string.Join(" + ", new[] { "Ride", "Board" }.Select(n => AssetDatabase.LoadAssetAtPath<ScriptGraphAsset>(R + "Graphs/" + n + ".asset").graph.units.Count));
     }
-    static readonly string[] Marks = { "Stunt", "StuntT", "StuntW", "Aboard" };
+    static readonly string[] Marks = { "Stunt", "StuntT", "StuntW", "Aboard", "Grab", "GrabW" };
     // Their props, one mesh a move, out of tools/uber_props.py. Without its file the meshes stay as they are
     static Mesh[] Props() {
         const string dir = R + "Uber/", from = "output/uber_props.bin"; Directory.CreateDirectory(dir); if (File.Exists(from)) using (var f = new BinaryReader(File.OpenRead(from))) for (int k = f.ReadInt32(); k > 0; k--) {
@@ -369,7 +369,7 @@ public static partial class RideBuild {
         }
 
         // The player's own ride, whichever board it is on
-        { var t = G(root, "AL_Ride", new Vector3(0, -90, 0)); Id(t); links["Handles"] = MakeHandles(root); links["Boards"] = root; links["Me"] = t; links["Looks"] = looks; links["TwistB"] = Twist(shelf, "TwistB", Board); links["TwistS"] = Twist(shelf, "TwistS", Skis); links["UbB"] = Ubers(shelf, "UbB", "board", Board); links["UbS"] = Ubers(shelf, "UbS", "skis", Skis); for (int q = 0; q < 3; q++) links[RideGraph.Places[q].act] = Acts(shelf, q); links["ActS"] = links["ActD"]; var v = t.gameObject.AddComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value); RideGraph.Numbers(v); t.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.Save(R + "Graphs/Ride.asset")); }
+        { var t = G(root, "AL_Ride", new Vector3(0, -90, 0)); Id(t); links["Handles"] = MakeHandles(root); links["GrabB"] = Grabs(shelf, "GrabB", Board); links["GrabS"] = Grabs(shelf, "GrabS", Skis); links["Boards"] = root; links["Me"] = t; links["Looks"] = looks; links["TwistB"] = Twist(shelf, "TwistB", Board); links["TwistS"] = Twist(shelf, "TwistS", Skis); links["UbB"] = Ubers(shelf, "UbB", "board", Board); links["UbS"] = Ubers(shelf, "UbS", "skis", Skis); for (int q = 0; q < 3; q++) links[RideGraph.Places[q].act] = Acts(shelf, q); links["ActS"] = links["ActD"]; var v = t.gameObject.AddComponent<Variables>().declarations; foreach (var k in links) v.Set(k.Key, k.Value); RideGraph.Numbers(v); t.gameObject.AddComponent<ScriptMachine>().nest.SwitchToMacro(RideGraph.Save(R + "Graphs/Ride.asset")); }
 
         File.WriteAllText(R + "homes.json", "{" + string.Join(",", AlpSlope.All.Select((q, n) => "\"" + (n == 0 ? "village" : q.Key) + "\":[" + string.Join(",", waits[n]) + "]")) + ",\"park\":[" + string.Join(",", Enumerable.Range(0, Slots).Select(i => Place(Parked(i), Vector3.zero))) + "]}\n");
 

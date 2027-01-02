@@ -35,6 +35,7 @@ import {
     FILL, FLAP, POSES, SLED, STUNTS, WHEELIE_FROM, wheeliePoints, Scorer, TOY_SECONDS, toyFor, type Toy, specialFor, SPECIALS, TOP_COMBO, TRICK_MEDALS, trickMedal, unlocked, WORD, type Feat, type Landed, type Medal, GRIND_BOOST, grindPoints, type Special, type Stick,
 } from "./tricks.ts";
 import { HIDES, type Hide, hiddenOn, PAGES, pageOf, passed, PER_PAGE, PICTURE, type Specials as SpecialBoards } from "./special.ts";
+import { GRAB, GRABS } from "./tricks.ts";
 import { ENOUGH, FRESH_FOR, FULL, NEED, RACE_ENDLESS, Specials, UBER, WHOLE } from "./uber.ts";
 import { hints, type Words } from "./words.ts";
 import { CARS, type Cheer, LOOK as SEEN, makeWatch, type Race, type Seat, type Solo } from "./watch.ts";
@@ -667,7 +668,7 @@ export function makeGame(w: Wiring) {
     }
     function slid(seconds: number) { if (!slide) return; slide = 0; if (practice.on()) { practice.slid(seconds); return; } const r = phase === "ride" ? scorer.rail(seconds, secs()) : null; if (r) landed(r, 2); }
     const CHEER = .7; let cheered = -99; // a landing that was just called good is not taken back by the rock right behind it
-    function endGrab() { if (grabAt) { grabbed += secs() - grabAt; grabAt = 0; } grabHand = -1; asked = null; if (ringed) { ringed = false; void toRide("drop", 1); } }
+    function endGrab() { if (grabAt) { grabbed += secs() - grabAt; grabAt = 0; } grabHand = -1; asked = null; ringed = named = turnable = false; show(0); tellGrab(); }
     // the board off its rider's feet, and what the arms are up to: each counts once a jump
     let toy: { is: Toy; until: number } | null = null, antics: string[] = [], wild = 0, pose = 0, poseAt = 0;
     function antic(name: string, points: number, line = "") { if (antics.includes(name)) return; antics.push(name); wild += points; world.sound("trick1"); world.buzz(.4, .1); hud.pop(name.toUpperCase(), line || (practice.on() ? "" : `+${big(points)}`), 1.1, 2); }
@@ -744,8 +745,7 @@ export function makeGame(w: Wiring) {
         else if (what === "in") practice.inside(Boolean(held?.jump)); // into the ice tunnel, riding (RideGraph InTunnel)
         else if (what === "there" && practice.inTunnel()) { if (n[0]) void backUp(); else practice.out(); }
         else if (what === "there") { carried = false; practice.shade(false); }
-        else if (what === "reach" && n[0]) { if (grips.has(n[1]) && inAir() && !special) { ringed = true; grab(grabName(kindOf(progress.gear), (["left", "up", "down", "right", "none"] as const)[n[0] - 1]), n[1]); } else void toRide("drop", 1); }
-        else if (what === "tweak") grabbed += Math.min(n[0], 60) / 100; // pulled and twisted about counts as held longer
+        else if (what === "reach") { if (!ringed && grips.has(n[1]) && inAir() && !special && n[0] >= 1 && n[0] <= 5) { ringed = true; grab(grabName(kindOf(progress.gear), (["left", "up", "down", "right", "none"] as const)[n[0] - 1]), n[1]); tellGrab(); } }
         else if (what === "hand" && asked) {
             const [x, y, z] = n.map(v => v / 100), near = Math.abs(x) < .5 && Math.abs(z) < 1.1 && y > -1.15 && y < -.45;
             grab(near ? reachedGrab(kindOf(progress.gear), x, z) : grabName(kindOf(progress.gear), leaned), asked.hand);
@@ -837,7 +837,7 @@ export function makeGame(w: Wiring) {
 
     // --- grabs and specials ---
     function grab(name: string, hand: number) {
-        asked = null; if (!special) { if (!grabs.includes(name)) grabs.push(name); hud.pop(name, "", 1, 1); } grabAt ||= secs(); grabHand = hand; world.buzz(.35, .06, hand < 0 ? undefined : hand);
+        asked = null; if (!special) { if (!grabs.includes(name)) grabs.push(name); hud.pop(name, "", 1, 1); } grabAt ||= secs(); grabHand = hand; if (!special) { const of = GRABS[kindOf(progress.gear)]; const k = (["left", "up", "down", "right", "none"] as const).findIndex(d => of[d] === name); show(k + 1); if (k >= 0 && k < 4) named = true; } world.buzz(.35, .06, hand < 0 ? undefined : hand);
     }
     const inAir = () => phase === "ride" && st === 1 && launched > 0;
     // Only the button pressed in the air starts one, never one held since before: with an endless boost it is held all the time. The boost is gone at once, whatever becomes of the trick
@@ -859,12 +859,18 @@ export function makeGame(w: Wiring) {
     const toldOf = new Map<string, number>();
     let over = false, sentGrip = false; // a key that turns the rider over does so without a hand on the board
     // what was first counts: the grip with the stick at rest takes a grab, and the stick then only picks which. The stick first, then the grip, flips and rolls
-    let grabbing = false, pushed = false /* the stick was newly pushed in this flight: one held since the snow does not count */, tapFrom = 0, ringed = false /* in a headset: a hand in a grab ring has the board (RideGraph, Grab rings) */, slipped = -Infinity; function holds(on: boolean) { if (on === grabbing) return; grabbing = on; if (slot >= 0) void toRide("grab", on ? 1 : 0); }
+    let grabbing = false, pushed = false /* the stick was newly pushed in this flight: one held since the snow does not count */, tapFrom = 0, ringed = false /* in a headset: a hand took the board at one of the places around the rider (RideGraph, Grabs) */, slipped = -Infinity, reached = 0;
+    // what the graph hears of a grab. 1: on a keyboard the stick is picking which, and turns nothing; 2: one is held and the stick spins and flips; 0: none, or a second grip as well, and the stick does all with it, rolls too
+    let named = false /* a direction has named it */, turnable = false /* and was let go: the next push turns */, level = 0, drawn = 0;
+    function tellGrab() { const to = ringed ? (grips.size > 1 ? 0 : 2) : !grabbing ? 0 : turnable ? 2 : 1; if (to === level) return; level = to; if (slot >= 0) void toRide("grab", to); }
+    function holds(on: boolean) { grabbing = on; if (!on) named = turnable = false; tellGrab(); }
+    // the board and the legs take the grab: one's own, and for everybody else
+    function show(k: number) { if (k === drawn) return; drawn = k; if (slot < 0) return; void toRide("take", k); void w.tell("Board:grab", slot * 100 + k); w.shout({ tag: GRAB, slot, k }); }
     function thrown() { const on = over || grips.size > 0; if (slot < 0) { sentGrip = false; return; } if (on !== sentGrip) { sentGrip = on; void toRide("grip", on ? 1 : 0); } }
     function flip(on: boolean) { over = on; thrown(); }
     function grip(down: boolean, hand: number) {
         const was = grips.size; if (down) grips.add(hand); else grips.delete(hand);
-        if (!grips.size) holds(false); else if (!was && !sled && !over && !(inAir() && pushed)) holds(true);
+        if (!grips.size) holds(false); else if (!was && !sled && !over && w.words.keys && !(inAir() && pushed)) holds(true); else tellGrab();
         if (!was !== !grips.size) thrown(); // held after the stick was pushed, it throws the whole body: flips and rolls
         if (!down) { if (hand === grabHand || asked?.hand === hand) endGrab(); return; }
         if (!w.words.keys && !sled && !special && !ringed && inAir()) void toRide("reach", hand);
@@ -895,7 +901,8 @@ export function makeGame(w: Wiring) {
     function intents(i: ControlIntents) {
         const jumped = i.jump && !held?.jump; if (jumped) crouchAt = now(); const acted = i.action && !held?.action; leaving(i.exit, held?.exit ?? false); held = i; const before = stickOf(stick.x, stick.y); stick = { x: i.turn, y: i.moveY };
         if (phase === "watch") { const to = stickOf(i.turn, i.moveY); if (to !== before && (to === "left" || to === "right")) another(to === "left" ? -1 : 1); if (jumped) ring(); return; } // a flick of the stick, not a stick held
-        const way = stickOf(i.turn, i.moveY); if (way === "none" || !inAir()) pushed = false; else if (way !== before) pushed = true; if (pushed && !w.words.keys) holds(false); /* in a headset the ring picks the grab, and a stick pushed in the air flips */ if (way !== "none") { stillAt = now(); if (inAir()) { leaned = way; if (grabbing && grabHand >= 0 && way !== before && !special) grab(grabName(kindOf(progress.gear), way), grabHand); } }
+        const way = stickOf(i.turn, i.moveY); if (way === "none" || !inAir()) pushed = false; else if (way !== before) pushed = true; if (way !== "none") { stillAt = now(); if (inAir()) { leaned = way; } }
+        if (grabbing && grabHand >= 0 && !special && inAir()) { if (named && (way === "none" || before === "none")) { turnable = true; tellGrab(); } else if (!turnable && way !== "none" && way !== before) grab(grabName(kindOf(progress.gear), way), grabHand); }
         if (jumped && practice.on()) practice.onward();
         if (phase === "count" && jumped && mode !== 2) heats.ready(); if (phase === "count" && slope.free && jumped) goAt = now(); // kept, should the getting on not be over yet
         steer(i); // at the start and at the end the button says something else
@@ -942,9 +949,11 @@ export function makeGame(w: Wiring) {
             if (homeAt && t - doneAt < FRIENDS && mode !== 2 && heats.group().some(r => r.uid !== w.me() && r.phase === "ride")) homeAt = Math.max(homeAt, t + RESULT); if (t > homeAt) { homeAt = Infinity; mounts.dismount(); return; }
         }
         // a grip that came first takes hold of the board, wherever the stick goes after it; a grip onto a pushed stick is a flip or a roll instead
+        if (!w.words.keys && grips.size && !ringed && !sled && !special && inAir() && t - reached > 120) { reached = t; for (const hand of grips) void toRide("reach", hand); } // a hand may come to its place with the grip already closed
         if (ringed) { if (!inAir() || special) { slipped = now(); endGrab(); } }
-        else if (w.words.keys && grips.size && !sled && inAir() && !special && (grabbing || stickOf(stick.x, stick.y) === "none")) {
-            if (grabHand < 0 && !asked && t - stillAt > 180) { const hand = [...grips][0]; asked = { hand, at: t }; void toRide("hand", hand); }
+        else if (w.words.keys && grips.size && !sled && inAir() && !special) {
+            const way = stickOf(stick.x, stick.y), hand = [...grips][0];
+            if (grabHand < 0 && !asked) { if (!grabbing && pushed) grab(grabName(kindOf(progress.gear), way), hand); /* turning already: grabbed as it goes */ else if ((grabbing || way === "none") && t - stillAt > 180) { asked = { hand, at: t }; void toRide("hand", hand); } }
         } else if (grabHand >= 0 || asked) endGrab();
         if (asked && t - asked.at > 300) grab(grabName(kindOf(progress.gear), leaned), asked.hand);
         lay.away(phase !== "hut"); lay.tick();
@@ -994,6 +1003,7 @@ export function makeGame(w: Wiring) {
         grounded(uid: string, g: { slot: number; under: number }) { if (g.slot !== slot && mounts.view(g.slot).rider === uid) void w.tell(`Ride${g.slot}:soft`, g.under); },
         fired(uid: string, f: { slot: number; hot: Hot }) { if (f.slot !== slot && mounts.view(f.slot).rider === uid) void w.tell(`Ride${f.slot}:fire`, f.hot); },
         // what a friend near by just did, small and only while nothing of one's own stands there; whoever sits behind on the sled is part of it
+        gripped(uid: string, g: { slot: number; k: number }) { if (g.slot !== slot && mounts.view(g.slot).rider === uid) void w.tell("Board:grab", g.slot * 100 + g.k); },
         ubered(uid: string, u: { slot: number; move: Special }) {
             if (mounts.view(u.slot).rider !== uid) return; if (u.slot !== slot) void w.tell(`Ride${u.slot}:uber`, u.move.id); /* their board does it here, too */ if (phase === "guest" && u.slot === seatedAt) { hud.pop(u.move.name.toUpperCase(), u.move.line, 1.8, 3); world.sound("special"); world.buzz(.6, .2); return; }
             const all = heats.group(), me = all.find(r => r.uid === w.me()), r = all.find(q => q.uid === uid), t = now(); if (phase !== "ride" || special || practice.on() || !me || !r || Math.abs(r.z - me.z) > NEAR_BY || t - (toldOf.get(uid) ?? -Infinity) < 1000) return;

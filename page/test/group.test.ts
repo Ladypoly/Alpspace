@@ -462,5 +462,13 @@ test("a stick held since the snow does not turn a grab into a flip", { timeout: 
 }));
 test("in a headset a ring takes the board: the hand asks, the ring names the grab, letting go drops it", { timeout: 60000 }, () => together(1, async r => {
     const p = r.all[0]; Object.assign(p.words, CONTROLLER); await riding(r, 1); fly(p); await r.run(200); p.game.grip(true, 0); await r.run(100); assert.equal(rideTold(p, "reach").at(-1), 0, "the hand asks for a ring");
-    p.game.hear("reach:2:0"); await r.run(100); p.game.grip(false, 0); await r.run(100); assert.equal(rideTold(p, "drop").length, 1, "let go"); p.game.grip(false, 0); p.game.intents(still);
+    p.game.hear("reach:2:0"); await r.run(100); p.game.grip(false, 0); await r.run(100); assert.deepEqual(rideTold(p, "take"), [2, 0], "the legs take it and give it back"); assert.deepEqual(rideTold(p, "grab"), [2, 0], "the stick spins and flips while it is held"); p.game.grip(false, 0); p.game.intents(still);
+}));
+test("on a keyboard the first direction picks the grab, and the next one turns with it held", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; await riding(r, 1); fly(p); await r.run(200); p.game.grip(true, 0); await r.run(250); p.game.intents({ ...still, moveY: 1 }); await r.run(400); p.game.intents({ ...still }); await r.run(50);
+    assert.equal(rideTold(p, "grab").at(-1), 2, "let go of the key: the stick is free"); const takes = rideTold(p, "take").length; p.game.intents({ ...still, turn: 1 }); await r.run(50); assert.equal(rideTold(p, "take").length, takes, "turning keeps the same grab"); p.game.grip(false, 0); p.game.intents(still);
+}));
+test("a grip while already turning takes the grab of that way, and the turn goes on", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; await riding(r, 1); fly(p); await r.run(200); p.game.intents({ ...still, moveY: 1 }); await r.run(50); p.game.grip(true, 0); await r.run(400);
+    assert.equal(rideTold(p, "take").at(-1), 2, "nose"); assert.ok(!rideTold(p, "grab").length || rideTold(p, "grab").at(-1) === 0, "nothing holds the turn"); p.game.grip(false, 0); p.game.intents(still);
 }));

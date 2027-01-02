@@ -4,8 +4,8 @@ export interface Words {
     way: Record<"up" | "down" | "left" | "right", string>; keys: boolean; // on a keyboard W and S turn over by themselves, without the grip
     jump: string; boost: string; grip: string; use: string; leave: string;
 }
-/** where the grab ring of each grab floats in a headset */
-export const RING = { left: "on the left", up: "high ahead", down: "low in front", right: "on the right", none: "in the middle" } as const;
+/** where to reach for each grab in a headset */
+export const RING = { left: "at your left side", up: "in front of you", down: "behind you", right: "at your right side", none: "between your feet" } as const;
 export const CONTROLLER: Words = { stick: "Stick", low: "stick", way: { up: "Forward", down: "Back", left: "Left", right: "Right" }, keys: false, jump: "A", boost: "Trigger", grip: "Grip", use: "B", leave: "B" };
 export const KEYS: Words = { stick: "WASD", low: "keys", way: { up: "W", down: "S", left: "A", right: "D" }, keys: true, jump: "Space", boost: "Shift", grip: "Left mouse", use: "E", leave: "Backspace" };
 

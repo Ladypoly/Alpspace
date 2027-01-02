@@ -2,6 +2,7 @@ import { linkOf, makeAccount } from "./account.ts";
 import { GROUND, readGround } from "./bare.ts";
 import { FIRE, readFire } from "./fire.ts";
 import { readUber, UBER } from "./uber.ts";
+import { GRAB } from "./tricks.ts";
 import { musicPlayer, travelVeil, watchControls, wireMounts, CONTROL_SCHEMES, NEUTRAL_INTENTS, rebindControls, type ControlIntents, type Mounts } from "altspacevr-kit/features";
 import { wireBuilds, wireRoom, wireSnapshots, type HostedRoom } from "altspacevr-kit/net";
 import { audioStreamDeck, createStore, deviceStorage, localPlayer, readTagged, senderOf, sharedStateAvailable, watchLocalPresence } from "altspacevr-kit/sdk";
@@ -265,6 +266,7 @@ async function boot() {
         const floor = readTagged(detail.data, GROUND), under = floor && readGround(floor); if (under) game.grounded(from.uid, under);
         const blaze = readTagged(detail.data, FIRE), burns = blaze && readFire(blaze); if (burns) game.fired(from.uid, burns);
         const flies = readTagged(detail.data, UBER), uber = flies && readUber(flies); if (uber) game.ubered(from.uid, uber);
+        const held = readTagged(detail.data, GRAB); if (held && Number.isInteger(held.slot) && Number.isInteger(held.k)) game.gripped(from.uid, { slot: Number(held.slot), k: Number(held.k) });
         const sledge = readTagged(detail.data, SLEDGE); if (sledge) game.sled(from.uid, sledge);
         const looks = readTagged(detail.data, WATCH), watches = looks && readWatch(looks); if (watches) game.watched(from.uid, watches);
         const learns = readTagged(detail.data, SCHOOL); if (learns) game.practice.heard(from.uid, learns, nameOf(from.name));
