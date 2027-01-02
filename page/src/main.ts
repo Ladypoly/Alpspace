@@ -120,7 +120,7 @@ async function boot() {
         room() { const ids = new Set(Object.values(scene.users).flatMap(u => (u?.uid ? [u.uid] : []))); const own = room.me(); if (own) ids.add(own); return ids; },
     };
     const storage = deviceStorage(reason => console.warn(`Progress stays for this visit only: ${reason}`), key => console.warn(`Saved ${key} could not be read`));
-    const settings: Settings = { steady: false, body: 0, music: true, items: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = 0; // everyone steers with the stick: the board holds no choice of it any more
+    const settings: Settings = { steady: false, body: 0, music: true, items: true, ...(storage.read("alpspace.settings.v3") as Partial<Settings> | null ?? {}) }; settings.body = Number(settings.body) || 0; // it was a yes or no once
     const keep = () => { storage.write("alpspace.settings.v3", settings); };
 
     if (store.shared) {
@@ -380,8 +380,8 @@ async function boot() {
     }, words) : null;
     if (board) for (const name of world.names(/^School(Tab|Key|Tile|Body|Steady|Radio)\d*(_\d+)?$/)) world.get(name).On("click", () => { if (!board.press(name)) return; world.sound("click"); const lesson = board.at().page ? rampLesson(board.trick().id) : null; if (lesson) game.practice.take(lesson); }); // the trick ramp begins with the trick picked here
     if (board) renamed.push(() => board.words(words));
-    // the switch on its post: with it on, the wind tunnel starts with the five grab places out, to be put by hand (tools/GrabKeyBuild.cs)
-    if (world.has("SchoolGrab")) { const write = (on: boolean) => world.say("SchoolGrabText", `SET GRAB\nPOINTS\n<color=${on ? "#7CFF8A>ON" : "#FFC430>OFF"}</color>`); write(false); world.get("SchoolGrab").On("click", () => { world.sound("click"); if (words.keys) game.news("SET GRAB POINTS", "In a headset only: the rings are moved by hand", 5, true); else write(game.configure()); }); }
+    // the switch on its plank, headset only: on, the player stands on their board before it with the five grab places out, to be put by hand; off or a jump ends it (tools/GrabKeyBuild.cs)
+    if (world.has("SchoolGrab")) { const write = (on: boolean) => world.say("SchoolGrabText", `SET GRAB\nPOINTS\n<color=${on ? "#7CFF8A>ON" : "#FFC430>OFF"}</color>`); let lit = false; write(lit); setInterval(() => { if (game.setting() !== lit) write(lit = !lit); }, 200); world.get("SchoolGrab").On("click", () => { world.sound("click"); game.configure(); }); }
     let schoolUp = true; setInterval(() => {
         game.tick(); dress(); board?.tick(); radio?.tick(onAir = spotOf(game.phase(), game.slope(), game.practice.on() || game.practice.inTunnel(), onAir)); if (schoolUp !== maps.hut.ready()) { world.show("Practice", schoolUp = !schoolUp); world.show("Fan", schoolUp); } if (game.phase() !== "hut") spot?.forget(); // carried away from the table
         const chosen = table.tick(game.idle()); if (chosen) { settings.items = chosen.items; switched(); game.shows(chosen); }

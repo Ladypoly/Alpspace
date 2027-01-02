@@ -164,7 +164,7 @@ export const plan = () => ({
 const TEXTS = {
     SchoolName: { x: -.88, z: -.425, w: 1.26, h: .13, size: 1.03 }, SchoolWhen: { x: -.935, z: -.508, w: 1.15, h: .065, size: .475 }, SchoolHow: { x: -.88, z: -.795, w: 1.28, h: .065, size: .475 },
     SchoolCareer: { x: R.x, z: .408, w: R.w - .06, h: .075, size: .56 }, SchoolToGo0: { x: R.x, z: .338 - .565 + BAR + .058, w: R.w, h: .075, size: .56 }, SchoolToGo1: { x: R.x, z: .338 - .565 * 2 - .022 + BAR + .058, w: R.w, h: .075, size: .56 },
-    SchoolSteer: { x: .408, z: -1.267, w: .36, h: .20, size: .50 },
+    SchoolSteer: { x: -1.215, z: -1.267, w: .36, h: .20, size: .50 },
 } as const;
 export type Line = keyof typeof TEXTS;
 // how far each letter goes, of 72, from a space to Z: the font's own numbers (the tests hold them against its file)
@@ -184,8 +184,8 @@ export function labels(vr: Words, kb: Words): Label[] {
         const [x, z] = slots(SETS[0])[i]; put(c.name, x + .2, z + .2, .09, .36, { kind: "card", page: 0, slot: i });
         for (const w of [vr, kb]) { const how = cardHow(w)[i]; put(how.length > 1 ? `Hold ${w.grip} + ${w.stick}` : how[0].word, x + .2, z - .222, .044, .37, { kind: "card", page: 0, slot: i, keys: w.keys }); }
     });
-    const z = STEER[1]; // (the plank holds no steering any more: the switch for the grab places stands there, tools/GrabKeyBuild.cs)
-    put("Steady view", .815, z - .125, .048, .38, { kind: "steady", slot: 0 }); ["Radio off", "Radio on"].forEach((n, i) => put(n, 1.235, z - .125, .048, .35, { kind: "radio", slot: i }));
+    const z = STEER[1]; // (the switch for the grab places stands right of the three keys, tools/GrabKeyBuild.cs)
+    ["Stick", "Lean", "Arms"].forEach((n, i) => put(n, BODY_AT[i], z - .125, .052, .33, { kind: "steer", slot: i, keys: false })); put("Steady view", .815, z - .125, .048, .38, { kind: "steady", slot: 0 }); ["Radio off", "Radio on"].forEach((n, i) => put(n, 1.235, z - .125, .048, .35, { kind: "radio", slot: i }));
     return out;
 }
 /** the control pictures on the cards and on the plank, for both kinds of player */
@@ -226,7 +226,7 @@ export function look(w: Words, at: At, me: Me): Shown {
             SchoolHow: row(T.SchoolHow, stand(steps.length).map((x, i) => ({ text: steps[i].word, at: T.SchoolHow.w / 2 + x, to: "m" as const }))),
             SchoolCareer: row(T.SchoolCareer, [{ text: `CAREER ${big(me.career)}`, at: 0, ink: GOLD }, { text: upNext ? `${upper(upNext.name)} IN ${big(upNext.unlock - me.career)}` : "ALL SPECIALS OPEN", at: T.SchoolCareer.w, to: "r" }]),
             SchoolToGo0: toGo(0), SchoolToGo1: toGo(1),
-            SchoolSteer: "",
+            SchoolSteer: w.keys ? "" : [`<line-height=63%>STICK STEERS\n${upper(w.jump)} JUMPS`, "<line-height=63%>LEAN TO A SIDE\nSPRING UP: JUMP", "<line-height=63%>LOWER HAND LEADS\nHANDS UP: JUMP"][me.body] ?? "",
         },
         numbers: {
             page: at.page, pick: start ? (next ? cardOf(next) : -1) : at.pick, done: set(start ? cardDone(me) : tiles.map(t => hasLanded(me.landed, t.id))), shut: set(tiles.map(shut)), keys: Number(w.keys),
@@ -248,7 +248,7 @@ export function makeSchool(w: Wiring, words: Words) {
     let at: At = { page: 0, pick: 0 }, last = -Infinity, held = false, was: Pick<Me, "career" | "landed"> = w.me(); const sent = new Map<string, string | number | boolean>();
     const once = (key: string, v: string | number | boolean, go: () => unknown) => { if (sent.get(key) !== v) { sent.set(key, v); void go(); } };
     function draw(again = false) {
-        const s = look(words, at, w.me()), set = setOf(at.page), open: Record<typeof GROUPS[number], boolean> = { SchoolTabsVr: !words.keys, SchoolTabsKeys: words.keys, SchoolSet0: set === 0, SchoolSet1: set === 1, SchoolSet2: set === 2, SchoolSet3: set === 3, SchoolBody: false };
+        const s = look(words, at, w.me()), set = setOf(at.page), open: Record<typeof GROUPS[number], boolean> = { SchoolTabsVr: !words.keys, SchoolTabsKeys: words.keys, SchoolSet0: set === 0, SchoolSet1: set === 1, SchoolSet2: set === 2, SchoolSet3: set === 3, SchoolBody: !words.keys };
         for (const g of GROUPS) once(g, open[g], () => w.show(g, open[g])); for (const [n, t] of Object.entries(s.texts)) once(n, t, () => w.say(n, t)); for (const [n, v] of Object.entries(s.numbers)) once(`#${n}`, v, () => w.tell(n, v));
         if (again) w.tell("play", 1); // the trick moves, twice, and rests again
     }
@@ -266,7 +266,7 @@ export function makeSchool(w: Wiring, words: Words) {
         press(name: string): boolean {
             const m = /^School(Tab|Key|Tile|Body|Steady|Radio)(\d*)(?:_(\d+))?$/.exec(name); if (!m) return false; const n = Number(m[2]), k = Number(m[3]);
             if (m[1] === "Steady") w.steady(!w.me().steady); else if (m[1] === "Radio") w.radio(!w.me().radio);
-            else if (m[1] === "Body") return false;
+            else if (m[1] === "Body") { if (words.keys || n > 2) return false; w.steer(n); }
             else if (m[1] === "Tile") {
                 if (n !== setOf(at.page)) return false;
                 if (at.page === 0) { const c = CARDS[k]; if (!c) return false; open(pageOf(c.opens) + 1, c.opens); } else if (k < PAGES[at.page - 1].tricks.length) at = { ...at, pick: k }; else return false;

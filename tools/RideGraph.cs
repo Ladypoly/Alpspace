@@ -529,7 +529,10 @@ public static class RideGraph {
             // the one push of this step, then the pose everyone sees
             // where the app's physics runs faster than this graph, every other step had all of the push and the next one none: in the bends of the ice tunnel, at five times one's own weight, that shakes whatever hangs on springs, the hands first.
             // There (and only there, the mountains ride as ever) each of the two steps gets half of it
-            g.If(V("Fan") > .5f, () => { g.Set("Vel", g.VMul(g.VSub(g.Get(V("Home"), T3, "position"), pos), 3f)); g.Set("Corr", Vector3.zero); g.Set("N", Vector3.up); g.Set("Stuck", 0f); }); // held up by the fan's air
+            g.If(V("Fan") > .5f, () => { // it floats: up and down in two waves and a slow wander round the column, still while the grab places are being set
+                var at = g.Let(g.Get(null, typeof(Time), "time")); var much = g.Let(g.Pick(V("FanSet") > .5f, 0f, 1f)); X Wave(float rate, float wide) => g.F(typeof(Mathf), "Sin", new[] { F1 }, at * rate) * wide * much;
+                var float_ = g.Let(g.F(V3, ".ctor", new[] { F1, F1, F1 }, Wave(.9f, .35f) + Wave(2.3f, .08f), Wave(1.9f, .3f) + Wave(.7f, .18f), Wave(.65f, .35f) + Wave(1.7f, .08f)));
+                g.Set("Vel", g.VMul(g.VSub(g.VAdd(g.Get(V("Home"), T3, "position"), float_), pos), 3f)); g.Set("Corr", Vector3.zero); g.Set("N", Vector3.up); g.Set("Stuck", 0f); }); // held up by the fan's air
             var goal = g.Let(g.VAdd(V("Vel"), V("Corr"))); g.If((V("Pad") > .5f) & (g.Get(null, typeof(Time), "fixedDeltaTime") < .0175f), () => { var half = g.Let(g.VMul(g.VSub(goal, g.Get(body, RB, "linearVelocity")), .5f)); g.Set("Half", half); g.Set("Halved", 1f); g.Put(body, RB, "linearVelocity", g.VSub(goal, half)); }, () => g.Put(body, RB, "linearVelocity", goal));
             var speed = g.Let(g.Len(V("Vel")));
             Layers(g, V, speed, dt);

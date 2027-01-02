@@ -23,7 +23,7 @@ SubShader {
         // where the ray meets the sheet of this radius: metres along the car, once round, how far
         float3 Sheet(float2 o, float ez, float3 d, float r) {
             float a = max(dot(d.xy, d.xy), 1e-3), b = dot(o, d.xy), t = (sqrt(max(b * b - a * (dot(o, o) - r * r), 0)) - b) / a; float2 q = o + d.xy * t;
-            return float3(ez + d.z * t + q.y * .45, atan2(q.x, -q.y) * .15915494, t); // it falls while it drives by
+            return float3(ez + d.z * t + -q.y * .45, atan2(q.x, -q.y) * .15915494, t); // it falls while it drives by
         }
         // flakes drawn out along their way: one to a cell, most cells empty
         half Flakes(float3 s, float run, float len, float round_, half size, half few) {
@@ -32,7 +32,7 @@ SubShader {
         }
         half4 frag(V i) : SV_Target {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-            float3 d = normalize(i.to); float2 o = i.eye.xy - float2(0, 1); float run = _AlpWay + frac(_Time.y / 600) * 2400;
+            float3 d = normalize(i.to); float2 o = i.eye.xy - float2(0, 1); float run = -(_AlpWay + frac(_Time.y / 600) * 2400); // towards +z: the doors lead
             float3 near = Sheet(o, i.eye.z, d, 2.7), mid = Sheet(o, i.eye.z, d, 5), far_ = Sheet(o, i.eye.z, d, 9);
             // billows: thick and thin in the snow that drives by, two sheets of them
             half v1 = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2((near.x + run) * .05, near.y * 2), clamp(log2(max(near.z, 1)) - 1, 0, 6)).r, v2 = SAMPLE_TEXTURE2D_LOD(_Clouds, sampler_Clouds, float2((far_.x + run * .5) * .02, far_.y * 2 + .37), clamp(log2(max(far_.z, 1)) - 2, 0, 6)).r;

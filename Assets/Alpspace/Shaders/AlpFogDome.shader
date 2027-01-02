@@ -16,12 +16,12 @@ SubShader {
             V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float3 d = normalize(i.vertex.xyz); float t = _Time.y; o.pos = AlpOnlyInside(TransformObjectToHClip(i.vertex.xyz)); o.mist = AlpMist(d);
             float side = sin(i.uv.x * 6.2831853); // the fog streams backwards on both sides
-            o.uv = float4(i.uv.x * 3 + cos(i.uv.x * 6.2831853) * .08 - t * .004 + side * frac(_AlpWay / 2200) * 3, i.uv.y * 2.2 + t * .010, i.uv.x * 7 + side * .05 + t * .006, i.uv.y * 5 + t * .022);
+            o.uv = float4(i.uv.x * 3 + cos(i.uv.x * 6.2831853) * .08 - t * .004 - side * frac(_AlpWay / 2200) * 3, i.uv.y * 2.2 + t * .010, i.uv.x * 7 + side * .05 + t * .006, i.uv.y * 5 + t * .022);
             o.d = i.vertex.xyz; return o;
         }
         // a row of firs so many metres to the side, one every few metres: how much of it shows here. Nothing of it is built
         half Firs(float3 d, float away, float every, float top, float turn) {
-            float k = away / max(abs(d.x), .02), y = d.y * k, along = (d.z * k + _AlpWay) / every + (d.x > 0 ? turn : turn + 31.4), id = floor(along); half luck = frac(id * .618034 + turn), other = frac(id * .7548777); // the way starts again after 2200 metres: every divides it
+            float k = away / max(abs(d.x), .02), y = d.y * k, along = (d.z * k - _AlpWay) / every + (d.x > 0 ? turn : turn + 31.4), id = floor(along); half luck = frac(id * .618034 + turn), other = frac(id * .7548777); // the way starts again after 2200 metres: every divides it
             float h = top * (.35 + .65 * luck) - y; half wide = h * .17 * (.55 + .75 * frac(h * .62 + other)), soft = .10 + k * .006;
             return smoothstep(-soft, soft, wide - abs(frac(along) - .5 - (other - .5) * .3) * every) * saturate(exp2(-k * k * .0011)) * smoothstep(-15, -3, y);
         }
