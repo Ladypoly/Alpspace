@@ -69,7 +69,7 @@ SubShader {
         V vert(A i) {
             V o = (V)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); O q = Place(i); if (!q.on) { o.pos = float4(2, 2, 2, 1); return o; }
             float3 ws = TransformObjectToWorld(q.p); o.pos = TransformWorldToHClip(ws); o.uv = q.uv; o.col = half4(q.c, i.color.a); o.lit = half4(SchoolLight(q.p, i.normal), q.dim); o.fog = AlpFog(ws);
-            // the sign stands shrunk (0.75) at the trick ramp and full size at the hut: at the ramp its timber is ice
+            // the sign stands shrunk (0.75) at the trick ramp and full size at the hut: at the ramp its wooden trim is ice
             o.ice = float4(ws, step(length(unity_ObjectToWorld._m00_m10_m20), .9)); o.n = TransformObjectToWorldNormal(i.normal); return o;
         }
         float Grain(float3 p) { float3 c = floor(p), f = frac(p); f *= f * (3 - 2 * f); float n = dot(c, float3(1, 57, 113));

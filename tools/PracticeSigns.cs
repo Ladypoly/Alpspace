@@ -25,35 +25,15 @@ public static partial class RideBuild {
     static Transform Sheet(Transform at, JObject j) {
         // the page puts it there (BOARDS in practice.ts), so everybody has their own and sees no other. x right, y up, z away; Size: as much smaller than at the hut, the same in practice.ts (SIGN)
         const float Size = .75f; var ink = new Color(1, .96f, .86f); var side = j["boards"][2]; var sheet = G(at, "AL_PracticeBoard", new Vector3((float)side["x"], (float)side["y"], (float)side["z"])); sheet.localRotation = Quaternion.Euler(0, (float)side["yaw"], 0); Id(sheet);
-        { var w = G(sheet, "Posts", Vector3.zero); w.localScale = Vector3.one * Size; w.gameObject.AddComponent<MeshFilter>().sharedMesh = Posts(); Plain(w.gameObject.AddComponent<MeshRenderer>(), AssetDatabase.LoadAssetAtPath<Material>(R + "Materials/School.mat")); }
+        // the sign stands against the lesson board's own slab of ice, which goes down into the snow with a heap at its foot: nothing floats. Its timber is ice too (AlpSchool.shader)
+        { var w = G(sheet, "Slab", new Vector3(0, 0, .09f)); w.gameObject.AddComponent<MeshFilter>().sharedMesh = Slab(); Plain(w.gameObject.AddComponent<MeshRenderer>(), AssetDatabase.LoadAssetAtPath<Material>(Pr + "PracticeSnow.mat")); }
         Words(sheet, "AL_PracticeHow", new Vector3(0, 1.475f, -.035f) * Size, .72f * Size, ink, new Vector2(3.04f, .56f) * Size, "", 0, 1); Words(sheet, "AL_PracticeFoot", new Vector3(0, -1.735f, -.035f) * Size, .52f * Size, ink, new Vector2(3.0f, .28f) * Size, "", 0, 1);
         return sheet;
     }
-    /** two posts, a back and two planks of ice and blue (the shader makes the sign's timber ice here), icicles under the planks, drawn with its own material (AlpSchool.shader, kind 0: a picture times a colour) */
-    static Mesh Posts() {
-        var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var u = new List<Vector4>(); var t = new List<int>(); Color wood = new Color(1, 1, 1, 0), blue = new Color(.16f, .20f, .36f, 0);
-        void Box(Vector3 lo, Vector3 hi, bool timber) {
-            var mid = (lo + hi) / 2; var half = (hi - lo) / 2; bool tall = half.y > half.x;
-            foreach (var d in new[] { Vector3.back, Vector3.forward, Vector3.left, Vector3.right, Vector3.up, Vector3.down }) {
-                var a = Mathf.Abs(d.y) > .5f ? Vector3.right : Vector3.up; var b = Vector3.Cross(d, a); int k = v.Count;
-                foreach (var (p, q) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }) {
-                    var w = Vector3.Scale(d + a * p + b * q, half); v.Add(mid + w); n.Add(d); c.Add(timber ? wood : blue); float along = (tall ? w.y / half.y : w.x / half.x) * .5f + .5f, over = (tall ? (w.x + w.z) / (half.x + half.z) : (w.y + w.z) / (half.y + half.z)) * .5f + .5f;
-                    u.Add(timber ? new Vector4(Mathf.Lerp(.03f, .97f, along), Mathf.Lerp(.004f, .069f, over), 0, 0) : new Vector4(.985f, .992f, 0, 0));
-                }
-                t.AddRange(Vector3.Dot(Vector3.Cross(v[k + 1] - v[k], v[k + 2] - v[k]), d) > 0 ? new[] { k, k + 1, k + 2, k, k + 2, k + 3 } : new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
-            }
-        }
-        foreach (float x in new[] { -1.55f, 1.55f }) Box(new Vector3(x - .06f, -2.75f, .075f), new Vector3(x + .06f, 1.80f, .185f), true); Box(new Vector3(-1.585f, -.845f, .05f), new Vector3(1.585f, .845f, .078f), false); // the sign is open behind
-        void Plank(float lo, float hi, float wide) { Box(new Vector3(-wide, lo, -.01f), new Vector3(wide, hi, .078f), false); foreach (float y in new[] { lo, hi }) Box(new Vector3(-wide - .03f, y - .025f, -.03f), new Vector3(wide + .03f, y + .025f, .08f), true); foreach (float x in new[] { -wide, wide }) Box(new Vector3(x - .025f, lo, -.028f), new Vector3(x + .025f, hi, .08f), true); }
-        Plank(1.19f, 1.76f, 1.58f); Plank(-1.89f, -1.58f, 1.55f);
-        // icicles: six-sided, thin, of many lengths, tip down
-        var rnd = new System.Random(7); foreach (var (under, wide) in new[] { (1.165f, 1.55f), (-1.915f, 1.50f) }) for (float x = -wide + .08f; x < wide; x += .09f + (float)rnd.NextDouble() * .16f) {
-            float len = .05f + Mathf.Pow((float)rnd.NextDouble(), 2) * .24f, r = .010f + len * .055f; var tip = new Vector3(x, under - len, .02f);
-            for (int s = 0; s < 6; s++) { float a0 = s * Mathf.PI / 3, a1 = (s + 1) * Mathf.PI / 3; Vector3 p0 = new Vector3(x + Mathf.Cos(a0) * r, under + .004f, .02f + Mathf.Sin(a0) * r), p1 = new Vector3(x + Mathf.Cos(a1) * r, under + .004f, .02f + Mathf.Sin(a1) * r); var d = Vector3.Cross(p1 - p0, tip - p0).normalized; if (Vector3.Dot(d, p0 + p1 - 2 * new Vector3(x, under, .02f)) < 0) d = -d;
-                int k = v.Count; foreach (var (p, q) in new[] { (p0, .012f), (p1, .060f), (tip, .036f) }) { v.Add(p); n.Add(d); c.Add(wood); u.Add(new Vector4(.5f, q, 0, 0)); }
-                t.AddRange(Vector3.Dot(Vector3.Cross(p1 - p0, tip - p0), d) > 0 ? new[] { k, k + 1, k + 2 } : new[] { k, k + 2, k + 1 }); }
-        }
-        var path = Pr + "PracticePosts.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = !m; if (fresh) m = new Mesh(); m.Clear(); m.name = "PracticePosts"; m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetUVs(0, u); m.SetUVs(1, u.Select(_ => Vector4.zero).ToList()); m.SetTriangles(t, 0); m.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(m, path); else m.UploadMeshData(false); EditorUtility.SetDirty(m); return m;
+    /** the slab as tools/practice_shape.py made it, a tenth wider and a third of a metre taller, so the whole sign stands on its face; the heap at its foot stays on the snow */
+    static Mesh Slab() {
+        var from = AssetDatabase.LoadAssetAtPath<Mesh>(Pr + "PracticeBoard.asset"); var path = Pr + "PracticeSlab.asset"; var m = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = !m; if (fresh) m = UnityEngine.Object.Instantiate(from); else EditorUtility.CopySerialized(from, m); m.name = "PracticeSlab";
+        m.vertices = from.vertices.Select(p => new Vector3(p.x * 1.1f, p.y + .34f * Mathf.Clamp01((p.y + 1.5f) / 1.5f), p.z)).ToArray(); m.RecalculateBounds(); if (fresh) AssetDatabase.CreateAsset(m, path); EditorUtility.SetDirty(m); return m;
     }
     /** only that board, in the game scene as it is */
     public static string BoardAgain() {
