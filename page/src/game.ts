@@ -872,7 +872,8 @@ export function makeGame(w: Wiring) {
         const was = grips.size; if (down) grips.add(hand); else grips.delete(hand);
         if (!grips.size) holds(false); else if (!was && !sled && !over && w.words.keys && !(inAir() && pushed)) holds(true); else tellGrab();
         if (!was !== !grips.size) thrown(); // held after the stick was pushed, it throws the whole body: flips and rolls
-        if (!down) { if (hand === grabHand || asked?.hand === hand) endGrab(); return; }
+        if (!down) { if (hand === grabHand || asked?.hand === hand || (ringed && !grips.size)) endGrab(); return; }
+        if (ringed && hand === grabHand) endGrab(); // pressed again with no release heard: the old grab is over
         if (!w.words.keys && !sled && !special && !ringed && inAir()) void toRide("reach", hand);
         stillAt = now(); if (inAir() && !practice.inTunnel()) trySpecial(); // the hand may come a moment after the button
     }

@@ -472,3 +472,13 @@ test("a grip while already turning takes the grab of that way, and the turn goes
     const p = r.all[0]; await riding(r, 1); fly(p); await r.run(200); p.game.intents({ ...still, moveY: 1 }); await r.run(50); p.game.grip(true, 0); await r.run(400);
     assert.equal(rideTold(p, "take").at(-1), 2, "nose"); assert.ok(!rideTold(p, "grab").length || rideTold(p, "grab").at(-1) === 0, "nothing holds the turn"); p.game.grip(false, 0); p.game.intents(still);
 }));
+test("in a headset one grab after another in the same flight", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; Object.assign(p.words, CONTROLLER); await riding(r, 1); fly(p); await r.run(200);
+    for (const [k, hand] of [[2, 0], [2, 0], [4, 1]]) { p.game.grip(true, hand); await r.run(60); p.game.hear(`reach:${k}:${hand}`); await r.run(150); p.game.grip(false, hand); await r.run(150); }
+    assert.deepEqual(rideTold(p, "take"), [2, 0, 2, 0, 4, 0]);
+}));
+test("in a headset a grip pressed again with its release lost still takes a new grab", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; Object.assign(p.words, CONTROLLER); await riding(r, 1); fly(p); await r.run(200);
+    p.game.grip(true, 0); await r.run(60); p.game.hear("reach:2:0"); await r.run(150); p.game.grip(true, 0); await r.run(60); p.game.hear("reach:4:0"); await r.run(150); p.game.grip(false, 0);
+    assert.deepEqual(rideTold(p, "take"), [2, 0, 4, 0]);
+}));

@@ -134,9 +134,10 @@ public static class RideGraph {
     static X IsSpecial(X v) => (v > Later - .5f) & (v < Later + Specials * 2 - .5f);
     // on two runners: they leave two grooves
     public static X TwoRails(G g, X v) => ((v > 3.5f) & (v < 7.5f)) | ((v > 15.5f) & (v < 24.5f)) | ((v > Later - .5f) & (g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, v, 2f) > .5f));
-    // the five grab places from the head (x right, y up, z ahead: around the rider, not in front), and for each grab how the board comes up under the feet: tipped so, lifted by Tuck. The markers: RideBuild.Handles
-    public static readonly Vector3[] Rings = { new Vector3(-.52f, -.60f, 0), new Vector3(0, -.60f, .48f), new Vector3(0, -.65f, -.40f), new Vector3(.52f, -.60f, 0), new Vector3(0, -.82f, .08f) };
-    public static readonly Vector3[] Tips = { new Vector3(0, 0, -28), new Vector3(-30, 0, 0), new Vector3(30, 0, 0), new Vector3(0, 0, 28), new Vector3(-10, 0, -14) }; public const float Tuck = .25f;
+    // the five grab places from the rider's hips (x right, y up, z ahead: around, not in front), and for each grab how the board comes up under the feet: tipped so, lifted by Tuck. The markers: RideBuild.Handles
+    public static readonly Vector3[] Rings = { new Vector3(-.48f, 0, 0), new Vector3(0, 0, .50f), new Vector3(0, 0, -.44f), new Vector3(.48f, 0, 0), new Vector3(0, -.25f, .14f) };
+    public static readonly Vector3[] Tips = { new Vector3(0, 0, -50), new Vector3(-42, 0, 0), new Vector3(42, 0, 0), new Vector3(0, 0, 50), new Vector3(-12, 0, -18) };
+    public static readonly Vector3[] Shifts = { new Vector3(-.22f, .48f, 0), new Vector3(0, .38f, -.02f), new Vector3(0, .38f, .02f), new Vector3(.22f, .48f, 0), new Vector3(0, .46f, .06f) }; // and how far it comes up: the edge to the hand, as near as the legs reach
     static readonly string[] Parts = { "Body", "Sync", "Rig", "RigA", "RigB", "SeatB", "SeatBT", "SeatS", "SeatST", "SeatD", "SeatDT", "SeatP", "SeatPT", "SeatQ", "SeatQT", "Twin", "TwinSync", "HudBar", "HudLane", "Seat", "SeatT", "Home" };
     static readonly string[] Snow = { "Track", "TrackR", "Line", "Wake", "Wing", "Bow", "Spray", "Splash", "Scrape", "MatB", "MatS", "RigB", "Look", "LookR", "Glow", "GlowR", "Blaze", "Prop" };
     static readonly Type RB = typeof(Rigidbody), T3 = typeof(Transform), V3 = typeof(Vector3), F1 = typeof(float), Au = typeof(AudioSource), Ps = typeof(ParticleSystem);
@@ -243,10 +244,11 @@ public static class RideGraph {
             g.Tell(g.Text("hand:{0}:{1}:{2}", g.Int(g.Get(at, V3, "x") * 100f), g.Int(g.Get(at, V3, "y") * 100f), g.Int(g.Get(at, V3, "z") * 100f)));
         });
         // Grabs. In a headset five places around the rider take one: a hand in one shows its marker, and a grip closed there takes it (asked by the page). 1 left edge, 2 nose, 3 tail, 4 right edge, 5 between the feet
-        X InZone(X rings, string side, int k) => g.Len(g.VSub(g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(V(side), T3, "position")), Rings[k])) < (k == 4 ? .17f : .24f);
+        X Near(X at, int k) { var d = g.Let(g.VSub(at, Rings[k])); return g.Len(g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.Get(d, V3, "x"), g.Get(d, V3, "y") * .4f, g.Get(d, V3, "z"))) < (k == 4 ? .17f : .24f); } // tall places: a hand a little high or low is in
+        X InZone(X rings, string side, int k) => Near(g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(V(side), T3, "position")), k);
         g.Hear(id + ":reach", v => { var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform")); var side = g.Pick(v > .5f, V("HandR"), V("HandL")); var at = g.Let(g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(side, T3, "position")));
             var air = g.Let((V("Riding") > .5f) & (V("St") > .5f) & (V("St") < 1.5f) & (V("UOn") < .5f) & (V("Toy") < .5f) & (V("Sled") < .5f));
-            for (int i = 0; i < 5; i++) { int k = i; g.If(air & (g.Len(g.VSub(at, Rings[k])) < (k == 4 ? .17f : .24f)), () => g.Tell(g.Text("reach:{0}:{1}", g.Int(k + 1), g.Int(g.Pick(v > .5f, 1f, 0f))))); }
+            for (int i = 0; i < 5; i++) { int k = i; g.If(air & Near(at, k), () => g.Tell(g.Text("reach:{0}:{1}", g.Int(k + 1), g.Int(g.Pick(v > .5f, 1f, 0f))))); }
         });
         g.Hear(id + ":take", v => g.Set("GK", v)); // the grab the legs are to show, 0: none
         void Gauge(X v) => g.Put(V("HudBar"), T3, "localPosition", g.Pick(IsSpecial(v), g.Of(V("Looks"), g.Text("y{0}", g.Int(v))), Vector3.down * .85f));
@@ -620,7 +622,7 @@ public static class RideGraph {
             { var air = g.Let((V("St") > .5f) & (V("St") < 1.5f) & (V("UOn") < .5f) & (V("Toy") < .5f) & (V("Sled") < .5f)); var vr = g.Add(new IsVR()); var me = g.Add(new GetLocalUserState()); var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform"));
               var show = g.Let(air & (g.Pick(new X(vr.valueOutputs.First()), 1f, V("Trial")) > .5f));
               g.Call(V("Handles"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, show);
-              g.If(show, () => { g.Put(rings, T3, "position", new X(me.userPosition)); g.Put(rings, T3, "rotation", g.F(typeof(Quaternion), "LookRotation", new[] { V3, V3 }, g.Norm(g.Flat(V("View"), Vector3.up)), Vector3.up));
+              g.If(show, () => { g.Put(rings, T3, "position", g.Get(V("SeatT"), T3, "position")); g.Put(rings, T3, "rotation", g.F(typeof(Quaternion), "LookRotation", new[] { V3, V3 }, g.Norm(g.Flat(V("View"), Vector3.up)), Vector3.up));
                 for (int i = 0; i < 5; i++) g.Call(g.Get(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, (g.Abs(V("GK") - (i + 1f)) < .5f) | ((V("GK") < .5f) & (InZone(rings, "HandL", i) | InZone(rings, "HandR", i)))); });
               g.If(!air, () => g.Set("GK", 0f));
             }
@@ -773,7 +775,9 @@ public static class RideGraph {
         g.Each<UV.Update>(() => g.If((V("Grab") > .5f) | (V("GrabW") > 0f), () => {
             g.Set("GrabW", g.Mv(V("GrabW"), g.Pick(V("Grab") > .5f, 1f, 0f), g.Get(null, typeof(Time), "deltaTime") * 7f)); var w = g.Let(g.F(typeof(Mathf), "SmoothStep", new[] { F1, F1, F1 }, 0f, 1f, V("GrabW")));
             var tip = g.Let(g.Pick(V("Grab") < 1.5f, Tips[0], g.Pick(V("Grab") < 2.5f, Tips[1], g.Pick(V("Grab") < 3.5f, Tips[2], g.Pick(V("Grab") < 4.5f, Tips[3], Tips[4])))));
-            foreach (var part in new[] { g.Get(V("Look"), typeof(MeshFilter), "transform"), g.Get(V("Glow"), typeof(MeshFilter), "transform") }) { g.Put(part, T3, "localEulerAngles", g.VMul(tip, w)); g.Put(part, T3, "localPosition", g.F(typeof(Vector3), ".ctor", new[] { typeof(float), typeof(float), typeof(float) }, 0f, w * Tuck - .85f, 0f)); }
+            var shift = g.Let(g.Pick(V("Grab") < 1.5f, Shifts[0], g.Pick(V("Grab") < 2.5f, Shifts[1], g.Pick(V("Grab") < 3.5f, Shifts[2], g.Pick(V("Grab") < 4.5f, Shifts[3], Shifts[4])))));
+            var up = g.Let(g.VAdd(g.VMul(shift, w), new Vector3(0, -.85f, 0)));
+            foreach (var part in new[] { g.Get(V("Look"), typeof(MeshFilter), "transform"), g.Get(V("Glow"), typeof(MeshFilter), "transform") }) { g.Put(part, T3, "localEulerAngles", g.VMul(tip, w)); g.Put(part, T3, "localPosition", up); }
         }));
         // A special: the board itself and the prop of the move, bent and thrown about by their shaders alone (AlpStunt.hlsl says how the scale carries the numbers). Its own rider's graph says how far it is, the others' boards count for themselves.
         // Nothing here turns or carries anybody: at its end, sooner on the snow, both are what they were
