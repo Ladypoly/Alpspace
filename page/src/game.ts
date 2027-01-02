@@ -92,7 +92,7 @@ const VOICE: Record<string, "train" | "dragon"> = { "MIND THE TRAIN!": "train", 
 const SURE = .18; // s in the air after which a hop counts as a jump, for a special
 const HOP = 250; // ms without a boost that are not yet its end
 const NEXT_CAR = 6700; // ms before the gondola is back at the hut: until then the one that left is still going up the rope
-const ALONE = 3400, CROWD = 3 /* riders from which on the medals' pace riders ride along: two friends race each other, and who is alone rides against the clock */, WIN_BONUS = 5000, TAP = 400, LEAVE = 5000, RESULT = 13_000, FRIENDS = 60_000, /* ms: how short a press on B still is a tap, how long it is held to go back to the hut, how long the result does, and how long at most it waits for friends still riding */ DOORS = 1500, FETCH = 30, NEAR = 1.5, STRAY = 90, /* tries for a board, metres from its place that are near enough, and metres nobody rides between two reports */ STROLL = 3500, AWAY = 16_000, START = 27; // START: where the graph has a board stop at the start (RideGraph.Line); // the gondola's doors, and how long until the next one stands there (tools/DockBuild.cs)
+const ALONE = 3400, CROWD = 3 /* riders from which on the medals' pace riders ride along: two friends race each other, and who is alone rides against the clock */, WIN_BONUS = 5000, TAP = 400, SHORT = 300, LEAVE = 5000, RESULT = 13_000, FRIENDS = 60_000, /* ms: how short a press on B still is a tap, how long it is held to go back to the hut, how long the result does, and how long at most it waits for friends still riding */ DOORS = 1500, FETCH = 30, NEAR = 1.5, STRAY = 90, /* tries for a board, metres from its place that are near enough, and metres nobody rides between two reports */ STROLL = 3500, AWAY = 16_000, START = 27; // START: where the graph has a board stop at the start (RideGraph.Line); // the gondola's doors, and how long until the next one stands there (tools/DockBuild.cs)
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const TRYING = 60_000, HELD = 45_000, LEFT_IN = 1500, BOXED = 3000, ADRIFT = 2000; // ms: how long boards are tried for somebody at the start; no step of getting on or off takes this long; alone in the travelling cabin; in the hut's with another group's gone; on no board in the middle of a run
 const stickOf = (x: number, y: number): Stick => (Math.max(Math.abs(x), Math.abs(y)) < .4 ? "none" : Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : y > 0 ? "up" : "down");
@@ -727,7 +727,7 @@ export function makeGame(w: Wiring) {
         if (what === "p") return moved(slope.bend.back({ x: n[0] / 10 - HUB.x - slope.at.x, y: n[1] / 10 - HUB.y - slope.at.y, z: n[2] / 10 - HUB.z - slope.at.z }));
         if (what === "s") {
             speed = n[0] / 10; if (phase === "ride") topSpeed = Math.max(topSpeed, Math.round(speed * 3.6)); boost = n[1] / 100; const was = st; st = n[2] % 10; fire(now(), n[2] >= 10, special !== null && !special.whole, phase === "ride" && specials.endless(secs())); roar(phase === "ride" && n[2] >= 10); // ten more: it burns
-            if (st === 1 && was !== 1) { launched = secs(); cued = false; } if (st !== was && practice.on() && phase === "ride") steer(held ?? STILL); if (slide) sliding(st === 2);
+            if (st === 1 && was !== 1) { launched = secs(); cued = false; pushed = false; } if (st !== was && practice.on() && phase === "ride") steer(held ?? STILL); if (slide) sliding(st === 2);
             if (phase === "ride" && hud.boost(boost)) world.buzz(.5, .15);
         } else if (what === "pose") { if (n[0] === FLAP && inAir()) antic(POSES[FLAP].name, POSES[FLAP].points, "Flap, flap, flap"); else { pose = inAir() ? n[0] : 0; poseAt = now(); } }
         else if (what === "roll") rolled = n[0];
@@ -856,12 +856,12 @@ export function makeGame(w: Wiring) {
     const toldOf = new Map<string, number>();
     let over = false, sentGrip = false; // a key that turns the rider over does so without a hand on the board
     // what was first counts: the grip with the stick at rest takes a grab, and the stick then only picks which. The stick first, then the grip, flips and rolls
-    let grabbing = false; function holds(on: boolean) { if (on === grabbing) return; grabbing = on; if (slot >= 0) void toRide("grab", on ? 1 : 0); }
+    let grabbing = false, pushed = false /* the stick was newly pushed in this flight: one held since the snow does not count */, tapFrom = 0; function holds(on: boolean) { if (on === grabbing) return; grabbing = on; if (slot >= 0) void toRide("grab", on ? 1 : 0); }
     function thrown() { const on = over || grips.size > 0; if (slot < 0) { sentGrip = false; return; } if (on !== sentGrip) { sentGrip = on; void toRide("grip", on ? 1 : 0); } }
     function flip(on: boolean) { over = on; thrown(); }
     function grip(down: boolean, hand: number) {
         const was = grips.size; if (down) grips.add(hand); else grips.delete(hand);
-        if (!grips.size) holds(false); else if (!was && !sled && !over && stickOf(stick.x, stick.y) === "none") holds(true);
+        if (!grips.size) holds(false); else if (!was && !sled && !over && !(inAir() && pushed)) holds(true);
         if (!was !== !grips.size) thrown(); // held after the stick was pushed, it throws the whole body: flips and rolls
         if (!down) { if (hand === grabHand || asked?.hand === hand) endGrab(); return; }
         stillAt = now(); if (inAir() && !practice.inTunnel()) trySpecial(); // the hand may come a moment after the button
@@ -891,11 +891,13 @@ export function makeGame(w: Wiring) {
     function intents(i: ControlIntents) {
         const jumped = i.jump && !held?.jump; if (jumped) crouchAt = now(); const acted = i.action && !held?.action; leaving(i.exit, held?.exit ?? false); held = i; const before = stickOf(stick.x, stick.y); stick = { x: i.turn, y: i.moveY };
         if (phase === "watch") { const to = stickOf(i.turn, i.moveY); if (to !== before && (to === "left" || to === "right")) another(to === "left" ? -1 : 1); if (jumped) ring(); return; } // a flick of the stick, not a stick held
-        const way = stickOf(i.turn, i.moveY); if (way !== "none") { stillAt = now(); if (inAir()) { leaned = way; if (grabbing && grabHand >= 0 && way !== before && !special) grab(grabName(kindOf(progress.gear), way), grabHand); } }
+        const way = stickOf(i.turn, i.moveY); if (way === "none" || !inAir()) pushed = false; else if (way !== before) pushed = true; if (way !== "none") { stillAt = now(); if (inAir()) { leaned = way; if (grabbing && grabHand >= 0 && way !== before && !special) grab(grabName(kindOf(progress.gear), way), grabHand); } }
         if (jumped && practice.on()) practice.onward();
         if (phase === "count" && jumped && mode !== 2) heats.ready(); if (phase === "count" && slope.free && jumped) goAt = now(); // kept, should the getting on not be over yet
         steer(i); // at the start and at the end the button says something else
-        if (acted && !practice.inTunnel()) { pressedAt = inAir() ? now() : -Infinity; if (!trySpecial() && !tryToy() && phase === "ride" && !special && (boost > .05 || specials.endless(secs()))) { world.sound("boost"); world.buzz(.5, .12); did("boost"); } }
+        if (acted && !practice.inTunnel()) { pressedAt = inAir() ? now() : -Infinity; tapFrom = inAir() ? now() : 0; if (!trySpecial() && !inAir() && phase === "ride" && !special && (boost > .05 || specials.endless(secs()))) { world.sound("boost"); world.buzz(.5, .12); did("boost"); } }
+        // the button's own trick is a short tap and comes on letting go: held down it is the boost and nothing else
+        if (!i.action && tapFrom) { if (now() - tapFrom < SHORT && !special && !practice.inTunnel()) tryToy(); tapFrom = 0; }
     }
 
     /** The account's own save has come: nothing moves under a rider on the way down, so it waits until they are at the hut. */
