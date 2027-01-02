@@ -659,7 +659,7 @@ def landing(far):
     deep = (np.interp(q_, [-2.6, -.9], [0, 1.]) * np.clip((np.interp(q_, S_, W_) + 2.6 - np.abs(u_)) / 1.2, 0, 1) * (q_ < 45)).reshape(X.shape); fl = (np.interp(q_, S_, F_[:, 1]) + np.minimum(q_, 0) * T_[0, 1] - np.interp(q_, [-.6, .6, 3], [-.02, .12, .7])).reshape(X.shape); Y = np.where(deep > 0, Y * (1 - deep) + np.minimum(Y, fl) * deep, Y); grown &= ~open_ & ~gone;
     grid('Hill' + far * '_Far', X, Y, Z, grown, np.stack([X - MID, np.full(Z.shape, 60.)], -1), np.clip(E / 1.6, 0, 1))
 # the lesson board: a slab of ice standing in the snow, a little to the side of whoever waits in the lane. Every player sees their own over their own lane (the page moves it), so it can be small
-BOARDS = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART + (-1 if i == 0 else 1) * 2.6, 2), y=PAD_Y + 1.95, z=round(START + 1.78, 2), yaw=(-1 if i == 0 else 1) * 45.) for i in range(LANES)]; BOARD_W, BOARD_H, KEYS_Y = 2.43, 1.88, -1.14
+BOARDS = [dict(x=round(MID + (LANES / 2 - .5 - i) * APART + (-1 if i == 0 else 1) * 2.2, 2), y=PAD_Y + 1.35, z=round(START + 1.1, 2), yaw=(-1 if i == 0 else 1) * 45.) for i in range(LANES)]; BOARD_W, BOARD_H, KEYS_Y = 2.43, 1.88, -1.14
 def board():
     """in its own metres round its middle, x to the right, z into the ice: flat in front, broken at the rim, a cap of snow and a heap at the foot"""
     X, T0, B0 = BOARD_W / 2 + .16, BOARD_H / 2 + .14, -4.2; e = np.array([(-X, B0), (-X - .05, -1.5), (-X + .03, -.7), (-X - .07, .1), (-X + .02, .7), (-X + .16, T0 - .02), (-.7, T0 + .10), (-.2, T0 + .02), (.35, T0 + .12), (X - .3, T0 + .04), (X - .02, .82), (X + .06, .2), (X - .04, -.6), (X + .06, -1.4), (X, B0)]); k = len(e)

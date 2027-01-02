@@ -164,7 +164,7 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
 // --- the words on the board at the start ---
 const GOLD = (t: string) => `<color=#FFD640>${t}</color>`, ICE = (t: string) => `<color=#BFE2FF>${t}</color>`, PALE = (t: string) => `<color=#FFFFFFA0>${t}</color>`;
 /** the sign TRICK SCHOOL from the hut, on posts beside one's own lane, never in the view down the run (tools/practice_shape.py). Everybody has their own and sees no other. yaw: the way one looks at it */
-export const BOARDS: readonly (P & { yaw: number })[] = PLACES.map((p, i) => { const e = i ? 1 : -1; return { x: +(p.x + e * 2.6).toFixed(2), y: 53.95, z: -92.32, yaw: e * 45 }; });
+export const BOARDS: readonly (P & { yaw: number })[] = PLACES.map((p, i) => { const e = i ? 1 : -1; return { x: +(p.x + e * 2.2).toFixed(2), y: 53.35, z: -93, yaw: e * 45 }; });
 export const boardOf = (place: number) => BOARDS[place];
 /** as much smaller than at the hut. The same in tools/PracticeSigns.cs */
 export const SIGN = .75;
