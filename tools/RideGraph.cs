@@ -134,7 +134,7 @@ public static class RideGraph {
     static X IsSpecial(X v) => (v > Later - .5f) & (v < Later + Specials * 2 - .5f);
     // on two runners: they leave two grooves
     public static X TwoRails(G g, X v) => ((v > 3.5f) & (v < 7.5f)) | ((v > 15.5f) & (v < 24.5f)) | ((v > Later - .5f) & (g.F(typeof(Mathf), "Repeat", new[] { F1, F1 }, v, 2f) > .5f));
-    // the five grab places from the rider's hips (x right, y up, z ahead: around, not in front), and for each grab how the board comes up under the feet: tipped so, lifted by Tuck. The markers: RideBuild.Handles
+    // the five grab places from the hips under the rider's head (x right, y up, z ahead: around, not in front), and for each grab how the board comes up under the feet: tipped so, lifted by Tuck. The markers: RideBuild.Handles
     public static readonly Vector3[] Rings = { new Vector3(-.48f, 0, 0), new Vector3(0, 0, .50f), new Vector3(0, 0, -.44f), new Vector3(.48f, 0, 0), new Vector3(0, -.25f, .14f) };
     public static readonly Vector3[] Tips = { new Vector3(0, 0, -50), new Vector3(-42, 0, 0), new Vector3(42, 0, 0), new Vector3(0, 0, 50), new Vector3(-12, 0, -18) };
     public static readonly Vector3[] Shifts = { new Vector3(-.22f, .48f, 0), new Vector3(0, .38f, -.02f), new Vector3(0, .38f, .02f), new Vector3(.22f, .48f, 0), new Vector3(0, .46f, .06f) }; // and how far it comes up: the edge to the hand, as near as the legs reach
@@ -622,7 +622,7 @@ public static class RideGraph {
             { var air = g.Let((V("St") > .5f) & (V("St") < 1.5f) & (V("UOn") < .5f) & (V("Toy") < .5f) & (V("Sled") < .5f)); var vr = g.Add(new IsVR()); var me = g.Add(new GetLocalUserState()); var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform"));
               var show = g.Let(air & (g.Pick(new X(vr.valueOutputs.First()), 1f, V("Trial")) > .5f));
               g.Call(V("Handles"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, show);
-              g.If(show, () => { g.Put(rings, T3, "position", g.Get(V("SeatT"), T3, "position")); g.Put(rings, T3, "rotation", g.F(typeof(Quaternion), "LookRotation", new[] { V3, V3 }, g.Norm(g.Flat(V("View"), Vector3.up)), Vector3.up));
+              g.If(show, () => { g.Put(rings, T3, "position", g.VAdd(new X(me.userPosition), g.Fn(V("SeatT"), T3, "TransformDirection", new[] { V3 }, new Vector3(0, -.65f, -.08f)))); g.Put(rings, T3, "rotation", g.Get(V("SeatT"), T3, "rotation")); /* the hips under one's own head, as the view is turned and tipped: the seat is not where a real body is */
                 for (int i = 0; i < 5; i++) g.Call(g.Get(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, (g.Abs(V("GK") - (i + 1f)) < .5f) | ((V("GK") < .5f) & (InZone(rings, "HandL", i) | InZone(rings, "HandR", i)))); });
               g.If(!air, () => g.Set("GK", 0f));
             }
