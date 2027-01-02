@@ -44,8 +44,8 @@ const both = (s: "up" | "down") => (w: Words): Step[] => (w.keys ? [stick(w, s),
 const WAYS: readonly Stick[] = ["none", "up", "right", "down", "left"], HELD = 1e-6; // a grab let go at once: what every grab pays at least
 const grab = (gear: Gear, way: Stick): Trick => ({
     id: `${gear}-${way}`, name: grabName(gear, way), points: airPoints(0, 0, 0, HELD), clip: `${gear}-${way}`, way,
-    when: w => `${gear === "board" ? "On a board" : "On skis"}, in the air. ${way === "none" ? `${w.keys ? "No other key" : "Stick at rest"}` : w.keys ? `${w.grip} first, then its key` : `Hand into the ring ${RING[way]}`}`,
-    how: w => (!w.keys ? [grip(w, "In its ring")] : way === "none" ? [grip(w)] : [grip(w), stick(w, way, "Then push")]),
+    when: w => `${gear === "board" ? "On a board" : "On skis"}, in the air. ${way === "none" ? `${w.keys ? "No other key" : "Hand away from the rings"}` : w.keys ? `${w.grip} first, then its key` : `Hand into the ring ${RING[way]}`}`,
+    how: w => (!w.keys ? [way === "none" ? grip(w) : grip(w, "In its ring")] : way === "none" ? [grip(w)] : [grip(w), stick(w, way, "Then push")]),
 });
 const toy = (t: Toy, way: Stick, gripped: boolean): Trick => ({
     id: `toy-${t.id}`, name: t.name, points: t.points, clip: `toy-${t.id}`, way, when: () => `In the air. ${t.line}`,

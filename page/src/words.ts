@@ -5,7 +5,7 @@ export interface Words {
     jump: string; boost: string; grip: string; use: string; leave: string;
 }
 /** where to reach for each grab in a headset */
-export const RING = { left: "at your left side", up: "in front of you", down: "behind you", right: "at your right side", none: "between your feet" } as const;
+export const RING = { left: "at your left side", up: "in front of you", down: "behind you", right: "at your right side", none: "" } as const;
 export const CONTROLLER: Words = { stick: "Stick", low: "stick", way: { up: "Forward", down: "Back", left: "Left", right: "Right" }, keys: false, jump: "A", boost: "Trigger", grip: "Grip", use: "B", leave: "B" };
 export const KEYS: Words = { stick: "WASD", low: "keys", way: { up: "W", down: "S", left: "A", right: "D" }, keys: true, jump: "Space", boost: "Shift", grip: "Left mouse", use: "E", leave: "Backspace" };
 

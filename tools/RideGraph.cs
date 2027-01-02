@@ -245,21 +245,22 @@ public static class RideGraph {
         });
         // Grabs. In a headset five places around the rider take one: a hand in one shows its marker, and a grip closed there takes it (asked by the page). 1 left edge, 2 nose, 3 tail, 4 right edge, 5 between the feet
         X Ring(X rings, X k) => g.Let(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, k));
-        X Near(X rings, X at, int k) { var d = g.Let(g.VSub(at, g.Get(Ring(rings, new X((object)k)), T3, "localPosition"))); return g.Len(g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.Get(d, V3, "x"), g.Get(d, V3, "y") * .4f, g.Get(d, V3, "z"))) < (k == 4 ? .17f : .24f); } // tall places: a hand a little high or low is in
+        X Near(X rings, X at, int k) { var d = g.Let(g.VSub(at, g.Get(Ring(rings, new X((object)k)), T3, "localPosition"))); return g.Len(g.F(V3, ".ctor", new[] { F1, F1, F1 }, g.Get(d, V3, "x"), g.Get(d, V3, "y") * .4f, g.Get(d, V3, "z"))) < .24f; } // tall places: a hand a little high or low is in
         X InZone(X rings, string side, int k) => Near(rings, g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(V(side), T3, "position")), k);
         g.Hear(id + ":reach", v => { var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform")); var side = g.Pick(v > .5f, V("HandR"), V("HandL")); var at = g.Let(g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(side, T3, "position")));
             var air = g.Let((V("Riding") > .5f) & (V("St") > .5f) & (V("St") < 1.5f) & (V("UOn") < .5f) & (V("Toy") < .5f) & (V("Sled") < .5f));
-            for (int i = 0; i < 5; i++) { int k = i; g.If(air & Near(rings, at, k), () => g.Tell(g.Text("reach:{0}:{1}", g.Int(k + 1), g.Int(g.Pick(v > .5f, 1f, 0f))))); }
+            for (int i = 0; i < 4; i++) { int k = i; g.If(air & Near(rings, at, k), () => g.Tell(g.Text("reach:{0}:{1}", g.Int(k + 1), g.Int(g.Pick(v > .5f, 1f, 0f))))); }
+            g.If(air & !(Near(rings, at, 0) | Near(rings, at, 1) | Near(rings, at, 2) | Near(rings, at, 3)), () => g.Tell(g.Text("reach:{0}:{1}", g.Int(5), g.Int(g.Pick(v > .5f, 1f, 0f))))); // in no ring: the plain grab, which has none
         });
         g.Hear(id + ":take", v => g.Set("GK", v)); // the grab the legs are to show, 0: none
-        // The wind tunnel behind the terrace: the board hangs where its home is, in the air, for as long as one likes, and every trick works. There the five places can be
+        // The wind tunnel behind the terrace: the board hangs where its home is, in the air, for as long as one likes, and every trick works. There the four places can be
         // taken in the hand and put where they belong: drag 0 or 1 that hand takes the nearest, 2 or 3 it lets go. The page keeps them and sets them again (ringx, y, z in metres, then ringput)
         g.Hear(id + ":fan", v => { g.Set("Fan", v); g.If(v > .5f, () => g.Set("St", 1f)); });
         g.Hear(id + ":fanset", v => { g.Set("FanSet", v); g.Set("Drag", 0f); g.Set("GK", 0f); });
         g.Hear(id + ":ringx", v => g.Set("RX", v)); g.Hear(id + ":ringy", v => g.Set("RY", v)); g.Hear(id + ":ringz", v => g.Set("RZ", v));
         g.Hear(id + ":ringput", v => { var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform")); g.Put(Ring(rings, g.Int(v)), T3, "localPosition", g.F(V3, ".ctor", new[] { F1, F1, F1 }, V("RX"), V("RY"), V("RZ"))); });
         g.Hear(id + ":drag", v => { var rings = g.Let(g.Get(V("Handles"), typeof(GameObject), "transform")); g.If(v < 1.5f, () => { var at = g.Let(g.Fn(rings, T3, "InverseTransformPoint", new[] { V3 }, g.Get(g.Pick(v > .5f, V("HandR"), V("HandL")), T3, "position")));
-                g.If(V("Drag") < .5f, () => { for (int i = 0; i < 5; i++) { int k = i; g.If((V("Drag") < .5f) & (g.Len(g.VSub(at, g.Get(Ring(rings, new X((object)k)), T3, "localPosition"))) < .28f), () => { g.Set("Drag", (float)(k + 1)); g.Set("DragHand", v); }); } });
+                g.If(V("Drag") < .5f, () => { for (int i = 0; i < 4; i++) { int k = i; g.If((V("Drag") < .5f) & (g.Len(g.VSub(at, g.Get(Ring(rings, new X((object)k)), T3, "localPosition"))) < .28f), () => { g.Set("Drag", (float)(k + 1)); g.Set("DragHand", v); }); } });
             }, () => g.If((V("Drag") > .5f) & (g.Abs(V("DragHand") - (v - 2f)) < .5f), () => { var p = g.Let(g.Get(Ring(rings, g.Int(V("Drag") - 1f)), T3, "localPosition")); g.Tell(g.Text("ringk:{0}", g.Int(V("Drag") - 1f))); g.Tell(g.Text("ringat:{0}:{1}:{2}", g.Int(g.Get(p, V3, "x") * 100f), g.Int(g.Get(p, V3, "y") * 100f), g.Int(g.Get(p, V3, "z") * 100f))); g.Set("Drag", 0f); })); });
         void Gauge(X v) => g.Put(V("HudBar"), T3, "localPosition", g.Pick(IsSpecial(v), g.Of(V("Looks"), g.Text("y{0}", g.Int(v))), Vector3.down * .85f));
         if (!test) g.Hear("Look:new", v => g.If((V("Own") > -.5f) & (V("Worn") > (float)Later - .5f), () => Gauge(V("Worn")))); // its file came while it was ridden: until now the level lay as on the stand-in's deck
@@ -637,7 +638,7 @@ public static class RideGraph {
               var show = g.Let(air & (g.Pick(new X(vr.valueOutputs.First()), 1f, V("Trial")) > .5f));
               g.Call(V("Handles"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, show);
               g.If(show, () => { g.Put(rings, T3, "position", g.VAdd(new X(me.userPosition), g.Fn(V("SeatT"), T3, "TransformDirection", new[] { V3 }, new Vector3(0, -.65f, -.08f)))); g.Put(rings, T3, "rotation", g.Get(V("SeatT"), T3, "rotation")); /* the hips under one's own head, as the view is turned and tipped: the seat is not where a real body is */
-                for (int i = 0; i < 5; i++) g.Call(g.Get(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, (V("FanSet") > .5f) | (g.Abs(V("GK") - (i + 1f)) < .5f) | ((V("GK") < .5f) & (InZone(rings, "HandL", i) | InZone(rings, "HandR", i))));
+                for (int i = 0; i < 5; i++) g.Call(g.Get(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, new X((object)i)), T3, "gameObject"), typeof(GameObject), "SetActive", new[] { typeof(bool) }, i == 4 ? new X(false) : (V("FanSet") > .5f) | (g.Abs(V("GK") - (i + 1f)) < .5f) | ((V("GK") < .5f) & (InZone(rings, "HandL", i) | InZone(rings, "HandR", i))));
                 g.If(V("Drag") > .5f, () => g.Put(g.Fn(rings, T3, "GetChild", new[] { typeof(int) }, g.Int(V("Drag") - 1f)), T3, "position", g.Get(g.Pick(V("DragHand") > .5f, V("HandR"), V("HandL")), T3, "position"))); });
               g.If(!air, () => g.Set("GK", 0f));
             }

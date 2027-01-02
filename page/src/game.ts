@@ -344,14 +344,14 @@ export function makeGame(w: Wiring) {
     }
     // The wind tunnel behind the terrace: on one's own board in its air for as long as one likes, every trick and grab, one rider at a time. The jump button there
     // switches to putting the five grab places where this player's hands want them (kept on the device), and back
-    const FAN = { x: -14, y: 4.2, z: -7, yaw: 0 }, SETUP = { x: 7.4, y: 1, z: 3.27, yaw: 97 } /* before the trick board */, RINGS = "alp.rings", PLACE = ["LEFT", "NOSE", "TAIL", "RIGHT", "BETWEEN"];
+    const FAN = { x: -14, y: 4.2, z: -7, yaw: 0 }, SETUP = { x: 7.4, y: 1, z: 3.27, yaw: 97 } /* before the trick board */, RINGS = "alp.rings", PLACE = ["LEFT", "NOSE", "TAIL", "RIGHT"];
     let blown: typeof FAN | null = null, setting = false /* the switch on the trick board: on the board, the rings out */, flownBy = -Infinity, beat = -Infinity, ring_ = 0;
-    const rings = (): (number[] | null)[] => { const r = w.storage.read(RINGS); return Array.isArray(r) ? r.slice(0, 5).map(p => (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : null)) : []; };
+    const rings = (): (number[] | null)[] => { const r = w.storage.read(RINGS); return Array.isArray(r) ? r.slice(0, 4).map(p => (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : null)) : []; };
     const where_ = (p: number[] | null | undefined) => (p ? `${p[0]} ${p[1]} ${p[2]}` : "as it was");
     const inFan = (line: string, sub: string, seconds = 900) => tellMe(line, sub, seconds, true);
     function card() { inFan(setting ? "PLACE YOUR GRAB POINTS" : "WIND TUNNEL", setting ? `Grip a ring, move it, let go.  ${w.words.jump}: done` : `Hold ${w.words.leave}: get off`, setting ? 900 : 7); }
     function setRings(on: boolean) { endGrab(); setting = on; void toRide("fanset", on ? 1 : 0); world.sound("click"); card(); }
-    function ringPut(k: number, p: number[]) { const all = Array.from({ length: 5 }, (_, i) => rings()[i] ?? null); all[k] = p; w.storage.write(RINGS, all); world.sound("click"); inFan(`${PLACE[k]}: ${where_(p)}`, all.map((q, i) => `${PLACE[i]} ${where_(q)}`).join("  |  ")); }
+    function ringPut(k: number, p: number[]) { const all = Array.from({ length: 4 }, (_, i) => rings()[i] ?? null); all[k] = p; w.storage.write(RINGS, all); world.sound("click"); inFan(`${PLACE[k]}: ${where_(p)}`, all.map((q, i) => `${PLACE[i]} ${where_(q)}`).join("  |  ")); }
     async function bounce() { busy = true; await carry(BLINK, async () => { await world.teleport(exitAt(0), 0); }); busy = false; } // back up on the terrace
     async function flyIn(jumped = false /* they are in the air over it, not clicking it from the terrace */, setup = false /* not into the fan: before the trick board, to put the grab places */) {
         if (busy || phase !== "hut" || aboard || w.travel.busy()) return; if (!setup && now() - flownBy < 3000) { world.sound("miss"); tellMe("SOMEONE IS FLYING", "One at a time in the wind tunnel"); if (jumped) await bounce(); return; } if (freeSlot() < 0) { world.sound("miss"); tellMe(...NO_BOARD); if (jumped) await bounce(); return; }
