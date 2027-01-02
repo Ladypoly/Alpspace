@@ -1,3 +1,4 @@
+import { RING } from "./words.ts";
 // The trick ramp beside the hut's terrace: pick a trick, read it in three steps, ride down, do it past the people at the rail, hear what was right, ride on down into the ice tunnel, and be back at the top a few seconds later.
 // The rider steers all the way, nothing here ever does it for them. Whoever wants to stop steers right on the run and lands on the terrace.
 // Nothing here counts for records, medals or the career. The places are the scene's (tools/PracticeBuild.cs, tools/practice_shape.py); what a rider did comes from the ride's own graph. No app calls in here.
@@ -94,10 +95,11 @@ export function steps(l: Lesson, h: Hands): [string, string, string] {
     if (need.toy) return [jump, `In the air ${push(w, need.toy)} and tap ${w.boost}`, `The board comes back: ${letGo(w)}`];
     if (need.pose) return [jump, "In the air stretch both arms out to the sides", "Hold them still for a moment"];
     if (need.spin && need.flip) return [jump, w.keys ? "In the air hold S and D" : `In the air push the stick back and right, then hold ${w.grip}`, `Once over, ${letGo(w)}${w.keys ? "s" : ""}: you land straight`];
-    if (need.spin && need.grab) return [jump, `In the air ${push(w, side(need.spin))} for one turn`, `${upper(letGo(w))}, then hold ${w.grip}`];
+    if (need.spin && need.grab) return [jump, `In the air ${push(w, side(need.spin))} for one turn`, w.keys ? `${upper(letGo(w))}, then hold ${w.grip}` : `Then a hand in the ring ${RING[need.grab]}, hold ${w.grip}`];
     if (need.spin) return [jump, body === 2 ? `In the air ${need.spin > 0 ? "right" : "left"} hand low, the other one high` : `In the air ${push(w, side(need.spin))} and hold it`, body === 2 ? "Once round, both hands level again" : end];
     if (need.flip) return body === 2 ? [jump, need.flip > 0 ? "In the air stretch both arms ahead" : "In the air both arms low behind your back", "Once over, arms down: you land straight"] : [jump, w.keys ? `In the air hold ${w.way[need.flip > 0 ? "up" : "down"]}` : `In the air ${push(w, need.flip > 0 ? "up" : "down")}, then hold ${w.grip}`, `Once over, ${letGo(w)}: you land straight`];
     if (need.roll) return [jump, w.keys ? `In the air hold D, then ${w.grip}` : `In the air push the stick right, then hold ${w.grip}`, `Once over, ${letGo(w)}: you land straight`];
+    if (need.grab && !w.keys) return [jump, `In the air put a hand in the ring ${RING[need.grab]}`, `Hold ${w.grip}, let go before you land`];
     if (need.grab === "none") return [jump, `In the air hold ${w.grip}, leave the ${w.low} alone`, `Let go of ${w.grip} before you land`];
     if (need.grab) return [jump, `In the air hold ${w.grip} first`, `Then ${push(w, need.grab)}: your hand goes there`];
     return [jump, "In the air do nothing at all", "You land straight by yourself"];
@@ -146,8 +148,8 @@ export function judge(l: Lesson, t: Try, h: Hands): Verdict {
         }
         if (need.roll && Math.abs(t.roll) < 295) return Math.abs(t.roll) > 90 ? no("HALF A ROLL MISSING", `${w.keys ? "Press the key" : "Push the stick"} sooner and hold it longer`) : no("NO ROLL YET", `${good}${w.keys ? "Press D" : "Push the stick to the side"} first, then hold ${w.grip}`);
         if (need.grab) {
-            const name = grabName(gear, need.grab); if (!t.grabs.length) return no(need.spin ? "TURN DONE, GRAB MISSING" : "NO GRAB YET", t.gripped ? `Rest the ${w.low}, then hold ${w.grip}` : `${good}Hold ${w.grip} ${need.spin ? "after the turn" : "sooner in the air"}`);
-            if (need.grab !== "none" && !t.grabs.includes(name)) return no(`THAT WAS ${t.grabs[0].toUpperCase()}`, `Hold ${w.grip} first, then ${push(w, need.grab)}`);
+            const name = grabName(gear, need.grab); if (!t.grabs.length) return no(need.spin ? "TURN DONE, GRAB MISSING" : "NO GRAB YET", !w.keys ? `${good}Hand into a ring, then hold ${w.grip}` : t.gripped ? `Rest the ${w.low}, then hold ${w.grip}` : `${good}Hold ${w.grip} ${need.spin ? "after the turn" : "sooner in the air"}`);
+            if (need.grab !== "none" && !t.grabs.includes(name)) return no(`THAT WAS ${t.grabs[0].toUpperCase()}`, w.keys ? `Hold ${w.grip} first, then ${push(w, need.grab)}` : `Take the ring ${RING[need.grab]}`);
         }
         return null;
     })();

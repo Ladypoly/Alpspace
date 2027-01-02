@@ -460,3 +460,7 @@ test("a stick held since the snow does not turn a grab into a flip", { timeout: 
     const p = r.all[0]; await riding(r, 1); p.game.intents({ ...still, moveY: 1 }); await r.run(200); fly(p); await r.run(200);
     p.game.grip(true, 0); await r.run(100); assert.equal(rideTold(p, "grab").at(-1), 1); p.game.grip(false, 0); p.game.intents(still);
 }));
+test("in a headset a ring takes the board: the hand asks, the ring names the grab, letting go drops it", { timeout: 60000 }, () => together(1, async r => {
+    const p = r.all[0]; Object.assign(p.words, CONTROLLER); await riding(r, 1); fly(p); await r.run(200); p.game.grip(true, 0); await r.run(100); assert.equal(rideTold(p, "reach").at(-1), 0, "the hand asks for a ring");
+    p.game.hear("reach:2:0"); await r.run(100); p.game.grip(false, 0); await r.run(100); assert.equal(rideTold(p, "drop").length, 1, "let go"); p.game.grip(false, 0); p.game.intents(still);
+}));
